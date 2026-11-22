@@ -61,9 +61,7 @@ jobs:
             dist/*.dmg
             dist/*.zip
             dist/*.exe
-            dist/*.yml
-            dist/*.blockmap
-            dist/*.zsync
+            dist/latest*.yml
           retention-days: 1
 
   publish:
@@ -83,7 +81,7 @@ jobs:
       - name: Generate SHA256 checksums
         working-directory: release-assets
         run: |
-          sha256sum * > SHA256SUMS.txt
+          sha256sum *.AppImage *.tar.gz *.dmg *.zip *.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
