@@ -178,8 +178,8 @@ console.log('Running Mise guest webview lifecycle and teardown regression tests.
 {
     const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
     const createWvStart = webviewSource.indexOf('export function createWebView');
-    const createWvEnd = webviewSource.indexOf('export function handleNormalModeAction');
-    const createWvBody = webviewSource.slice(createWvStart, createWvEnd);
+    const createWvEnd = webviewSource.indexOf('\n}\n', createWvStart);
+    const createWvBody = webviewSource.slice(createWvStart, createWvEnd + 2);
 
     const allListenersRegex = /webview\.addEventListener\(\s*['"]([a-z-]+)['"]/g;
     const allListeners = [...createWvBody.matchAll(allListenersRegex)].map(m => m[1]);

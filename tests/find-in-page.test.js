@@ -155,15 +155,17 @@ console.log('Running Mise Find-in-Page match counter & Vim navigation tests...')
     console.log('✓ webview-preload.js normal mode key mappings (n, N, /) verified');
 }
 
-// 6. Verify modules/webview.js action routing and tab isolation
+// 6. Verify modules/webview/guestActions.js action routing and modules/webview.js tab isolation
 {
     const webviewPath = path.join(__dirname, '../modules/webview.js');
     const webviewSource = fs.readFileSync(webviewPath, 'utf8');
+    const guestActionsPath = path.join(__dirname, '../modules/webview/guestActions.js');
+    const guestActionsSource = fs.readFileSync(guestActionsPath, 'utf8');
 
-    assert(webviewSource.includes("case 'find-next':"), "modules/webview.js must handle 'find-next' action");
-    assert(webviewSource.includes("window.findInPageNext()"), "modules/webview.js must invoke window.findInPageNext()");
-    assert(webviewSource.includes("case 'find-previous':"), "modules/webview.js must handle 'find-previous' action");
-    assert(webviewSource.includes("window.findInPagePrevious()"), "modules/webview.js must invoke window.findInPagePrevious()");
+    assert(guestActionsSource.includes("case 'find-next':"), "modules/webview/guestActions.js must handle 'find-next' action");
+    assert(guestActionsSource.includes("window.findInPageNext()"), "modules/webview/guestActions.js must invoke window.findInPageNext()");
+    assert(guestActionsSource.includes("case 'find-previous':"), "modules/webview/guestActions.js must handle 'find-previous' action");
+    assert(guestActionsSource.includes("window.findInPagePrevious()"), "modules/webview/guestActions.js must invoke window.findInPagePrevious()");
 
     // Verify found-in-page isolation guard
     assert(
@@ -175,7 +177,7 @@ console.log('Running Mise Find-in-Page match counter & Vim navigation tests...')
         'found-in-page listener must delegate to window.updateFindMatchCount'
     );
 
-    console.log('✓ modules/webview.js action routing and active tab isolation verified');
+    console.log('✓ modules/webview/guestActions.js action routing and modules/webview.js active tab isolation verified');
 }
 
 // 7. Verify keybinds, Command Palette, and Preferences [Help & Shortcut Reference] integration

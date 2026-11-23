@@ -79,9 +79,10 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     console.log('✓ Preload Shift+Click exclusivity, gh chord, and hinter glance mode verified');
 }
 
-// 3. Static verification of modules/webview.js, renderer.js, and keybinds.js
+// 3. Static verification of modules/webview.js, modules/webview/guestActions.js, renderer.js, and keybinds.js
 {
     const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
+    const guestActionsSource = fs.readFileSync(path.join(__dirname, '../modules/webview/guestActions.js'), 'utf8');
     const rendererSource = fs.readFileSync(path.join(__dirname, '../renderer.js'), 'utf8');
     const keybindsSource = fs.readFileSync(path.join(__dirname, '../keybinds.js'), 'utf8');
     const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
@@ -92,8 +93,8 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
         'modules/webview.js must handle open-peek-preview IPC message'
     );
     assert(
-        webviewSource.includes("case 'trigger-glance-hints':"),
-        'modules/webview.js must handle trigger-glance-hints in handleNormalModeAction'
+        guestActionsSource.includes("case 'trigger-glance-hints':"),
+        'modules/webview/guestActions.js must handle trigger-glance-hints in handleNormalModeAction'
     );
     assert(
         rendererSource.includes("function triggerGlanceHints()"),

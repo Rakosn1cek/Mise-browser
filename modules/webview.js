@@ -12,8 +12,7 @@ import {
     handleGuestPassthroughState
 } from './statusBar.js';
 import { reapplyWebviewDarkReader } from './darkReader.js';
-import { openNotesInExternalApp } from './overlays/notes.js';
-import { openPeekModal, closePeekModal, isPeekModalActive } from './overlays/peekModal.js';
+import { openPeekModal } from './overlays/peekModal.js';
 import {
     toggleGlobalMediaPlayback,
     toggleTabAudioMute,
@@ -48,6 +47,7 @@ import {
     getWebviewZoomFactor,
     setWebviewZoomFactor
 } from './webview/zoomManager.js';
+import { handleNormalModeAction, navigateFrameBack, navigateFrameForward } from './webview/guestActions.js';
 import { applyWorkspaceVisuals, resolveWorkspaceVisual } from './workspaceVisuals.js';
 import { handleNavigation, displayAddressOverlay } from './navigation.js';
 
@@ -77,7 +77,10 @@ export {
     zoomResetActiveTab,
     applyWebviewZoom,
     getWebviewZoomFactor,
-    setWebviewZoomFactor
+    setWebviewZoomFactor,
+    handleNormalModeAction,
+    navigateFrameBack,
+    navigateFrameForward
 };
 
 function getLiveTabIndex(webview, wsName) {
@@ -625,135 +628,6 @@ export function createWebView(url, currentWS, idx) {
     
     return webview;
 }
-
-export function handleNormalModeAction(action, extra, webview, currentWS, idx) {
-    switch (action) {
-        case 'spawn-tab':
-            spawnNewBlankTab();
-            break;
-        case 'remove-tab':
-            handleTabRemoval();
-            break;
-        case 'toggle-address':
-            if (typeof window.displayAddressOverlay === 'function') {
-                window.displayAddressOverlay();
-            }
-            break;
-        case 'reload-tab':
-            if (webview && typeof webview.reload === 'function') {
-                webview.reload();
-            }
-            break;
-        case 'force-reload-tab':
-            if (webview && typeof webview.reloadIgnoringCache === 'function') {
-                webview.reloadIgnoringCache();
-            }
-            break;
-        case 'history-back':
-            navigateFrameBack();
-            break;
-        case 'history-forward':
-            navigateFrameForward();
-            break;
-        case 'toggle-find':
-            if (typeof window.toggleInPageSearch === 'function') {
-                window.toggleInPageSearch();
-            }
-            break;
-        case 'find-next':
-            if (typeof window.findInPageNext === 'function') {
-                window.findInPageNext();
-            }
-            break;
-        case 'find-previous':
-            if (typeof window.findInPagePrevious === 'function') {
-                window.findInPagePrevious();
-            }
-            break;
-        case 'trigger-hints':
-            if (typeof window.triggerLinkHints === 'function') {
-                window.triggerLinkHints();
-            }
-            break;
-        case 'trigger-glance-hints':
-            if (typeof window.triggerGlanceHints === 'function') {
-                window.triggerGlanceHints();
-            }
-            break;
-        case 'toggle-dashboard':
-            if (typeof window.toggleDashboardView === 'function') {
-                window.toggleDashboardView();
-            }
-            break;
-        case 'focus-sidebar':
-            if (typeof window.focusSidebar === 'function') {
-                window.focusSidebar();
-            } else {
-                const selectedTab = document.querySelector('#TabList li.selected') || document.querySelector('#TabList li');
-                if (selectedTab) selectedTab.focus();
-            }
-            break;
-        case 'yank-url': {
-            const urlToYank = extra || (webview && typeof webview.getURL === 'function' ? webview.getURL() : '') || (state.sessionState.workspaces[currentWS]?.[idx]);
-            if (urlToYank) {
-                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-                    navigator.clipboard.writeText(urlToYank).catch(() => {});
-                }
-                setTargetUrl(`Yanked URL to clipboard: ${urlToYank}`, 2500);
-            }
-            break;
-        }
-        case 'toggle-dark-reader':
-            if (typeof window.toggleDarkReaderOnActiveTab === 'function') {
-                window.toggleDarkReaderOnActiveTab();
-            }
-            break;
-        case 'toggle-reader-view':
-            toggleReaderViewOnActiveTab();
-            break;
-        case 'toggle-tab-audio-mute':
-            toggleTabAudioMute(currentWS, idx);
-            break;
-        case 'toggle-global-audio-mute':
-            toggleGlobalAudioMute();
-            break;
-        case 'toggle-pin-tab':
-            togglePinActiveTab();
-            break;
-        case 'toggle-help':
-            if (typeof window.togglePreferencesView === 'function') {
-                window.togglePreferencesView();
-            }
-            break;
-        case 'export-reader-to-notes':
-            exportActiveTabToNotes();
-            break;
-        case 'export-reader-to-external':
-            exportActiveTabToExternal();
-            break;
-        case 'open-notes-external':
-            openNotesInExternalApp();
-            break;
-        case 'escape':
-            if (typeof window.isQrModalActive === 'function' && window.isQrModalActive()) {
-                window.closeQrModal?.();
-            } else if (typeof isPeekModalActive === 'function' && isPeekModalActive()) {
-                closePeekModal();
-            } else if (state.notesActive && typeof window.toggleNotesOverlay === 'function') {
-                window.toggleNotesOverlay();
-            } else if (state.bookmarksActive && typeof window.toggleBookmarksOverlay === 'function') {
-                window.toggleBookmarksOverlay();
-            } else if (state.dashboardActive && typeof window.toggleDashboardView === 'function') {
-                window.toggleDashboardView();
-            } else if (state.historyActive && typeof window.toggleHistoryOverlay === 'function') {
-                window.toggleHistoryOverlay();
-            } else if (document.getElementById('FindBarOverlay')?.style.display === 'flex' && typeof window.toggleInPageSearch === 'function') {
-                window.toggleInPageSearch(false);
-            }
-            break;
-    }
-}
-
 
 export function getWorkspaceBadgeText(wsName) {
     if (!wsName) return '1';
@@ -1430,29 +1304,6 @@ export function handleTabRemoval(explicitIdx) {
 
     renderWorkspaceUI(nextTargetIdx);
 }
-
-export function navigateFrameBack() {
-    const currentWS = state.sessionState.current_workspace;
-    const activeListItem = document.querySelector('#TabList li.selected');
-    if (!activeListItem) return;
-
-    const currentIdx = Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem);
-    if (state.activeViewsCache[currentWS] && state.activeViewsCache[currentWS][currentIdx]) {
-        state.activeViewsCache[currentWS][currentIdx].goBack();
-    }
-}
-
-export function navigateFrameForward() {
-    const currentWS = state.sessionState.current_workspace;
-    const activeListItem = document.querySelector('#TabList li.selected');
-    if (!activeListItem) return;
-
-    const currentIdx = Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem);
-    if (state.activeViewsCache[currentWS] && state.activeViewsCache[currentWS][currentIdx]) {
-        state.activeViewsCache[currentWS][currentIdx].goForward();
-    }
-}
-
 
 export function moveTabState(ws, fromIdx, toIdx) {
     if (fromIdx === toIdx) return;
