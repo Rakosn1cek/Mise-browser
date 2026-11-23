@@ -293,6 +293,10 @@ function registerSystemIpc(ipcMain, options = {}) {
         event.returnValue = 'file://' + path.join(appDir, 'assets', 'welcome.html');
     });
 
+    ipcMain.on('get-new-tab-url', (event) => {
+        event.returnValue = 'file://' + path.join(appDir, 'assets', 'newtab.html');
+    });
+
     ipcMain.handle('read-pdf-data', async (event, payload) => {
         const { token, url: sourceUrl } = payload || {};
         if (!sourceUrl || typeof sourceUrl !== 'string') {

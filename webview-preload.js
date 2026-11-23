@@ -200,6 +200,21 @@ window.addEventListener('mise-error-action', (e) => {
     }
 });
 
+// New tab page action bridge (restricted strictly to local newtab page)
+window.addEventListener('mise-newtab-action', (e) => {
+    if (window.location.protocol !== 'file:' || !window.location.pathname.endsWith('newtab.html')) {
+        return;
+    }
+    const detail = (e && e.detail) ? e.detail : {};
+    const action = typeof detail.action === 'string' ? detail.action : '';
+    const value = typeof detail.value === 'string' ? detail.value : '';
+    if (action) {
+        try {
+            ipcRenderer.sendToHost('newtab-action', action, value);
+        } catch (_) {}
+    }
+});
+
 // Expose minimal, secure GM bridge for userscript execution and lock it in main world
 try {
     if (contextBridge && typeof contextBridge.exposeInMainWorld === 'function') {
@@ -287,7 +302,7 @@ function resolveIsTrustedSite(rawHost) {
     return trusted;
 }
 
-const isTrustedSite = resolveIsTrustedSite(window.location.hostname);
+const isTrustedSite = window.location.protocol === 'file:' || resolveIsTrustedSite(window.location.hostname);
 
 if (!isTrustedSite) {
     // Only query WebRTC policy on untrusted sites where fingerprint spoofing runs

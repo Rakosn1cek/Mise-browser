@@ -2,11 +2,17 @@
 // Status and mode bar controller for link target previews, connection security, container partition badges, and modal states
 
 import { state } from './state.js';
-import { escapeHtml, getWorkspacePartition, showNotificationToast } from './utils.js';
+import { escapeHtml, getWorkspacePartition, showNotificationToast, isNewTabUrl } from './utils.js';
 import { isSplitActive, getSplitState } from './splitView.js';
 import { updateDarkReaderButtonUI, isWebviewDarkReaderActive } from './darkReader.js';
 import { resolveWorkspaceVisual } from './workspaceVisuals.js';
 import { isShareableQrUrl } from './qrCode.js';
+
+const checkIsNewTabUrl = (url) => (
+    typeof isNewTabUrl === 'function'
+        ? isNewTabUrl(url)
+        : (!url || url === 'about:blank' || ((url.startsWith('file:') || url.startsWith('/')) && url.includes('newtab.html')))
+);
 
 let statusBarEl = null;
 let modeBadgeEl = null;
@@ -231,7 +237,7 @@ export function updateSecurityStatus(url) {
     if (!securityBadgeEl || lastSecurityUrl === url) return;
     lastSecurityUrl = url;
 
-    if (!url || url === 'about:blank') {
+    if (!url || checkIsNewTabUrl(url)) {
         securityBadgeEl.innerHTML = '<i class="fa-solid fa-circle-minus"></i><span class="status-badge-text">BLANK</span>';
         securityBadgeEl.className = 'status-badge status-badge-security security-neutral';
         securityBadgeEl.title = 'Empty page';
@@ -688,7 +694,7 @@ export function updateStatusBarFromActiveView() {
 
     const addressBar = document.getElementById('WideAddressBar');
     if (addressBar && document.activeElement !== addressBar) {
-        addressBar.value = (activeUrl === 'about:blank') ? '' : (activeUrl || '');
+        addressBar.value = checkIsNewTabUrl(activeUrl) ? '' : (activeUrl || '');
     }
 
     const activeWv = state.activeViewsCache[currentWS]?.[currentIdx];

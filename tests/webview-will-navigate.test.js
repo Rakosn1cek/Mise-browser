@@ -60,7 +60,8 @@ console.log('Running Mise guest webview will-navigate security tests...');
         'http://localhost:3000/app',
         'about:blank',
         'file://' + path.join(allowedAssetsDir, 'pdfjs', 'viewer.html') + '?file=doc.pdf',
-        'file://' + path.join(allowedAssetsDir, 'welcome.html')
+        'file://' + path.join(allowedAssetsDir, 'welcome.html'),
+        'file://' + path.join(allowedAssetsDir, 'newtab.html')
     ];
 
     safeTargets.forEach(target => {

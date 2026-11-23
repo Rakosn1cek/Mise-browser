@@ -132,6 +132,13 @@ export function isTargetPrivateDomain(_url) {
     return false;
 }
 
+// Validates whether a tab URL represents the built-in blank or new tab surface
+export function isNewTabUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    if (url === 'about:blank') return true;
+    return (url.startsWith('file:') || url.startsWith('/')) && url.includes('newtab.html');
+}
+
 // Validates whether a tab URL has a safe web scheme (http or https) and valid length
 export function isSafeTabUrl(url) {
     if (typeof url !== 'string' || url.length === 0 || url.length > 16384) return false;

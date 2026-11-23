@@ -70,7 +70,7 @@ export async function addCurrentPageToBookmarks() {
     const url = activeWv.getURL();
     const title = activeWv.getTitle() || url;
     
-    if (!url || url === 'about:blank') return;
+    if (!url || url === 'about:blank' || (url.startsWith('file:') && url.includes('newtab.html'))) return;
 
     if (!state.bookmarks.some(b => b.url === url)) {
         state.bookmarks.unshift({ title, url, timestamp: Date.now() });

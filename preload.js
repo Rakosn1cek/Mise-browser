@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('miseAPI', {
     getPdfViewerUrl: (targetUrl) => ipcRenderer.sendSync('get-pdf-viewer-url', targetUrl),
     getWhatsNewPath: () => ipcRenderer.sendSync('get-whats-new-path'),
     getWelcomePath: () => ipcRenderer.sendSync('get-welcome-path'),
+    getNewTabUrl: () => ipcRenderer.sendSync('get-new-tab-url'),
     getErrorPageUrl: (targetUrl, errorCode, errorDesc) => ipcRenderer.sendSync('get-error-page-url', targetUrl, errorCode, errorDesc),
     trustCertificateHost: (host) => ipcRenderer.invoke('trust-certificate-host', host),
     isCertificateTrustedHost: (host) => ipcRenderer.sendSync('is-certificate-trusted-host', host),

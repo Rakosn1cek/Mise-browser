@@ -15,6 +15,8 @@ export const DEFAULT_SEARCH_ALIASES = {
     'yt': { name: 'YouTube', url: 'https://www.youtube.com/results?search_query=%s' },
     'gh': { name: 'GitHub', url: 'https://github.com/search?q=%s' },
     'a': { name: 'ArchWiki', url: 'https://wiki.archlinux.org/index.php?search=%s' },
+    'arch': { name: 'ArchWiki', url: 'https://wiki.archlinux.org/index.php?search=%s' },
+    'w': { name: 'Wikipedia', url: 'https://en.wikipedia.org/w/index.php?search=%s' },
     'aur': { name: 'Arch User Repository', url: 'https://aur.archlinux.org/packages?K=%s' },
     'pkg': { name: 'Arch Packages', url: 'https://archlinux.org/packages/?q=%s' },
     'so': { name: 'Stack Overflow', url: 'https://stackoverflow.com/search?q=%s' },
@@ -48,7 +50,8 @@ export function getEffectiveSearchAliases(customAliases = {}) {
 export function resolveSearchAliasUrl(alias, query, customAliases = {}) {
     if (!alias || !query) return null;
     const effective = getEffectiveSearchAliases(customAliases);
-    const entry = effective[alias.trim().toLowerCase()];
+    const normalisedAlias = alias.trim().toLowerCase().replace(/^@/, '');
+    const entry = effective[normalisedAlias];
     if (!entry || !entry.url) return null;
 
     const encoded = encodeURIComponent(query.trim());

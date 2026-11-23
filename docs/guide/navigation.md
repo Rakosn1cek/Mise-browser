@@ -38,6 +38,17 @@ Mise features a transient link preview modal ("Glance") inspired by the preview 
 
 ---
 
+## Zen Bento New Tab Deck (`Ctrl + T` / `t`)
+
+Opening a new tab via **Ctrl + T** (or **t** in NORMAL mode) loads the offline Zen Bento New Tab Deck (`assets/newtab.html`), designed with zero external network requests and full Tokyo Night dark/light theme parity:
+
+- **Workspace Hero & Omni-Jump Input**: Displays the active workspace glyph and title above a central jump bar. Submitting a query navigates directly, typing `/` opens the Command Palette, and pressing **ArrowDown** or **Tab** hands focus off to the bottom status bar autocomplete.
+- **Workspace Context Telemetry**: Shows live container partition status, sleeping tab count, estimated memory saved, and cookie isolation state.
+- **Quick Actions & Keyboard Powers**: Provides clickable shortcuts for Notes (`Ctrl+N`), Split View (`Ctrl+Shift+S`), Bookmarks (`Ctrl+Shift+B`), and Workspace Dashboard (`Ctrl+Shift+W`), alongside platform-aware keycaps (`⌘`/`⌥`/`⇧` on macOS and `Ctrl`/`Alt`/`Shift` on Linux and Windows).
+- **Search Bangs & Calculator Prefixes**: Offers instant click-to-prefill pills for `@ddg`, `@gh`, `@arch`, `@w`, and inline calculations (`=`).
+
+---
+
 ## Status Bar Address Bar (`Ctrl + L` / `o`)
 
 Press **Ctrl + L** or **o** at any time to focus the centered address bar fixed in the bottom status bar:

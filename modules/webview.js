@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { getActiveWebview, focusActiveWebview, getWorkspacePartition, isDarkMode, isPdfUrl, getPdfViewerUrl, extractOriginalUrl, isTargetPrivateDomain, isSafeTabUrl, isPersistableTabUrl } from './utils.js';
+import { getActiveWebview, focusActiveWebview, getWorkspacePartition, isDarkMode, isPdfUrl, getPdfViewerUrl, extractOriginalUrl, isTargetPrivateDomain, isSafeTabUrl, isPersistableTabUrl, isNewTabUrl } from './utils.js';
 import { isSplitActive, applySplitLayout, handleSplitTabSelection, handleTabRemovalInSplit, getSplitState } from './splitView.js';
 import { 
     setTargetUrl, 
@@ -48,7 +48,8 @@ import {
     getWebviewZoomFactor,
     setWebviewZoomFactor
 } from './webview/zoomManager.js';
-import { applyWorkspaceVisuals } from './workspaceVisuals.js';
+import { applyWorkspaceVisuals, resolveWorkspaceVisual } from './workspaceVisuals.js';
+import { handleNavigation, displayAddressOverlay } from './navigation.js';
 
 export {
     toggleGlobalMediaPlayback,
@@ -446,6 +447,7 @@ export function createWebView(url, currentWS, idx) {
                 updateStatusBarFromActiveView();
             }
         }
+        syncNewTabTelemetry(webview, currentWS);
     }, listenerOptions);
 
     webview.addEventListener('did-finish-load', () => {
@@ -458,6 +460,7 @@ export function createWebView(url, currentWS, idx) {
                 syncTitle(liveTitle);
             }
         } catch (err) {}
+        syncNewTabTelemetry(webview, currentWS);
     }, listenerOptions);
 
     webview.addEventListener('did-stop-loading', () => {
@@ -561,6 +564,29 @@ export function createWebView(url, currentWS, idx) {
             const targetUrl = e.args[0];
             if (targetUrl && isSafeTabUrl(targetUrl)) {
                 webview.loadURL(targetUrl).catch(() => {});
+            }
+        } else if (e.channel === 'newtab-action') {
+            const currentUrl = typeof webview.getURL === 'function' ? (webview.getURL() || '') : '';
+            if (!currentUrl.startsWith('file:') || !currentUrl.includes('newtab.html')) {
+                return;
+            }
+            const action = typeof e.args[0] === 'string' ? e.args[0] : '';
+            const value = typeof e.args[1] === 'string' ? e.args[1] : '';
+            if (action === 'navigate' && value.trim()) {
+                handleNavigation(value.trim());
+            } else if (action === 'focus-address') {
+                displayAddressOverlay();
+                const addressBar = document.getElementById('WideAddressBar');
+                if (addressBar && value) {
+                    addressBar.value = value;
+                    addressBar.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            } else if (action === 'quick-action') {
+                if (value === 'toggle-notes') window.toggleNotesOverlay?.();
+                else if (value === 'toggle-split') window.toggleSplitView?.();
+                else if (value === 'toggle-bookmarks') window.toggleBookmarksOverlay?.();
+                else if (value === 'toggle-dashboard') window.toggleDashboardView?.();
+                else if (value === 'toggle-palette') window.toggleCommandPaletteView?.();
             }
         }
     }, listenerOptions);
@@ -832,7 +858,7 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
             }
         }
         if (!cachedTitle) {
-            cachedTitle = (url === 'about:blank') ? "New Tab" : "Loading...";
+            cachedTitle = isNewTabUrl(url) ? "New Tab" : "Loading...";
         }
         const isSleeping = !!state.tabSleepStates[currentWS][idx];
         const cachedFavicon = state.tabFavicons[currentWS]?.[idx] || null;
@@ -842,7 +868,7 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
         li.setAttribute('tabindex', isInitiallySelected ? '0' : '-1');
         const isPinned = !!state.tabPinned?.[currentWS]?.[idx];
         li.className = 'tab-item' + (isInitiallySelected ? ' selected' : '');
-        li.title = url === 'about:blank' ? cachedTitle : `${cachedTitle}\n${url}`;
+        li.title = isNewTabUrl(url) ? cachedTitle : `${cachedTitle}\n${url}`;
         if (isSleeping) li.classList.add('tab-sleeping');
         if (isPinned) li.classList.add('tab-pinned');
 
@@ -1056,6 +1082,7 @@ export function switchTabFocus(targetIdx) {
     if (!state.dashboardActive && currentWSViews[targetIdx]) {
         currentWSViews[targetIdx].style.display = 'flex';
         applyWebviewZoom(currentWSViews[targetIdx], currentWS, targetIdx);
+        syncNewTabTelemetry(currentWSViews[targetIdx], currentWS);
         
         if (!state.tabActivityTimestamps[currentWS]) state.tabActivityTimestamps[currentWS] = [];
         state.tabActivityTimestamps[currentWS][targetIdx] = Date.now();
@@ -1102,11 +1129,50 @@ export function jumpToTabByIndex(oneBasedIdx) {
     }
 }
 
+export function syncNewTabTelemetry(webview, wsName) {
+    if (!webview || typeof webview.getURL !== 'function' || typeof webview.executeJavaScript !== 'function') return;
+    let currentUrl = '';
+    try {
+        currentUrl = webview.getURL() || '';
+    } catch (_) {
+        return;
+    }
+    if (!currentUrl.startsWith('file:') || !currentUrl.includes('newtab.html')) return;
+
+    const workspaceName = wsName || state.sessionState.current_workspace || 'Workspace 1';
+    const partition = getWorkspacePartition(workspaceName);
+    const isPrivate = workspaceName === 'Private' || partition === 'MisePrivateProfile' || !!state.globalPrivateModeActive;
+    const visual = resolveWorkspaceVisual(workspaceName, state.sessionState);
+    const sleepingCount = (state.tabSleepStates?.[workspaceName] || []).filter(Boolean).length;
+    const memorySavedMB = sleepingCount * 90;
+    const cookieIsolation = isPrivate ? 'Volatile (Private)' : 'Active';
+    const theme = (typeof document !== 'undefined' && document.body?.classList.contains('light-mode')) ? 'light' : 'dark';
+
+    const payload = {
+        workspaceName,
+        glyph: visual.glyph,
+        color: visual.color,
+        partition,
+        isPrivate,
+        sleepingCount,
+        memorySavedMB,
+        cookieIsolation,
+        theme
+    };
+
+    webview.executeJavaScript(
+        `if (typeof window.__miseUpdateNewTabContext === 'function') { window.__miseUpdateNewTabContext(${JSON.stringify(payload)}); }`,
+        false
+    ).catch(() => {});
+}
+
 export async function spawnNewBlankTab() {
     const currentWS = state.sessionState.current_workspace;
     if (!state.sessionState.workspaces[currentWS]) state.sessionState.workspaces[currentWS] = [];
 
-    const defaultUrl = 'about:blank';
+    const defaultUrl = (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.getNewTabUrl === 'function')
+        ? (window.miseAPI.getNewTabUrl() || 'about:blank')
+        : 'about:blank';
 
     state.sessionState.workspaces[currentWS].push(defaultUrl);
     window.miseAPI.saveSession(state.sessionState);

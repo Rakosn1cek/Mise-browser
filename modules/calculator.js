@@ -4,6 +4,9 @@
 function tokenize(expr) {
     if (!expr || typeof expr !== 'string') return null;
     let s = expr.trim().toLowerCase();
+    if (s.startsWith('=')) {
+        s = s.slice(1).trim();
+    }
 
     // Reject URLs, protocols, commands, or workspace syntax
     if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('ws:') || s.startsWith('ws ') || s.startsWith('!')) {

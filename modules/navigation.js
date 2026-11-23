@@ -1,9 +1,15 @@
 import { state } from './state.js';
-import { escapeHtml, focusActiveWebview, getActiveWebview, isPdfUrl, getPdfViewerUrl, showNotificationToast, isTerminalCommand, prepareTerminalCommand } from './utils.js';
+import { escapeHtml, focusActiveWebview, getActiveWebview, isPdfUrl, getPdfViewerUrl, showNotificationToast, isTerminalCommand, prepareTerminalCommand, isNewTabUrl } from './utils.js';
 import { renderWorkspaceUI, switchTabFocus, spawnTabWithUrl, spawnNewBlankTab, handleTabRemoval, wakeTab } from './webview.js';
 import { formatSearchUrl, resolveSearchAliasUrl, getEffectiveSearchAliases } from './overlays/searchEngine.js';
 import { evaluateMathExpression } from './calculator.js';
 import { setTargetUrl, updateStatusBarFromActiveView } from './statusBar.js';
+
+const checkIsNewTabUrl = (url) => (
+    typeof isNewTabUrl === 'function'
+        ? isNewTabUrl(url)
+        : (!url || url === 'about:blank' || ((url.startsWith('file:') || url.startsWith('/')) && url.includes('newtab.html')))
+);
 
 export const POPULAR_BANGS = {
     '!w': 'Wikipedia',
@@ -160,7 +166,7 @@ export function displayAddressOverlay() {
             const currentIdx = Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem);
             if (state.sessionState.workspaces[currentWS] && state.sessionState.workspaces[currentWS][currentIdx]) {
                 const currentTabUrl = state.sessionState.workspaces[currentWS][currentIdx];
-                addressBar.value = (currentTabUrl === 'about:blank') ? '' : currentTabUrl;
+                addressBar.value = checkIsNewTabUrl(currentTabUrl) ? '' : currentTabUrl;
             }
         }
         
@@ -390,7 +396,8 @@ export function setupAddressBarAutocomplete() {
 
         // 3. Search Alias detection (built-in + custom)
         const queryParts = query.split(' ');
-        const aliasCandidate = queryParts[0].toLowerCase();
+        const rawAliasCandidate = queryParts[0].toLowerCase();
+        const aliasCandidate = rawAliasCandidate.replace(/^@/, '');
         const aliasSearch = queryParts.slice(1).join(' ').trim();
         const effectiveAliases = getEffectiveSearchAliases(state.customSearchAliases);
         const aliasEntry = effectiveAliases[aliasCandidate];
