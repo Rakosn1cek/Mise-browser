@@ -195,14 +195,17 @@ console.log('Running Mise guest webview lifecycle and teardown regression tests.
 // 6. Verify getFaviconUrl returns null to eliminate external favicon queries
 {
     const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
-    assert(webviewSource.includes('export function getFaviconUrl'), 'getFaviconUrl must be exported');
+    const tabStripSource = fs.readFileSync(path.join(__dirname, '../modules/webview/tabStrip.js'), 'utf8');
+    assert(webviewSource.includes('getFaviconUrl'), 'modules/webview.js must re-export getFaviconUrl');
+    assert(tabStripSource.includes('export function getFaviconUrl'), 'getFaviconUrl must be exported from modules/webview/tabStrip.js');
     assert(!webviewSource.includes('google.com/s2/favicons'), 'modules/webview.js must not query Google favicon service');
+    assert(!tabStripSource.includes('google.com/s2/favicons'), 'modules/webview/tabStrip.js must not query Google favicon service');
 
-    const fnStart = webviewSource.indexOf('export function getFaviconUrl');
-    const fnEnd = webviewSource.indexOf('export function renderWorkspaceUI');
+    const fnStart = tabStripSource.indexOf('export function getFaviconUrl');
+    const fnEnd = tabStripSource.indexOf('export function renderWorkspaceUI');
     assert(fnStart !== -1 && fnEnd !== -1, 'Function boundaries for getFaviconUrl must exist');
 
-    const fnCode = webviewSource.slice(fnStart, fnEnd).replace('export function getFaviconUrl', 'function getFaviconUrl');
+    const fnCode = tabStripSource.slice(fnStart, fnEnd).replace('export function getFaviconUrl', 'function getFaviconUrl');
     const runner = new Function(fnCode + '\nreturn getFaviconUrl;');
     const getFaviconUrl = runner();
 
