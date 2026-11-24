@@ -4,8 +4,7 @@ import { openNotesInExternalApp } from '../overlays/notes.js';
 import { closePeekModal, isPeekModalActive } from '../overlays/peekModal.js';
 import { toggleTabAudioMute, toggleGlobalAudioMute } from './audioManager.js';
 import { toggleReaderViewOnActiveTab, exportActiveTabToNotes, exportActiveTabToExternal } from './tabLifecycle.js';
-// Temporary: repointed to ./tabOperations.js in Phase 3
-import { spawnNewBlankTab, handleTabRemoval, togglePinActiveTab } from '../webview.js';
+import { spawnNewBlankTab, handleTabRemoval, togglePinActiveTab } from './tabOperations.js';
 
 export function handleNormalModeAction(action, extra, webview, currentWS, idx) {
     switch (action) {

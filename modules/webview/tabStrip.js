@@ -8,8 +8,9 @@ import { updateStatusBarFromActiveView } from '../statusBar.js';
 import { applyWorkspaceVisuals } from '../workspaceVisuals.js';
 import { toggleTabAudioMute } from './audioManager.js';
 import { updateTabShieldStatus, attachShieldToggleListener } from './tabLifecycle.js';
-// Temporary: repointed to ./tabOperations.js and ./factory.js in Phases 3 and 4
-import { createWebView, switchTabFocus, togglePinTab } from '../webview.js';
+import { switchTabFocus, togglePinTab } from './tabOperations.js';
+// Temporary: repointed to ./factory.js in Phase 4
+import { createWebView } from '../webview.js';
 
 export function getWorkspaceBadgeText(wsName) {
     if (!wsName) return '1';

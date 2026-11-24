@@ -10,12 +10,12 @@ console.log('Running Mise tab transfer and metadata regression tests...');
 
 // 1. Verify removeTabMetadata splices shared array references exactly once
 {
-    const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
-    const startIdx = webviewSource.indexOf('function removeTabMetadata');
-    const endIdx = webviewSource.indexOf('export function handleTabRemoval');
-    assert(startIdx !== -1 && endIdx !== -1, 'removeTabMetadata function must exist in webview.js');
+    const tabOpsSource = fs.readFileSync(path.join(__dirname, '../modules/webview/tabOperations.js'), 'utf8');
+    const startIdx = tabOpsSource.indexOf('function removeTabMetadata');
+    const endIdx = tabOpsSource.indexOf('export function handleTabRemoval');
+    assert(startIdx !== -1 && endIdx !== -1, 'removeTabMetadata function must exist in modules/webview/tabOperations.js');
 
-    const fnSource = webviewSource.slice(startIdx, endIdx);
+    const fnSource = tabOpsSource.slice(startIdx, endIdx);
 
     const sharedSleep = ['sleeping-tab-1', 'sleeping-tab-2', null];
     const sharedPinned = [false, true, false];
