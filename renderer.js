@@ -1,7 +1,7 @@
 import { state } from './modules/state.js';
 import { getActiveWebview, focusActiveWebview, showNotificationToast } from './modules/utils.js';
 import { 
-    renderWorkspaceUI, switchTabFocus, jumpToTabByIndex, spawnNewBlankTab, spawnTabWithUrl, 
+    renderWorkspaceUI, switchTabFocus, spawnNewBlankTab, spawnTabWithUrl, 
     handleTabRemoval, navigateFrameBack, navigateFrameForward, toggleGlobalMediaPlayback, 
     toggleActiveTabAudioMute, toggleGlobalAudioMute, togglePinActiveTab, hibernateInactiveTabs, 
     toggleReaderViewOnActiveTab, exportActiveTabToNotes, exportActiveTabToExternal, pauseActiveTabMedia,
@@ -188,7 +188,6 @@ if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
             case 'toggle-tab-audio-mute': toggleActiveTabAudioMute(); break;
             case 'toggle-global-audio-mute': toggleGlobalAudioMute(); break;
             case 'toggle-pin-tab': togglePinActiveTab(); break;
-            case 'jump-to-tab': jumpToTabByIndex(args[0]); break;
             case 'toggle-split': toggleSplitView(); break;
             case 'switch-split-focus': switchSplitFocus(); break;
             case 'swap-split-panes': swapSplitPanes(); break;
