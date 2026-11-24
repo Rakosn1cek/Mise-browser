@@ -116,7 +116,7 @@ console.log('Running Mise webview zoom controls regression tests...');
     assert.ok(rendererSource.includes("case 'zoom-out':"), 'renderer.js must route zoom-out master shortcut');
     assert.ok(rendererSource.includes("case 'zoom-reset':"), 'renderer.js must route zoom-reset master shortcut');
 
-    console.log('✓ Command Palette, webview.js, and renderer.js integration verified');
+    console.log('✓ Command Palette, webview facade/factory, and renderer.js integration verified');
 }
 
 // 4. Strict line budgets verification

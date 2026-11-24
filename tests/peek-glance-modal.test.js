@@ -126,7 +126,7 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
         'preferences template must include gh in Vim Modal Navigation reference'
     );
 
-    console.log('✓ modules/webview.js IPC handler, renderer.js, keybinds.js, and preferences template verified');
+    console.log('✓ modules/webview/factory.js, guestActions.js, renderer.js, keybinds.js, and preferences template verified');
 }
 
 // 4. Functional DOM and lifecycle simulation
