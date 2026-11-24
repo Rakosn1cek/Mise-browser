@@ -11,15 +11,18 @@ console.log('Running universal media preview and duplicate tab suppression tests
 {
     const preloadSource = fs.readFileSync(path.join(__dirname, '../webview-preload.js'), 'utf8');
     const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
+    const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
     const policySource = fs.readFileSync(path.join(__dirname, '../main/webContentsPolicy.js'), 'utf8');
 
     // Ensure no hardcoded reddit domain checks in the navigation and click interceptors
     assert.ok(!preloadSource.includes("includes('reddit.com')"), 'webview-preload.js must not hardcode reddit.com');
     assert.ok(!webviewSource.includes("includes('reddit.com')"), 'modules/webview.js must not hardcode reddit.com');
+    assert.ok(!factorySource.includes("includes('reddit.com')"), 'modules/webview/factory.js must not hardcode reddit.com');
     assert.ok(!policySource.includes("includes('reddit.com')"), 'main/webContentsPolicy.js must not hardcode reddit.com');
 
-    // Ensure no hardcoded /comments/ path checks in webview.js or policy
+    // Ensure no hardcoded /comments/ path checks in factory.js, webview.js or policy
     assert.ok(!webviewSource.includes("includes('/comments/')"), 'modules/webview.js must not hardcode /comments/');
+    assert.ok(!factorySource.includes("includes('/comments/')"), 'modules/webview/factory.js must not hardcode /comments/');
     assert.ok(!policySource.includes("includes('/comments/')"), 'main/webContentsPolicy.js must not hardcode /comments/');
 
     console.log('✓ Zero domain or site-specific path hardcoding verified across navigation handlers');

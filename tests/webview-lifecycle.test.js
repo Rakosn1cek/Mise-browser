@@ -29,16 +29,18 @@ console.log('Running Mise guest webview lifecycle and teardown regression tests.
     };
     mockWebview.ownerDocument.activeElement = mockWebview;
 
-    // Load destroyGuestWebview from modules/webview.js
+    // Load destroyGuestWebview from modules/webview/factory.js and verify re-export
     const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
-    assert(webviewSource.includes('export function destroyGuestWebview'), 'destroyGuestWebview must be exported');
+    const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
+    assert(webviewSource.includes('destroyGuestWebview'), 'modules/webview.js must re-export destroyGuestWebview');
+    assert(factorySource.includes('export function destroyGuestWebview'), 'destroyGuestWebview must be exported from modules/webview/factory.js');
 
     // Extract function implementation for direct execution
-    const fnStart = webviewSource.indexOf('export function destroyGuestWebview(webview) {');
-    const fnEnd = webviewSource.indexOf('export function handleWebviewCrash');
+    const fnStart = factorySource.indexOf('export function destroyGuestWebview(webview) {');
+    const fnEnd = factorySource.indexOf('export function handleWebviewCrash');
     assert(fnStart !== -1 && fnEnd !== -1, 'Function boundaries for destroyGuestWebview must exist');
 
-    const fnCode = webviewSource.slice(fnStart, fnEnd).replace('export function destroyGuestWebview', 'function destroyGuestWebview');
+    const fnCode = factorySource.slice(fnStart, fnEnd).replace('export function destroyGuestWebview', 'function destroyGuestWebview');
     const runner = new Function('webview', fnCode + '\ndestroyGuestWebview(webview);');
 
     // Execute teardown
@@ -84,13 +86,15 @@ console.log('Running Mise guest webview lifecycle and teardown regression tests.
 // 3. Verify handleWebviewCrash exponential backoff and loop termination
 {
     const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
-    assert(webviewSource.includes('export function handleWebviewCrash'), 'handleWebviewCrash must be exported');
+    const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
+    assert(webviewSource.includes('handleWebviewCrash'), 'modules/webview.js must re-export handleWebviewCrash');
+    assert(factorySource.includes('export function handleWebviewCrash'), 'handleWebviewCrash must be exported from modules/webview/factory.js');
 
-    const fnStart = webviewSource.indexOf('export function handleWebviewCrash(webview, event) {');
-    const fnEnd = webviewSource.indexOf('export function createWebView');
+    const fnStart = factorySource.indexOf('export function handleWebviewCrash(webview, event) {');
+    const fnEnd = factorySource.indexOf('export function createWebView');
     assert(fnStart !== -1 && fnEnd !== -1, 'Function boundaries for handleWebviewCrash must exist');
 
-    const fnCode = webviewSource.slice(fnStart, fnEnd).replace('export function handleWebviewCrash', 'function handleWebviewCrash');
+    const fnCode = factorySource.slice(fnStart, fnEnd).replace('export function handleWebviewCrash', 'function handleWebviewCrash');
 
     let statusMessages = [];
     const setTargetUrl = (msg) => { statusMessages.push(msg); };
@@ -177,9 +181,11 @@ console.log('Running Mise guest webview lifecycle and teardown regression tests.
 // 5. Verify createWebView attaches AbortSignal to all listeners
 {
     const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
-    const createWvStart = webviewSource.indexOf('export function createWebView');
-    const createWvEnd = webviewSource.indexOf('\n}\n', createWvStart);
-    const createWvBody = webviewSource.slice(createWvStart, createWvEnd + 2);
+    const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
+    assert(webviewSource.includes('createWebView'), 'modules/webview.js must re-export createWebView');
+    const createWvStart = factorySource.indexOf('export function createWebView');
+    const createWvEnd = factorySource.indexOf('\n}\n', createWvStart);
+    const createWvBody = factorySource.slice(createWvStart, createWvEnd + 2);
 
     const allListenersRegex = /webview\.addEventListener\(\s*['"]([a-z-]+)['"]/g;
     const allListeners = [...createWvBody.matchAll(allListenersRegex)].map(m => m[1]);

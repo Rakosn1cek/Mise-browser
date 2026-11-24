@@ -84,14 +84,14 @@ assert.ok(
 }
 console.log('✓ Address Bar webview focus restoration verified');
 
-// 2. Verify Hinter script injection decoupling in modules/webview.js
-const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
+// 2. Verify Hinter script injection decoupling in modules/webview/factory.js
+const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
 
-const domReadyIndex = webviewSource.indexOf("webview.addEventListener('dom-ready'");
-assert.ok(domReadyIndex !== -1, "modules/webview.js must register dom-ready listener");
+const domReadyIndex = factorySource.indexOf("webview.addEventListener('dom-ready'");
+assert.ok(domReadyIndex !== -1, "modules/webview/factory.js must register dom-ready listener");
 
-const hinterCallIndex = webviewSource.indexOf('window.miseAPI.readHinterCode()', domReadyIndex);
-const liveIdxGuardIndex = webviewSource.indexOf('if (liveIdx < 0) return;', domReadyIndex);
+const hinterCallIndex = factorySource.indexOf('window.miseAPI.readHinterCode()', domReadyIndex);
+const liveIdxGuardIndex = factorySource.indexOf('if (liveIdx < 0) return;', domReadyIndex);
 
 assert.ok(hinterCallIndex !== -1, 'readHinterCode must be invoked in dom-ready');
 assert.ok(liveIdxGuardIndex !== -1, 'liveIdx guard must exist in dom-ready');

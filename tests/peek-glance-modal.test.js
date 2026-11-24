@@ -79,18 +79,18 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     console.log('✓ Preload Shift+Click exclusivity, gh chord, and hinter glance mode verified');
 }
 
-// 3. Static verification of modules/webview.js, modules/webview/guestActions.js, renderer.js, and keybinds.js
+// 3. Static verification of modules/webview/factory.js, modules/webview/guestActions.js, renderer.js, and keybinds.js
 {
-    const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
+    const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
     const guestActionsSource = fs.readFileSync(path.join(__dirname, '../modules/webview/guestActions.js'), 'utf8');
     const rendererSource = fs.readFileSync(path.join(__dirname, '../renderer.js'), 'utf8');
     const keybindsSource = fs.readFileSync(path.join(__dirname, '../keybinds.js'), 'utf8');
     const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
 
     assert(
-        webviewSource.includes("openPeekModal") &&
-        webviewSource.includes("'open-peek-preview'"),
-        'modules/webview.js must handle open-peek-preview IPC message'
+        factorySource.includes("openPeekModal") &&
+        factorySource.includes("'open-peek-preview'"),
+        'modules/webview/factory.js must handle open-peek-preview IPC message'
     );
     assert(
         guestActionsSource.includes("case 'trigger-glance-hints':"),

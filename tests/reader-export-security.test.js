@@ -110,12 +110,12 @@ async function runTests() {
         console.log('✓ webview-preload.js click gate simulation verified');
     }
 
-    // 3. Static code analysis and functional tests for modules/webview.js
+    // 3. Static code analysis and functional tests for modules/webview/factory.js and modules/webview.js
     {
-        const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
-        assert(!webviewSource.includes("e.channel === 'reader-export-notes'"), 'modules/webview.js must not listen for reader-export-notes');
-        assert(!webviewSource.includes("e.channel === 'reader-export-external'"), 'modules/webview.js must not listen for reader-export-external');
-        assert(webviewSource.includes("e.channel === 'reader-export-request'"), 'modules/webview.js must listen for reader-export-request');
+        const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
+        assert(!factorySource.includes("e.channel === 'reader-export-notes'"), 'modules/webview/factory.js must not listen for reader-export-notes');
+        assert(!factorySource.includes("e.channel === 'reader-export-external'"), 'modules/webview/factory.js must not listen for reader-export-external');
+        assert(factorySource.includes("e.channel === 'reader-export-request'"), 'modules/webview/factory.js must listen for reader-export-request');
 
         const { handleReaderExportRequest } = await import('../modules/webview.js');
 

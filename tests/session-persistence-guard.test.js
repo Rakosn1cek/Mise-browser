@@ -47,21 +47,21 @@ console.log('Running Mise session persistence guard and snapshot rotation tests.
 
 // 2. Verify webview navigation listeners guard session writes
 {
-    const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
+    const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
 
     // Ensure import is present
-    assert(webviewSource.includes('isPersistableTabUrl'), 'webview.js must import isPersistableTabUrl');
+    assert(factorySource.includes('isPersistableTabUrl'), 'factory.js must import isPersistableTabUrl');
 
     // Check did-navigate listener block
-    const didNavIdx = webviewSource.indexOf("webview.addEventListener('did-navigate'");
+    const didNavIdx = factorySource.indexOf("webview.addEventListener('did-navigate'");
     assert(didNavIdx !== -1, 'did-navigate listener must exist');
-    const didNavBlock = webviewSource.slice(didNavIdx, didNavIdx + 800);
+    const didNavBlock = factorySource.slice(didNavIdx, didNavIdx + 800);
     assert(didNavBlock.includes('if (isPersistableTabUrl(cleanUrl))'), 'did-navigate must guard session write with isPersistableTabUrl');
 
     // Check did-navigate-in-page listener block
-    const didNavInPageIdx = webviewSource.indexOf("webview.addEventListener('did-navigate-in-page'");
+    const didNavInPageIdx = factorySource.indexOf("webview.addEventListener('did-navigate-in-page'");
     assert(didNavInPageIdx !== -1, 'did-navigate-in-page listener must exist');
-    const didNavInPageBlock = webviewSource.slice(didNavInPageIdx, didNavInPageIdx + 800);
+    const didNavInPageBlock = factorySource.slice(didNavInPageIdx, didNavInPageIdx + 800);
     assert(didNavInPageBlock.includes('if (isPersistableTabUrl(cleanUrl))'), 'did-navigate-in-page must guard session write with isPersistableTabUrl');
 
     console.log('✓ webview navigation listeners session persistence guards verified');

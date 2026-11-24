@@ -105,10 +105,11 @@ console.log('Running Mise webview zoom controls regression tests...');
     assert.ok(commandPaletteSource.includes("id: 'zoom-reset'"), 'Command Palette must register zoom-reset command');
 
     const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
+    const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
     assert.ok(webviewSource.includes('zoomInActiveTab'), 'modules/webview.js must import and re-export zoomInActiveTab');
     assert.ok(webviewSource.includes('zoomOutActiveTab'), 'modules/webview.js must import and re-export zoomOutActiveTab');
     assert.ok(webviewSource.includes('zoomResetActiveTab'), 'modules/webview.js must import and re-export zoomResetActiveTab');
-    assert.ok(webviewSource.includes('guest-zoom-action'), 'modules/webview.js must handle guest-zoom-action IPC');
+    assert.ok(factorySource.includes('guest-zoom-action'), 'modules/webview/factory.js must handle guest-zoom-action IPC');
 
     const rendererSource = fs.readFileSync(path.join(__dirname, '../renderer.js'), 'utf8');
     assert.ok(rendererSource.includes("case 'zoom-in':"), 'renderer.js must route zoom-in master shortcut');

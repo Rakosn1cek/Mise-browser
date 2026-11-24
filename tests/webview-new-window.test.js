@@ -34,14 +34,14 @@ console.log('Running Mise webview new-window security regression tests...');
     console.log('✓ modules/utils.js isSafeTabUrl schema and protocol enforcement verified');
 }
 
-// 2. Verify webview.js imports and invokes isSafeTabUrl on new-window event
+// 2. Verify factory.js imports and invokes isSafeTabUrl on new-window event
 {
-    const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
-    assert(webviewSource.includes('isSafeTabUrl'), 'modules/webview.js must import and reference isSafeTabUrl');
+    const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
+    assert(factorySource.includes('isSafeTabUrl'), 'modules/webview/factory.js must import and reference isSafeTabUrl');
 
-    const listenerStart = webviewSource.indexOf("webview.addEventListener('new-window', (e) => {");
+    const listenerStart = factorySource.indexOf("webview.addEventListener('new-window', (e) => {");
     assert(listenerStart !== -1, 'new-window event listener must be registered on webview');
-    const listenerSlice = webviewSource.slice(listenerStart, listenerStart + 300);
+    const listenerSlice = factorySource.slice(listenerStart, listenerStart + 300);
     assert(listenerSlice.includes('if (!isSafeTabUrl(targetUrl))'), 'new-window listener must guard with !isSafeTabUrl(targetUrl)');
 
     // Simulate handler behaviour

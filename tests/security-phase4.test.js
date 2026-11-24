@@ -56,7 +56,9 @@ async function runTests() {
         assert.strictEqual(navSrc.includes('prepTerminalCmd'), false, 'Expected dead prepTerminalCmd fallback removed');
 
         const webviewSrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/webview.js'), 'utf8');
-        assert.strictEqual(webviewSrc.includes('applyCSSThemeToView'), false, 'Expected unused applyCSSThemeToView removed');
+        assert.strictEqual(webviewSrc.includes('applyCSSThemeToView'), false, 'Expected unused applyCSSThemeToView removed from webview.js');
+        const factorySrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/webview/factory.js'), 'utf8');
+        assert.strictEqual(factorySrc.includes('applyCSSThemeToView'), false, 'Expected unused applyCSSThemeToView removed from factory.js');
 
         const cpSrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/overlays/commandPalette.js'), 'utf8');
         assert.ok(

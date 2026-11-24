@@ -8,8 +8,7 @@ import { setTargetUrl, updateStatusBarFromActiveView } from '../statusBar.js';
 import { wakeTab } from './sleepManager.js';
 import { applyWebviewZoom } from './zoomManager.js';
 import { renderWorkspaceUI } from './tabStrip.js';
-// Temporary: repointed to ./factory.js in Phase 4
-import { destroyGuestWebview, syncNewTabTelemetry } from '../webview.js';
+import { destroyGuestWebview, syncNewTabTelemetry } from './factory.js';
 
 export function switchTabFocus(targetIdx) {
     const tabItems = document.querySelectorAll('#TabList li');

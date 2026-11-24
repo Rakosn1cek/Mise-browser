@@ -179,6 +179,7 @@ const allowedAssetsDir = path.join(rootDir, 'assets');
     const preloadSource = fs.readFileSync(path.join(rootDir, 'preload.js'), 'utf8');
     const webviewPreloadSource = fs.readFileSync(path.join(rootDir, 'webview-preload.js'), 'utf8');
     const webviewSource = fs.readFileSync(path.join(rootDir, 'modules', 'webview.js'), 'utf8');
+    const factorySource = fs.readFileSync(path.join(rootDir, 'modules', 'webview', 'factory.js'), 'utf8');
     const tabOpsSource = fs.readFileSync(path.join(rootDir, 'modules', 'webview', 'tabOperations.js'), 'utf8');
     const statusBarSource = fs.readFileSync(path.join(rootDir, 'modules', 'statusBar.js'), 'utf8');
     const navSource = fs.readFileSync(path.join(rootDir, 'modules', 'navigation.js'), 'utf8');
@@ -193,8 +194,9 @@ const allowedAssetsDir = path.join(rootDir, 'assets');
 
     assert(utilsSource.includes('export function isNewTabUrl('), 'utils.js must export isNewTabUrl');
     assert(tabOpsSource.includes('window.miseAPI.getNewTabUrl()'), 'spawnNewBlankTab must resolve getNewTabUrl');
-    assert(webviewSource.includes('syncNewTabTelemetry'), 'webview.js must bind workspace telemetry to newtab.html');
-    assert(webviewSource.includes("e.channel === 'newtab-action'"), 'webview.js must handle newtab-action IPC messages');
+    assert(webviewSource.includes('syncNewTabTelemetry'), 'webview.js must re-export syncNewTabTelemetry');
+    assert(factorySource.includes('syncNewTabTelemetry'), 'factory.js must bind workspace telemetry to newtab.html');
+    assert(factorySource.includes("e.channel === 'newtab-action'"), 'factory.js must handle newtab-action IPC messages');
     assert(statusBarSource.includes('isNewTabUrl('), 'statusBar.js must treat newtab.html as an empty address bar');
     assert(navSource.includes('isNewTabUrl('), 'navigation.js must treat newtab.html as an empty address bar');
 

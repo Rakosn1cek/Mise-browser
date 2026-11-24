@@ -145,12 +145,12 @@ async function runTests() {
             'Expected Private popup tagged with MisePrivateProfile partition'
         );
 
-        // Verify modules/webview.js, modules/webview/tabOperations.js & renderer.js wiring for opener partition routing
-        const webviewSrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/webview.js'), 'utf8');
+        // Verify modules/webview/factory.js, modules/webview/tabOperations.js & renderer.js wiring for opener partition routing
+        const factorySrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/webview/factory.js'), 'utf8');
         const tabOpsSrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/webview/tabOperations.js'), 'utf8');
         assert.ok(
-            webviewSrc.includes('cur.origin === tgt.origin && cur.pathname === tgt.pathname && cur.search === tgt.search'),
-            'Expected modules/webview.js new-window listener to compare cur.search === tgt.search'
+            factorySrc.includes('cur.origin === tgt.origin && cur.pathname === tgt.pathname && cur.search === tgt.search'),
+            'Expected modules/webview/factory.js new-window listener to compare cur.search === tgt.search'
         );
         assert.ok(
             tabOpsSrc.includes('export function spawnTabWithUrl(url, targetPartition = null)'),

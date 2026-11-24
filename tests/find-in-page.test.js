@@ -155,10 +155,10 @@ console.log('Running Mise Find-in-Page match counter & Vim navigation tests...')
     console.log('✓ webview-preload.js normal mode key mappings (n, N, /) verified');
 }
 
-// 6. Verify modules/webview/guestActions.js action routing and modules/webview.js tab isolation
+// 6. Verify modules/webview/guestActions.js action routing and modules/webview/factory.js tab isolation
 {
-    const webviewPath = path.join(__dirname, '../modules/webview.js');
-    const webviewSource = fs.readFileSync(webviewPath, 'utf8');
+    const factoryPath = path.join(__dirname, '../modules/webview/factory.js');
+    const factorySource = fs.readFileSync(factoryPath, 'utf8');
     const guestActionsPath = path.join(__dirname, '../modules/webview/guestActions.js');
     const guestActionsSource = fs.readFileSync(guestActionsPath, 'utf8');
 
@@ -169,15 +169,15 @@ console.log('Running Mise Find-in-Page match counter & Vim navigation tests...')
 
     // Verify found-in-page isolation guard
     assert(
-        webviewSource.includes('if (webview !== getActiveWebview()) return;'),
+        factorySource.includes('if (webview !== getActiveWebview()) return;'),
         'found-in-page listener must verify active webview to prevent background tab match count leak'
     );
     assert(
-        webviewSource.includes('window.updateFindMatchCount('),
+        factorySource.includes('window.updateFindMatchCount('),
         'found-in-page listener must delegate to window.updateFindMatchCount'
     );
 
-    console.log('✓ modules/webview/guestActions.js action routing and modules/webview.js active tab isolation verified');
+    console.log('✓ modules/webview/guestActions.js action routing and modules/webview/factory.js active tab isolation verified');
 }
 
 // 7. Verify keybinds, Command Palette, and Preferences [Help & Shortcut Reference] integration
