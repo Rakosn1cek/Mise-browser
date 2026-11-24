@@ -893,7 +893,7 @@ console.log('Running Mise Task Manager Overlay regression tests...');
             'styles/overlays/taskManager.css',
             'docs/reference/keybinds.md',
             'docs/guide/navigation.md',
-            'TASK_MANAGER_AND_RESOURCES_CPU_OPTIMISATION_PLAN.md',
+            'plans/TASK_MANAGER_AND_RESOURCES_CPU_OPTIMISATION_PLAN.md',
             'tests/task-manager-overlay.test.js'
         ];
         for (const rel of touchedFiles) {
