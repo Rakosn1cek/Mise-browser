@@ -293,6 +293,22 @@
             codeEl.textContent = desc ? `NET::${desc}` : (code ? `Error Code: ${code}` : '');
 
             const isCertError = desc.includes('CERT') || code === '-200' || code === '-201' || code === '-202' || code === '-203' || code === '-207' || code === '-208';
+            const isThreatBlocked = desc.includes('BLOCKED_BY_CLIENT') || code === '-20';
+
+            function wireAdvancedBypass(actionName) {
+                btnAdvanced.style.display = 'inline-flex';
+                btnAdvanced.addEventListener('click', () => {
+                    advancedPanel.classList.toggle('visible');
+                    const isVisible = advancedPanel.classList.contains('visible');
+                    btnAdvanced.querySelector('i').className = isVisible ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
+                });
+                btnProceed.addEventListener('click', (e) => {
+                    if (!e || !e.isTrusted) return;
+                    window.dispatchEvent(new CustomEvent('mise-error-action', {
+                        detail: { action: actionName, url: rawUrl }
+                    }));
+                });
+            }
 
             if (isCertError) {
                 document.title = 'Security Warning - Mise';
@@ -301,22 +317,20 @@
                 iconEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
                 msgEl.textContent = `The server at ${parsedHost} presented an untrusted or self-signed certificate. Attackers might be trying to intercept your communication, or the server is a local home service without a public certificate authority.`;
 
-                btnAdvanced.style.display = 'inline-flex';
                 btnProceedLabel.textContent = `Proceed to ${parsedHost} (unsafe)`;
                 advancedDesc.textContent = `Mise Browser prevented this page from loading because its identity could not be verified by your system certificates. If you trust this server (such as a local router, Cockpit, Proxmox, or home NAS), you can bypass this warning.`;
+                wireAdvancedBypass('trust-and-reload');
+            } else if (isThreatBlocked) {
+                document.title = 'Dangerous site blocked - Mise';
+                titleEl.textContent = 'Dangerous site blocked';
+                iconEl.className = 'error-icon warning';
+                iconEl.innerHTML = '<i class="fa-solid fa-shield-halved"></i>';
+                msgEl.textContent = `Mise blocked ${parsedHost} because it appears on a malware and phishing threat feed. Pages like this try to steal passwords, payment details or install malicious software.`;
 
-                btnAdvanced.addEventListener('click', () => {
-                    advancedPanel.classList.toggle('visible');
-                    const isVisible = advancedPanel.classList.contains('visible');
-                    btnAdvanced.querySelector('i').className = isVisible ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
-                });
-
-                btnProceed.addEventListener('click', (e) => {
-                    if (!e || !e.isTrusted) return;
-                    window.dispatchEvent(new CustomEvent('mise-error-action', {
-                        detail: { action: 'trust-and-reload', url: rawUrl }
-                    }));
-                });
+                btnReload.style.display = 'none';
+                btnProceedLabel.textContent = `Proceed to ${parsedHost} (unsafe)`;
+                advancedDesc.textContent = 'Threat feeds occasionally flag legitimate pages by mistake. Proceeding allows this domain for your current session only. To add a permanent exception, add the domain to Trusted Sites in Preferences.';
+                wireAdvancedBypass('bypass-threat-and-reload');
             } else if (desc.includes('CONNECTION_REFUSED')) {
                 document.title = 'Unable to connect - Mise';
                 titleEl.textContent = 'Unable to connect';

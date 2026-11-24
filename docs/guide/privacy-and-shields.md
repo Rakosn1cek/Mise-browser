@@ -26,6 +26,19 @@ All filter list compilation executes asynchronously off-thread in worker threads
 
 ---
 
+## Malware & Phishing Protection (Threat Shield)
+
+Mise includes an opt-in **Malware & Phishing Protection** toggle in Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**:
+
+- **Off by Default**: Disabled out of the box (`threat_protection: false`), consuming zero memory and making zero background requests until enabled.
+- **100% Local Matching**: Unlike cloud lookup APIs, Mise evaluates both top-level page navigations and subresource requests locally on your device. No visited URLs, prefixes, or browsing timestamps are ever transmitted to external servers.
+- **Automatic Background Updates**: When enabled, the threat feed (~5 MB download, ~9 MB memory footprint) refreshes every 12 hours in the background using atomic disk caching (`0o600`), retaining the last working ruleset if a network refresh fails.
+- **Warning Interstitial & Bypasses**: Blocked pages display a clear **Dangerous site blocked** warning screen (`assets/error.html`). Clicking **Advanced** reveals **Proceed (unsafe)**, which permits that hostname for your current session only. To grant a permanent exception, add the domain to **Trusted Sites**.
+- **Defence in Depth**: Pairs seamlessly with **Quad9** in the DNS-over-HTTPS (DoH) selector to combine DNS-layer domain filtering with full URL and subresource inspection.
+- **Feed Attribution**: Powered by [HaGeZi's Threat Intelligence Feeds](https://github.com/hagezi/dns-blocklists) (`tif.medium.txt`), distributed under the GPL-3.0 licence.
+
+---
+
 ## Permanent Private Workspace (`Ctrl + Shift + P`)
 
 For volatile browsing sessions where no trace should remain:

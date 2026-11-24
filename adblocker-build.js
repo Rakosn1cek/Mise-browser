@@ -60,16 +60,11 @@ function resolveListUrls(filterLists) {
     return urls.size > 0 ? Array.from(urls) : adsAndTrackingLists;
 }
 
-// Offload CPU-heavy adblock filter compilation to a worker thread.
-// Preserves Ghostery's standard fetch and retry behaviour.
-async function buildAdblocker(filterLists) {
-    const urls = resolveListUrls(filterLists);
-    const [lists, resources] = await Promise.all([
-        fetchLists(fetch, urls),
-        fetchResources(fetch)
-    ]);
-    const bytes = await new Promise((resolve, reject) => {
-        let result, failure;
+// Compile adblock rule lists inside a worker thread and return serialised engine bytes.
+function compileEngine(lists, resources) {
+    return new Promise((resolve, reject) => {
+        let result;
+        let failure;
         const worker = new Worker(path.join(__dirname, 'adblocker-worker.js'), {
             workerData: {
                 lists,
@@ -91,9 +86,21 @@ async function buildAdblocker(filterLists) {
             }
         });
     });
+}
+
+// Offload CPU-heavy adblock filter compilation to a worker thread.
+// Preserves Ghostery's standard fetch and retry behaviour.
+async function buildAdblocker(filterLists) {
+    const urls = resolveListUrls(filterLists);
+    const [lists, resources] = await Promise.all([
+        fetchLists(fetch, urls),
+        fetchResources(fetch)
+    ]);
+    const bytes = await compileEngine(lists, resources);
     return { blocker: ElectronBlocker.deserialize(bytes), cacheBytes: bytes, urls };
 }
 
+buildAdblocker.compileEngine = compileEngine;
 buildAdblocker.resolveListUrls = resolveListUrls;
 buildAdblocker.TRACKING_LIST_URLS = TRACKING_LIST_URLS;
 buildAdblocker.ANNOYANCE_LIST_URLS = ANNOYANCE_LIST_URLS;

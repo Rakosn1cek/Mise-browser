@@ -25,6 +25,7 @@ const { createMainWindow, getMainWindow, dispatchTabUrl, extractUrlsFromArgs, ha
 const permissions = require('./main/permissions');
 const downloads = require('./main/downloads');
 const { installIpcGuard, GUEST_CHANNELS } = require('./main/ipcGuard');
+const { threatShield } = require('./main/threatShield');
 
 installIpcGuard(ipcMain, {
     getMainWindow,
@@ -355,6 +356,7 @@ config.registerConfigIpc(ipcMain, {
     onTrustedDomainsChange: security.setTrustedDomains,
     onAllowLocalCertificatesChange: security.setAllowLocalCertificates,
     onAllowLocalDocumentsChange: security.setAllowLocalDocuments,
+    onThreatProtectionChange: (on) => threatShield.setEnabled(on),
     onKeepHistoryChange: storage.setKeepHistoryEnabled,
     onTrustedCertificatesChange: security.setTrustedCertificates,
     onSpellcheckerChange: applySpellcheckerToAllSessions,
@@ -502,6 +504,7 @@ if (gotSingleInstanceLock) {
         security.setAllowLocalCertificates(cfg.allow_local_certificates !== false);
         security.setAllowLocalDocuments(cfg.allow_local_documents === true);
         security.setTrustedCertificates(cfg.trusted_certificates || []);
+        threatShield.init({ userDataDir: app.getPath('userData'), enabled: cfg.threat_protection === true }).catch(() => {});
         applyDoHConfiguration(app, cfg.doh_provider, cfg.doh_custom_url);
         diagnostics.initDiagnostics(cfg);
         if (isCrashRecoveryState()) {

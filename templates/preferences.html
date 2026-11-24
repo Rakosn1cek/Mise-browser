@@ -434,6 +434,20 @@
                                 <div class="setting-item setting-item-stacked">
                                     <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
                                         <div class="setting-info">
+                                            <span class="setting-label">Malware & Phishing Protection</span>
+                                            <span class="setting-desc">Blocks known phishing, scam and malware sites, including full page loads, using HaGeZi's Threat Intelligence Feed. Checked locally on your device: no URLs are sent anywhere. Refreshes twice daily (about 5 MB) and uses roughly 9 MB of memory when enabled.</span>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="setting-threat-protection">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                    <span id="setting-threat-protection-note" class="settings-save-note"></span>
+                                </div>
+
+                                <div class="setting-item setting-item-stacked">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                                        <div class="setting-info">
                                             <span class="setting-label">DNS-over-HTTPS (DoH)</span>
                                             <span class="setting-desc">Encrypts DNS queries directly to a privacy-focused resolver, bypassing local network and ISP inspection.</span>
                                         </div>

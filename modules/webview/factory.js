@@ -511,6 +511,21 @@ export function createWebView(url, currentWS, idx) {
                     webview.loadURL(targetUrl).catch(() => {});
                 } catch (_) {}
             }
+        } else if (e.channel === 'bypass-threat-and-reload') {
+            const currentUrl = webview.getURL() || '';
+            if (!currentUrl.startsWith('file:') || !currentUrl.includes('error.html')) {
+                return;
+            }
+            const targetUrl = e.args[0];
+            if (targetUrl && isSafeTabUrl(targetUrl)) {
+                try {
+                    const host = new URL(targetUrl).hostname;
+                    if (window.miseAPI && typeof window.miseAPI.bypassThreatHost === 'function') {
+                        await window.miseAPI.bypassThreatHost(host);
+                    }
+                    webview.loadURL(targetUrl).catch(() => {});
+                } catch (_) {}
+            }
         } else if (e.channel === 'reload-failed-page') {
             const currentUrl = webview.getURL() || '';
             if (!currentUrl.startsWith('file:') || !currentUrl.includes('error.html')) {

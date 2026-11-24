@@ -1,0 +1,414 @@
+// tests/threat-shield.test.js
+// Offline verification for Threat Shield config, filtering, caching, and UI hooks
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const { DEFAULT_CONFIG, validateConfigPatch } = require('../main/config');
+const { createThreatShield, MAX_AGE_MS } = require('../main/threatShield');
+
+console.log('Running Mise Threat Shield regression tests...');
+
+function buildSyntheticFeed() {
+    const lines = ['! Title: Synthetic Threat Feed', '||phish.example^'];
+    for (let i = 0; i < 1500; i += 1) {
+        lines.push(`||evil-${i}.example^`);
+    }
+    return lines.join('\n');
+}
+
+// 1. Config schema and patch validation
+{
+    assert.equal(DEFAULT_CONFIG.threat_protection, false, 'threat_protection must default to false (opt-in)');
+
+    const valid = validateConfigPatch({ threat_protection: true });
+    assert.equal(valid.clean.threat_protection, true, 'Valid boolean threat_protection must pass');
+    assert.deepEqual(valid.rejected, []);
+
+    const invalid = validateConfigPatch({ threat_protection: 'yes' });
+    assert(invalid.rejected.includes('threat_protection'), 'Non-boolean threat_protection must be rejected');
+
+    console.log('✓ Config schema defaults and validation verified');
+}
+
+// 2-5. Core Threat Shield lifecycle, blocking, fail-safe refresh, caching, and single-flight
+(async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-threat-shield-test-'));
+    const shields = [];
+    const register = (s) => {
+        shields.push(s);
+        return s;
+    };
+
+    try {
+        const feedText = buildSyntheticFeed();
+        let currentNow = 1_700_000_000_000;
+        let fetchBehavior = 'ok';
+        let fetchCount = 0;
+
+        const fakeFetch = async () => {
+            fetchCount += 1;
+            if (fetchBehavior === 'reject') {
+                throw new Error('Network unreachable');
+            }
+            if (fetchBehavior === '503') {
+                return { ok: false, status: 503, headers: new Headers(), text: async () => '' };
+            }
+            if (fetchBehavior === 'tiny') {
+                return {
+                    ok: true,
+                    status: 200,
+                    headers: new Headers(),
+                    text: async () => '<html><body>Captive Portal</body></html>'
+                };
+            }
+            return {
+                ok: true,
+                status: 200,
+                headers: new Headers(),
+                text: async () => feedText
+            };
+        };
+
+        // 2. Real worker compile, blocking, trusted hosts, session bypass, and disable
+        const shield = register(createThreatShield({
+            fetchImpl: fakeFetch,
+            now: () => currentNow,
+            log: () => {}
+        }));
+
+        await shield.init({ userDataDir: tmpDir, enabled: true });
+        await shield.refresh();
+
+        const status = shield.getStatus();
+        assert.equal(status.enabled, true);
+        assert.equal(status.ready, true);
+        assert.equal(status.ruleCount, 1501);
+        assert.equal(status.updatedAt, currentNow);
+
+        assert.equal(
+            shield.shouldBlock({ url: 'https://phish.example/login', resourceType: 'mainFrame' }),
+            true,
+            'Main-frame phishing URL must be blocked'
+        );
+        assert.equal(
+            shield.shouldBlock({ url: 'https://login.phish.example/', resourceType: 'mainFrame' }),
+            true,
+            'Subdomain on threat feed must be blocked'
+        );
+        assert.equal(
+            shield.shouldBlock({ url: 'https://evil-7.example/x.js', resourceType: 'script' }),
+            true,
+            'Subresource script on threat feed must be blocked'
+        );
+        assert.equal(
+            shield.shouldBlock({ url: 'https://clean.example/', resourceType: 'mainFrame' }),
+            false,
+            'Clean domain must not be blocked'
+        );
+        assert.equal(
+            shield.shouldBlock({ url: 'file:///tmp/x', resourceType: 'mainFrame' }),
+            false,
+            'Non-HTTP schemes must not be blocked'
+        );
+        assert.equal(
+            shield.shouldBlock(
+                { url: 'https://phish.example/login', resourceType: 'mainFrame' },
+                { isTrustedHost: () => true }
+            ),
+            false,
+            'Trusted domain predicate must exempt host'
+        );
+
+        assert.equal(shield.allowHostForSession('phish.example'), true);
+        assert.equal(
+            shield.shouldBlock({ url: 'https://phish.example/login', resourceType: 'mainFrame' }),
+            false,
+            'Session-bypassed host must be permitted'
+        );
+
+        await shield.setEnabled(false);
+        assert.equal(
+            shield.shouldBlock({ url: 'https://evil-7.example/x.js', resourceType: 'script' }),
+            false,
+            'Disabled shield must never block requests'
+        );
+        assert.equal(shield.getStatus().ready, false, 'Disabled shield must release compiled engine');
+
+        console.log('✓ Worker compilation, blocking rules, trusted exemption, and session bypass verified');
+
+        // 3. Failure paths must preserve the existing active engine
+        await shield.setEnabled(true);
+        assert.equal(
+            shield.shouldBlock({ url: 'https://evil-7.example/x.js', resourceType: 'script' }),
+            true
+        );
+
+        for (const mode of ['reject', '503', 'tiny']) {
+            fetchBehavior = mode;
+            await assert.rejects(() => shield.refresh(), `Refresh mode '${mode}' must reject`);
+            assert.equal(
+                shield.shouldBlock({ url: 'https://evil-7.example/x.js', resourceType: 'script' }),
+                true,
+                `Previous active engine must remain intact after '${mode}' failure`
+            );
+        }
+
+        console.log('✓ Failure isolation and stale-while-error preservation verified');
+
+        // 4. Disk cache persistence, 0o600 permissions, cold load without fetch, and 12h staleness check
+        const binPath = path.join(tmpDir, 'threat_shield_cache.bin');
+        const metaPath = path.join(tmpDir, 'threat_shield_meta.json');
+        assert.equal(fs.existsSync(binPath), true);
+        assert.equal(fs.existsSync(metaPath), true);
+        if (process.platform !== 'win32') {
+            assert.equal(fs.statSync(binPath).mode & 0o777, 0o600, 'Cache bin must have 0o600 permissions');
+            assert.equal(fs.statSync(metaPath).mode & 0o777, 0o600, 'Cache meta must have 0o600 permissions');
+        }
+
+        const cachedShield = register(createThreatShield({
+            fetchImpl: async () => {
+                throw new Error('Fetch must not run when cache is fresh');
+            },
+            now: () => currentNow,
+            log: () => {}
+        }));
+        await cachedShield.init({ userDataDir: tmpDir, enabled: true });
+        assert.equal(
+            cachedShield.shouldBlock({ url: 'https://phish.example/login', resourceType: 'mainFrame' }),
+            true,
+            'Fresh shield must load and enforce cached engine without network fetch'
+        );
+
+        let staleFetchCalled = false;
+        let resolveStaleFetch;
+        const staleFetchPromise = new Promise((resolve) => {
+            resolveStaleFetch = resolve;
+        });
+        const staleShield = register(createThreatShield({
+            fetchImpl: async () => {
+                staleFetchCalled = true;
+                resolveStaleFetch();
+                return { ok: true, status: 200, headers: new Headers(), text: async () => feedText };
+            },
+            now: () => currentNow + MAX_AGE_MS + 1000,
+            log: () => {}
+        }));
+        await staleShield.init({ userDataDir: tmpDir, enabled: true });
+        await staleFetchPromise;
+        await staleShield.refresh();
+        assert.equal(staleFetchCalled, true, 'Stale cache older than 12 hours must trigger refresh');
+
+        console.log('✓ Disk cache persistence, permissions, cold load, and staleness refresh verified');
+
+        // 5. Single-flight concurrent refresh guard
+        let singleFlightCalls = 0;
+        let releaseFetch;
+        const gate = new Promise((resolve) => {
+            releaseFetch = resolve;
+        });
+        const singleFlightShield = register(createThreatShield({
+            fetchImpl: async () => {
+                singleFlightCalls += 1;
+                await gate;
+                return { ok: true, status: 200, headers: new Headers(), text: async () => feedText };
+            },
+            now: () => currentNow,
+            log: () => {}
+        }));
+        await singleFlightShield.init({ userDataDir: fs.mkdtempSync(path.join(tmpDir, 'sf-')), enabled: true });
+        // Note: init triggered checkFreshness which already started 1 fetch; reset only after awaiting it
+        releaseFetch();
+        await singleFlightShield.refresh();
+
+        singleFlightCalls = 0;
+        let releaseSecond;
+        const gate2 = new Promise((resolve) => {
+            releaseSecond = resolve;
+        });
+        const sf2 = register(createThreatShield({
+            fetchImpl: async () => {
+                singleFlightCalls += 1;
+                await gate2;
+                return { ok: true, status: 200, headers: new Headers(), text: async () => feedText };
+            },
+            now: () => currentNow,
+            log: () => {}
+        }));
+        const p1 = sf2.refresh();
+        const p2 = sf2.refresh();
+        releaseSecond();
+        await Promise.all([p1, p2]);
+        assert.equal(singleFlightCalls, 1, 'Concurrent refresh() calls must coalesce into one fetch');
+
+        console.log('✓ Single-flight refresh coalescing verified');
+    } finally {
+        for (const s of shields) {
+            s.shutdown();
+        }
+        try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {}
+    }
+})().then(() => {
+    // 6. Source wiring and style checks
+    const rootDir = path.resolve(__dirname, '..');
+    const securitySrc = fs.readFileSync(path.join(rootDir, 'security.js'), 'utf8');
+    const onBeforeIdx = securitySrc.indexOf('targetSession.webRequest.onBeforeRequest');
+    const shouldBlockIdx = securitySrc.indexOf('shouldBlock(details', onBeforeIdx);
+    const trustedIdx = securitySrc.indexOf('isTrustedPageRequest(details)', onBeforeIdx);
+    assert(onBeforeIdx !== -1 && shouldBlockIdx !== -1 && trustedIdx !== -1);
+    assert(
+        shouldBlockIdx < trustedIdx,
+        'security.js must invoke Threat Shield shouldBlock before isTrustedPageRequest'
+    );
+
+    const errorHtml = fs.readFileSync(path.join(rootDir, 'assets', 'error.html'), 'utf8');
+    assert(errorHtml.includes('BLOCKED_BY_CLIENT'), 'assets/error.html must handle BLOCKED_BY_CLIENT');
+
+    const prefsHtml = fs.readFileSync(path.join(rootDir, 'templates', 'preferences.html'), 'utf8');
+    assert(prefsHtml.includes('setting-threat-protection'), 'templates/preferences.html must contain setting-threat-protection');
+
+    const shieldSrc = fs.readFileSync(path.join(rootDir, 'main', 'threatShield.js'), 'utf8');
+    assert(!shieldSrc.includes('--'), 'main/threatShield.js must not contain double dashes');
+
+    console.log('✓ Source wiring and policy compliance checks verified');
+}).then(async () => {
+    // 7. Security onBeforeRequest main-frame error interstitial wiring (VM test)
+    const rootDir = path.resolve(__dirname, '..');
+    const securitySrc = fs.readFileSync(path.join(rootDir, 'security.js'), 'utf8');
+    const threatShieldPath = path.join(rootDir, 'main', 'threatShield.js');
+
+    const wcById = new Map();
+    const context = {
+        module: { exports: {} },
+        __dirname: rootDir,
+        console: { warn() {}, error() {}, log() {} },
+        process,
+        setImmediate,
+        URL,
+        URLSearchParams,
+        require: (id) => {
+            if (id === 'electron') {
+                return {
+                    app: { getPath: () => os.tmpdir() },
+                    ipcMain: { removeHandler() {} },
+                    session: {},
+                    webContents: { fromId: (idNum) => wcById.get(idNum) || null }
+                };
+            }
+            if (id === '@ghostery/adblocker-electron') {
+                return { ElectronBlocker: {} };
+            }
+            if (id === threatShieldPath) {
+                return {
+                    threatShield: {
+                        shouldBlock: (details) => Boolean(details?.url && details.url.includes('phish.example'))
+                    }
+                };
+            }
+            return require(id);
+        }
+    };
+
+    vm.createContext(context);
+    vm.runInContext(securitySrc, context);
+
+    let onBeforeRequestCb = null;
+    const mockSession = {
+        webRequest: {
+            onBeforeRequest: (_filter, cb) => { onBeforeRequestCb = cb; },
+            onHeadersReceived: () => {}
+        }
+    };
+    context.module.exports.attachNetworkHandlers(mockSession);
+    assert.equal(typeof onBeforeRequestCb, 'function');
+
+    const flushImmediate = () => new Promise((resolve) => setImmediate(resolve));
+
+    // 7a. Main-frame block with details.webContents
+    const loaded1 = [];
+    const wc1 = {
+        isDestroyed: () => false,
+        getURL: () => 'https://phish.example/login',
+        loadURL: (u) => {
+            loaded1.push(u);
+            return Promise.resolve();
+        }
+    };
+    let cbRes1 = null;
+    onBeforeRequestCb(
+        { url: 'https://phish.example/login', resourceType: 'mainFrame', webContents: wc1 },
+        (res) => { cbRes1 = res; }
+    );
+    assert.equal(cbRes1?.cancel, true);
+    await flushImmediate();
+    assert.equal(loaded1.length, 1);
+    assert(loaded1[0].startsWith('file://') && loaded1[0].includes('assets/error.html?'));
+    const q1 = new URL(loaded1[0]).searchParams;
+    assert.equal(q1.get('url'), 'https://phish.example/login');
+    assert.equal(q1.get('code'), '-20');
+    assert.equal(q1.get('desc'), 'ERR_BLOCKED_BY_CLIENT');
+
+    // 7b. Main-frame block resolved via webContents.fromId
+    const loaded2 = [];
+    wcById.set(42, {
+        isDestroyed: () => false,
+        getURL: () => '',
+        loadURL: (u) => {
+            loaded2.push(u);
+            return Promise.resolve();
+        }
+    });
+    let cbRes2 = null;
+    onBeforeRequestCb(
+        { url: 'https://phish.example/login', resourceType: 'main_frame', webContentsId: 42 },
+        (res) => { cbRes2 = res; }
+    );
+    assert.equal(cbRes2?.cancel, true);
+    await flushImmediate();
+    assert.equal(loaded2.length, 1);
+    assert.equal(new URL(loaded2[0]).searchParams.get('code'), '-20');
+
+    // 7c. Subresource block cancels without navigating the tab
+    const loaded3 = [];
+    const wc3 = {
+        isDestroyed: () => false,
+        getURL: () => 'https://clean.example/',
+        loadURL: (u) => {
+            loaded3.push(u);
+            return Promise.resolve();
+        }
+    };
+    let cbRes3 = null;
+    onBeforeRequestCb(
+        { url: 'https://phish.example/tracker.js', resourceType: 'script', webContents: wc3 },
+        (res) => { cbRes3 = res; }
+    );
+    assert.equal(cbRes3?.cancel, true);
+    await flushImmediate();
+    assert.equal(loaded3.length, 0);
+
+    // 7d. Guard prevents re-loading error.html if already displaying error.html
+    const loaded4 = [];
+    const wc4 = {
+        isDestroyed: () => false,
+        getURL: () => `file://${path.join(rootDir, 'assets', 'error.html')}?url=https%3A%2F%2Fphish.example`,
+        loadURL: (u) => {
+            loaded4.push(u);
+            return Promise.resolve();
+        }
+    };
+    onBeforeRequestCb(
+        { url: 'https://phish.example/login', resourceType: 'mainFrame', webContents: wc4 },
+        () => {}
+    );
+    await flushImmediate();
+    assert.equal(loaded4.length, 0);
+
+    console.log('✓ Security onBeforeRequest error interstitial wiring verified');
+}).catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+});

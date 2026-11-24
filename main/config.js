@@ -59,6 +59,7 @@ const DEFAULT_CONFIG = {
     last_seen_version: null,
     filter_lists: { ...DEFAULT_FILTER_LISTS },
     allow_local_documents: false,
+    threat_protection: false,
     keep_history: true,
     media_offload_enabled: true,
     media_offload_quality: '1080p',
@@ -120,6 +121,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             webview_theme: parsed.webview_theme || 'dark',
             allow_local_certificates: typeof parsed.allow_local_certificates === 'boolean' ? parsed.allow_local_certificates : true,
             allow_local_documents: typeof parsed.allow_local_documents === 'boolean' ? parsed.allow_local_documents : false,
+            threat_protection: typeof parsed.threat_protection === 'boolean' ? parsed.threat_protection : false,
             keep_history: typeof parsed.keep_history === 'boolean' ? parsed.keep_history : true,
             smooth_scrolling: typeof parsed.smooth_scrolling === 'boolean' ? parsed.smooth_scrolling : false,
             trusted_certificates: Array.isArray(parsed.trusted_certificates) ? parsed.trusted_certificates : [],
@@ -396,6 +398,7 @@ function validateConfigPatch(patch) {
             case 'enable_diagnostics':
             case 'show_window_controls':
             case 'allow_local_documents':
+            case 'threat_protection':
             case 'keep_history': {
                 if (typeof val === 'boolean') {
                     clean[key] = val;
@@ -675,6 +678,11 @@ function registerConfigIpc(ipcMain, hooks = {}) {
                 before.allow_local_documents !== merged.allow_local_documents &&
                 typeof hooks.onAllowLocalDocumentsChange === 'function') {
                 hooks.onAllowLocalDocumentsChange(merged.allow_local_documents);
+            }
+            if (Object.prototype.hasOwnProperty.call(payload, 'threat_protection') &&
+                before.threat_protection !== merged.threat_protection &&
+                typeof hooks.onThreatProtectionChange === 'function') {
+                hooks.onThreatProtectionChange(merged.threat_protection);
             }
             if (Object.prototype.hasOwnProperty.call(payload, 'keep_history') &&
                 before.keep_history !== merged.keep_history &&

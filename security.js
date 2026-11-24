@@ -6,7 +6,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const net = require('net');
-const { app, ipcMain, session } = require('electron');
+const { app, ipcMain, session, webContents } = require('electron');
+
+let threatShieldModule;
+const getThreatShield = () => (threatShieldModule ??= require(path.join(__dirname, 'main', 'threatShield.js')).threatShield);
 
 let blockerInstance = null;
 let blockerInitialisation = null;
@@ -460,6 +463,26 @@ function isTrustedPageRequest(details) {
     return checkHost(details.initiator);
 }
 
+function buildErrorPageUrl(targetUrl, errorCode, errorDesc) {
+    const errorPath = path.join(__dirname, 'assets', 'error.html');
+    const query = new URLSearchParams({
+        url: String(targetUrl || ''),
+        code: String(errorCode || ''),
+        desc: String(errorDesc || '')
+    });
+    return `file://${errorPath}?${query.toString()}`;
+}
+
+function resolveRequestWebContents(details) {
+    if (details?.webContents && typeof details.webContents.loadURL === 'function') {
+        return details.webContents;
+    }
+    if (typeof details?.webContentsId === 'number' && webContents && typeof webContents.fromId === 'function') {
+        return webContents.fromId(details.webContentsId) || null;
+    }
+    return null;
+}
+
 // Electron keeps a single listener per webRequest event, so the ad-blocker's
 // onBeforeRequest and onHeadersReceived would replace ours. Register one
 // listener for each that runs Mise's rules first, then hands over to the blocker.
@@ -469,8 +492,26 @@ function attachNetworkHandlers(targetSession) {
     const blockingEnabled = () => blockerInstance && blockerInstance.isBlockingEnabled(targetSession);
 
     targetSession.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
-        // Route Google authentication requests through the WebLite sign-in flow
         const url = details.url || '';
+        // Threat shield runs before Google rewrites and trusted-page bypass
+        // (handlers attach once adblocker initialisation resolves).
+        if (getThreatShield().shouldBlock(details, { isTrustedHost: isUserTrustedDomain })) {
+            callback({ cancel: true });
+            if (details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') {
+                const targetWc = resolveRequestWebContents(details);
+                if (targetWc && (typeof targetWc.isDestroyed !== 'function' || !targetWc.isDestroyed())) {
+                    const errorPageUrl = buildErrorPageUrl(url, -20, 'ERR_BLOCKED_BY_CLIENT');
+                    setImmediate(() => {
+                        if (typeof targetWc.isDestroyed === 'function' && targetWc.isDestroyed()) return;
+                        const cur = typeof targetWc.getURL === 'function' ? (targetWc.getURL() || '') : '';
+                        if (cur.startsWith('file:') && cur.includes('error.html')) return;
+                        Promise.resolve(targetWc.loadURL(errorPageUrl)).catch(() => {});
+                    });
+                }
+            }
+            return;
+        }
+        // Route Google authentication requests through the WebLite sign-in flow
         if (url.includes('flowName=GlifWebSignIn') && /^https?:\/\/accounts\.google\.com\//i.test(url)) {
             return callback({ redirectURL: url.replaceAll('flowName=GlifWebSignIn', 'flowName=WebLiteSignIn') });
         }
@@ -1341,5 +1382,6 @@ module.exports = {
     isAllowedLocalDocumentUrl,
     ALLOWED_LOCAL_DOCUMENT_EXTENSIONS,
     isCandidateImageUrl,
-    extractWrappedMediaUrl
+    extractWrappedMediaUrl,
+    buildErrorPageUrl
 };

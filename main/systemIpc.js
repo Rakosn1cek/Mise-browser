@@ -7,6 +7,7 @@ const security = require('../security');
 const config = require('./config');
 const mediaOffload = require('./mediaOffload');
 const updater = require('./updater');
+const { threatShield } = require('./threatShield');
 
 const appDir = path.resolve(__dirname, '..');
 
@@ -646,13 +647,7 @@ function registerSystemIpc(ipcMain, options = {}) {
     });
 
     ipcMain.on('get-error-page-url', (event, targetUrl, errorCode, errorDesc) => {
-        const errorPath = path.join(appDir, 'assets', 'error.html');
-        const query = new URLSearchParams({
-            url: String(targetUrl || ''),
-            code: String(errorCode || ''),
-            desc: String(errorDesc || '')
-        });
-        event.returnValue = `file://${errorPath}?${query.toString()}`;
+        event.returnValue = security.buildErrorPageUrl(targetUrl, errorCode, errorDesc);
     });
 
     ipcMain.handle('trust-certificate-host', async (event, host) => {
@@ -741,6 +736,10 @@ function registerSystemIpc(ipcMain, options = {}) {
         const forceSmapsRefresh = Boolean(reqOptions && typeof reqOptions === 'object' && reqOptions.forceRefresh);
         return gatherTaskManagerMetrics({ forceSmapsRefresh });
     });
+
+    ipcMain.handle('get-threat-shield-status', () => threatShield.getStatus());
+
+    ipcMain.handle('threat-shield-bypass-host', (event, host) => threatShield.allowHostForSession(host));
 }
 
 module.exports = {

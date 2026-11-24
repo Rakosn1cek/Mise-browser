@@ -189,6 +189,10 @@ window.addEventListener('mise-error-action', (e) => {
         try {
             ipcRenderer.sendToHost('trust-certificate-and-reload', targetUrl);
         } catch (_) {}
+    } else if (action === 'bypass-threat-and-reload' && targetUrl) {
+        try {
+            ipcRenderer.sendToHost('bypass-threat-and-reload', targetUrl);
+        } catch (_) {}
     } else if (action === 'reload' && targetUrl) {
         try {
             ipcRenderer.sendToHost('reload-failed-page', targetUrl);
