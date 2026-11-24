@@ -3,7 +3,7 @@
 
 import { state } from '../state.js';
 import { wakeTab } from './sleepManager.js';
-import { renderWorkspaceUI } from '../webview.js';
+import { renderWorkspaceUI } from './tabStrip.js';
 
 export function getSplitState(wsName) {
     if (!wsName) wsName = state.sessionState.current_workspace;

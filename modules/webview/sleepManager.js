@@ -4,8 +4,9 @@
 import { state } from '../state.js';
 import { getWorkspacePartition } from '../utils.js';
 import { originOf, sanitizeSnapshot, attachSnapshot, snapshotForRestore } from '../sleepSnapshot.js';
-import { isSplitActive, getSplitState } from '../splitView.js';
-import { createWebView, destroyGuestWebview, attachShieldToggleListener } from '../webview.js';
+import { isSplitActive, getSplitState } from './splitView.js';
+import { createWebView, destroyGuestWebview } from './factory.js';
+import { attachShieldToggleListener } from './tabLifecycle.js';
 
 export function updateTabSleepUI(tabIdx, isSleeping) {
     const tabList = document.querySelectorAll('#TabList li');

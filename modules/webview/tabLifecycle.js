@@ -6,7 +6,7 @@ import { getActiveWebview } from '../utils.js';
 import { setTargetUrl, updateReaderViewButtonUI } from '../statusBar.js';
 import { exportArticleToNotes, exportArticleToExternalApp, openNotesInExternalApp } from '../overlays/notes.js';
 import { buildUserScriptWrapper } from '../userScriptShim.js';
-import { destroyGuestWebview, handleWebviewCrash, createWebView } from '../webview.js';
+import { destroyGuestWebview, handleWebviewCrash, createWebView } from './factory.js';
 
 export { destroyGuestWebview, handleWebviewCrash, createWebView };
 

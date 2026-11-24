@@ -1,4 +1,7 @@
-import {
+// modules/webview.js
+// Lean facade re-exporting the modular webview subsystem public API
+
+export {
     toggleGlobalMediaPlayback,
     toggleTabAudioMute,
     toggleActiveTabAudioMute,
@@ -6,7 +9,8 @@ import {
     pauseActiveTabMedia,
     updateTabMediaIndicator
 } from './webview/audioManager.js';
-import {
+
+export {
     updateTabSleepUI,
     wakeTab,
     hibernateTab,
@@ -14,7 +18,8 @@ import {
     wakeAllTabsInWorkspace,
     initializeTabSleepManager
 } from './webview/sleepManager.js';
-import {
+
+export {
     toggleReaderViewOnActiveTab,
     handleReaderExportRequest,
     exportActiveTabToNotes,
@@ -24,7 +29,8 @@ import {
     reapplyActiveUserStyles,
     attachShieldToggleListener
 } from './webview/tabLifecycle.js';
-import {
+
+export {
     zoomInActiveTab,
     zoomOutActiveTab,
     zoomResetActiveTab,
@@ -32,44 +38,20 @@ import {
     getWebviewZoomFactor,
     setWebviewZoomFactor
 } from './webview/zoomManager.js';
-import { handleNormalModeAction, navigateFrameBack, navigateFrameForward } from './webview/guestActions.js';
-import { getWorkspaceBadgeText, getFaviconUrl, renderWorkspaceUI } from './webview/tabStrip.js';
-import { switchTabFocus, jumpToTabByIndex, spawnNewBlankTab, spawnTabWithUrl, handleTabRemoval, moveTabState, togglePinTab, togglePinActiveTab } from './webview/tabOperations.js';
-import { destroyGuestWebview, handleWebviewCrash, createWebView, syncNewTabTelemetry } from './webview/factory.js';
 
 export {
-    toggleGlobalMediaPlayback,
-    toggleTabAudioMute,
-    toggleActiveTabAudioMute,
-    toggleGlobalAudioMute,
-    pauseActiveTabMedia,
-    updateTabMediaIndicator,
-    updateTabSleepUI,
-    wakeTab,
-    hibernateTab,
-    hibernateInactiveTabs,
-    wakeAllTabsInWorkspace,
-    initializeTabSleepManager,
-    toggleReaderViewOnActiveTab,
-    handleReaderExportRequest,
-    exportActiveTabToNotes,
-    exportActiveTabToExternal,
-    updateTabShieldStatus,
-    injectMatchingUserContent,
-    reapplyActiveUserStyles,
-    attachShieldToggleListener,
-    zoomInActiveTab,
-    zoomOutActiveTab,
-    zoomResetActiveTab,
-    applyWebviewZoom,
-    getWebviewZoomFactor,
-    setWebviewZoomFactor,
     handleNormalModeAction,
     navigateFrameBack,
-    navigateFrameForward,
+    navigateFrameForward
+} from './webview/guestActions.js';
+
+export {
     getWorkspaceBadgeText,
     getFaviconUrl,
-    renderWorkspaceUI,
+    renderWorkspaceUI
+} from './webview/tabStrip.js';
+
+export {
     switchTabFocus,
     jumpToTabByIndex,
     spawnNewBlankTab,
@@ -77,9 +59,12 @@ export {
     handleTabRemoval,
     moveTabState,
     togglePinTab,
-    togglePinActiveTab,
+    togglePinActiveTab
+} from './webview/tabOperations.js';
+
+export {
     destroyGuestWebview,
     handleWebviewCrash,
     createWebView,
     syncNewTabTelemetry
-};
+} from './webview/factory.js';
