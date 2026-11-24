@@ -23,6 +23,102 @@ let tabRows = [];
 let selectedIndex = 0;
 let pollTimerId = null;
 let isRefreshing = false;
+let lastRenderedStructureKey = '';
+
+function setTextIfChanged(el, value) {
+    if (el && el.textContent !== value) {
+        el.textContent = value;
+    }
+}
+
+function buildStructureSignature(rows) {
+    return rows.map((row) => {
+        const visual = resolveWorkspaceVisual(row.workspace, state.sessionState);
+        return [
+            row.isSystem ? 'system' : 'tab',
+            row.workspace,
+            row.tabIndex,
+            row.title,
+            row.url,
+            row.isSleeping ? 1 : 0,
+            row.isActive ? 1 : 0,
+            row.isPinned ? 1 : 0,
+            row.isAudible ? 1 : 0,
+            row.pid || '',
+            row.sharedCount,
+            visual.color,
+            visual.glyph
+        ].join('\0');
+    }).join('\n');
+}
+
+function patchTaskManagerRowsInPlace(listEl, rows) {
+    const rowEls = listEl.querySelectorAll('.task-manager-row');
+    if (!rowEls || rowEls.length !== rows.length) return false;
+
+    const cellPairs = [];
+    for (let i = 0; i < rowEls.length; i++) {
+        const rowEl = rowEls[i];
+        if (!rowEl || typeof rowEl.querySelector !== 'function') return false;
+        const cpuCell = rowEl.querySelector('.tm-cpu-cell');
+        const memCell = rowEl.querySelector('.tm-mem-cell');
+        if (!cpuCell || !memCell) return false;
+        cellPairs.push({ rowEl, cpuCell, memCell });
+    }
+
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const { rowEl, cpuCell, memCell } = cellPairs[i];
+        const isSelected = i === selectedIndex;
+
+        if (rowEl.classList && typeof rowEl.classList.contains === 'function') {
+            if (rowEl.classList.contains('selected') !== isSelected) {
+                rowEl.classList.toggle('selected', isSelected);
+            }
+        }
+        const ariaVal = isSelected ? 'true' : 'false';
+        if (typeof rowEl.getAttribute === 'function' && typeof rowEl.setAttribute === 'function') {
+            if (rowEl.getAttribute('aria-selected') !== ariaVal) {
+                rowEl.setAttribute('aria-selected', ariaVal);
+            }
+        }
+
+        const cpuText = `${row.cpuPercent.toFixed(1)}%`;
+        const cpuClassName = `tm-cpu-cell ${getCpuSeverityClass(row.cpuPercent, row.isSleeping)}`;
+        const cpuTitle = `${row.cpuPercent.toFixed(1)}% total CPU usage`;
+        setTextIfChanged(cpuCell, cpuText);
+        if (cpuCell.className !== cpuClassName) {
+            cpuCell.className = cpuClassName;
+        }
+        if (cpuCell.title !== cpuTitle) {
+            cpuCell.title = cpuTitle;
+        }
+
+        const primaryEl = memCell.querySelector('.tm-mem-primary');
+        const subEl = memCell.querySelector('.tm-mem-sub');
+        const memPrimaryText = `${row.memoryMB.toFixed(1)} MB`;
+        const memSubText = row.isSleeping ? 'Hibernated' : `${row.rssMB.toFixed(0)}M RSS`;
+        if (primaryEl && subEl) {
+            setTextIfChanged(primaryEl, memPrimaryText);
+            setTextIfChanged(subEl, memSubText);
+        } else {
+            setTextIfChanged(memCell, memPrimaryText);
+        }
+
+        const memClassName = `tm-mem-cell ${getMemorySeverityClass(row.memoryMB, row.isSleeping)}`;
+        const memTitle = row.isSleeping
+            ? 'Hibernated tab (DOM detached)'
+            : `PSS: ${row.memoryMB.toFixed(1)} MB | RSS: ${row.rssMB.toFixed(1)} MB | USS: ${row.ussMB.toFixed(1)} MB`;
+        if (memCell.className !== memClassName) {
+            memCell.className = memClassName;
+        }
+        if (memCell.title !== memTitle) {
+            memCell.title = memTitle;
+        }
+    }
+
+    return true;
+}
 
 function setStatusFeedback(message) {
     if (!message) return;
@@ -87,28 +183,30 @@ function resolveActiveTabIndex(currentWS) {
 }
 
 function safelyReadWebviewIds(webview) {
-    let wcId = null;
-    let osPid = null;
+    let wcId = webview?.__miseWcId ?? null;
+    let osPid = webview?.__misePid ?? null;
     if (!webview || webview.__miseDestroyed) {
         return { wcId, osPid };
     }
 
-    if (typeof webview.getWebContentsId === 'function') {
+    if (wcId === null && typeof webview.getWebContentsId === 'function') {
         try {
             const rawId = webview.getWebContentsId();
             if (typeof rawId === 'number' && rawId >= 0) {
                 wcId = rawId;
+                webview.__miseWcId = wcId;
             }
         } catch (_) {
             wcId = null;
         }
     }
 
-    if (typeof webview.getOSProcessId === 'function') {
+    if (osPid === null && typeof webview.getOSProcessId === 'function') {
         try {
             const rawPid = webview.getOSProcessId();
             if (typeof rawPid === 'number' && rawPid > 0) {
                 osPid = rawPid;
+                webview.__misePid = osPid;
             }
         } catch (_) {
             osPid = null;
@@ -119,12 +217,13 @@ function safelyReadWebviewIds(webview) {
 }
 
 function safelyReadWebviewTitle(webview) {
-    if (!webview || webview.__miseDestroyed || typeof webview.getTitle !== 'function') {
-        return '';
-    }
+    if (!webview || webview.__miseDestroyed) return '';
+    if (webview.__miseCachedTitle) return webview.__miseCachedTitle;
+    if (typeof webview.getTitle !== 'function') return '';
     try {
         const liveTitle = webview.getTitle();
         if (liveTitle && liveTitle !== 'about:blank') {
+            webview.__miseCachedTitle = liveTitle;
             return liveTitle;
         }
     } catch (_) {}
@@ -143,7 +242,7 @@ function safelyReadWebviewAudible(webview) {
 }
 
 /**
- * Builds ordered per-tab resource rows across workspaces, active workspace first.
+ * Builds ordered resource rows: Browser infrastructure processes followed by workspace tabs.
  */
 export function buildTaskManagerTabRows(metricsData = null) {
     const workspaces = state.sessionState?.workspaces || {};
@@ -177,12 +276,12 @@ export function buildTaskManagerTabRows(metricsData = null) {
                 (splitActive && (tabIdx === split.primaryIdx || tabIdx === split.secondaryIdx))
             );
             const isPinned = Boolean(state.tabPinned?.[wsName]?.[tabIdx]);
-            const isAudible = Boolean(state.tabMediaAudible?.[wsName]?.[tabIdx]) || (!isSleeping && safelyReadWebviewAudible(webview));
+            const isAudible = Boolean(state.tabMediaAudible?.[wsName]?.[tabIdx]);
 
             const liveTitle = !isSleeping ? safelyReadWebviewTitle(webview) : '';
-            const title = liveTitle ||
-                state.activeTitlesCache?.[wsName]?.[tabIdx] ||
+            const title = state.activeTitlesCache?.[wsName]?.[tabIdx] ||
                 sleepRecord?.title ||
+                liveTitle ||
                 url ||
                 'New Tab';
 
@@ -201,6 +300,7 @@ export function buildTaskManagerTabRows(metricsData = null) {
                 tabIndex: tabIdx,
                 url,
                 title,
+                isSystem: false,
                 isSleeping,
                 isActive,
                 isPinned,
@@ -227,17 +327,87 @@ export function buildTaskManagerTabRows(metricsData = null) {
     }
 
     const pidShareCounts = new Map();
+    const tabClaimedPids = new Set();
     for (const row of rawRows) {
         if (row.isSleeping) continue;
         const resolvedPid = row.procInfo?.pid || row.osPid || null;
         if (resolvedPid) {
             pidShareCounts.set(resolvedPid, (pidShareCounts.get(resolvedPid) || 0) + 1);
+            tabClaimedPids.add(resolvedPid);
         }
     }
 
-    return rawRows.map((row) => {
+    const typePriority = {
+        'Browser': 1,
+        'GPU': 2,
+        'Renderer': 3,
+        'Tab': 3,
+        'Utility': 4,
+        'Zygote': 5
+    };
+
+    const systemRows = [];
+    for (const proc of processList) {
+        if (!proc || !proc.pid) continue;
+        if (tabClaimedPids.has(proc.pid)) continue;
+
+        let title = 'System Service';
+        let url = 'mise://core/system';
+        const pType = proc.type || 'System';
+
+        if (pType === 'Browser') {
+            title = 'Browser (Main Process)';
+            url = 'mise://core/main';
+        } else if (pType === 'GPU') {
+            title = 'GPU Compositor';
+            url = 'mise://core/gpu';
+        } else if (pType === 'Utility') {
+            title = 'Network Service';
+            url = 'mise://core/network';
+        } else if (pType === 'Renderer' || pType === 'Tab') {
+            title = 'Mise Interface (Renderer)';
+            url = 'mise://ui/chrome';
+        } else if (pType === 'Zygote') {
+            title = 'Zygote Daemon';
+            url = 'mise://core/zygote';
+        } else {
+            title = `System (${pType})`;
+            url = `mise://core/${String(pType).toLowerCase()}`;
+        }
+
+        systemRows.push({
+            workspace: 'System',
+            tabIndex: -1,
+            url,
+            title,
+            isSystem: true,
+            isSleeping: false,
+            isActive: false,
+            isPinned: true,
+            isAudible: false,
+            pid: proc.pid,
+            sharedCount: 1,
+            cpuPercent: Number(proc.cpuPercent) || 0,
+            singleCoreCpuPercent: Number(proc.singleCoreCpuPercent) || 0,
+            memoryMB: Number(proc.pssMB ?? proc.rssMB) || 0,
+            rssMB: Number(proc.rssMB) || 0,
+            ussMB: Number(proc.ussMB) || 0,
+            statusLabel: 'System'
+        });
+    }
+
+    systemRows.sort((a, b) => {
+        const procA = processByPid.get(a.pid);
+        const procB = processByPid.get(b.pid);
+        const prioA = typePriority[procA?.type] || 99;
+        const prioB = typePriority[procB?.type] || 99;
+        return prioA - prioB;
+    });
+
+    const formattedTabRows = rawRows.map((row) => {
         const pid = row.isSleeping ? null : (row.procInfo?.pid || row.osPid || null);
         const cpuPercent = row.isSleeping ? 0 : (Number(row.procInfo?.cpuPercent) || 0);
+        const singleCoreCpuPercent = row.isSleeping ? 0 : (Number(row.procInfo?.singleCoreCpuPercent) || 0);
         const memoryMB = row.isSleeping ? 0 : (Number(row.procInfo?.pssMB ?? row.procInfo?.rssMB) || 0);
         const rssMB = row.isSleeping ? 0 : (Number(row.procInfo?.rssMB) || 0);
         const ussMB = row.isSleeping ? 0 : (Number(row.procInfo?.ussMB) || 0);
@@ -255,6 +425,7 @@ export function buildTaskManagerTabRows(metricsData = null) {
             tabIndex: row.tabIndex,
             url: row.url,
             title: row.title,
+            isSystem: false,
             isSleeping: row.isSleeping,
             isActive: row.isActive,
             isPinned: row.isPinned,
@@ -262,12 +433,15 @@ export function buildTaskManagerTabRows(metricsData = null) {
             pid,
             sharedCount,
             cpuPercent,
+            singleCoreCpuPercent,
             memoryMB,
             rssMB,
             ussMB,
             statusLabel
         };
     });
+
+    return [...systemRows, ...formattedTabRows];
 }
 
 function updateVisualSelection(scrollIntoView = false) {
@@ -299,6 +473,8 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
         rssMB: 0,
         ussMB: 0,
         cpuPercent: 0,
+        singleCoreCpuPercent: 0,
+        cpuCount: 1,
         processCount: 0
     };
 
@@ -308,11 +484,19 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
     const cpuEl = document.getElementById('TaskManagerTotalCpu');
     const procCountEl = document.getElementById('TaskManagerProcessCount');
 
-    if (pssEl) pssEl.textContent = `${Number(totals.pssMB || 0).toFixed(1)} MB`;
-    if (rssEl) rssEl.textContent = `${Number(totals.rssMB || 0).toFixed(1)} MB`;
-    if (ussEl) ussEl.textContent = `${Number(totals.ussMB || 0).toFixed(1)} MB`;
-    if (cpuEl) cpuEl.textContent = `${Number(totals.cpuPercent || 0).toFixed(1)}%`;
-    if (procCountEl) procCountEl.textContent = String(totals.processCount || 0);
+    if (pssEl) setTextIfChanged(pssEl, `${Number(totals.pssMB || 0).toFixed(1)} MB`);
+    if (rssEl) setTextIfChanged(rssEl, `${Number(totals.rssMB || 0).toFixed(1)} MB`);
+    if (ussEl) setTextIfChanged(ussEl, `${Number(totals.ussMB || 0).toFixed(1)} MB`);
+    if (cpuEl) {
+        const cpuText = `${Number(totals.cpuPercent || 0).toFixed(1)}%`;
+        setTextIfChanged(cpuEl, cpuText);
+        const cpuCountText = totals.cpuCount ? ` across ${totals.cpuCount} CPUs` : '';
+        const singleCoreText = totals.singleCoreCpuPercent !== undefined
+            ? ` (${Number(totals.singleCoreCpuPercent).toFixed(1)}% single-core equivalent)`
+            : '';
+        cpuEl.title = `Total CPU usage normalised to 100% system capacity${cpuCountText}.${singleCoreText}`;
+    }
+    if (procCountEl) setTextIfChanged(procCountEl, String(totals.processCount || 0));
 
     tabRows = buildTaskManagerTabRows(metricsData);
     if (tabRows.length === 0) {
@@ -327,7 +511,8 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
     if (!listEl) return;
 
     if (tabRows.length === 0) {
-        listEl.innerHTML = '';
+        if (listEl.innerHTML !== '') listEl.innerHTML = '';
+        lastRenderedStructureKey = '';
         listEl.style.display = 'none';
         if (emptyEl) emptyEl.style.display = 'block';
         return;
@@ -336,39 +521,58 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
     if (emptyEl) emptyEl.style.display = 'none';
     listEl.style.display = 'flex';
 
+    const structureKey = buildStructureSignature(tabRows);
+    if (structureKey === lastRenderedStructureKey && patchTaskManagerRowsInPlace(listEl, tabRows)) {
+        return;
+    }
+
     const prevScrollTop = listEl.scrollTop || 0;
 
     const markup = tabRows.map((row, idx) => {
         const isSelected = idx === selectedIndex;
         const visual = resolveWorkspaceVisual(row.workspace, state.sessionState);
         const safeWs = escapeHtml(row.workspace);
-        const safeGlyph = escapeHtml(visual.glyph);
+        const safeGlyph = row.isSystem ? '⚙' : escapeHtml(visual.glyph);
         const safeTitle = escapeHtml(row.title);
         const safeUrl = escapeHtml(row.url);
 
-        const statusClass = row.isSleeping ? 'sleeping' : (row.isActive ? 'active' : 'awake');
+        let statusClass = 'awake';
+        if (row.isSystem) statusClass = 'system';
+        else if (row.isSleeping) statusClass = 'sleeping';
+        else if (row.isActive) statusClass = 'active';
+
         const pidText = row.pid ? `PID ${row.pid}` : row.statusLabel;
-        const statusTitle = row.pid && row.sharedCount > 1
-            ? `${row.statusLabel} - Process PID ${row.pid} (shared across ${row.sharedCount} tabs)`
-            : `${row.statusLabel}${row.pid ? ` - PID ${row.pid}` : ''}`;
+        let statusTitle = `${row.statusLabel}${row.pid ? ` - PID ${row.pid}` : ''}`;
+        if (row.isSystem) {
+            statusTitle = `Core system process (PID ${row.pid})`;
+        } else if (row.pid && row.sharedCount > 1) {
+            statusTitle = `${row.statusLabel} - Process PID ${row.pid} (shared across ${row.sharedCount} tabs)`;
+        }
 
         const cpuClass = getCpuSeverityClass(row.cpuPercent, row.isSleeping);
+        const cpuTitle = `${row.cpuPercent.toFixed(1)}% total CPU usage`;
         const memClass = getMemorySeverityClass(row.memoryMB, row.isSleeping);
         const memTitle = row.isSleeping
             ? 'Hibernated tab (DOM detached)'
             : `PSS: ${row.memoryMB.toFixed(1)} MB | RSS: ${row.rssMB.toFixed(1)} MB | USS: ${row.ussMB.toFixed(1)} MB`;
 
-        const hibernateDisabled = row.isSleeping || row.isActive || row.isAudible;
+        const hibernateDisabled = row.isSystem || row.isSleeping || row.isActive || row.isAudible;
         let hibernateTitle = 'Hibernate tab (z)';
-        if (row.isSleeping) hibernateTitle = 'Tab is already hibernated';
+        if (row.isSystem) hibernateTitle = 'System processes cannot be hibernated';
+        else if (row.isSleeping) hibernateTitle = 'Tab is already hibernated';
         else if (row.isActive) hibernateTitle = 'Active tab cannot be hibernated';
         else if (row.isAudible) hibernateTitle = 'Tab is playing audio';
 
-        const closeDisabled = row.isPinned;
-        const closeTitle = row.isPinned ? 'Pinned tabs cannot be closed' : 'Close tab (x)';
+        const closeDisabled = row.isSystem || row.isPinned;
+        let closeTitle = 'Close tab (x)';
+        if (row.isSystem) closeTitle = 'System processes cannot be closed';
+        else if (row.isPinned) closeTitle = 'Pinned tabs cannot be closed';
+
+        const memPrimaryText = `${row.memoryMB.toFixed(1)} MB`;
+        const memSubText = row.isSleeping ? 'Hibernated' : `${row.rssMB.toFixed(0)}M RSS`;
 
         return `
-            <div class="task-manager-row${isSelected ? ' selected' : ''}${row.isSleeping ? ' sleeping' : ''}" data-idx="${idx}" role="option" aria-selected="${isSelected ? 'true' : 'false'}">
+            <div class="task-manager-row${isSelected ? ' selected' : ''}${row.isSleeping ? ' sleeping' : ''}${row.isSystem ? ' system-row' : ''}" data-idx="${idx}" role="option" aria-selected="${isSelected ? 'true' : 'false'}">
                 <div class="tm-tab-cell">
                     <span class="tm-ws-badge" style="border-color: ${escapeHtml(visual.color)}; color: ${escapeHtml(visual.color)};" title="${safeWs}">
                         <span>${safeGlyph}</span>
@@ -377,7 +581,7 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
                     <div class="tm-tab-meta">
                         <div class="tm-tab-title-line">
                             <span class="tm-tab-title" title="${safeTitle}">${safeTitle}</span>
-                            ${row.isPinned ? '<i class="fa-solid fa-thumbtack tm-tab-flag" title="Pinned tab"></i>' : ''}
+                            ${row.isPinned && !row.isSystem ? '<i class="fa-solid fa-thumbtack tm-tab-flag" title="Pinned tab"></i>' : ''}
                             ${row.isAudible ? '<i class="fa-solid fa-volume-high tm-tab-flag audible" title="Playing audio"></i>' : ''}
                         </div>
                         <span class="tm-tab-url" title="${safeUrl}">${safeUrl}</span>
@@ -385,12 +589,15 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
                 </div>
                 <div class="tm-status-cell">
                     <span class="tm-status-pill ${statusClass}" title="${escapeHtml(statusTitle)}">
-                        ${row.isSleeping ? '<i class="fa-solid fa-moon"></i>' : '<i class="fa-solid fa-circle" style="font-size: 7px;"></i>'}
+                        ${row.isSystem ? '<i class="fa-solid fa-server" style="font-size: 8px;"></i>' : (row.isSleeping ? '<i class="fa-solid fa-moon"></i>' : '<i class="fa-solid fa-circle" style="font-size: 7px;"></i>')}
                         <span>${escapeHtml(pidText)}</span>
                     </span>
                 </div>
-                <div class="tm-cpu-cell ${cpuClass}">${row.cpuPercent.toFixed(1)}%</div>
-                <div class="tm-mem-cell ${memClass}" title="${escapeHtml(memTitle)}">${row.memoryMB.toFixed(1)} MB</div>
+                <div class="tm-cpu-cell ${cpuClass}" title="${escapeHtml(cpuTitle)}">${row.cpuPercent.toFixed(1)}%</div>
+                <div class="tm-mem-cell ${memClass}" title="${escapeHtml(memTitle)}">
+                    <span class="tm-mem-primary">${memPrimaryText}</span>
+                    <span class="tm-mem-sub">${memSubText}</span>
+                </div>
                 <div class="tm-actions-cell">
                     <button type="button" class="tm-row-btn" data-action="hibernate" title="${escapeHtml(hibernateTitle)}"${hibernateDisabled ? ' disabled' : ''}>
                         <i class="fa-solid fa-bed"></i>
@@ -405,18 +612,22 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
 
     listEl.innerHTML = markup;
     listEl.scrollTop = prevScrollTop;
+    lastRenderedStructureKey = structureKey;
 }
 
 /**
  * Fetches fresh process and memory metrics from the main process and updates the overlay.
  */
-export async function refreshTaskManagerMetrics() {
+export async function refreshTaskManagerMetrics(options = {}) {
     if (isRefreshing) return latestMetrics;
     isRefreshing = true;
 
     try {
         if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.getTaskManagerMetrics === 'function') {
-            latestMetrics = await window.miseAPI.getTaskManagerMetrics();
+            const forceRefresh = Boolean(options && options.forceRefresh);
+            latestMetrics = forceRefresh
+                ? await window.miseAPI.getTaskManagerMetrics({ forceRefresh: true })
+                : await window.miseAPI.getTaskManagerMetrics();
         }
         if (isTaskManagerActive() || typeof document === 'undefined') {
             renderTaskManagerUI(latestMetrics);
@@ -455,6 +666,11 @@ export async function hibernateTaskManagerRow(idx = selectedIndex) {
     const row = tabRows[idx];
     if (!row) return false;
 
+    if (row.isSystem) {
+        setStatusFeedback('System process cannot be hibernated.');
+        return false;
+    }
+
     if (row.isSleeping) {
         setStatusFeedback('Tab is already hibernated.');
         return false;
@@ -480,7 +696,7 @@ export async function hibernateTaskManagerRow(idx = selectedIndex) {
 
     setStatusFeedback(`Hibernated: ${row.title}`);
     renderTaskManagerUI(latestMetrics);
-    await refreshTaskManagerMetrics();
+    await refreshTaskManagerMetrics({ forceRefresh: true });
     return true;
 }
 
@@ -491,7 +707,7 @@ export async function hibernateAllBackgroundTabs() {
     await hibernateInactiveTabs();
     setStatusFeedback('Hibernated all eligible background tabs.');
     renderTaskManagerUI(latestMetrics);
-    await refreshTaskManagerMetrics();
+    await refreshTaskManagerMetrics({ forceRefresh: true });
     return true;
 }
 
@@ -501,6 +717,11 @@ export async function hibernateAllBackgroundTabs() {
 export function closeTaskManagerRow(idx = selectedIndex) {
     const row = tabRows[idx];
     if (!row) return false;
+
+    if (row.isSystem) {
+        setStatusFeedback('System process cannot be closed.');
+        return false;
+    }
 
     if (row.isPinned) {
         setStatusFeedback('Tab is pinned. Unpin before closing.');
@@ -571,7 +792,7 @@ export function closeTaskManagerRow(idx = selectedIndex) {
     }
 
     renderTaskManagerUI(latestMetrics);
-    refreshTaskManagerMetrics();
+    refreshTaskManagerMetrics({ forceRefresh: true });
     return true;
 }
 
@@ -581,6 +802,11 @@ export function closeTaskManagerRow(idx = selectedIndex) {
 export function jumpToTaskManagerRow(idx = selectedIndex) {
     const row = tabRows[idx];
     if (!row) return false;
+
+    if (row.isSystem) {
+        setStatusFeedback('System process cannot be focused as a tab.');
+        return false;
+    }
 
     const targetWS = row.workspace;
     const targetIdx = row.tabIndex;
@@ -723,7 +949,7 @@ export function setupTaskManagerListeners(overlayEl) {
         if (e.key === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
             e.stopPropagation();
-            refreshTaskManagerMetrics();
+            refreshTaskManagerMetrics({ forceRefresh: true });
             return;
         }
 
@@ -792,7 +1018,7 @@ export function setupTaskManagerListeners(overlayEl) {
     if (refreshBtn) {
         refreshBtn.addEventListener('click', async () => {
             refreshBtn.classList.add('spinning');
-            await refreshTaskManagerMetrics();
+            await refreshTaskManagerMetrics({ forceRefresh: true });
             setTimeout(() => refreshBtn.classList.remove('spinning'), 500);
         });
     }
@@ -830,6 +1056,7 @@ export function openTaskManagerOverlay() {
 
 export function closeTaskManagerOverlay() {
     stopTaskManagerPolling();
+    lastRenderedStructureKey = '';
     const overlay = document.getElementById('TaskManagerOverlay');
     if (overlay) {
         overlay.style.display = 'none';
@@ -864,6 +1091,7 @@ export function resetTaskManagerState() {
     tabRows = [];
     selectedIndex = 0;
     isRefreshing = false;
+    lastRenderedStructureKey = '';
     state.taskManagerActive = false;
     state.taskManagerSelectionIdx = 0;
 }

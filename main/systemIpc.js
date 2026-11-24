@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const { exec, spawn } = require('child_process');
 const { app, dialog, clipboard, session, net, webContents } = require('electron');
 const security = require('../security');
@@ -8,6 +9,18 @@ const mediaOffload = require('./mediaOffload');
 const updater = require('./updater');
 
 const appDir = path.resolve(__dirname, '..');
+
+const PROC_CLK_TCK = 100;
+const SMAPS_CACHE_TTL_MS = 12000;
+const SMAPS_RSS_DELTA_KB = 8192;
+
+const procCpuSamples = new Map();
+const procSmapsCache = new Map();
+
+function resetTaskManagerCaches() {
+    procCpuSamples.clear();
+    procSmapsCache.clear();
+}
 
 let cachedReaderDistillerCode = null;
 let cachedHinterCode = null;
@@ -75,6 +88,41 @@ async function readProcSmapsRollup(pid, fsModule = fs, options = {}) {
 }
 
 /**
+ * Reads cumulative user and kernel CPU ticks from Linux /proc/<pid>/stat.
+ */
+async function readProcStatTicks(pid, fsModule = fs, options = {}) {
+    const targetPlatform = options.platform || process.platform;
+    if (targetPlatform !== 'linux') return null;
+
+    const numericPid = Number(pid);
+    if (!Number.isInteger(numericPid) || numericPid <= 0) return null;
+
+    const procPath = `/proc/${numericPid}/stat`;
+    let content = '';
+    try {
+        if (fsModule.promises && typeof fsModule.promises.readFile === 'function') {
+            content = await fsModule.promises.readFile(procPath, 'utf8');
+        } else if (typeof fsModule.readFileSync === 'function') {
+            content = fsModule.readFileSync(procPath, 'utf8');
+        } else {
+            return null;
+        }
+    } catch (_) {
+        return null;
+    }
+
+    if (!content || typeof content !== 'string') return null;
+    const closeIdx = content.lastIndexOf(') ');
+    if (closeIdx === -1) return null;
+
+    const fields = content.slice(closeIdx + 2).trim().split(/\s+/);
+    const utime = parseInt(fields[11], 10);
+    const stime = parseInt(fields[12], 10);
+    if (Number.isNaN(utime) || Number.isNaN(stime)) return null;
+    return utime + stime;
+}
+
+/**
  * Collects live process CPU and memory metrics alongside webContents process mappings.
  */
 async function gatherTaskManagerMetrics(options = {}) {
@@ -82,6 +130,13 @@ async function gatherTaskManagerMetrics(options = {}) {
     const targetWebContents = options.webContents || webContents;
     const targetFs = options.fs || fs;
     const targetPlatform = options.platform || process.platform;
+    const now = typeof options.now === 'number' ? options.now : Date.now();
+    const clkTck = typeof options.clkTck === 'number' && options.clkTck > 0 ? options.clkTck : PROC_CLK_TCK;
+    const cpuCount = (typeof options.cpuCount === 'number' && options.cpuCount > 0)
+        ? options.cpuCount
+        : Math.max(1, (typeof os.cpus === 'function' && Array.isArray(os.cpus())) ? os.cpus().length : 1);
+    const useCache = options.useCache !== undefined ? Boolean(options.useCache) : !options.fs;
+    const forceSmapsRefresh = Boolean(options.forceSmapsRefresh);
 
     let appMetrics = [];
     try {
@@ -102,7 +157,8 @@ async function gatherTaskManagerMetrics(options = {}) {
         const rawCpu = (metric.cpu && typeof metric.cpu.percentCPUUsage === 'number')
             ? metric.cpu.percentCPUUsage
             : 0;
-        const cpuPercent = Math.max(0, Math.round(rawCpu * 10) / 10);
+        const singleCoreCpuPercent = Math.max(0, Math.round(rawCpu * 10) / 10);
+        const cpuPercent = Math.max(0, Math.round((singleCoreCpuPercent / cpuCount) * 10) / 10);
 
         const fallbackRssKB = (metric.memory && typeof metric.memory.residentSet === 'number')
             ? metric.memory.residentSet
@@ -115,20 +171,50 @@ async function gatherTaskManagerMetrics(options = {}) {
             pid,
             type,
             cpuPercent,
+            singleCoreCpuPercent,
             fallbackRssKB,
             fallbackPrivateKB
         });
     }
 
     const procEntries = Array.from(processesByPid.values());
-    const smapsResults = await Promise.all(
-        procEntries.map((entry) => readProcSmapsRollup(entry.pid, targetFs, { platform: targetPlatform }))
-    );
+    const [statTicksResults, smapsResults] = await Promise.all([
+        Promise.all(procEntries.map((entry) => readProcStatTicks(entry.pid, targetFs, { platform: targetPlatform }))),
+        Promise.all(procEntries.map(async (entry) => {
+            if (useCache && !forceSmapsRefresh) {
+                const cached = procSmapsCache.get(entry.pid);
+                if (cached &&
+                    (now - cached.sampledAt < SMAPS_CACHE_TTL_MS) &&
+                    Math.abs(entry.fallbackRssKB - cached.fallbackRssKB) < SMAPS_RSS_DELTA_KB) {
+                    return cached.smaps;
+                }
+            }
+            const smaps = await readProcSmapsRollup(entry.pid, targetFs, { platform: targetPlatform });
+            if (useCache) {
+                procSmapsCache.set(entry.pid, {
+                    smaps,
+                    fallbackRssKB: entry.fallbackRssKB,
+                    sampledAt: now
+                });
+            }
+            return smaps;
+        }))
+    ]);
+
+    if (useCache) {
+        for (const pidKey of procCpuSamples.keys()) {
+            if (!processesByPid.has(pidKey)) procCpuSamples.delete(pidKey);
+        }
+        for (const pidKey of procSmapsCache.keys()) {
+            if (!processesByPid.has(pidKey)) procSmapsCache.delete(pidKey);
+        }
+    }
 
     let totalPssKB = 0;
     let totalRssKB = 0;
     let totalUssKB = 0;
     let sumCpuPercent = 0;
+    let sumSingleCoreCpuPercent = 0;
 
     procEntries.forEach((entry, idx) => {
         const smaps = smapsResults[idx];
@@ -136,15 +222,30 @@ async function gatherTaskManagerMetrics(options = {}) {
         const rssKB = smaps ? smaps.rssKB : entry.fallbackRssKB;
         const ussKB = smaps ? smaps.ussKB : entry.fallbackPrivateKB;
 
+        let singleCoreCpuPercent = entry.singleCoreCpuPercent;
+        const ticks = statTicksResults[idx];
+        if (useCache && ticks !== null) {
+            const prev = procCpuSamples.get(entry.pid);
+            if (prev && now > prev.timestampMs) {
+                const elapsedSec = (now - prev.timestampMs) / 1000;
+                const deltaTicks = Math.max(0, ticks - prev.ticks);
+                singleCoreCpuPercent = Math.max(0, Math.round(((deltaTicks * 100) / (clkTck * elapsedSec)) * 10) / 10);
+            }
+            procCpuSamples.set(entry.pid, { ticks, timestampMs: now });
+        }
+        const cpuPercent = Math.max(0, Math.round((singleCoreCpuPercent / cpuCount) * 10) / 10);
+
         totalPssKB += pssKB;
         totalRssKB += rssKB;
         totalUssKB += ussKB;
-        sumCpuPercent += entry.cpuPercent;
+        sumCpuPercent += cpuPercent;
+        sumSingleCoreCpuPercent += singleCoreCpuPercent;
 
         processesByPid.set(entry.pid, {
             pid: entry.pid,
             type: entry.type,
-            cpuPercent: entry.cpuPercent,
+            cpuPercent,
+            singleCoreCpuPercent,
             pssKB,
             rssKB,
             ussKB,
@@ -203,6 +304,7 @@ async function gatherTaskManagerMetrics(options = {}) {
                         url: wcUrl,
                         title: wcTitle,
                         cpuPercent: procInfo ? procInfo.cpuPercent : 0,
+                        singleCoreCpuPercent: procInfo ? procInfo.singleCoreCpuPercent : 0,
                         pssMB: procInfo ? procInfo.pssMB : 0,
                         rssMB: procInfo ? procInfo.rssMB : 0,
                         ussMB: procInfo ? procInfo.ussMB : 0
@@ -219,6 +321,8 @@ async function gatherTaskManagerMetrics(options = {}) {
             rssMB: Math.round((totalRssKB / 1024) * 10) / 10,
             ussMB: Math.round((totalUssKB / 1024) * 10) / 10,
             cpuPercent: Math.round(sumCpuPercent * 10) / 10,
+            singleCoreCpuPercent: Math.round(sumSingleCoreCpuPercent * 10) / 10,
+            cpuCount,
             processCount: processesByPid.size
         },
         processes: Array.from(processesByPid.values()),
@@ -227,18 +331,58 @@ async function gatherTaskManagerMetrics(options = {}) {
 }
 
 function initializeMemoryWatcher(options = {}) {
+    const targetApp = (options && options.app) || app;
+    const targetWebContents = (options && options.webContents) || webContents;
+    const targetConfig = (options && options.config) || config;
+    const intervalMs = (options && typeof options.intervalMs === 'number' && options.intervalMs > 0) ? options.intervalMs : 60000;
+
     return setInterval(() => {
         const win = (options && typeof options.getMainWindow === 'function') ? options.getMainWindow() : null;
         if (!win || win.isDestroyed()) return;
-        const metrics = app.getAppMetrics();
-        let shouldHibernate = false;
-        metrics.forEach(metric => {
-            // Electron returns residentSet in KiB; 200 * 1024 KiB = 200 MB
-            if (metric.type === 'Renderer' && metric.memory.residentSet > 200 * 1024) {
-                const wc = webContents.fromId(metric.webContentsId);
-                if (wc && !wc.isFocused()) {
-                    shouldHibernate = true;
+
+        const cfg = (targetConfig && typeof targetConfig.loadBrowserConfig === 'function')
+            ? targetConfig.loadBrowserConfig()
+            : null;
+        if (cfg && cfg.tab_sleep_timeout_minutes !== undefined && parseInt(cfg.tab_sleep_timeout_minutes, 10) <= 0) {
+            return;
+        }
+
+        const allWc = (targetWebContents && typeof targetWebContents.getAllWebContents === 'function')
+            ? (targetWebContents.getAllWebContents() || [])
+            : [];
+        const awakeWebviews = allWc.filter((wc) => (
+            wc &&
+            (typeof wc.isDestroyed !== 'function' || !wc.isDestroyed()) &&
+            typeof wc.getType === 'function' &&
+            wc.getType() === 'webview'
+        ));
+        if (awakeWebviews.length <= 1) return;
+
+        const nonFocusedWebviewPids = new Set();
+        for (const wc of awakeWebviews) {
+            try {
+                if (typeof wc.isFocused === 'function' && wc.isFocused()) continue;
+                if (typeof wc.getOSProcessId === 'function') {
+                    const pid = wc.getOSProcessId();
+                    if (typeof pid === 'number' && pid > 0) {
+                        nonFocusedWebviewPids.add(pid);
+                    }
                 }
+            } catch (_) {}
+        }
+        if (nonFocusedWebviewPids.size === 0) return;
+
+        const metrics = (targetApp && typeof targetApp.getAppMetrics === 'function')
+            ? (targetApp.getAppMetrics() || [])
+            : [];
+        let shouldHibernate = false;
+        metrics.forEach((metric) => {
+            // Electron returns residentSet in KiB; 200 * 1024 KiB = 200 MB
+            if ((metric.type === 'Tab' || metric.type === 'Renderer') &&
+                metric.memory &&
+                metric.memory.residentSet > 200 * 1024 &&
+                nonFocusedWebviewPids.has(metric.pid)) {
+                shouldHibernate = true;
             }
         });
         if (shouldHibernate) {
@@ -247,7 +391,7 @@ function initializeMemoryWatcher(options = {}) {
                 setTimeout(() => { try { global.gc(); } catch (e) {} }, 1000);
             }
         }
-    }, 15000);
+    }, intervalMs);
 }
 
 function registerSystemIpc(ipcMain, options = {}) {
@@ -593,8 +737,9 @@ function registerSystemIpc(ipcMain, options = {}) {
         return result;
     });
 
-    ipcMain.handle('get-task-manager-metrics', async () => {
-        return gatherTaskManagerMetrics();
+    ipcMain.handle('get-task-manager-metrics', async (_event, reqOptions) => {
+        const forceSmapsRefresh = Boolean(reqOptions && typeof reqOptions === 'object' && reqOptions.forceRefresh);
+        return gatherTaskManagerMetrics({ forceSmapsRefresh });
     });
 }
 
@@ -603,5 +748,7 @@ module.exports = {
     initializeMemoryWatcher,
     compactMemory,
     readProcSmapsRollup,
+    readProcStatTicks,
+    resetTaskManagerCaches,
     gatherTaskManagerMetrics
 };

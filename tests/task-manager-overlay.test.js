@@ -70,10 +70,20 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         const cssContent = fs.readFileSync(cssPath, 'utf8');
 
         assert(cssContent.includes('#TaskManagerOverlay'), 'CSS must define #TaskManagerOverlay');
+        assert(cssContent.includes('background-color: color-mix(in srgb, var(--bg-main) var(--overlay-opacity, 100%), transparent);'), 'CSS must style #TaskManagerOverlay as a unified full-page webview overlay');
+        const baseOverlayRule = cssContent.match(/^#TaskManagerOverlay,[\s\S]*?\}/m);
+        assert(baseOverlayRule, 'CSS must define base #TaskManagerOverlay rule');
         assert(
-            cssContent.includes('background-color: color-mix(in srgb, var(--bg-main) var(--overlay-opacity, 100%), transparent);'),
-            'CSS must style #TaskManagerOverlay as a unified full-page webview overlay'
+            !baseOverlayRule[0].includes('backdrop-filter'),
+            'Opaque #TaskManagerOverlay must not apply backdrop-filter unconditionally'
         );
+        assert(
+            cssContent.includes('body.overlay-translucent #TaskManagerOverlay') &&
+            cssContent.includes('backdrop-filter: blur(16px);'),
+            'backdrop-filter: blur(16px) must be scoped to body.overlay-translucent'
+        );
+        const themeSource = fs.readFileSync(path.join(__dirname, '../modules/theme.js'), 'utf8');
+        assert(themeSource.includes("classList.toggle('overlay-translucent'"), 'modules/theme.js must toggle overlay-translucent class');
         assert(cssContent.includes('.task-manager-card'), 'CSS must define .task-manager-card');
         assert(cssContent.includes('.task-manager-totals-grid'), 'CSS must define .task-manager-totals-grid');
         assert(cssContent.includes('.task-manager-row'), 'CSS must define .task-manager-row');
@@ -209,7 +219,8 @@ console.log('Running Mise Task Manager Overlay regression tests...');
             app: mockApp,
             webContents: mockWebContents,
             fs: mockFs,
-            platform: 'linux'
+            platform: 'linux',
+            cpuCount: 1
         });
 
         assert.equal(gathered.totals.processCount, 3, 'Duplicate PID entries must be deduplicated');
@@ -220,11 +231,171 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         // USS: (102400 + 25600 + 20480) / 1024 = 145.0 MB
         assert.equal(gathered.totals.ussMB, 145);
         assert.equal(gathered.totals.cpuPercent, 19.5);
+        assert.equal(gathered.totals.singleCoreCpuPercent, 19.5);
+        assert.equal(gathered.totals.cpuCount, 1);
         assert.equal(gathered.webContentsMap[11].pssMB, 100);
         assert.equal(gathered.webContentsMap[12].pid, 101);
         assert.equal(gathered.webContentsMap[13], undefined, 'Destroyed webContents must be excluded');
 
-        console.log('✓ Main process smaps_rollup parser and resource aggregator verified');
+        // Verify multi-core normalisation (4 CPUs: 19.5% single-core = 4.9% system capacity)
+        const gathered4Core = await systemIpc.gatherTaskManagerMetrics({
+            app: mockApp,
+            webContents: mockWebContents,
+            fs: mockFs,
+            platform: 'linux',
+            cpuCount: 4
+        });
+        assert.equal(gathered4Core.totals.cpuCount, 4);
+        assert.equal(gathered4Core.totals.cpuPercent, 4.9);
+        assert.equal(gathered4Core.totals.singleCoreCpuPercent, 19.5);
+
+        // Verify readProcStatTicks parsing with spaces and nested parentheses in comm
+        systemIpc.resetTaskManagerCaches();
+        const makeStatLine = (pid, comm, utime, stime) => {
+            const restFields = ['S', '1', '100', '100', '0', '-1', '4194304', '100', '0', '0', '0', String(utime), String(stime), '0', '0'];
+            return `${pid} (${comm}) ${restFields.join(' ')}`;
+        };
+        const statMockFsState = {
+            smapsReads: 0,
+            stat101: makeStatLine(101, 'Web (Content) Helper', 100, 50),
+            rss101: 210000
+        };
+        const cacheMockFs = {
+            promises: {
+                readFile: async (filePath) => {
+                    if (filePath === '/proc/101/stat') return statMockFsState.stat101;
+                    if (filePath === '/proc/101/smaps_rollup') {
+                        statMockFsState.smapsReads++;
+                        return `Rss: ${statMockFsState.rss101} kB\nPss: 102400 kB\nPrivate_Clean: 51200 kB\nPrivate_Dirty: 51200 kB\n`;
+                    }
+                    throw new Error('ENOENT');
+                }
+            }
+        };
+        const directTicks = await systemIpc.readProcStatTicks(101, cacheMockFs, { platform: 'linux' });
+        assert.equal(directTicks, 150, 'readProcStatTicks must parse utime + stime with nested parentheses and spaces');
+
+        // Verify /proc/[pid]/stat delta CPU calculation and smaps_rollup TTL/RSS-delta caching
+        const cacheMockApp = {
+            getAppMetrics: () => [
+                { pid: 101, type: 'Tab', cpu: { percentCPUUsage: 99.9 }, memory: { residentSet: statMockFsState.rss101 } }
+            ]
+        };
+        const cacheMockWebContents = { getAllWebContents: () => [] };
+
+        await systemIpc.gatherTaskManagerMetrics({
+            app: cacheMockApp,
+            webContents: cacheMockWebContents,
+            fs: cacheMockFs,
+            platform: 'linux',
+            useCache: true,
+            cpuCount: 1,
+            now: 1000,
+            clkTck: 100
+        });
+        assert.equal(statMockFsState.smapsReads, 1, 'Initial poll must read smaps_rollup once');
+
+        // Advance 2000 ms (+20 ticks at 100 Hz = 10.0% CPU); RSS unchanged -> smaps_rollup cached
+        statMockFsState.stat101 = makeStatLine(101, 'Web (Content) Helper', 115, 55);
+        const secondGather = await systemIpc.gatherTaskManagerMetrics({
+            app: cacheMockApp,
+            webContents: cacheMockWebContents,
+            fs: cacheMockFs,
+            platform: 'linux',
+            useCache: true,
+            cpuCount: 1,
+            now: 3000,
+            clkTck: 100
+        });
+        assert.equal(secondGather.processes[0].cpuPercent, 10.0, 'Delta CPU% must derive from /proc/<pid>/stat ticks independent of app.getAppMetrics()');
+        assert.equal(statMockFsState.smapsReads, 1, 'smaps_rollup must be cached within TTL when RSS is stable');
+
+        // RSS spike >= 8192 KiB must invalidate smaps_rollup cache immediately
+        statMockFsState.rss101 = 220000;
+        await systemIpc.gatherTaskManagerMetrics({
+            app: cacheMockApp,
+            webContents: cacheMockWebContents,
+            fs: cacheMockFs,
+            platform: 'linux',
+            useCache: true,
+            cpuCount: 1,
+            now: 4000,
+            clkTck: 100
+        });
+        assert.equal(statMockFsState.smapsReads, 2, 'RSS jump >= 8192 KiB must bypass smaps_rollup cache');
+
+        // forceSmapsRefresh must bypass smaps_rollup cache even within TTL
+        await systemIpc.gatherTaskManagerMetrics({
+            app: cacheMockApp,
+            webContents: cacheMockWebContents,
+            fs: cacheMockFs,
+            platform: 'linux',
+            useCache: true,
+            forceSmapsRefresh: true,
+            cpuCount: 1,
+            now: 4500,
+            clkTck: 100
+        });
+        assert.equal(statMockFsState.smapsReads, 3, 'forceSmapsRefresh must bypass smaps_rollup cache');
+        systemIpc.resetTaskManagerCaches();
+
+        // Verify initializeMemoryWatcher skips getAppMetrics when <= 1 awake webview or sleep disabled
+        const origSetInterval = global.setInterval;
+        const origClearInterval = global.clearInterval;
+        let watcherCallback = null;
+        let watcherIntervalMs = null;
+        global.setInterval = (cb, ms) => {
+            watcherCallback = cb;
+            watcherIntervalMs = ms;
+            return 12345;
+        };
+        global.clearInterval = () => {};
+
+        let watcherGetAppMetricsCalls = 0;
+        let watcherSleepTimeout = 15;
+        let watcherWebviews = [
+            { isDestroyed: () => false, getType: () => 'webview', isFocused: () => true, getOSProcessId: () => 501 }
+        ];
+        let watcherMessages = [];
+
+        const timerToken = systemIpc.initializeMemoryWatcher({
+            getMainWindow: () => ({
+                isDestroyed: () => false,
+                webContents: { send: (...args) => watcherMessages.push(args) }
+            }),
+            app: {
+                getAppMetrics: () => {
+                    watcherGetAppMetricsCalls++;
+                    return [{ pid: 502, type: 'Tab', memory: { residentSet: 250 * 1024 } }];
+                }
+            },
+            webContents: { getAllWebContents: () => watcherWebviews },
+            config: { loadBrowserConfig: () => ({ tab_sleep_timeout_minutes: watcherSleepTimeout }) }
+        });
+        assert.equal(timerToken, 12345);
+        assert.equal(watcherIntervalMs, 60000, 'Memory watcher interval must be 60000 ms');
+
+        // Case A: <= 1 awake webview must skip getAppMetrics()
+        watcherCallback();
+        assert.equal(watcherGetAppMetricsCalls, 0, 'Watcher must skip getAppMetrics when <= 1 awake webview exists');
+
+        // Case B: tab_sleep_timeout_minutes <= 0 must skip getAppMetrics()
+        watcherWebviews.push({ isDestroyed: () => false, getType: () => 'webview', isFocused: () => false, getOSProcessId: () => 502 });
+        watcherSleepTimeout = 0;
+        watcherCallback();
+        assert.equal(watcherGetAppMetricsCalls, 0, 'Watcher must skip getAppMetrics when tab sleep is disabled');
+
+        // Case C: >= 2 awake webviews with non-focused heavy PID must trigger hibernation
+        watcherSleepTimeout = 15;
+        watcherCallback();
+        assert.equal(watcherGetAppMetricsCalls, 1, 'Watcher must query getAppMetrics when >= 2 awake webviews exist');
+        assert.equal(watcherMessages.length, 1, 'Watcher must trigger hibernate-inactive-tabs for heavy non-focused PID');
+        assert.equal(watcherMessages[0][1], 'hibernate-inactive-tabs');
+
+        global.setInterval = origSetInterval;
+        global.clearInterval = origClearInterval;
+
+        console.log('✓ Main process smaps_rollup parser, stat delta CPU, cache guards, and memory watcher verified');
     }
 
     // 5. Frontend Controller: Safe Webview Guarding, Multi-Workspace Ordering, Hotkeys, Actions, and XSS Escaping
@@ -285,6 +456,9 @@ console.log('Running Mise Task Manager Overlay regression tests...');
             appendChild(child) { this.children.push(child); return child; }
             contains(el) { return el === this || this.children.includes(el); }
             querySelector(sel) {
+                if (this._childrenBySelector && this._childrenBySelector[sel]) {
+                    return this._childrenBySelector[sel];
+                }
                 if (sel.startsWith('#')) {
                     const id = sel.slice(1);
                     return elements[id] || null;
@@ -336,15 +510,51 @@ console.log('Running Mise Task Manager Overlay regression tests...');
 
         // Keep mockRenderedRows synced whenever TaskManagerTabList.innerHTML updates
         let rawListHtml = '';
+        let listHtmlWrites = 0;
         Object.defineProperty(elements['TaskManagerTabList'], 'innerHTML', {
             get: () => rawListHtml,
             set: (val) => {
+                listHtmlWrites++;
                 rawListHtml = String(val || '');
-                const matches = [...rawListHtml.matchAll(/class="task-manager-row([^"]*)" data-idx="(\d+)"/g)];
-                mockRenderedRows = matches.map((m) => {
+                const matches = [...rawListHtml.matchAll(/<div class="task-manager-row([^"]*)" data-idx="(\d+)"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/g)];
+                const rowMatches = matches.length > 0
+                    ? matches
+                    : [...rawListHtml.matchAll(/class="task-manager-row([^"]*)" data-idx="(\d+)"/g)];
+                mockRenderedRows = rowMatches.map((m) => {
                     const rowEl = new MockElement('', 'div');
                     if (m[1].includes('selected')) rowEl.classList.add('selected');
                     rowEl.dataset.idx = m[2];
+                    rowEl.attrs['aria-selected'] = m[1].includes('selected') ? 'true' : 'false';
+
+                    const cpuCell = new MockElement('', 'div');
+                    const memCell = new MockElement('', 'div');
+                    const chunk = m[3] || '';
+                    const cpuMatch = chunk.match(/class="(tm-cpu-cell[^"]*)"[^>]*>([^<]*)</);
+                    if (cpuMatch) {
+                        cpuCell.className = cpuMatch[1];
+                        cpuCell.textContent = cpuMatch[2];
+                    }
+                    const memMatch = chunk.match(/class="(tm-mem-cell[^"]*)" title="([^"]*)">([\s\S]*?)<\/div>/);
+                    if (memMatch) {
+                        memCell.className = memMatch[1];
+                        memCell.title = memMatch[2];
+                        const innerMem = memMatch[3];
+                        const primaryMatch = innerMem.match(/class="tm-mem-primary">([^<]*)</);
+                        const subMatch = innerMem.match(/class="tm-mem-sub">([^<]*)</);
+                        const primaryEl = new MockElement('', 'span');
+                        const subEl = new MockElement('', 'span');
+                        if (primaryMatch) primaryEl.textContent = primaryMatch[1];
+                        if (subMatch) subEl.textContent = subMatch[1];
+                        memCell._childrenBySelector = {
+                            '.tm-mem-primary': primaryEl,
+                            '.tm-mem-sub': subEl
+                        };
+                        memCell.textContent = primaryMatch ? primaryMatch[1] : innerMem.trim();
+                    }
+                    rowEl._childrenBySelector = {
+                        '.tm-cpu-cell': cpuCell,
+                        '.tm-mem-cell': memCell
+                    };
                     return rowEl;
                 });
             }
@@ -540,6 +750,24 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         assert(!elements['TaskManagerTabList'].innerHTML.includes('<script>alert'), 'Rendered markup must escape HTML tags');
         assert(elements['TaskManagerTabList'].innerHTML.includes('&lt;script&gt;alert'), 'Escaped title must appear safely');
 
+        // Verify in-place DOM patching updates CPU and PSS cells without innerHTML rebuild
+        const writesBeforeInPlace = listHtmlWrites;
+        mockMetricsPayload = {
+            ...mockMetricsPayload,
+            totals: { ...mockMetricsPayload.totals, pssMB: 240.0, cpuPercent: 28.5 },
+            webContentsMap: {
+                501: { ...mockMetricsPayload.webContentsMap[501], cpuPercent: 0.5, pssMB: 85.0 },
+                502: { ...mockMetricsPayload.webContentsMap[502], cpuPercent: 27.2, pssMB: 136.0 }
+            }
+        };
+        await taskManager.refreshTaskManagerMetrics();
+        assert.equal(listHtmlWrites, writesBeforeInPlace, 'Unchanged tab structure must patch cells in place without replacing innerHTML');
+        assert.equal(elements['TaskManagerTotalCpu'].textContent, '28.5%');
+        assert.equal(elements['TaskManagerTotalPss'].textContent, '240.0 MB');
+        assert.equal(mockRenderedRows[1].querySelector('.tm-cpu-cell').textContent, '27.2%');
+        assert.equal(mockRenderedRows[1].querySelector('.tm-cpu-cell').className, 'tm-cpu-cell tm-metric-high');
+        assert.equal(mockRenderedRows[1].querySelector('.tm-mem-cell').textContent, '136.0 MB');
+
         const dispatchKey = (key, opts = {}) => {
             elements['TaskManagerOverlay'].dispatchEvent({
                 type: 'keydown',
@@ -620,6 +848,31 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         assert.equal(state.taskManagerActive, false, 'Escape must close Task Manager overlay');
         assert.equal(elements['TaskManagerOverlay'].style.display, 'none');
 
+        // Verify Browser Infrastructure Processes appear under 'System' with protected actions
+        const metricsWithSystem = {
+            totals: { pssMB: 350.0, rssMB: 750.0, ussMB: 280.0, cpuPercent: 3.5, singleCoreCpuPercent: 14.0, processCount: 4 },
+            processes: [
+                { pid: 1001, type: 'Browser', cpuPercent: 0.5, singleCoreCpuPercent: 2.0, pssMB: 120.0, rssMB: 250.0, ussMB: 95.0 },
+                { pid: 1002, type: 'GPU', cpuPercent: 0.8, singleCoreCpuPercent: 3.2, pssMB: 80.0, rssMB: 200.0, ussMB: 60.0 },
+                { pid: 1003, type: 'Utility', cpuPercent: 0.1, singleCoreCpuPercent: 0.4, pssMB: 35.0, rssMB: 90.0, ussMB: 25.0 },
+                { pid: 4001, type: 'Tab', cpuPercent: 2.1, singleCoreCpuPercent: 8.4, pssMB: 115.0, rssMB: 210.0, ussMB: 100.0 }
+            ],
+            webContentsMap: {
+                501: { webContentsId: 501, pid: 4001, type: 'webview', url: 'https://active.example', cpuPercent: 2.1, singleCoreCpuPercent: 8.4, pssMB: 115.0, rssMB: 210.0, ussMB: 100.0 }
+            }
+        };
+        const allRows = taskManager.buildTaskManagerTabRows(metricsWithSystem);
+        const sysBrowser = allRows.find((r) => r.isSystem && r.pid === 1001);
+        const sysGpu = allRows.find((r) => r.isSystem && r.pid === 1002);
+        const sysUtil = allRows.find((r) => r.isSystem && r.pid === 1003);
+        assert.ok(sysBrowser, 'Browser (Main) must be listed in Task Manager rows');
+        assert.equal(sysBrowser.workspace, 'System');
+        assert.equal(sysBrowser.title, 'Browser (Main Process)');
+        assert.ok(sysGpu, 'GPU process must be listed in Task Manager rows');
+        assert.equal(sysGpu.title, 'GPU Compositor');
+        assert.ok(sysUtil, 'Network utility process must be listed in Task Manager rows');
+        assert.equal(sysUtil.title, 'Network Service');
+
         taskManager.resetTaskManagerState();
         console.log('✓ Task Manager UI, multi-workspace ordering, webview guards, hotkeys, and XSS escaping verified');
     }
@@ -639,6 +892,8 @@ console.log('Running Mise Task Manager Overlay regression tests...');
             'templates/task-manager.html',
             'styles/overlays/taskManager.css',
             'docs/reference/keybinds.md',
+            'docs/guide/navigation.md',
+            'TASK_MANAGER_AND_RESOURCES_CPU_OPTIMISATION_PLAN.md',
             'tests/task-manager-overlay.test.js'
         ];
         for (const rel of touchedFiles) {

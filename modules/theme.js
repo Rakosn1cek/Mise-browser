@@ -87,6 +87,12 @@ function setVisualProperty(prop, value) {
     }
 }
 
+function updateOverlayTranslucencyClass(opacity) {
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        document.body.classList.toggle('overlay-translucent', Number(opacity) < 100);
+    }
+}
+
 export function renderAccentSwatches(modeOverride = null, activeAccentOverride = null) {
     const swatchesContainer = document.getElementById('accent-preset-swatches');
     if (!swatchesContainer) return;
@@ -112,6 +118,7 @@ export function applyThemeVisuals(cfg = null, modeOverride = null) {
     setVisualProperty('--text', colors.text);
     setVisualProperty('--sidebar-opacity', `${colors.sidebar_opacity}%`);
     setVisualProperty('--overlay-opacity', `${colors.overlay_opacity}%`);
+    updateOverlayTranslucencyClass(colors.overlay_opacity);
 
     renderAccentSwatches(mode, colors.accent);
     highlightActiveSwatch(colors.accent);
@@ -273,6 +280,7 @@ export function setupVisualSettingsListeners() {
             const val = parseInt(e.target.value, 10);
             if (overlayVal) overlayVal.textContent = `${val}%`;
             setVisualProperty('--overlay-opacity', `${val}%`);
+            updateOverlayTranslucencyClass(val);
             persistThemeConfig((modeConfig) => {
                 modeConfig.overlay_opacity = val;
             });
@@ -291,6 +299,7 @@ export function setupVisualSettingsListeners() {
             setVisualProperty('--text', defaults.text);
             setVisualProperty('--sidebar-opacity', `${defaults.sidebar_opacity}%`);
             setVisualProperty('--overlay-opacity', `${defaults.overlay_opacity}%`);
+            updateOverlayTranslucencyClass(defaults.overlay_opacity);
 
             if (!cachedThemeConfig) {
                 cachedThemeConfig = { theme_colors: {} };

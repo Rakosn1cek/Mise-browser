@@ -336,7 +336,11 @@ Scale web content smoothly whilst preserving layout stability:
 
 Inspect real-time CPU and memory consumption per tab using kernel-level Linux accounting:
 
-* **Precise Linux Accounting**: Reads `/proc/[pid]/smaps_rollup` to calculate exact physical memory metrics: Proportional Set Size (PSS), Resident Set Size (RSS), and Unique Set Size (USS), eliminating shared library double-counting.
+* **Precise Linux Accounting**: Reads `/proc/[pid]/smaps_rollup` (cached between refreshes unless RSS shifts or a manual refresh is requested) to calculate exact physical memory metrics: Proportional Set Size (PSS), Resident Set Size (RSS), and Unique Set Size (USS), eliminating shared library double-counting, whilst deriving per-process CPU usage from `/proc/[pid]/stat` tick deltas.
+* **System-Normalised CPU Scaling**: CPU utilisation is normalised to 100% total system capacity across all available CPU cores, matching the standard scaling used by `btop`, Chrome Task Manager, and desktop system monitors.
+* **Dual PSS and RSS Memory Visibility**: Displays both true proportional physical RAM (PSS) and resident heap size (RSS), reconciling internal metrics directly with terminal monitors like `btop`.
+* **Full Browser Infrastructure Visibility**: Displays core browser processes (Browser Main, GPU Compositor, Mise Interface, Network Service) alongside webview tabs, ensuring every megabyte and CPU tick reported in summary cards is fully accounted for in the table.
+* **Low-Overhead Live Updates**: Patches CPU, memory, and selection cells in place without rebuilding unchanged rows, eliminates synchronous guest webview IPC calls during polling, and applies backdrop blur only when overlay translucency is enabled.
 * **Instant Overlay Access**: Press **Ctrl + Shift + T** to open the Task Manager overlay.
 * **Per-Tab & Multi-Workspace Visibility**: Lists every open tab grouped across workspaces, displaying process ID (PID), live CPU percentage, and physical RAM footprint.
 * **Surgical Process Management**: Terminate unneeded or runaway tabs directly from the overlay, or trigger instant tab hibernation to release system memory.

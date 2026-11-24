@@ -1,0 +1,19 @@
+{
+  "target": "mise",
+  "label": "Mise Browser",
+  "timestamp": "20261124-093214",
+  "tab_count": 10,
+  "sample_duration_s": 5,
+  "process_count": 9,
+  "pss_mb": 473.8974609375,
+  "rss_mb": 1194.7304687500,
+  "uss_mb": 262.3007812500,
+  "shared_mb": 932.4296875000,
+  "cpu_percent": 4.0522966664,
+  "roles": {
+    "main_pss_mb": 176.50390625,
+    "gpu_pss_mb": 80.841796875,
+    "renderer_pss_mb": 184.62109375,
+    "utility_pss_mb": 31.9306640625
+  }
+}

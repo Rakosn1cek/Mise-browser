@@ -131,6 +131,6 @@ contextBridge.exposeInMainWorld('miseAPI', {
     getMediaOffloadStatus: () => ipcRenderer.invoke('get-media-offload-status'),
     launchMediaOffload: (url) => ipcRenderer.invoke('launch-media-offload', url),
     isCandidateMediaUrl: (url) => ipcRenderer.sendSync('is-candidate-media-url', url),
-    getTaskManagerMetrics: () => ipcRenderer.invoke('get-task-manager-metrics')
+    getTaskManagerMetrics: (options) => ipcRenderer.invoke('get-task-manager-metrics', options)
 });
 
