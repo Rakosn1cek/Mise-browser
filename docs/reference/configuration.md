@@ -240,3 +240,10 @@ Maintains persistent hardware and sensor permissions per domain for non-private 
 
 - **Sensors Managed**: Media (camera and microphone), geolocation, notifications, and clipboard access.
 - **Security Boundaries**: Written atomically to `~/.config/mise-browser/permissions.json` with strict `0600` POSIX file permissions. Private workspaces bypass this file completely, operating under an unconditional Zero-Trust lockdown where all hardware sensor requests are blocked.
+
+---
+
+## 7. Notifications & Recent Downloads (`notifications.json` & `recent-downloads.json`)
+
+- **`notifications.json`**: Persists up to 50 recent notifications (downloads, system alerts, and web events) across restarts using atomic writes with `0600` POSIX permissions. Any `http:` or `https:` URLs stored in `details` or `actionPayload` undergo sensitive query and hash token scrubbing. Notifications emitted inside the volatile `Private` workspace or non-persistent profiles are tagged `ephemeral` and never written to disk.
+- **`recent-downloads.json`**: Main-process allowlist storing up to 50 canonical realpaths of completed downloads from persistent workspaces (`0600` POSIX permissions). Enables clicking "Open" on restored download notifications after restart whilst rejecting untracked filesystem paths. Downloads initiated from `MisePrivateProfile` are never recorded.

@@ -26,7 +26,8 @@ import {
     toggleNotificationsOverlay, 
     openNotificationsOverlay, 
     closeNotificationsOverlay,
-    addNotificationItem 
+    addNotificationItem,
+    loadPersistedNotifications
 } from '../overlays/notifications.js';
 import { openQrModal, closeQrModal, toggleQrModal, isQrModalActive } from '../overlays/qrModal.js';
 import { toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay } from '../overlays/taskManager.js';
@@ -209,6 +210,8 @@ export async function initializeBrowser() {
     setupWorkspaceListeners();
     setupPageSearchListeners();
 
+    await loadPersistedNotifications();
+
     renderWorkspaceUI();
     initializeTabSleepManager();
     setupNotesListeners();
@@ -323,6 +326,8 @@ export async function initializeBrowser() {
                     timestamp: Date.now(),
                     icon: 'fa-solid fa-arrow-up-from-bracket',
                     actionLabel: 'Review',
+                    actionType: info.releaseUrl ? 'open-external' : '',
+                    actionPayload: info.releaseUrl || '',
                     action: () => {
                         if (window.miseAPI?.openExternal && info.releaseUrl) {
                             window.miseAPI.openExternal(info.releaseUrl);

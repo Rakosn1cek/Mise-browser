@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld('miseAPI', {
     saveBookmarks: (data) => ipcRenderer.invoke('save-bookmarks', data),
     readQuickmarks: () => ipcRenderer.invoke('read-quickmarks'),
     saveQuickmarks: (data) => ipcRenderer.invoke('save-quickmarks', data),
+    readNotifications: () => ipcRenderer.invoke('read-notifications'),
+    saveNotifications: (data) => ipcRenderer.invoke('save-notifications', data),
     onMasterShortcut: (callback) => {
         ipcRenderer.on('master-shortcut', (event, action, ...args) => callback(action, ...args));
     },

@@ -1,6 +1,8 @@
 const path = require('path');
 const fs = require('fs');
 const { spawn, execFile } = require('child_process');
+const config = require('./config');
+const { atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
 
 let electronShell = null;
 try {
@@ -13,6 +15,10 @@ try {
 const activeDownloads = new Map();
 const recentDownloads = [];
 const MAX_RECENT_DOWNLOADS = 20;
+const RECENT_DOWNLOADS_PATH = path.join(config.CONFIG_DIR, 'recent-downloads.json');
+const MAX_PERSISTED_DOWNLOAD_PATHS = 50;
+let persistedDownloadPaths = [];
+let activeTrackedDownloadsPath = RECENT_DOWNLOADS_PATH;
 
 const DANGEROUS_EXTENSIONS = new Set([
     '.exe', '.msi', '.bat', '.cmd', '.com', '.scr', '.ps1', '.vbs',
@@ -28,33 +34,94 @@ function isDangerousExtension(filePath) {
     return DANGEROUS_EXTENSIONS.has(ext);
 }
 
+function resolvePathCanonical(p) {
+    if (!p || typeof p !== 'string') return '';
+    try {
+        return fs.realpathSync(p);
+    } catch (e) {
+        try {
+            return path.resolve(p);
+        } catch (err) {
+            return '';
+        }
+    }
+}
+
 function getTrackedRealpaths() {
     trackedRealpaths.clear();
     for (const entry of activeDownloads.values()) {
-        const p = entry && entry.savePath;
-        if (p && typeof p === 'string') {
-            try {
-                trackedRealpaths.add(fs.realpathSync(p));
-            } catch (e) {
-                try {
-                    trackedRealpaths.add(path.resolve(p));
-                } catch (err) {}
-            }
-        }
+        const canonical = resolvePathCanonical(entry && entry.savePath);
+        if (canonical) trackedRealpaths.add(canonical);
     }
     for (const entry of recentDownloads) {
-        const p = entry && entry.savePath;
-        if (p && typeof p === 'string') {
-            try {
-                trackedRealpaths.add(fs.realpathSync(p));
-            } catch (e) {
-                try {
-                    trackedRealpaths.add(path.resolve(p));
-                } catch (err) {}
-            }
-        }
+        const canonical = resolvePathCanonical(entry && entry.savePath);
+        if (canonical) trackedRealpaths.add(canonical);
+    }
+    for (const p of persistedDownloadPaths) {
+        const canonical = resolvePathCanonical(p);
+        if (canonical) trackedRealpaths.add(canonical);
     }
     return trackedRealpaths;
+}
+
+function loadPersistedDownloadPaths(targetPath = activeTrackedDownloadsPath) {
+    activeTrackedDownloadsPath = targetPath || RECENT_DOWNLOADS_PATH;
+    try {
+        if (!fs.existsSync(activeTrackedDownloadsPath)) {
+            persistedDownloadPaths = [];
+            getTrackedRealpaths();
+            return [];
+        }
+        const raw = readJsonFileOrBackup(activeTrackedDownloadsPath, Array.isArray, () => []);
+        const seen = new Set();
+        const loaded = [];
+        for (const entry of raw) {
+            if (typeof entry !== 'string' || !entry.trim()) continue;
+            const trimmed = entry.trim();
+            if (!seen.has(trimmed)) {
+                seen.add(trimmed);
+                loaded.push(trimmed);
+                if (loaded.length >= MAX_PERSISTED_DOWNLOAD_PATHS) break;
+            }
+        }
+        persistedDownloadPaths = loaded;
+        getTrackedRealpaths();
+        return [...persistedDownloadPaths];
+    } catch (e) {
+        persistedDownloadPaths = [];
+        getTrackedRealpaths();
+        return [];
+    }
+}
+
+function savePersistedDownloadPaths(paths = persistedDownloadPaths, targetPath = activeTrackedDownloadsPath) {
+    try {
+        if (!Array.isArray(paths)) return false;
+        const capped = paths
+            .filter((p) => typeof p === 'string' && p.trim().length > 0)
+            .slice(0, MAX_PERSISTED_DOWNLOAD_PATHS);
+        atomicWriteFileSync(targetPath, JSON.stringify(capped, null, 4));
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+function recordPersistedDownloadPath(filePath, targetPath = activeTrackedDownloadsPath) {
+    const canonical = resolvePathCanonical(filePath);
+    if (!canonical) return false;
+    const next = [canonical, ...persistedDownloadPaths.filter((p) => p !== canonical)]
+        .slice(0, MAX_PERSISTED_DOWNLOAD_PATHS);
+    persistedDownloadPaths = next;
+    activeTrackedDownloadsPath = targetPath || activeTrackedDownloadsPath;
+    getTrackedRealpaths();
+    return savePersistedDownloadPaths(persistedDownloadPaths, activeTrackedDownloadsPath);
+}
+
+function resetPersistedDownloadPaths() {
+    persistedDownloadPaths = [];
+    activeTrackedDownloadsPath = RECENT_DOWNLOADS_PATH;
+    getTrackedRealpaths();
 }
 
 function getDesktopSearchDirectories() {
@@ -209,7 +276,9 @@ function getDisplayName(savePath, fallbackName) {
 }
 
 function configureDownloads(targetSession, options = {}) {
-    const { getMainWindow, sendNotification, areNotificationsEnabled } = options;
+    const { getMainWindow, sendNotification, areNotificationsEnabled, trackedDownloadsPath } = options;
+    const isPersistent = typeof targetSession.isPersistent !== 'function' || targetSession.isPersistent();
+    const isPrivate = !isPersistent;
 
     targetSession.on('will-download', (event, item) => {
         const downloadId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -280,7 +349,8 @@ function configureDownloads(targetSession, options = {}) {
                     totalBytes: item.getTotalBytes(),
                     receivedBytes: item.getReceivedBytes(),
                     state: item.getState(),
-                    savePath: currentSavePath
+                    savePath: currentSavePath,
+                    isPrivate
                 });
             }
         }
@@ -378,14 +448,19 @@ function configureDownloads(targetSession, options = {}) {
                 receivedBytes: item.getReceivedBytes(),
                 state: state,
                 savePath: finalSavePath,
-                completedAt: Date.now()
+                completedAt: Date.now(),
+                isPrivate
             };
 
             recentDownloads.unshift(finalRecord);
             if (recentDownloads.length > MAX_RECENT_DOWNLOADS) {
                 recentDownloads.pop();
             }
-            getTrackedRealpaths();
+            if (state === 'completed' && !isPrivate && finalSavePath) {
+                recordPersistedDownloadPath(finalSavePath, trackedDownloadsPath || activeTrackedDownloadsPath);
+            } else {
+                getTrackedRealpaths();
+            }
 
             const win = typeof getMainWindow === 'function' ? getMainWindow() : null;
             if (win && !win.isDestroyed()) {
@@ -401,8 +476,13 @@ function configureDownloads(targetSession, options = {}) {
 }
 
 function registerDownloadIpc(ipcMain, options = {}) {
-    const { sendNotification, shell: shellOverride } = options;
+    const { sendNotification, shell: shellOverride, trackedDownloadsPath, skipPersistedDownloadsLoad } = options;
     const shellApi = shellOverride || electronShell;
+    if (trackedDownloadsPath) {
+        loadPersistedDownloadPaths(trackedDownloadsPath);
+    } else if (!skipPersistedDownloadsLoad && fs.existsSync(RECENT_DOWNLOADS_PATH)) {
+        loadPersistedDownloadPaths(RECENT_DOWNLOADS_PATH);
+    }
 
     ipcMain.handle('cancel-download', (event, id) => {
         const entry = activeDownloads.get(id);
@@ -498,6 +578,11 @@ module.exports = {
     getDisplayName,
     isDangerousExtension,
     getTrackedRealpaths,
+    RECENT_DOWNLOADS_PATH,
+    loadPersistedDownloadPaths,
+    savePersistedDownloadPaths,
+    recordPersistedDownloadPath,
+    resetPersistedDownloadPaths,
     trackedRealpaths,
     activeDownloads,
     recentDownloads

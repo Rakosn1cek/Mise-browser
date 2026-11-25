@@ -7,10 +7,197 @@ import { ensureOverlayMounted, mountOverlaySync } from '../templateLoader.js';
 
 const MAX_NOTIFICATIONS = 50;
 const VALID_FILTERS = ['all', 'downloads', 'system', 'web'];
+const RESTORABLE_ACTION_TYPES = new Set(['open-download', 'open-url', 'open-external']);
 
 const notificationFeed = [];
 let activeFilter = 'all';
 let selectedIndex = 0;
+let hasHydratedPersistedNotifications = false;
+let pendingFlushAfterHydration = false;
+let notificationsFlushTimer = null;
+
+function isSafeHttpUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return false;
+    try {
+        const parsed = new URL(rawUrl);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch (_) {
+        return false;
+    }
+}
+
+/**
+ * Reconstructs executable action callbacks for persisted notification descriptors.
+ */
+function hydrateNotificationAction(item) {
+    if (!item || typeof item !== 'object') return item;
+    if (typeof item.action === 'function') return item;
+
+    const actionType = item.actionType ? String(item.actionType) : '';
+    const payload = item.actionPayload ? String(item.actionPayload) : '';
+
+    if (actionType === 'open-download' && payload) {
+        item.action = () => {
+            if (window.miseAPI && typeof window.miseAPI.openDownload === 'function') {
+                window.miseAPI.openDownload(payload);
+            }
+        };
+    } else if (actionType === 'open-url' && isSafeHttpUrl(payload)) {
+        item.action = () => {
+            if (typeof window.spawnTabWithUrl === 'function') {
+                window.spawnTabWithUrl(payload);
+            }
+        };
+    } else if (actionType === 'open-external' && isSafeHttpUrl(payload)) {
+        item.action = () => {
+            if (window.miseAPI && typeof window.miseAPI.openExternal === 'function') {
+                window.miseAPI.openExternal(payload);
+            }
+        };
+    } else {
+        item.action = null;
+        item.actionLabel = '';
+        item.actionType = '';
+        item.actionPayload = '';
+    }
+    return item;
+}
+
+function extractSerializableItem(item) {
+    if (!item || item.ephemeral === true) return null;
+    const actionType = item.actionType ? String(item.actionType) : '';
+    const actionPayload = item.actionPayload ? String(item.actionPayload) : '';
+    let canRestoreAction = RESTORABLE_ACTION_TYPES.has(actionType) && Boolean(actionPayload);
+    if (canRestoreAction && (actionType === 'open-url' || actionType === 'open-external')) {
+        canRestoreAction = isSafeHttpUrl(actionPayload);
+    }
+
+    return {
+        id: item.id,
+        category: item.category,
+        title: item.title,
+        message: item.message,
+        details: item.details,
+        timestamp: item.timestamp,
+        icon: item.icon,
+        unread: Boolean(item.unread),
+        actionLabel: canRestoreAction ? (item.actionLabel || '') : '',
+        actionType: canRestoreAction ? actionType : '',
+        actionPayload: canRestoreAction ? actionPayload : '',
+        state: item.state || ''
+    };
+}
+
+export function flushNotificationsNow() {
+    if (notificationsFlushTimer) {
+        clearTimeout(notificationsFlushTimer);
+        notificationsFlushTimer = null;
+    }
+    if (!hasHydratedPersistedNotifications) {
+        pendingFlushAfterHydration = true;
+        return false;
+    }
+    pendingFlushAfterHydration = false;
+    if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.saveNotifications === 'function') {
+        const payload = notificationFeed.map(extractSerializableItem).filter(Boolean);
+        Promise.resolve(window.miseAPI.saveNotifications(payload)).catch(() => {});
+        return true;
+    }
+    return false;
+}
+
+function scheduleNotificationsFlush(delayMs = 250) {
+    if (!hasHydratedPersistedNotifications) {
+        pendingFlushAfterHydration = true;
+        return;
+    }
+    if (notificationsFlushTimer) {
+        clearTimeout(notificationsFlushTimer);
+    }
+    notificationsFlushTimer = setTimeout(() => {
+        notificationsFlushTimer = null;
+        flushNotificationsNow();
+    }, delayMs);
+    if (notificationsFlushTimer && typeof notificationsFlushTimer.unref === 'function') {
+        notificationsFlushTimer.unref();
+    }
+}
+
+function normaliseNotificationInput(item, { fromDisk = false } = {}) {
+    const rawCategory = String(item.category || 'system').toLowerCase();
+    const category = (VALID_FILTERS.includes(rawCategory) && rawCategory !== 'all') ? rawCategory : 'system';
+    const id = item.id ? String(item.id) : `noti-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const timestamp = (typeof item.timestamp === 'number' && Number.isFinite(item.timestamp)) ? item.timestamp : Date.now();
+    const isPrivateContext = fromDisk
+        ? false
+        : Boolean(item.ephemeral || state.globalPrivateModeActive || state.sessionState?.current_workspace === 'Private');
+
+    const normalised = {
+        id,
+        category,
+        title: item.title ? String(item.title) : 'Notification',
+        message: item.message ? String(item.message) : '',
+        details: item.details ? String(item.details) : '',
+        timestamp,
+        icon: resolveNotificationIcon(category, item.icon),
+        unread: item.unread !== false,
+        actionLabel: item.actionLabel ? String(item.actionLabel) : '',
+        actionType: item.actionType ? String(item.actionType) : '',
+        actionPayload: item.actionPayload ? String(item.actionPayload) : '',
+        action: typeof item.action === 'function' ? item.action : null,
+        state: item.state ? String(item.state) : '',
+        ephemeral: isPrivateContext
+    };
+
+    if (!normalised.action && normalised.actionType) {
+        hydrateNotificationAction(normalised);
+    }
+    return normalised;
+}
+
+/**
+ * Loads persisted notifications from disk and merges any early startup items.
+ */
+export async function loadPersistedNotifications() {
+    let persisted = [];
+    try {
+        if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.readNotifications === 'function') {
+            const raw = await window.miseAPI.readNotifications();
+            if (Array.isArray(raw)) {
+                persisted = raw
+                    .filter((entry) => entry && typeof entry === 'object')
+                    .map((entry) => normaliseNotificationInput(entry, { fromDisk: true }));
+            }
+        }
+    } catch (err) {
+        persisted = [];
+    }
+
+    const mergedById = new Map();
+    for (const item of persisted) {
+        mergedById.set(item.id, item);
+    }
+    for (const existing of notificationFeed) {
+        mergedById.set(existing.id, existing);
+    }
+
+    const merged = Array.from(mergedById.values())
+        .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+        .slice(0, MAX_NOTIFICATIONS);
+
+    notificationFeed.length = 0;
+    notificationFeed.push(...merged);
+    hasHydratedPersistedNotifications = true;
+
+    updateUnreadIndicators();
+    if (isOverlayVisible()) {
+        renderNotificationsUI();
+    }
+    if (pendingFlushAfterHydration) {
+        flushNotificationsNow();
+    }
+    return [...notificationFeed];
+}
 
 /**
  * Normalises and formats notification timestamps for display.
@@ -55,24 +242,8 @@ function resolveNotificationIcon(category, customIcon) {
 export function addNotificationItem(item) {
     if (!item || typeof item !== 'object') return null;
 
-    const rawCategory = String(item.category || 'system').toLowerCase();
-    const category = (VALID_FILTERS.includes(rawCategory) && rawCategory !== 'all') ? rawCategory : 'system';
-    const id = item.id ? String(item.id) : `noti-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const timestamp = typeof item.timestamp === 'number' ? item.timestamp : Date.now();
-
-    const normalisedItem = {
-        id,
-        category,
-        title: item.title ? String(item.title) : 'Notification',
-        message: item.message ? String(item.message) : '',
-        details: item.details ? String(item.details) : '',
-        timestamp,
-        icon: resolveNotificationIcon(category, item.icon),
-        unread: item.unread !== false,
-        actionLabel: item.actionLabel ? String(item.actionLabel) : '',
-        action: typeof item.action === 'function' ? item.action : null,
-        state: item.state ? String(item.state) : ''
-    };
+    const normalisedItem = normaliseNotificationInput(item);
+    const id = normalisedItem.id;
 
     const existingIdx = notificationFeed.findIndex((n) => n.id === id);
     if (existingIdx !== -1) {
@@ -91,6 +262,10 @@ export function addNotificationItem(item) {
 
     if (isOverlayVisible()) {
         renderNotificationsUI();
+    }
+
+    if (!normalisedItem.ephemeral) {
+        scheduleNotificationsFlush(250);
     }
 
     return normalisedItem;
@@ -116,6 +291,7 @@ export function dismissNotificationItem(id) {
 
     updateUnreadIndicators();
     renderNotificationsUI();
+    flushNotificationsNow();
     return true;
 }
 
@@ -137,6 +313,7 @@ export function clearNotifications(filter = activeFilter) {
 
     updateUnreadIndicators();
     renderNotificationsUI();
+    flushNotificationsNow();
 }
 
 /**
@@ -262,6 +439,36 @@ function updateVisualSelection() {
 }
 
 /**
+ * Updates live item count badges on category filter chips.
+ */
+function updateCategoryCountBadges() {
+    if (typeof document === 'undefined') return;
+    const overlay = document.getElementById('NotificationsOverlay');
+    if (!overlay || typeof overlay.querySelectorAll !== 'function') return;
+
+    const counts = { all: notificationFeed.length, downloads: 0, system: 0, web: 0 };
+    for (const item of notificationFeed) {
+        if (item && item.category && Object.prototype.hasOwnProperty.call(counts, item.category)) {
+            counts[item.category]++;
+        }
+    }
+
+    const chips = overlay.querySelectorAll('.notifications-filter-chip');
+    chips.forEach((chip) => {
+        const filterKey = chip.dataset && chip.dataset.filter;
+        if (!filterKey || !Object.prototype.hasOwnProperty.call(counts, filterKey)) return;
+        const countEl = typeof chip.querySelector === 'function'
+            ? chip.querySelector('.notifications-chip-count')
+            : null;
+        if (!countEl) return;
+        countEl.textContent = String(counts[filterKey]);
+        if (countEl.classList && typeof countEl.classList.toggle === 'function') {
+            countEl.classList.toggle('has-items', counts[filterKey] > 0);
+        }
+    });
+}
+
+/**
  * Updates unread badges in the overlay header and sidebar bell button.
  */
 function updateUnreadIndicators() {
@@ -282,6 +489,8 @@ function updateUnreadIndicators() {
     if (bellBtn) {
         bellBtn.classList.toggle('has-unread', unreadCount > 0);
     }
+
+    updateCategoryCountBadges();
 }
 
 /**
@@ -299,6 +508,8 @@ function isOverlayVisible() {
  */
 export function renderNotificationsUI() {
     if (typeof document === 'undefined') return;
+
+    updateCategoryCountBadges();
 
     const feedEl = document.getElementById('NotificationsFeed');
     const emptyStateEl = document.getElementById('NotificationsEmptyState');
@@ -337,7 +548,7 @@ export function renderNotificationsUI() {
         const safeMessage = escapeHtml(item.message);
         const safeDetails = item.details ? `<div class="notification-item-details">${escapeHtml(item.details)}</div>` : '';
         const safeTime = formatNotificationTimestamp(item.timestamp);
-        const actionBtn = item.actionLabel
+        const actionBtn = (item.actionLabel && typeof item.action === 'function')
             ? `<button class="notification-primary-btn" data-action="primary">${escapeHtml(item.actionLabel)}</button>`
             : '';
 
@@ -607,14 +818,21 @@ export function openNotificationsOverlay() {
     state.notificationsActive = true;
     overlay.style.display = 'flex';
 
-    // Mark current items as read
+    // Mark current items as read and persist transition when needed
+    let changedUnread = false;
     notificationFeed.forEach((item) => {
-        item.unread = false;
+        if (item.unread) {
+            item.unread = false;
+            changedUnread = true;
+        }
     });
     updateUnreadIndicators();
 
     renderNotificationsUI();
     overlay.focus();
+    if (changedUnread) {
+        flushNotificationsNow();
+    }
 }
 
 /**
@@ -667,6 +885,8 @@ export function recordWebNotification(data) {
         timestamp: Date.now(),
         icon: 'fa-solid fa-globe',
         actionLabel: data.url ? 'Open' : '',
+        actionType: data.url ? 'open-url' : '',
+        actionPayload: data.url ? String(data.url) : '',
         action: data.url && typeof window.spawnTabWithUrl === 'function' ? () => window.spawnTabWithUrl(data.url) : null
     });
 }
@@ -675,6 +895,12 @@ export function recordWebNotification(data) {
  * Resets notification module state (designed for testing environments).
  */
 export function resetNotificationState() {
+    if (notificationsFlushTimer) {
+        clearTimeout(notificationsFlushTimer);
+        notificationsFlushTimer = null;
+    }
+    hasHydratedPersistedNotifications = false;
+    pendingFlushAfterHydration = false;
     notificationFeed.length = 0;
     activeFilter = 'all';
     selectedIndex = 0;
@@ -696,4 +922,14 @@ if (typeof window !== 'undefined') {
     window.cycleNotificationFilter = cycleNotificationFilter;
     window.recordWebNotification = recordWebNotification;
     window.resetNotificationState = resetNotificationState;
+    window.loadPersistedNotifications = loadPersistedNotifications;
+    window.flushNotificationsNow = flushNotificationsNow;
+
+    if (typeof window.addEventListener === 'function') {
+        window.addEventListener('beforeunload', () => {
+            if (notificationsFlushTimer || pendingFlushAfterHydration) {
+                flushNotificationsNow();
+            }
+        });
+    }
 }

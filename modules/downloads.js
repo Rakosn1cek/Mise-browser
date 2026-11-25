@@ -193,6 +193,8 @@ export function handleDownloadStarted(data) {
         timestamp: Date.now(),
         icon: 'fa-solid fa-arrow-down',
         actionLabel: 'Shelf',
+        actionType: 'open-shelf',
+        ephemeral: data.isPrivate === true,
         action: () => toggleDownloadShelf()
     });
 }
@@ -341,6 +343,9 @@ export function handleDownloadDone(data) {
             timestamp: Date.now(),
             icon: 'fa-solid fa-circle-check',
             actionLabel: 'Open',
+            actionType: currentSavePath ? 'open-download' : '',
+            actionPayload: currentSavePath,
+            ephemeral: data.isPrivate === true,
             action: () => {
                 const activePath = card.getAttribute('data-save-path') || currentSavePath;
                 if (activePath && window.miseAPI && typeof window.miseAPI.openDownload === 'function') {
@@ -373,7 +378,8 @@ export function handleDownloadDone(data) {
             message: currentFilename,
             details: 'Cancelled by user',
             timestamp: Date.now(),
-            icon: 'fa-solid fa-ban'
+            icon: 'fa-solid fa-ban',
+            ephemeral: data.isPrivate === true
         });
     } else {
         card.classList.add('interrupted');
@@ -400,7 +406,8 @@ export function handleDownloadDone(data) {
             message: currentFilename,
             details: 'Download interrupted',
             timestamp: Date.now(),
-            icon: 'fa-solid fa-triangle-exclamation'
+            icon: 'fa-solid fa-triangle-exclamation',
+            ephemeral: data.isPrivate === true
         });
     }
 }

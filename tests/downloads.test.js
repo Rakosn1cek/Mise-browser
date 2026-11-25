@@ -216,9 +216,87 @@ console.log('✓ Dangerous extension classification and case insensitivity verif
         assert(revealedPaths.includes(upperExeRealpath), 'revealInFileManager must be called for uppercase SETUP.EXE');
         console.log('✓ Case-insensitive dangerous extension handling verified in IPC handlers');
 
+        // Subtest E: Persisted download realpaths across restart and Private session exclusion
+        const persistedDownloadsFile = path.join(tmpDir, 'recent-downloads.json');
+        const restartedPdf = path.join(tmpDir, 'survived-restart.pdf');
+        fs.writeFileSync(restartedPdf, 'persisted pdf content', 'utf8');
+        const restartedPdfRealpath = fs.realpathSync(restartedPdf);
+
+        assert.strictEqual(
+            downloads.recordPersistedDownloadPath(restartedPdf, persistedDownloadsFile),
+            true,
+            'recordPersistedDownloadPath must persist canonical path'
+        );
+        assert(fs.existsSync(persistedDownloadsFile), 'recent-downloads.json must exist on disk');
+        if (process.platform !== 'win32') {
+            const mode = fs.statSync(persistedDownloadsFile).mode & 0o777;
+            assert.strictEqual(mode, 0o600, 'recent-downloads.json must enforce 0600 POSIX permissions');
+        }
+
+        // Simulate browser restart by clearing in-memory download caches and reloading from disk
+        downloads.activeDownloads.clear();
+        downloads.recentDownloads.length = 0;
+        downloads.resetPersistedDownloadPaths();
+        const reloadedPaths = downloads.loadPersistedDownloadPaths(persistedDownloadsFile);
+        assert(reloadedPaths.includes(restartedPdfRealpath), 'Reloaded persisted paths must include canonical PDF path');
+
+        const restartOpenResult = await openHandler(null, restartedPdf);
+        assert.strictEqual(restartOpenResult, true, 'open-download must succeed on persisted path after simulated restart');
+        assert(openedPaths.includes(restartedPdfRealpath), 'shell.openPath must receive restored download realpath');
+
+        const stillUntracked = await openHandler(null, untrackedFile);
+        assert.strictEqual(stillUntracked, false, 'Untracked paths must remain rejected after loading persisted paths');
+
+        // Verify Private session downloads are never persisted and emit isPrivate: true
+        const privateEvents = [];
+        let willDownloadHandler = null;
+        const mockPrivateSession = {
+            isPersistent: () => false,
+            on: (evt, cb) => {
+                if (evt === 'will-download') willDownloadHandler = cb;
+            }
+        };
+        const mockWin = {
+            isDestroyed: () => false,
+            webContents: {
+                send: (channel, payload) => privateEvents.push({ channel, payload })
+            }
+        };
+        downloads.configureDownloads(mockPrivateSession, {
+            getMainWindow: () => mockWin,
+            trackedDownloadsPath: persistedDownloadsFile
+        });
+        assert(typeof willDownloadHandler === 'function', 'configureDownloads must attach will-download handler');
+
+        const privatePdf = path.join(tmpDir, 'private-secret.pdf');
+        fs.writeFileSync(privatePdf, 'private pdf', 'utf8');
+        const privatePdfRealpath = fs.realpathSync(privatePdf);
+        const itemHandlers = {};
+        const mockItem = {
+            getFilename: () => 'private-secret.pdf',
+            getTotalBytes: () => 11,
+            getReceivedBytes: () => 11,
+            getState: () => 'completed',
+            getSavePath: () => privatePdf,
+            isPaused: () => false,
+            on: (evt, cb) => { itemHandlers[evt] = cb; },
+            once: (evt, cb) => { itemHandlers[evt] = cb; }
+        };
+        willDownloadHandler({}, mockItem);
+        itemHandlers.done({}, 'completed');
+
+        const startedEvt = privateEvents.find((e) => e.channel === 'download-started');
+        const doneEvt = privateEvents.find((e) => e.channel === 'download-done');
+        assert.strictEqual(startedEvt?.payload?.isPrivate, true, 'download-started from Private session must emit isPrivate: true');
+        assert.strictEqual(doneEvt?.payload?.isPrivate, true, 'download-done from Private session must emit isPrivate: true');
+        const persistedAfterPrivate = JSON.parse(fs.readFileSync(persistedDownloadsFile, 'utf8'));
+        assert(!persistedAfterPrivate.includes(privatePdfRealpath), 'Private session download realpath must never persist to disk');
+        console.log('✓ Persisted download realpaths across restart and Private session exclusion verified');
+
     } finally {
         downloads.activeDownloads.clear();
         downloads.recentDownloads.length = 0;
+        downloads.resetPersistedDownloadPaths();
         downloads.getTrackedRealpaths();
         try {
             fs.rmSync(tmpDir, { recursive: true, force: true });

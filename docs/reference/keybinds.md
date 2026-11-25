@@ -117,7 +117,7 @@ When keyboard focus is inside the sidebar tab list:
 
 ## Notifications & Activity Overlay Navigation
 
-When the Notifications & Activity overlay is active (`Ctrl + Shift + N` or clicking the sidebar bell):
+When the Notifications & Activity overlay is active (`Ctrl + Shift + N` or clicking the sidebar bell), persisted feed items and live category counts are displayed across filter chips:
 
 | Key | Action |
 | :--- | :--- |

@@ -23,6 +23,14 @@ console.log('Running Mise Notifications & Activity Overlay regression tests...')
         assert(content.includes('data-filter="downloads"'), 'Template must include Downloads filter chip');
         assert(content.includes('data-filter="system"'), 'Template must include System filter chip');
         assert(content.includes('data-filter="web"'), 'Template must include Web filter chip');
+        assert(content.includes('title="All notifications (Shortcut: 1)"'), 'All chip tooltip must disambiguate keyboard shortcut');
+        assert(content.includes('title="Downloads (Shortcut: 2)"'), 'Downloads chip tooltip must disambiguate keyboard shortcut');
+        assert(content.includes('title="System alerts (Shortcut: 3)"'), 'System chip tooltip must disambiguate keyboard shortcut');
+        assert(content.includes('title="Web events (Shortcut: 4)"'), 'Web chip tooltip must disambiguate keyboard shortcut');
+        assert(content.includes('class="notifications-chip-count" data-count-for="all"'), 'Template must include All count badge');
+        assert(content.includes('class="notifications-chip-count" data-count-for="downloads"'), 'Template must include Downloads count badge');
+        assert(content.includes('class="notifications-chip-count" data-count-for="system"'), 'Template must include System count badge');
+        assert(content.includes('class="notifications-chip-count" data-count-for="web"'), 'Template must include Web count badge');
         assert(content.includes('class="notifications-footer"'), 'Template must include footer shortcut legends');
 
         const loaderPath = path.join(__dirname, '../modules/templateLoader.js');
@@ -50,6 +58,8 @@ console.log('Running Mise Notifications & Activity Overlay regression tests...')
             'Filter chips must enforce outline: none on focus'
         );
         assert(cssContent.includes('.notification-item'), 'CSS must define .notification-item');
+        assert(cssContent.includes('.notifications-chip-count'), 'CSS must define .notifications-chip-count');
+        assert(cssContent.includes('body.light-mode .notifications-chip-count'), 'CSS must define light mode .notifications-chip-count override');
         assert(cssContent.includes('body.light-mode'), 'CSS must define light mode overrides');
 
         const overlaysAggregator = fs.readFileSync(path.join(__dirname, '../styles/overlays.css'), 'utf8');
@@ -442,6 +452,179 @@ console.log('Running Mise Notifications & Activity Overlay regression tests...')
         assert.equal(overlay.style.display, 'none', 'Closing overlay must hide element');
 
         console.log('✓ Overlay lifecycle, state synchronisation, and clean dismissal verified');
+    }
+
+    // 7.5 Disk Persistence, Action Hydration, Startup Merge, Private Exclusion, and Category Counts
+    {
+        const notiModule = await import('../modules/overlays/notifications.js');
+        const { state } = await import('../modules/state.js');
+
+        let persistedStore = [
+            {
+                id: 'persisted-dl-1',
+                category: 'downloads',
+                title: 'Persisted.pdf',
+                message: 'Download complete',
+                details: '2.1 MB',
+                timestamp: 1700000001000,
+                icon: 'fa-solid fa-circle-check',
+                unread: true,
+                actionLabel: 'Open',
+                actionType: 'open-download',
+                actionPayload: '/tmp/Persisted.pdf'
+            },
+            {
+                id: 'persisted-web-1',
+                category: 'web',
+                title: 'Persisted Web',
+                message: 'Alert body',
+                details: 'https://example.org/news',
+                timestamp: 1700000000500,
+                icon: 'fa-solid fa-globe',
+                unread: false,
+                actionLabel: 'Open',
+                actionType: 'open-url',
+                actionPayload: 'https://example.org/news'
+            },
+            {
+                id: 'persisted-bad-url',
+                category: 'web',
+                title: 'Unsafe Link',
+                message: 'Blocked scheme',
+                timestamp: 1700000000100,
+                unread: false,
+                actionLabel: 'Open',
+                actionType: 'open-url',
+                actionPayload: 'file:///etc/passwd'
+            }
+        ];
+
+        const openedDownloads = [];
+        const spawnedUrls = [];
+        const openedExternal = [];
+        let saveCalls = 0;
+
+        window.miseAPI = {
+            readNotifications: async () => JSON.parse(JSON.stringify(persistedStore)),
+            saveNotifications: async (items) => {
+                saveCalls++;
+                persistedStore = JSON.parse(JSON.stringify(items));
+                return true;
+            },
+            openDownload: (p) => openedDownloads.push(p),
+            openExternal: (u) => openedExternal.push(u)
+        };
+        window.spawnTabWithUrl = (u) => spawnedUrls.push(u);
+
+        // Attach mock chip count spans to verify dynamic category counts
+        const overlayEl = document.getElementById('NotificationsOverlay');
+        const chips = overlayEl.querySelectorAll('.notifications-filter-chip');
+        const countSpans = {};
+        chips.forEach((chip) => {
+            const key = chip.dataset.filter;
+            const span = {
+                textContent: '0',
+                classes: new Set(),
+                classList: {
+                    toggle: (c, force) => {
+                        if (force) span.classes.add(c);
+                        else span.classes.delete(c);
+                    },
+                    contains: (c) => span.classes.has(c)
+                }
+            };
+            countSpans[key] = span;
+            chip.querySelector = (sel) => (sel.includes('.notifications-chip-count') ? span : null);
+        });
+
+        notiModule.resetNotificationState();
+
+        // Startup race guard: early add before loadPersistedNotifications must NOT wipe persistedStore
+        const earlyBeforeHydration = notiModule.addNotificationItem({
+            id: 'startup-sys-1',
+            category: 'system',
+            title: 'Startup Check',
+            message: 'Early event',
+            timestamp: 1700000005000,
+            actionLabel: 'Review',
+            actionType: 'open-external',
+            actionPayload: 'https://github.com/Rakosn1cek/Mise-browser/releases'
+        });
+        assert(earlyBeforeHydration, 'Early startup item must be accepted');
+        assert.equal(saveCalls, 0, 'Pre-hydration notification must not overwrite disk before loadPersistedNotifications');
+
+        await notiModule.loadPersistedNotifications();
+        assert(saveCalls >= 1, 'Pending pre-hydration flush must complete after hydration merges');
+
+        const feedAfterRestart = notiModule.getNotificationFeed('all');
+        assert.equal(feedAfterRestart.length, 4, 'Merged feed must contain early startup item plus 3 persisted items');
+        assert.equal(feedAfterRestart[0].id, 'startup-sys-1', 'Newest item must sort to head');
+
+        // Verify live category chip counts
+        assert.equal(countSpans.all.textContent, '4');
+        assert.equal(countSpans.downloads.textContent, '1');
+        assert.equal(countSpans.system.textContent, '1');
+        assert.equal(countSpans.web.textContent, '2');
+        assert.equal(countSpans.downloads.classList.contains('has-items'), true);
+
+        // Verify action hydration & unsafe protocol suppression
+        const restoredDl = feedAfterRestart.find((n) => n.id === 'persisted-dl-1');
+        const restoredWeb = feedAfterRestart.find((n) => n.id === 'persisted-web-1');
+        const restoredUnsafe = feedAfterRestart.find((n) => n.id === 'persisted-bad-url');
+        assert.equal(typeof restoredDl.action, 'function', 'Restored download must hydrate open action');
+        assert.equal(typeof restoredWeb.action, 'function', 'Restored web notification must hydrate open-url action');
+        assert.equal(restoredUnsafe.action, null, 'Disallowed file:// actionPayload must not hydrate executable closure');
+        assert.equal(restoredUnsafe.actionLabel, '', 'Non-hydratable item must clear actionLabel');
+
+        restoredDl.action();
+        restoredWeb.action();
+        feedAfterRestart[0].action();
+        assert.deepEqual(openedDownloads, ['/tmp/Persisted.pdf']);
+        assert.deepEqual(spawnedUrls, ['https://example.org/news']);
+        assert.deepEqual(openedExternal, ['https://github.com/Rakosn1cek/Mise-browser/releases']);
+
+        // Verify dead action button is omitted in rendered HTML when action is null
+        notiModule.setNotificationFilter('all');
+        notiModule.renderNotificationsUI();
+        const feedHtml = document.getElementById('NotificationsFeed').innerHTML;
+        const unsafeIdx = feedHtml.indexOf('data-id="persisted-bad-url"');
+        const unsafeSlice = feedHtml.slice(unsafeIdx, unsafeIdx + 700);
+        assert(!unsafeSlice.includes('data-action="primary"'), 'Items without executable action must not render dead primary button');
+
+        // Verify Private workspace exclusion (in-memory only, never written to disk)
+        state.sessionState = { current_workspace: 'Private' };
+        notiModule.addNotificationItem({
+            id: 'private-item-1',
+            category: 'downloads',
+            title: 'Private File.zip',
+            message: 'Should never persist'
+        });
+        notiModule.flushNotificationsNow();
+        assert(!persistedStore.some((item) => item.id === 'private-item-1'), 'Private workspace notifications must not persist to disk');
+        assert.equal(countSpans.downloads.textContent, '2', 'In-memory Private item must update live Downloads chip count');
+        state.sessionState = { current_workspace: 'Workspace 1' };
+
+        // Verify unread-to-read persistence only triggers once
+        const callsBeforeOpen = saveCalls;
+        notiModule.openNotificationsOverlay();
+        assert.equal(saveCalls, callsBeforeOpen + 1, 'Opening overlay with unread items must persist read transition');
+        notiModule.closeNotificationsOverlay();
+        notiModule.openNotificationsOverlay();
+        assert.equal(saveCalls, callsBeforeOpen + 1, 'Re-opening overlay when already read must not trigger redundant save');
+        notiModule.closeNotificationsOverlay();
+
+        // Verify immediate persistence on dismiss and clear
+        notiModule.dismissNotificationItem('persisted-dl-1');
+        assert(!persistedStore.some((item) => item.id === 'persisted-dl-1'), 'Dismissed item must be removed from disk');
+        assert.equal(countSpans.downloads.textContent, '1', 'Downloads chip count must decrement to 1 when Private item remains');
+        notiModule.dismissNotificationItem('private-item-1');
+        assert.equal(countSpans.downloads.textContent, '0', 'Downloads chip count must update to 0 after dismissing remaining download');
+
+        notiModule.clearNotifications('all');
+        assert.equal(persistedStore.length, 0, 'Global clear must persist empty array');
+        assert.equal(countSpans.all.textContent, '0');
+
+        console.log('✓ Disk persistence, action hydration, startup merge, Private exclusion, and chip counts verified');
     }
 
     // 8. Line Budget Verification

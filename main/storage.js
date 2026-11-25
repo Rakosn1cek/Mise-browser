@@ -19,10 +19,14 @@ const CONFIG_DIR = config.CONFIG_DIR;
 const NOTES_PATH = path.join(CONFIG_DIR, 'notes.md');
 const BOOKMARKS_PATH = path.join(CONFIG_DIR, 'bookmarks.json');
 const QUICKMARKS_PATH = path.join(CONFIG_DIR, 'quickmarks.json');
+const NOTIFICATIONS_PATH = path.join(CONFIG_DIR, 'notifications.json');
 const historyPath = path.join(CONFIG_DIR, 'history.json');
 const MAX_HISTORY_ITEMS = 500;
 const MAX_HISTORY_TITLE_LENGTH = 512;
+const MAX_PERSISTED_NOTIFICATIONS = 50;
 const MAX_STORAGE_SIZE = 5 * 1024 * 1024;
+const VALID_NOTIFICATION_CATEGORIES = new Set(['downloads', 'system', 'web']);
+const VALID_NOTIFICATION_ACTION_TYPES = new Set(['', 'open-download', 'open-url', 'open-external', 'open-shelf']);
 
 let inMemoryHistory = null;
 let historyFlushTimer = null;
@@ -275,6 +279,116 @@ function saveQuickmarks(data, targetPath = QUICKMARKS_PATH) {
     }
 }
 
+function boundNotificationText(value, maxLen) {
+    if (typeof value !== 'string') return '';
+    return value
+        .replace(/[\r\n\t]+/g, ' ')
+        .replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+        .trim()
+        .slice(0, maxLen);
+}
+
+/**
+ * Validates, bounds, and scrubs a notification record before persistence or load.
+ */
+function sanitiseNotificationRecord(entry) {
+    if (!isPlainObject(entry) || entry.ephemeral === true) return null;
+
+    const rawCategory = typeof entry.category === 'string' ? entry.category.trim().toLowerCase() : 'system';
+    const category = VALID_NOTIFICATION_CATEGORIES.has(rawCategory) ? rawCategory : 'system';
+    const id = boundNotificationText(entry.id, 128) || `noti-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const title = boundNotificationText(entry.title, 256) || 'Notification';
+    const message = boundNotificationText(entry.message, 1024);
+    let details = boundNotificationText(entry.details, 2048);
+    if (/^https?:\/\//i.test(details)) {
+        details = scrubSensitiveUrl(details);
+    }
+
+    const icon = boundNotificationText(entry.icon, 128);
+    const state = boundNotificationText(entry.state, 64);
+    const timestamp = (typeof entry.timestamp === 'number' && Number.isFinite(entry.timestamp))
+        ? entry.timestamp
+        : Date.now();
+    const unread = Boolean(entry.unread);
+
+    const rawActionType = typeof entry.actionType === 'string' ? entry.actionType.trim() : '';
+    let actionType = VALID_NOTIFICATION_ACTION_TYPES.has(rawActionType) ? rawActionType : '';
+    let actionLabel = boundNotificationText(entry.actionLabel, 64);
+    let actionPayload = typeof entry.actionPayload === 'string'
+        ? entry.actionPayload.replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim().slice(0, 4096)
+        : '';
+
+    if (actionType === 'open-url' || actionType === 'open-external') {
+        let validHttp = false;
+        try {
+            const parsed = new URL(actionPayload);
+            validHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+        } catch (_) {
+            validHttp = false;
+        }
+        if (validHttp) {
+            actionPayload = scrubSensitiveUrl(actionPayload);
+        } else {
+            actionType = '';
+            actionPayload = '';
+            actionLabel = '';
+        }
+    } else if (actionType === 'open-download') {
+        if (!actionPayload) {
+            actionType = '';
+            actionPayload = '';
+            actionLabel = '';
+        }
+    } else {
+        actionType = '';
+        actionPayload = '';
+        actionLabel = '';
+    }
+
+    return {
+        id,
+        category,
+        title,
+        message,
+        details,
+        timestamp,
+        icon,
+        unread,
+        actionLabel,
+        actionType,
+        actionPayload,
+        state
+    };
+}
+
+function readNotifications(targetPath = NOTIFICATIONS_PATH) {
+    try {
+        if (!fs.existsSync(targetPath)) {
+            atomicWriteFileSync(targetPath, JSON.stringify([]));
+            return [];
+        }
+        const rawList = readJsonFileOrBackup(targetPath, Array.isArray, () => []);
+        return rawList.map(sanitiseNotificationRecord).filter(Boolean).slice(0, MAX_PERSISTED_NOTIFICATIONS);
+    } catch (err) {
+        return [];
+    }
+}
+
+function saveNotifications(data, targetPath = NOTIFICATIONS_PATH) {
+    try {
+        if (!Array.isArray(data)) return false;
+        const rawCheck = JSON.stringify(data);
+        if (typeof rawCheck !== 'string' || rawCheck.length > MAX_STORAGE_SIZE) return false;
+        const sanitised = data.map(sanitiseNotificationRecord).filter(Boolean).slice(0, MAX_PERSISTED_NOTIFICATIONS);
+        const serialized = JSON.stringify(sanitised, null, 4);
+        if (typeof serialized !== 'string' || serialized.length > MAX_STORAGE_SIZE) return false;
+        atomicWriteFileSync(targetPath, serialized);
+        return true;
+    } catch (err) {
+        return false;
+    }
+}
+
 function readNotes(targetPath = NOTES_PATH) {
     try {
         if (!fs.existsSync(targetPath)) {
@@ -432,20 +546,31 @@ function registerStorageIpc(ipcMain) {
     ipcMain.handle('save-quickmarks', async (event, data) => {
         return saveQuickmarks(data);
     });
+
+    ipcMain.handle('read-notifications', async () => {
+        return readNotifications();
+    });
+
+    ipcMain.handle('save-notifications', async (event, data) => {
+        return saveNotifications(data);
+    });
 }
 
 module.exports = {
     NOTES_PATH,
     BOOKMARKS_PATH,
     QUICKMARKS_PATH,
+    NOTIFICATIONS_PATH,
     historyPath,
     MAX_HISTORY_ITEMS,
     MAX_HISTORY_TITLE_LENGTH,
+    MAX_PERSISTED_NOTIFICATIONS,
     setKeepHistoryEnabled,
     getKeepHistoryEnabled,
     isRecordableHistoryUrl,
     scrubSensitiveUrl,
     sanitiseHistoryTitle,
+    sanitiseNotificationRecord,
     getHistoryCache,
     setInMemoryHistory,
     flushHistoryToDisk,
@@ -459,6 +584,8 @@ module.exports = {
     saveBookmarks,
     readQuickmarks,
     saveQuickmarks,
+    readNotifications,
+    saveNotifications,
     readNotes,
     saveNotes,
     resolveSafeNotesPath,

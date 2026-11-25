@@ -270,6 +270,108 @@ async function runTests() {
         console.log('✓ openNotesInExternalApp and exportArticleToExternal custom config paths verified');
     }
 
+    // 10. Verify persisted notifications I/O, sanitisation, bounds, and URL scrubbing
+    {
+        const testNotiPath = path.join(tmpDir, 'notifications.json');
+
+        const initial = storage.readNotifications(testNotiPath);
+        assert(Array.isArray(initial), 'Initial notifications must be an array');
+        assert.strictEqual(initial.length, 0, 'Initial notifications must be empty');
+        assert(fs.existsSync(testNotiPath), 'Notifications file should be created on initial read');
+
+        if (process.platform !== 'win32') {
+            const mode = fs.statSync(testNotiPath).mode & 0o777;
+            assert.strictEqual(mode, 0o600, 'notifications.json must use 0600 POSIX permissions');
+        }
+
+        const sampleList = [
+            {
+                id: 'n-dl-1',
+                category: 'downloads',
+                title: 'Archive.tar.gz',
+                message: 'Download complete',
+                details: 'https://example.com/file?access_token=secret123&name=archive',
+                timestamp: 1700000002000,
+                icon: 'fa-solid fa-circle-check',
+                unread: true,
+                actionLabel: 'Open',
+                actionType: 'open-download',
+                actionPayload: '/tmp/Archive.tar.gz'
+            },
+            {
+                id: 'n-web-1',
+                category: 'web',
+                title: 'Web Alert',
+                message: 'New message',
+                details: 'https://mail.example.com/inbox#id_token=leak',
+                timestamp: 1700000001000,
+                unread: false,
+                actionLabel: 'Open',
+                actionType: 'open-url',
+                actionPayload: 'https://mail.example.com/inbox?code=oauthsecret&tab=1'
+            },
+            {
+                id: 'n-ephemeral',
+                category: 'downloads',
+                title: 'Private Download',
+                ephemeral: true
+            },
+            {
+                id: 'n-transient-shelf',
+                category: 'downloads',
+                title: 'Started',
+                actionLabel: 'Shelf',
+                actionType: 'open-shelf'
+            },
+            {
+                id: 'n-bad-proto',
+                category: 'invalid-category',
+                title: 'Bad URL',
+                actionLabel: 'Run',
+                actionType: 'open-url',
+                actionPayload: 'javascript:alert(1)'
+            }
+        ];
+
+        assert.strictEqual(storage.saveNotifications(sampleList, testNotiPath), true, 'saveNotifications must return true');
+        const reloaded = storage.readNotifications(testNotiPath);
+        assert.strictEqual(reloaded.length, 4, 'Ephemeral notifications must be stripped before persistence');
+
+        assert.strictEqual(reloaded[0].actionType, 'open-download');
+        assert.strictEqual(reloaded[0].actionPayload, '/tmp/Archive.tar.gz');
+        assert(!reloaded[0].details.includes('secret123'), 'Sensitive token in details must be scrubbed');
+
+        assert.strictEqual(reloaded[1].actionType, 'open-url');
+        assert(!reloaded[1].actionPayload.includes('oauthsecret'), 'Sensitive query token in actionPayload must be scrubbed');
+        assert(!reloaded[1].details.includes('leak'), 'Sensitive hash fragment in details must be scrubbed');
+
+        const shelfEntry = reloaded.find((n) => n.id === 'n-transient-shelf');
+        assert.strictEqual(shelfEntry.actionType, '', 'Transient open-shelf actionType must be cleared');
+        assert.strictEqual(shelfEntry.actionLabel, '', 'Transient open-shelf actionLabel must be cleared');
+
+        const badProtoEntry = reloaded.find((n) => n.id === 'n-bad-proto');
+        assert.strictEqual(badProtoEntry.category, 'system', 'Unknown category must fall back to system');
+        assert.strictEqual(badProtoEntry.actionType, '', 'Non-HTTP(S) actionPayload must clear actionType');
+        assert.strictEqual(badProtoEntry.actionLabel, '', 'Non-HTTP(S) actionPayload must clear actionLabel');
+
+        // Verify 50-item cap
+        const sixtyItems = Array.from({ length: 60 }, (_, idx) => ({
+            id: `cap-${idx}`,
+            category: 'system',
+            title: `Item ${idx}`,
+            timestamp: 1700000000000 + idx
+        }));
+        assert.strictEqual(storage.saveNotifications(sixtyItems, testNotiPath), true);
+        assert.strictEqual(storage.readNotifications(testNotiPath).length, 50, 'Persisted notifications must be capped at 50 items');
+
+        // Invalid payload rejection preserves previous file byte-for-byte
+        const bytesBefore = fs.readFileSync(testNotiPath);
+        assert.strictEqual(storage.saveNotifications({ invalid: true }, testNotiPath), false, 'Non-array payload must be rejected');
+        assert.deepStrictEqual(fs.readFileSync(testNotiPath), bytesBefore, 'Notifications file must remain byte-identical on invalid save');
+
+        console.log('✓ Notifications persistence, sanitisation, bounds capping, and URL scrubbing verified');
+    }
+
     console.log('All storage & local data regression tests passed successfully!');
 } finally {
     try {
