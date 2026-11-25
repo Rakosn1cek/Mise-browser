@@ -10,6 +10,12 @@ const vm = require('node:vm');
 const { DEFAULT_CONFIG, validateConfigPatch } = require('../main/config');
 const { createThreatShield, MAX_AGE_MS } = require('../main/threatShield');
 
+assert.equal(
+    require.cache[require.resolve('@ghostery/adblocker-electron')],
+    undefined,
+    '@ghostery/adblocker-electron must not be eagerly loaded when requiring main/threatShield'
+);
+
 console.log('Running Mise Threat Shield regression tests...');
 
 function buildSyntheticFeed() {
@@ -17,7 +23,7 @@ function buildSyntheticFeed() {
     for (let i = 0; i < 1500; i += 1) {
         lines.push(`||evil-${i}.example^`);
     }
-    return lines.join('\n');
+    return lines.join('\r\n');
 }
 
 // 1. Config schema and patch validation
@@ -272,6 +278,11 @@ function buildSyntheticFeed() {
 
     const shieldSrc = fs.readFileSync(path.join(rootDir, 'main', 'threatShield.js'), 'utf8');
     assert(!shieldSrc.includes('--'), 'main/threatShield.js must not contain double dashes');
+    assert(!shieldSrc.includes('text.split('), 'main/threatShield.js must scan lines without allocating split arrays');
+
+    const mainSrc = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
+    const beforeQuitIdx = mainSrc.indexOf("app.on('before-quit'");
+    assert(beforeQuitIdx !== -1 && mainSrc.includes('threatShield.shutdown()', beforeQuitIdx), 'main.js must invoke threatShield.shutdown() in before-quit');
 
     console.log('✓ Source wiring and policy compliance checks verified');
 }).then(async () => {

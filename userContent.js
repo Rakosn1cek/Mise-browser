@@ -1207,6 +1207,7 @@ function setupWatchers() {
                     notifyRenderer('scripts');
                 }, 200);
             });
+            if (scriptsWatcher && typeof scriptsWatcher.unref === 'function') scriptsWatcher.unref();
         }
     } catch (err) {
         console.error('Failed to setup user scripts watcher:', err);
@@ -1222,9 +1223,29 @@ function setupWatchers() {
                     notifyRenderer('styles');
                 }, 200);
             });
+            if (stylesWatcher && typeof stylesWatcher.unref === 'function') stylesWatcher.unref();
         }
     } catch (err) {
         console.error('Failed to setup user styles watcher:', err);
+    }
+}
+
+function closeWatchers() {
+    if (debounceTimerScripts) {
+        clearTimeout(debounceTimerScripts);
+        debounceTimerScripts = null;
+    }
+    if (debounceTimerStyles) {
+        clearTimeout(debounceTimerStyles);
+        debounceTimerStyles = null;
+    }
+    if (scriptsWatcher) {
+        try { scriptsWatcher.close(); } catch (_) {}
+        scriptsWatcher = null;
+    }
+    if (stylesWatcher) {
+        try { stylesWatcher.close(); } catch (_) {}
+        stylesWatcher = null;
     }
 }
 
@@ -1362,6 +1383,7 @@ function initializeUserContent(configDir, mainWindow) {
 
     if (!beforeQuitRegistered && app && typeof app.on === 'function') {
         app.on('before-quit', () => {
+            closeWatchers();
             flushScriptStorage();
         });
         beforeQuitRegistered = true;
@@ -1475,6 +1497,7 @@ function initializeUserContent(configDir, mainWindow) {
 
 module.exports = {
     initializeUserContent,
+    closeWatchers,
     reloadScripts,
     reloadStyles,
     getMatchingUserContent,

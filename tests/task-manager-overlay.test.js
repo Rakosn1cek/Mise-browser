@@ -395,6 +395,28 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         global.setInterval = origSetInterval;
         global.clearInterval = origClearInterval;
 
+        // Case D: initializeMemoryWatcher unrefs interval timer when supported and main.js/userContent.js clean up on before-quit
+        let unrefCalled = false;
+        global.setInterval = () => ({
+            unref() { unrefCalled = true; }
+        });
+        systemIpc.initializeMemoryWatcher({ getMainWindow: () => null });
+        global.setInterval = origSetInterval;
+        assert.equal(unrefCalled, true, 'Memory watcher interval must call unref() when available');
+
+        const mainSrc = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+        const beforeQuitIdx = mainSrc.indexOf("app.on('before-quit'");
+        assert(
+            beforeQuitIdx !== -1 && mainSrc.includes('clearInterval(memoryWatcherTimer)', beforeQuitIdx),
+            'main.js must clear memoryWatcherTimer on before-quit'
+        );
+        const userContentSrc = fs.readFileSync(path.join(__dirname, '../userContent.js'), 'utf8');
+        const ucQuitIdx = userContentSrc.indexOf("app.on('before-quit'");
+        assert(
+            ucQuitIdx !== -1 && userContentSrc.includes('closeWatchers()', ucQuitIdx),
+            'userContent.js must close fs.watch handles on before-quit'
+        );
+
         console.log('✓ Main process smaps_rollup parser, stat delta CPU, cache guards, and memory watcher verified');
     }
 

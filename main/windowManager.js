@@ -260,17 +260,23 @@ function createMainWindow(options = {}) {
     mainWindow.webContents.once('did-finish-load', () => {
         updater.setMainWindowGetter(() => mainWindow);
 
-        setTimeout(() => {
+        const readyTimer = setTimeout(() => {
             if (!isRendererReady) {
                 setRendererReady(true);
             }
-            if (typeof global.gc === 'function') {
-                try { global.gc(); } catch (e) {}
-            }
         }, 1200);
+        if (typeof readyTimer.unref === 'function') readyTimer.unref();
+
+        // Defer startup GC until restored tabs and adblocker caches settle
+        if (typeof global.gc === 'function') {
+            const startupGcTimer = setTimeout(() => {
+                try { global.gc(); } catch (e) {}
+            }, 10000);
+            if (typeof startupGcTimer.unref === 'function') startupGcTimer.unref();
+        }
 
         // Check for updates in background after startup
-        setTimeout(async () => {
+        const updateTimer = setTimeout(async () => {
             try {
                 updater.initAutoUpdater({ getMainWindow: () => mainWindow });
                 const updateInfo = await updater.checkAppUpdates(false);
@@ -279,6 +285,7 @@ function createMainWindow(options = {}) {
                 }
             } catch (e) {}
         }, 6000);
+        if (typeof updateTimer.unref === 'function') updateTimer.unref();
     });
 
     return mainWindow;

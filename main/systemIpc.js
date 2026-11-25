@@ -337,7 +337,7 @@ function initializeMemoryWatcher(options = {}) {
     const targetConfig = (options && options.config) || config;
     const intervalMs = (options && typeof options.intervalMs === 'number' && options.intervalMs > 0) ? options.intervalMs : 60000;
 
-    return setInterval(() => {
+    const watcherTimer = setInterval(() => {
         const win = (options && typeof options.getMainWindow === 'function') ? options.getMainWindow() : null;
         if (!win || win.isDestroyed()) return;
 
@@ -389,10 +389,15 @@ function initializeMemoryWatcher(options = {}) {
         if (shouldHibernate) {
             win.webContents.send('master-shortcut', 'hibernate-inactive-tabs');
             if (typeof global.gc === 'function') {
-                setTimeout(() => { try { global.gc(); } catch (e) {} }, 1000);
+                const gcTimer = setTimeout(() => { try { global.gc(); } catch (e) {} }, 1000);
+                if (gcTimer && typeof gcTimer.unref === 'function') gcTimer.unref();
             }
         }
     }, intervalMs);
+    if (watcherTimer && typeof watcherTimer.unref === 'function') {
+        watcherTimer.unref();
+    }
+    return watcherTimer;
 }
 
 function registerSystemIpc(ipcMain, options = {}) {

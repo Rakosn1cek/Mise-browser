@@ -504,7 +504,11 @@ if (gotSingleInstanceLock) {
         }
     });
 
+    let memoryWatcherTimer = null;
+
     app.on('before-quit', () => {
+        if (memoryWatcherTimer) { clearInterval(memoryWatcherTimer); memoryWatcherTimer = null; }
+        threatShield.shutdown();
         markSentinelState(true);
         flushSessionToDisk();
         flushHistoryToDisk();
@@ -538,6 +542,6 @@ if (gotSingleInstanceLock) {
                 });
             }
         });
-        systemIpc.initializeMemoryWatcher({ getMainWindow });
+        memoryWatcherTimer = systemIpc.initializeMemoryWatcher({ getMainWindow });
     });
 }

@@ -1,6 +1,35 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { FiltersEngine, fromElectronDetails } = require('@ghostery/adblocker-electron');
+
+let cachedFiltersEngine = null;
+let cachedFromElectronDetails = null;
+
+function ensureAdblockerLoaded() {
+    if (!cachedFiltersEngine || !cachedFromElectronDetails) {
+        const mod = require('@ghostery/adblocker-electron');
+        cachedFiltersEngine = mod.FiltersEngine;
+        cachedFromElectronDetails = mod.fromElectronDetails;
+    }
+    return {
+        FiltersEngine: cachedFiltersEngine,
+        fromElectronDetails: cachedFromElectronDetails
+    };
+}
+
+function countBlockingRules(text) {
+    let ruleCount = 0;
+    let start = 0;
+    const len = text.length;
+    while (start < len) {
+        if (text.charCodeAt(start) === 124 && text.charCodeAt(start + 1) === 124) {
+            ruleCount += 1;
+        }
+        const nl = text.indexOf('\n', start);
+        if (nl === -1) break;
+        start = nl + 1;
+    }
+    return ruleCount;
+}
 
 const THREAT_FEED_URL = 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.medium.txt';
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -68,6 +97,7 @@ function createThreatShield({
                 fs.readFile(paths.metaPath, 'utf8')
             ]);
             const parsedMeta = JSON.parse(metaRaw);
+            const { FiltersEngine } = ensureAdblockerLoaded();
             const loadedEngine = FiltersEngine.deserialize(binBuf);
             if (!enabled) return;
             engine = loadedEngine;
@@ -101,10 +131,7 @@ function createThreatShield({
                 throw new Error('Threat feed payload exceeds maximum allowed size');
             }
 
-            let ruleCount = 0;
-            for (const line of text.split(/\r?\n/)) {
-                if (line.startsWith('||')) ruleCount += 1;
-            }
+            const ruleCount = countBlockingRules(text);
             if (ruleCount < MIN_RULES) {
                 throw new Error(`Threat feed rejected due to insufficient rules (${ruleCount})`);
             }
@@ -121,6 +148,7 @@ function createThreatShield({
             }
 
             if (enabled) {
+                const { FiltersEngine } = ensureAdblockerLoaded();
                 engine = FiltersEngine.deserialize(bytes);
             }
             meta = nextMeta;
@@ -189,7 +217,8 @@ function createThreatShield({
             if (!hostname || bypassHosts.has(hostname) || isTrustedHost?.(hostname)) {
                 return false;
             }
-            return engine.match(fromElectronDetails(details)).match === true;
+            const toRequest = cachedFromElectronDetails || ensureAdblockerLoaded().fromElectronDetails;
+            return engine.match(toRequest(details)).match === true;
         } catch (_) {
             return false;
         }
