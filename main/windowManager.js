@@ -167,10 +167,9 @@ function createMainWindow(options = {}) {
     mainWindow.setMenu(systemMenu);
     mainWindow.setMenuBarVisibility(false);
 
-    // Initialise default and volatile private sessions
+    // Initialise default and active workspace sessions (private profile configures on first use)
     if (options && typeof options.configureAndHardenSession === 'function') {
         options.configureAndHardenSession(session.defaultSession);
-        options.configureAndHardenSession(session.fromPartition('MisePrivateProfile'));
 
         // Initialise active workspace partition
         try {

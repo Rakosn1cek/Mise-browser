@@ -322,7 +322,8 @@ async function runTests() {
         assert.ok(sleepSrc.includes('token|auth|jwt|pkce'), 'Expected sleepManager to filter sensitive sessionStorage keys');
 
         const mainSrc = fs.readFileSync(path.join(REPO_ROOT, 'main.js'), 'utf8');
-        assert.ok(mainSrc.includes("targetSession === session.fromPartition('MisePrivateProfile')"), 'Expected main.js flush-session-store to reject MisePrivateProfile');
+        assert.ok(mainSrc.includes('isPrivateSession(targetSession'), 'Expected main.js flush-session-store to reject MisePrivateProfile via isPrivateSession');
+        assert.ok(!mainSrc.includes("targetSession === session.fromPartition('MisePrivateProfile')"), 'Expected main.js flush-session-store not to eagerly call session.fromPartition');
         console.log('✓ SEC-04: Private flush block and sensitive sessionStorage token filtering verified');
 
         // SEC-05: 0600/0700 file permissions and URL auth/token scrubbing

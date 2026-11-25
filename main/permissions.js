@@ -6,6 +6,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { app, session } = require('electron');
 const { atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
+const { isPrivateSession } = require('./sessionUtils');
 const config = require('./config');
 const diagnostics = require('../diagnostics');
 
@@ -137,14 +138,7 @@ function persistVault(targetPath = PERMISSIONS_PATH) {
 }
 
 function isPrivateProfileSession(targetSession) {
-    if (!targetSession) return false;
-    try {
-        if (session && typeof session.fromPartition === 'function') {
-            const privateProfile = session.fromPartition('MisePrivateProfile');
-            if (targetSession === privateProfile) return true;
-        }
-    } catch (_) {}
-    return false;
+    return isPrivateSession(targetSession, session);
 }
 
 function resolveRequiredCapabilities(permission, details) {

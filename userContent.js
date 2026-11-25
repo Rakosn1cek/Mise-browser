@@ -11,6 +11,7 @@ const dns = require('dns');
 const nodeNet = require('net');
 const crypto = require('crypto');
 const atomicFile = require('./main/atomicFile');
+const { isPrivateSession } = require('./main/sessionUtils');
 let UndiciAgent = null;
 
 const defaultBaseDir = path.join(os.homedir(), '.config', 'mise-browser');
@@ -288,7 +289,7 @@ function validateTokenSender(tokenData, event) {
     }
 
     try {
-        if (session && typeof session.fromPartition === 'function' && event.sender.session === session.fromPartition('MisePrivateProfile')) {
+        if (isPrivateSession(event.sender.session, session)) {
             throw new Error('Authorisation failure: Userscripts are disabled in Private profile');
         }
     } catch (err) {

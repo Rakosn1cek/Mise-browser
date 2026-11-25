@@ -118,6 +118,11 @@ const mainFile = path.join(__dirname, '../main.js');
     assert(mainContent.includes('const gotSingleInstanceLock = app.requestSingleInstanceLock();'), 'main.js must acquire single instance lock');
     assert(mainContent.includes('if (!gotSingleInstanceLock)'), 'main.js must quit on failed single instance lock');
     assert(mainContent.includes('if (gotSingleInstanceLock)'), 'main.js must guard application startup with single instance lock');
+    const lockPos = mainContent.indexOf('app.requestSingleInstanceLock()');
+    const securityReqPos = mainContent.indexOf("require('./security')");
+    const windowManagerReqPos = mainContent.indexOf("require('./main/windowManager')");
+    assert(lockPos !== -1 && securityReqPos !== -1 && lockPos < securityReqPos, 'main.js must acquire single instance lock before requiring security.js');
+    assert(lockPos < windowManagerReqPos, 'main.js must acquire single instance lock before requiring windowManager.js');
     assert(mainContent.includes("app.setName('mise-browser');"), 'main.js must register canonical app name');
     assert(mainContent.includes("app.setAppUserModelId('io.github.rakosn1cek.mise-browser');"), 'main.js must register app user model ID');
 

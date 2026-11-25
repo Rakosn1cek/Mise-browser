@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const net = require('net');
 const { app, ipcMain, session, webContents } = require('electron');
+const { isPrivateSession, registerPrivateSession } = require(path.join(__dirname, 'main', 'sessionUtils'));
 
 let threatShieldModule;
 const getThreatShield = () => (threatShieldModule ??= require(path.join(__dirname, 'main', 'threatShield.js')).threatShield);
@@ -250,8 +251,7 @@ function buildExceptionFilters(domains) {
 function applySpellcheckerLanguage(targetSession, languageCode) {
     if (!targetSession) return;
     try {
-        const isPrivate = session && typeof session.fromPartition === 'function'
-            && targetSession === session.fromPartition('MisePrivateProfile');
+        const isPrivate = isPrivateSession(targetSession, session);
         const lang = String(languageCode || '').trim();
         if (!lang || lang === 'disabled' || lang === 'none' || isPrivate) {
             if (typeof targetSession.setSpellCheckerEnabled === 'function') {
@@ -1339,6 +1339,8 @@ function isCertificateAllowed(urlString, context = {}) {
 
 module.exports = {
     isValidPartitionName,
+    isPrivateSession,
+    registerPrivateSession,
     decidePermission,
     hardenSession,
     hardenWebviewPreferences,

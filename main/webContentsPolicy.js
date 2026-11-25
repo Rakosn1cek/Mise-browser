@@ -5,6 +5,7 @@ const diagnostics = require('../diagnostics');
 const { logVisit, updateVisitTitle } = require('./storage');
 const keybinds = require('../keybinds');
 const { showWebviewContextMenu } = require('./contextMenus');
+const { PRIVATE_PARTITION, isPrivateSession, registerPrivateSession } = require('./sessionUtils');
 
 const appDir = path.resolve(__dirname, '..');
 const allowedAssetsDir = path.resolve(appDir, 'assets');
@@ -92,6 +93,7 @@ function attachWebviewSecurityGuards(windowWebContents, options = {}) {
         const partitionStr = (webPreferences && webPreferences.partition) || (params && params.partition);
         if (partitionStr) {
             const targetSess = session.fromPartition(partitionStr);
+            if (partitionStr === PRIVATE_PARTITION) registerPrivateSession(targetSess);
             sessionPartitionMap.set(targetSess, partitionStr);
             if (options && typeof options.configureAndHardenSession === 'function') {
                 options.configureAndHardenSession(targetSess);
@@ -120,7 +122,7 @@ function setupWebContentsPolicy(app, options = {}) {
             if (consumeEphemeralOnCreated(wcUrl)) {
                 ephemeralWebContents.add(webContents);
             }
-            const isPrivate = webContents.session === session.fromPartition('MisePrivateProfile');
+            const isPrivate = isPrivateSession(webContents.session, session);
             const isEphemeral = ephemeralWebContents.has(webContents);
 
             webContents.on('will-navigate', (navEvent, navigationUrl) => {
@@ -246,8 +248,8 @@ function setupWebContentsPolicy(app, options = {}) {
                         }
                         const win = resolveMainWindow();
                         if (win && win.webContents) {
-                            const openerPartition = webContents.session === session.fromPartition('MisePrivateProfile')
-                                ? 'MisePrivateProfile'
+                            const openerPartition = isPrivateSession(webContents.session, session)
+                                ? PRIVATE_PARTITION
                                 : (sessionPartitionMap.get(webContents.session) || null);
                             if (openerPartition) {
                                 win.webContents.send('master-shortcut', 'spawn-tab-with-url', details.url, openerPartition);

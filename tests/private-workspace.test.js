@@ -287,6 +287,35 @@ try {
         console.log('✓ migrateLegacyPrivateWorkspace collision resolution and metadata transfer verified');
     }
 
+    // 11. Verify lazy MisePrivateProfile allocation and non-allocating isPrivateSession helper
+    {
+        const windowManagerSrc = fs.readFileSync(path.join(__dirname, '../main/windowManager.js'), 'utf8');
+        assert.strictEqual(
+            windowManagerSrc.includes("session.fromPartition('MisePrivateProfile')"),
+            false,
+            'windowManager.js must not eagerly instantiate MisePrivateProfile on startup'
+        );
+
+        const { PRIVATE_PARTITION, registerPrivateSession, isPrivateSession } = require('../main/sessionUtils');
+        const throwingSessionApi = {
+            fromPartition() {
+                throw new Error('fromPartition must not be called for persistent or registered sessions');
+            }
+        };
+
+        const persistentSess = { isPersistent: () => true };
+        const volatileSess = { isPersistent: () => false };
+        const registeredSess = registerPrivateSession({ id: 'custom-private' });
+
+        assert.strictEqual(PRIVATE_PARTITION, 'MisePrivateProfile');
+        assert.strictEqual(isPrivateSession(persistentSess, throwingSessionApi), false, 'Persistent session must return false without calling fromPartition');
+        assert.strictEqual(isPrivateSession(volatileSess, throwingSessionApi), true, 'Volatile session must return true without calling fromPartition');
+        assert.strictEqual(isPrivateSession(registeredSess, throwingSessionApi), true, 'Registered private session must return true without calling fromPartition');
+        assert.strictEqual(isPrivateSession(null, throwingSessionApi), false, 'Null session must return false');
+
+        console.log('✓ Lazy MisePrivateProfile and non-allocating isPrivateSession helper verified');
+    }
+
     console.log('All permanent Private workspace regression tests passed successfully!');
 } finally {
     try {
