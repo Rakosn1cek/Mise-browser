@@ -29,10 +29,12 @@ let debounceTimerScripts = null;
 let debounceTimerStyles = null;
 
 const scriptStorageCache = new Map();
+const scriptStorageSizeCache = new Map();
 const storageDebounceTimers = new Map();
 const MAX_STORAGE_VALUE_CHARS = 1048576;
 const MAX_STORAGE_KEYS = 1000;
 const MAX_STORAGE_TOTAL_CHARS = 5 * 1024 * 1024;
+const DEFERRED_STORAGE_FAST_LIMIT = Math.floor(MAX_STORAGE_TOTAL_CHARS * 0.85);
 const STORAGE_DEBOUNCE_MS = 500;
 let beforeQuitRegistered = false;
 const activeTokens = new Map();
@@ -93,6 +95,7 @@ function saveScriptStorage(scriptId, store) {
     }
     const cleanStore = sanitizeStorageObject(store);
     scriptStorageCache.set(cleanId, cleanStore);
+    scriptStorageSizeCache.delete(cleanId);
     try {
         if (!fs.existsSync(storageDir)) {
             fs.mkdirSync(storageDir, { recursive: true });
@@ -142,6 +145,23 @@ function flushScriptStorage(scriptId) {
     }
 }
 
+function getScriptSizeEntry(cleanId, store) {
+    let entry = scriptStorageSizeCache.get(cleanId);
+    if (!entry || entry.storeRef !== store) {
+        const keySizes = new Map();
+        let totalChars = 4;
+        for (const k of Object.keys(store)) {
+            const vStr = JSON.stringify(store[k]);
+            const entrySize = JSON.stringify(k).length + (vStr ? vStr.length : 4) + 6;
+            keySizes.set(k, entrySize);
+            totalChars += entrySize;
+        }
+        entry = { storeRef: store, totalChars, keySizes };
+        scriptStorageSizeCache.set(cleanId, entry);
+    }
+    return entry;
+}
+
 function setScriptValue(scriptId, key, value, { defer = false } = {}) {
     if (!isValidStorageKey(key)) {
         throw new Error(`Invalid or forbidden userscript storage key: ${key}`);
@@ -171,41 +191,63 @@ function setScriptValue(scriptId, key, value, { defer = false } = {}) {
     }
 
     const prevValue = store[strKey];
+    const sizeEntry = getScriptSizeEntry(cleanId, store);
+    const oldEntrySize = sizeEntry.keySizes.get(strKey) || 0;
+    const newEntrySize = JSON.stringify(strKey).length + serializedValue.length + 6;
+    const projectedTotal = sizeEntry.totalChars - oldEntrySize + newEntrySize;
+
     store[strKey] = value;
 
-    let serializedStore;
-    try {
-        serializedStore = JSON.stringify(store, null, 2);
-    } catch (_) {
-        if (hadKey) {
-            store[strKey] = prevValue;
-        } else {
-            delete store[strKey];
+    if (!defer || projectedTotal > DEFERRED_STORAGE_FAST_LIMIT) {
+        let serializedStore;
+        try {
+            serializedStore = JSON.stringify(store, null, 2);
+        } catch (_) {
+            if (hadKey) {
+                store[strKey] = prevValue;
+            } else {
+                delete store[strKey];
+            }
+            throw new Error('Unsupported storage value');
         }
-        throw new Error('Unsupported storage value');
+
+        if (typeof serializedStore !== 'string' || serializedStore.length > MAX_STORAGE_TOTAL_CHARS) {
+            if (hadKey) {
+                store[strKey] = prevValue;
+            } else {
+                delete store[strKey];
+            }
+            throw new Error('Storage quota exceeded');
+        }
+
+        sizeEntry.keySizes.set(strKey, newEntrySize);
+        sizeEntry.totalChars = serializedStore.length;
+
+        if (defer) {
+            scheduleDeferredSave(cleanId, store);
+        } else {
+            saveScriptStorage(cleanId, store);
+        }
+        return;
     }
 
-    if (typeof serializedStore !== 'string' || serializedStore.length > MAX_STORAGE_TOTAL_CHARS) {
-        if (hadKey) {
-            store[strKey] = prevValue;
-        } else {
-            delete store[strKey];
-        }
-        throw new Error('Storage quota exceeded');
-    }
-
-    if (defer) {
-        scheduleDeferredSave(cleanId, store);
-    } else {
-        saveScriptStorage(cleanId, store);
-    }
+    sizeEntry.keySizes.set(strKey, newEntrySize);
+    sizeEntry.totalChars = projectedTotal;
+    scheduleDeferredSave(cleanId, store);
 }
 
 function deleteScriptValue(scriptId, key, { defer = false } = {}) {
     if (!isValidStorageKey(key)) return;
     const cleanId = sanitizeScriptId(scriptId);
     const store = loadScriptStorage(cleanId);
-    delete store[String(key)];
+    const strKey = String(key);
+    delete store[strKey];
+    const sizeEntry = scriptStorageSizeCache.get(cleanId);
+    if (sizeEntry && sizeEntry.storeRef === store) {
+        const oldSize = sizeEntry.keySizes.get(strKey) || 0;
+        sizeEntry.keySizes.delete(strKey);
+        sizeEntry.totalChars = Math.max(4, sizeEntry.totalChars - oldSize);
+    }
     if (defer) {
         scheduleDeferredSave(cleanId, store);
     } else {
@@ -1044,10 +1086,22 @@ function parseUserStyleMetadata(content, filename) {
         const fnRegex = /(domain|url-prefix|url|regexp)\(\s*["']?([^"')]+)["']?\s*\)/gi;
         let fnMatch;
         while ((fnMatch = fnRegex.exec(conditionStr)) !== null) {
-            conditions.push({
-                type: fnMatch[1].toLowerCase(),
-                value: fnMatch[2].trim()
-            });
+            const condType = fnMatch[1].toLowerCase();
+            const condValue = fnMatch[2].trim();
+            const condEntry = {
+                type: condType,
+                value: condValue
+            };
+            if (condType === 'domain') {
+                condEntry.lowerValue = condValue.toLowerCase();
+            } else if (condType === 'regexp') {
+                try {
+                    condEntry.regex = new RegExp(condValue, 'i');
+                } catch {
+                    condEntry.regex = null;
+                }
+            }
+            conditions.push(condEntry);
         }
 
         meta.sections.push({
@@ -1100,7 +1154,7 @@ function matchesMozDocCondition(url, hostname, condition) {
 
     if (type === 'domain') {
         const lowerHost = hostname.toLowerCase();
-        const lowerVal = val.toLowerCase();
+        const lowerVal = condition.lowerValue || val.toLowerCase();
         return lowerHost === lowerVal || lowerHost.endsWith('.' + lowerVal);
     }
     if (type === 'url') {
@@ -1110,6 +1164,9 @@ function matchesMozDocCondition(url, hostname, condition) {
         return url.startsWith(val);
     }
     if (type === 'regexp') {
+        if (condition.regex !== undefined) {
+            return condition.regex instanceof RegExp ? condition.regex.test(url) : false;
+        }
         try {
             const re = new RegExp(val, 'i');
             return re.test(url);

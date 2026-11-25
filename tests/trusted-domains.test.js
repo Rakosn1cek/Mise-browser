@@ -214,4 +214,66 @@ console.log('Running Mise trusted domains regression tests...');
     console.log('✓ normalizeTrustedDomains validation, blocklist, and deduplication verified');
 }
 
+// 4. Verify empty trustedDomains fast-path and trustVersion cache invalidation
+{
+    let beforeRequestListener = null;
+    const mockSession = {
+        webRequest: {
+            onBeforeRequest: (_filter, fn) => { beforeRequestListener = fn; },
+            onHeadersReceived: () => {}
+        }
+    };
+    security.attachNetworkHandlers(mockSession);
+
+    let getUrlCalls = 0;
+    const wcListeners = new Map();
+    const trackedWc = {
+        id: 7002,
+        getURL: () => {
+            getUrlCalls += 1;
+            return 'https://merchant.example/checkout';
+        },
+        on: (evt, fn) => {
+            if (!wcListeners.has(evt)) wcListeners.set(evt, []);
+            wcListeners.get(evt).push(fn);
+        },
+        once: (evt, fn) => {
+            if (!wcListeners.has(evt)) wcListeners.set(evt, []);
+            wcListeners.get(evt).push(fn);
+        },
+        emit: (evt, ...args) => {
+            for (const fn of (wcListeners.get(evt) || [])) fn(...args);
+        }
+    };
+
+    // Empty trustedDomains must skip webContents.getURL() completely
+    setTrustedDomains([]);
+    let emptyRes = null;
+    beforeRequestListener(
+        { resourceType: 'script', url: 'https://cdn.example/pay.js', webContents: trackedWc },
+        (res) => { emptyRes = res; }
+    );
+    assert.deepStrictEqual(emptyRes, {});
+    assert.strictEqual(getUrlCalls, 0, 'Empty trustedDomains must short-circuit without invoking webContents.getURL()');
+
+    // Adding a trusted domain updates cached webContents trust state without extra getURL() after first cache fill
+    setTrustedDomains(['other.example']);
+    beforeRequestListener(
+        { resourceType: 'script', url: 'https://cdn.example/pay.js', webContents: trackedWc },
+        () => {}
+    );
+    assert.strictEqual(getUrlCalls, 1);
+
+    setTrustedDomains(['merchant.example']);
+    beforeRequestListener(
+        { resourceType: 'script', url: 'https://cdn.example/pay2.js', webContents: trackedWc },
+        () => {}
+    );
+    assert.strictEqual(getUrlCalls, 1, 'setTrustedDomains must update trust state on cached webContents without extra getURL()');
+
+    trackedWc.emit('destroyed');
+    setTrustedDomains([]);
+    console.log('✓ Empty trustedDomains fast-path and trustVersion cache invalidation verified');
+}
+
 console.log('All trusted domains regression tests passed successfully!');

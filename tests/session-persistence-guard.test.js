@@ -240,7 +240,7 @@ console.log('Running Mise session persistence guard and snapshot rotation tests.
         snapshots = fs.readdirSync(tmpDir).filter(f => /^session\.snap-\d{8}-\d{6}\.json$/.test(f)).sort();
         assert.equal(snapshots.length, 10, 'Snapshot pruning must keep newest 10 snapshots');
 
-        // D: Snapshot rate limit (within 10 minutes, no new snapshot created)
+        // D: Snapshot rate limit (within 10 minutes, no new snapshot created) and zero redundant readFileSync/readdirSync
         const countBeforeImmediateFlush = snapshots.length;
         const quickSession = {
             current_workspace: 'Workspace 1',
@@ -252,10 +252,30 @@ console.log('Running Mise session persistence guard and snapshot rotation tests.
             sessionPath: testSessionPath,
             sessionBackupPath: testBackupPath
         });
-        sessionStore.flushSessionToDisk({
-            sessionPath: testSessionPath,
-            sessionBackupPath: testBackupPath
-        });
+
+        const origReadFileSync = fs.readFileSync;
+        const origReaddirSync = fs.readdirSync;
+        let readFileCalls = 0;
+        let readdirCalls = 0;
+        fs.readFileSync = (...args) => {
+            readFileCalls += 1;
+            return origReadFileSync(...args);
+        };
+        fs.readdirSync = (...args) => {
+            readdirCalls += 1;
+            return origReaddirSync(...args);
+        };
+        try {
+            sessionStore.flushSessionToDisk({
+                sessionPath: testSessionPath,
+                sessionBackupPath: testBackupPath
+            });
+        } finally {
+            fs.readFileSync = origReadFileSync;
+            fs.readdirSync = origReaddirSync;
+        }
+        assert.equal(readFileCalls, 0, 'Cached back-to-back flush must perform zero fs.readFileSync calls');
+        assert.equal(readdirCalls, 0, 'Snapshot cooldown cache must perform zero fs.readdirSync calls');
 
         const snapshotsAfterImmediate = fs.readdirSync(tmpDir).filter(f => /^session\.snap-\d{8}-\d{6}\.json$/.test(f));
         assert.equal(snapshotsAfterImmediate.length, countBeforeImmediateFlush, 'At most one snapshot per 10 minutes');

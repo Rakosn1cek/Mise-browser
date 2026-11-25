@@ -85,6 +85,76 @@ console.log('Running Mise authentication & network security tests...');
     console.log('✓ Google sign-in request classification verified');
 }
 
+// 2b. Test per-webContentsId navigation caching and onBeforeSendHeaders UA/header standardisation
+{
+    let getUrlCalls = 0;
+    let currentWcUrl = 'https://accounts.google.com/v3/signin/identifier';
+    const wcListeners = new Map();
+    const trackedWc = {
+        id: 7001,
+        getURL: () => {
+            getUrlCalls += 1;
+            return currentWcUrl;
+        },
+        on: (evt, fn) => {
+            if (!wcListeners.has(evt)) wcListeners.set(evt, []);
+            wcListeners.get(evt).push(fn);
+        },
+        once: (evt, fn) => {
+            if (!wcListeners.has(evt)) wcListeners.set(evt, []);
+            wcListeners.get(evt).push(fn);
+        },
+        emit: (evt, ...args) => {
+            for (const fn of (wcListeners.get(evt) || [])) fn(...args);
+        }
+    };
+
+    assert.strictEqual(security.isGoogleSignInRequest({ resourceType: 'script', url: 'https://apis.google.com/a.js', webContents: trackedWc }), true);
+    assert.strictEqual(security.isGoogleSignInRequest({ resourceType: 'script', url: 'https://apis.google.com/b.js', webContents: trackedWc }), true);
+    assert.strictEqual(getUrlCalls, 1, 'Repeated subresource checks on same webContents must hit navigation cache');
+
+    currentWcUrl = 'https://example.com/page';
+    trackedWc.emit('did-navigate', {});
+    assert.strictEqual(security.isGoogleSignInRequest({ resourceType: 'script', url: 'https://example.com/app.js', webContents: trackedWc }), false);
+    assert.strictEqual(getUrlCalls, 2, 'did-navigate must invalidate cached webContents navigation state');
+
+    trackedWc.emit('destroyed');
+
+    let beforeSendListener = null;
+    const mockSession = {
+        webRequest: {
+            onBeforeRequest: () => {},
+            onHeadersReceived: () => {},
+            onBeforeSendHeaders: (fn) => { beforeSendListener = fn; }
+        }
+    };
+    security.hardenSession(mockSession, 'disabled', 'default_public_interface_only', null);
+    assert(typeof beforeSendListener === 'function', 'hardenSession must register onBeforeSendHeaders');
+
+    let sentHeaders = null;
+    beforeSendListener(
+        {
+            resourceType: 'image',
+            url: 'https://cdn.example.org/photo.webp',
+            requestHeaders: {
+                'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) mise-browser/1.8.1 Electron/45.5.0 Chrome/142.0.7444.100 Safari/537.36',
+                'Referer': 'https://news.example.org/article/123'
+            }
+        },
+        (res) => { sentHeaders = res.requestHeaders; }
+    );
+    assert.strictEqual(
+        sentHeaders['User-Agent'],
+        'Mozilla/5.0 (X11; Linux x86_64) Chrome/142.0.0.0 Safari/537.36',
+        'onBeforeSendHeaders must scrub mise-browser/Electron tokens and patch version'
+    );
+    assert.strictEqual(sentHeaders['sec-ch-ua'], '"Chromium";v="142", "Google Chrome";v="142", "Not-A.Brand";v="99"');
+    assert.strictEqual(sentHeaders['Referer'], 'https://news.example.org/', 'Cross-origin Referer must truncate to origin/');
+    assert(sentHeaders['Accept'] && sentHeaders['Accept'].includes('image/webp'), 'Image requests must include image Accept header');
+
+    console.log('✓ Per-webContents navigation cache and onBeforeSendHeaders standardisation verified');
+}
+
 // 3. Test onBeforeRequest WebLiteSignIn redirection and listener preservation
 {
     let beforeRequestListener = null;

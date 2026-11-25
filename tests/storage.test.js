@@ -372,6 +372,45 @@ async function runTests() {
         console.log('✓ Notifications persistence, sanitisation, bounds capping, and URL scrubbing verified');
     }
 
+    // 11. Verify stat-validated read caching for bookmarks, quickmarks, and notifications
+    {
+        const cacheBmPath = path.join(tmpDir, 'cached-bm.json');
+        const cacheQmPath = path.join(tmpDir, 'cached-qm.json');
+        const cacheNotiPath = path.join(tmpDir, 'cached-noti.json');
+
+        storage.saveBookmarks([{ id: 'c1', title: 'Cached', url: 'https://cached.example' }], cacheBmPath);
+        storage.saveQuickmarks({ c: 'https://cached.example' }, cacheQmPath);
+        storage.saveNotifications([{ id: 'cn1', category: 'system', title: 'Cached Alert', timestamp: 1700000000000 }], cacheNotiPath);
+
+        const origReadFileSync = fs.readFileSync;
+        let readCalls = 0;
+        fs.readFileSync = (...args) => {
+            readCalls += 1;
+            return origReadFileSync(...args);
+        };
+        try {
+            const bm1 = storage.readBookmarks(cacheBmPath);
+            const bm2 = storage.readBookmarks(cacheBmPath);
+            bm1.push({ id: 'mutated' });
+            assert.strictEqual(bm2.length, 1, 'Cached bookmark read must return an isolated clone');
+
+            const qm1 = storage.readQuickmarks(cacheQmPath);
+            const qm2 = storage.readQuickmarks(cacheQmPath);
+            qm1.extra = 'mutated';
+            assert.strictEqual(qm2.extra, undefined, 'Cached quickmark read must return an isolated clone');
+
+            const n1 = storage.readNotifications(cacheNotiPath);
+            const n2 = storage.readNotifications(cacheNotiPath);
+            assert.strictEqual(n1.length, 1);
+            assert.strictEqual(n2.length, 1);
+
+            assert.strictEqual(readCalls, 0, 'Repeated reads on unchanged files must hit cache with 0 fs.readFileSync calls');
+        } finally {
+            fs.readFileSync = origReadFileSync;
+        }
+        console.log('✓ Stat-validated read caching and clone isolation verified');
+    }
+
     console.log('All storage & local data regression tests passed successfully!');
 } finally {
     try {

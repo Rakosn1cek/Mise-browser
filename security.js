@@ -21,7 +21,142 @@ let ipcInitialized = false;
 // relaxed ONLY for these domains so the sites' fraud-detection checks pass.
 // Every other site keeps full protection.
 let trustedDomains = [];
+let trustedDomainsVersion = 0;
 let appliedExceptionFilters = [];
+
+const PDF_VIEWER_PREFIX = 'file://' + path.join(__dirname, 'assets', 'pdfjs', 'viewer.html');
+const REAL_CHROME_MAJOR = (process.versions && process.versions.chrome)
+    ? process.versions.chrome.split('.')[0]
+    : '132';
+const DEFAULT_SEC_CH_UA = `"Chromium";v="${REAL_CHROME_MAJOR}", "Google Chrome";v="${REAL_CHROME_MAJOR}", "Not-A.Brand";v="99"`;
+const DEFAULT_SEC_CH_UA_FULL_VERSION_LIST = `"Chromium";v="${REAL_CHROME_MAJOR}.0.0.0", "Google Chrome";v="${REAL_CHROME_MAJOR}.0.0.0", "Not-A.Brand";v="99.0.0.0"`;
+const ACCEPT_LANGUAGE_HEADER = 'en-GB,en-US;q=0.9,en;q=0.8';
+const IMAGE_ACCEPT_HEADER = 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8';
+
+const UA_MISE_RE = /mise-browser\/[0-9.]+\s*/gi;
+const UA_ELECTRON_RE = /Electron\/[0-9.]+\s*/gi;
+const UA_CHROME_RE = /Chrome\/(\d+)\.[\d.]+/i;
+const CHROME_VERSION_RE = /Chrome\/(\d+)\.([\d.]+)/;
+const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i;
+const IMAGE_FMT_RE = /^(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i;
+const GOOGLE_GLIF_URL_RE = /^https?:\/\/accounts\.google\.com\//i;
+
+const uaHeaderCache = new Map();
+const MAX_UA_CACHE_ENTRIES = 32;
+
+function cleanUserAgent(ua) {
+    return (ua || '')
+        .replace(UA_MISE_RE, '')
+        .replace(UA_ELECTRON_RE, '')
+        .replace(UA_CHROME_RE, 'Chrome/$1.0.0.0')
+        .trim();
+}
+
+function getStandardisedUaHeaders(rawUa) {
+    const key = rawUa || '';
+    const cached = uaHeaderCache.get(key);
+    if (cached !== undefined) return cached;
+
+    const cleanedUa = rawUa ? cleanUserAgent(rawUa) : '';
+    const chromeMatch = cleanedUa ? cleanedUa.match(CHROME_VERSION_RE) : null;
+    const entry = chromeMatch
+        ? {
+            userAgent: cleanedUa,
+            secChUa: `"Chromium";v="${chromeMatch[1]}", "Google Chrome";v="${chromeMatch[1]}", "Not-A.Brand";v="99"`,
+            secChUaFull: `"Chromium";v="${chromeMatch[1]}.0.0.0", "Google Chrome";v="${chromeMatch[1]}.0.0.0", "Not-A.Brand";v="99.0.0.0"`
+        }
+        : {
+            userAgent: cleanedUa,
+            secChUa: DEFAULT_SEC_CH_UA,
+            secChUaFull: DEFAULT_SEC_CH_UA_FULL_VERSION_LIST
+        };
+
+    if (uaHeaderCache.size >= MAX_UA_CACHE_ENTRIES) {
+        uaHeaderCache.clear();
+    }
+    uaHeaderCache.set(key, entry);
+    return entry;
+}
+
+const webContentsNavCache = new Map();
+const MAX_WEBCONTENTS_NAV_CACHE = 512;
+const trackedWebContents = new WeakSet();
+
+function trackWebContentsInvalidation(wc) {
+    if (trackedWebContents.has(wc)) return;
+    trackedWebContents.add(wc);
+    const wcId = wc.id;
+    const invalidate = () => { webContentsNavCache.delete(wcId); };
+    const invalidateOnMainNav = (event, _url, _isInPlace, isMainFrame) => {
+        const mainFrame = typeof isMainFrame === 'boolean'
+            ? isMainFrame
+            : !(event && event.isMainFrame === false);
+        if (mainFrame) webContentsNavCache.delete(wcId);
+    };
+    wc.on('did-start-navigation', invalidateOnMainNav);
+    wc.on('did-redirect-navigation', invalidateOnMainNav);
+    wc.on('did-navigate', invalidate);
+    if (typeof wc.once === 'function') {
+        wc.once('destroyed', invalidate);
+    } else {
+        wc.on('destroyed', invalidate);
+    }
+}
+
+function getWebContentsNavState(details) {
+    if (!details) return null;
+    const wc = details.webContents;
+    if (wc && typeof wc.getURL === 'function') {
+        const hasTrackableId = typeof wc.id === 'number' && typeof wc.on === 'function';
+        if (hasTrackableId) {
+            trackWebContentsInvalidation(wc);
+            const cached = webContentsNavCache.get(wc.id);
+            if (cached !== undefined) {
+                if (cached.trustVersion !== trustedDomainsVersion) {
+                    cached.isUserTrusted = cached.hostname ? isUserTrustedDomain(cached.hostname) : false;
+                    cached.trustVersion = trustedDomainsVersion;
+                }
+                return cached;
+            }
+        }
+        let rawUrl = '';
+        try {
+            rawUrl = wc.getURL() || '';
+        } catch (_) {
+            return null;
+        }
+        let hostname = '';
+        if (rawUrl) {
+            try { hostname = new URL(rawUrl).hostname; } catch (_) {}
+        }
+        const entry = {
+            url: rawUrl,
+            hostname,
+            isGoogleSignIn: hostname === GOOGLE_SIGNIN_HOST,
+            isUserTrusted: hostname ? isUserTrustedDomain(hostname) : false,
+            trustVersion: trustedDomainsVersion
+        };
+        if (hasTrackableId && rawUrl) {
+            if (webContentsNavCache.size >= MAX_WEBCONTENTS_NAV_CACHE) {
+                const oldestKey = webContentsNavCache.keys().next().value;
+                if (oldestKey !== undefined) webContentsNavCache.delete(oldestKey);
+            }
+            webContentsNavCache.set(wc.id, entry);
+        }
+        return entry;
+    }
+    if (typeof details.webContentsId === 'number') {
+        const cached = webContentsNavCache.get(details.webContentsId);
+        if (cached !== undefined) {
+            if (cached.trustVersion !== trustedDomainsVersion) {
+                cached.isUserTrusted = cached.hostname ? isUserTrustedDomain(cached.hostname) : false;
+                cached.trustVersion = trustedDomainsVersion;
+            }
+            return cached;
+        }
+    }
+    return null;
+}
 
 // Define a permanent location for the compiled adblocker cache file
 const userDataDir = (app && typeof app.getPath === 'function')
@@ -77,16 +212,18 @@ function getGoogleSignInUserAgent(hostname) {
     return hostname === GOOGLE_SIGNIN_HOST ? googleSignInUserAgent : '';
 }
 
-function isGoogleSignInRequest(details) {
-    const hostOf = (url) => { try { return new URL(url).hostname; } catch (e) { return ''; } };
+function isGoogleSignInRequest(details, parsedUrl = null) {
+    if (!details) return false;
     // Navigations are judged by destination; the page URL is still the previous one here
-    if (details.resourceType === 'mainFrame') return hostOf(details.url) === GOOGLE_SIGNIN_HOST;
-    // Everything a sign-in page loads carries the same identity
-    try {
-        return !!details.webContents && hostOf(details.webContents.getURL()) === GOOGLE_SIGNIN_HOST;
-    } catch (e) {
-        return false;
+    if (details.resourceType === 'mainFrame' || details.resourceType === 'main_frame') {
+        if (parsedUrl && typeof parsedUrl.hostname === 'string') {
+            return parsedUrl.hostname === GOOGLE_SIGNIN_HOST;
+        }
+        try { return new URL(details.url).hostname === GOOGLE_SIGNIN_HOST; } catch (e) { return false; }
     }
+    // Everything a sign-in page loads carries the same identity
+    const navState = getWebContentsNavState(details);
+    return Boolean(navState && navState.isGoogleSignIn);
 }
 
 const PUBLIC_SUFFIX_BLOCKLIST = new Set([
@@ -138,6 +275,7 @@ function normalizeHostname(hostname) {
 }
 
 function isUserTrustedDomain(hostname) {
+    if (trustedDomains.length === 0) return false;
     const host = normalizeHostname(hostname);
     if (!host) return false;
     return trustedDomains.some(entry => host === entry || host.endsWith('.' + entry));
@@ -273,13 +411,27 @@ function applySpellcheckerLanguage(targetSession, languageCode) {
     }
 }
 
-function sanitiseOutgoingReferer(headers, targetUrlStr) {
-    if (!headers || typeof headers !== 'object' || !targetUrlStr) return;
-    const refKey = Object.keys(headers).find(k => k.toLowerCase() === 'referer');
+function sanitiseOutgoingReferer(headers, targetUrl) {
+    if (!headers || typeof headers !== 'object' || !targetUrl) return;
+    let refKey = null;
+    if (Object.hasOwn(headers, 'Referer')) {
+        refKey = 'Referer';
+    } else if (Object.hasOwn(headers, 'referer')) {
+        refKey = 'referer';
+    } else {
+        for (const k in headers) {
+            if (Object.hasOwn(headers, k) && k.toLowerCase() === 'referer') {
+                refKey = k;
+                break;
+            }
+        }
+    }
     if (!refKey || typeof headers[refKey] !== 'string' || !headers[refKey]) return;
     try {
         const refUrl = new URL(headers[refKey]);
-        const dstUrl = new URL(targetUrlStr);
+        const dstUrl = (typeof targetUrl === 'object' && typeof targetUrl.protocol === 'string' && typeof targetUrl.origin === 'string')
+            ? targetUrl
+            : new URL(targetUrl);
         if (refUrl.protocol === 'https:' && dstUrl.protocol === 'http:') {
             delete headers[refKey];
         } else if (refUrl.origin !== dstUrl.origin && (refUrl.protocol === 'http:' || refUrl.protocol === 'https:')) {
@@ -345,27 +497,23 @@ function hardenSession(targetSession, spellLang = 'en-GB', webrtcPolicy = 'defau
 
     attachNetworkHandlers(targetSession);
 
-    const cleanUserAgent = (ua) => {
-        return (ua || '')
-            .replace(/mise-browser\/[0-9.]+\s*/gi, '')
-            .replace(/Electron\/[0-9.]+\s*/gi, '')
-            .replace(/Chrome\/(\d+)\.[\d.]+/i, 'Chrome/$1.0.0.0')
-            .trim();
-    };
-
     if (targetSession.webRequest && typeof targetSession.webRequest.onBeforeSendHeaders === 'function') {
         targetSession.webRequest.onBeforeSendHeaders((details, callback) => {
+            let parsedUrl = null;
             let hostname = '';
-            try { hostname = new URL(details.url).hostname; } catch (e) {}
+            try {
+                parsedUrl = new URL(details.url);
+                hostname = parsedUrl.hostname;
+            } catch (e) {}
 
-            if (googleSignInUserAgent && isGoogleSignInRequest(details)) {
+            if (googleSignInUserAgent && isGoogleSignInRequest(details, parsedUrl)) {
                 const headers = details.requestHeaders || {};
                 headers['User-Agent'] = googleSignInUserAgent;
-                sanitiseOutgoingReferer(headers, details.url);
+                sanitiseOutgoingReferer(headers, parsedUrl || details.url);
                 return callback({ requestHeaders: headers });
             }
 
-            sanitiseOutgoingReferer(details.requestHeaders, details.url);
+            sanitiseOutgoingReferer(details.requestHeaders, parsedUrl || details.url);
 
             // Keep unmodified headers on trusted authentication domains
             if (isTrustedDomain(hostname)) {
@@ -374,19 +522,17 @@ function hardenSession(targetSession, spellLang = 'en-GB', webrtcPolicy = 'defau
 
             const headers = details.requestHeaders;
             if (headers) {
+                const uaInfo = getStandardisedUaHeaders(headers['User-Agent']);
                 if (headers['User-Agent']) {
-                    headers['User-Agent'] = cleanUserAgent(headers['User-Agent']);
+                    headers['User-Agent'] = uaInfo.userAgent;
                 }
-                const chromeMatch = (headers['User-Agent'] || '').match(/Chrome\/(\d+)\.([\d.]+)/);
-                const realChromeMajor = (process.versions && process.versions.chrome) ? process.versions.chrome.split('.')[0] : '132';
-                const chromeMajor = chromeMatch ? chromeMatch[1] : realChromeMajor;
 
-                headers['sec-ch-ua'] = `"Chromium";v="${chromeMajor}", "Google Chrome";v="${chromeMajor}", "Not-A.Brand";v="99"`;
-                headers['sec-ch-ua-full-version-list'] = `"Chromium";v="${chromeMajor}.0.0.0", "Google Chrome";v="${chromeMajor}.0.0.0", "Not-A.Brand";v="99.0.0.0"`;
-                headers['Accept-Language'] = 'en-GB,en-US;q=0.9,en;q=0.8';
+                headers['sec-ch-ua'] = uaInfo.secChUa;
+                headers['sec-ch-ua-full-version-list'] = uaInfo.secChUaFull;
+                headers['Accept-Language'] = ACCEPT_LANGUAGE_HEADER;
 
-                if (isCandidateImageUrl(details.url)) {
-                    headers['Accept'] = 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8';
+                if (isCandidateImageUrl(parsedUrl || details.url)) {
+                    headers['Accept'] = IMAGE_ACCEPT_HEADER;
                 }
             }
             callback({ requestHeaders: headers });
@@ -394,15 +540,17 @@ function hardenSession(targetSession, spellLang = 'en-GB', webrtcPolicy = 'defau
     }
 }
 
-function isCandidateImageUrl(urlString) {
-    if (!urlString || typeof urlString !== 'string') return false;
+function isCandidateImageUrl(urlOrParsed) {
+    if (!urlOrParsed) return false;
     try {
-        const u = new URL(urlString);
-        const pathname = u.pathname.toLowerCase();
-        if (/\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i.test(pathname)) return true;
+        const u = (typeof urlOrParsed === 'object' && typeof urlOrParsed.pathname === 'string')
+            ? urlOrParsed
+            : (typeof urlOrParsed === 'string' ? new URL(urlOrParsed) : null);
+        if (!u) return false;
+        if (IMAGE_EXT_RE.test(u.pathname)) return true;
+        if (!u.search) return false;
         const format = u.searchParams.get('format') || u.searchParams.get('f') || u.searchParams.get('ext');
-        if (format && /^(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i.test(format)) return true;
-        return false;
+        return Boolean(format && IMAGE_FMT_RE.test(format));
     } catch (_) {
         return false;
     }
@@ -442,7 +590,7 @@ function extractWrappedMediaUrl(urlString) {
 }
 
 function isTrustedPageRequest(details) {
-    if (!details) return false;
+    if (!details || trustedDomains.length === 0) return false;
     const checkHost = (rawUrl) => {
         if (!rawUrl || typeof rawUrl !== 'string') return false;
         try {
@@ -454,12 +602,8 @@ function isTrustedPageRequest(details) {
     if (details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') {
         return checkHost(details.url);
     }
-    try {
-        const topUrl = details.webContents && typeof details.webContents.getURL === 'function'
-            ? details.webContents.getURL()
-            : '';
-        if (checkHost(topUrl)) return true;
-    } catch (_) {}
+    const navState = getWebContentsNavState(details);
+    if (navState && navState.isUserTrusted) return true;
     return checkHost(details.initiator);
 }
 
@@ -512,7 +656,7 @@ function attachNetworkHandlers(targetSession) {
             return;
         }
         // Route Google authentication requests through the WebLite sign-in flow
-        if (url.includes('flowName=GlifWebSignIn') && /^https?:\/\/accounts\.google\.com\//i.test(url)) {
+        if (url.includes('flowName=GlifWebSignIn') && GOOGLE_GLIF_URL_RE.test(url)) {
             return callback({ redirectURL: url.replaceAll('flowName=GlifWebSignIn', 'flowName=WebLiteSignIn') });
         }
         if ((details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') && url) {
@@ -529,12 +673,12 @@ function attachNetworkHandlers(targetSession) {
     targetSession.webRequest.onHeadersReceived({ urls: ['<all_urls>'] }, (details, callback) => {
         // Intercept main frame navigation to PDF documents and route to built-in viewer
         if ((details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') && details.url) {
-            const viewerPrefix = 'file://' + path.join(__dirname, 'assets', 'pdfjs', 'viewer.html');
-            if (!details.url.startsWith(viewerPrefix)) {
+            if (!details.url.startsWith(PDF_VIEWER_PREFIX)) {
                 const headers = details.responseHeaders || {};
                 let isPdf = false;
-                for (const [headerKey, headerVal] of Object.entries(headers)) {
-                    if (headerKey.toLowerCase() === 'content-type') {
+                for (const headerKey in headers) {
+                    if (Object.hasOwn(headers, headerKey) && headerKey.toLowerCase() === 'content-type') {
+                        const headerVal = headers[headerKey];
                         const valStr = Array.isArray(headerVal) ? headerVal.join(' ') : String(headerVal);
                         const lowerVal = valStr.toLowerCase();
                         if (lowerVal.includes('application/pdf') || lowerVal.includes('application/x-pdf')) {
@@ -575,6 +719,7 @@ function setTrustedDomains(domains) {
         return;
     }
     trustedDomains = clean;
+    trustedDomainsVersion += 1;
     applyTrustedDomainExceptions();
 }
 
@@ -612,6 +757,48 @@ function getFilterRuleCount(blocker) {
     }
 }
 
+const FILTER_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+let inFlightReload = null;
+
+function disableMutationObserver(blocker) {
+    if (blocker && blocker.config) {
+        blocker.config.enableMutationObserver = false;
+    }
+}
+
+async function writeCacheFileAtomic(cachePath, bytes) {
+    const dir = path.dirname(cachePath);
+    await fs.promises.mkdir(dir, { recursive: true });
+    const tmpPath = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
+    try {
+        await fs.promises.writeFile(tmpPath, bytes, { mode: 0o600 });
+        await fs.promises.rename(tmpPath, cachePath);
+    } catch (err) {
+        try { await fs.promises.unlink(tmpPath); } catch (_) {}
+        throw err;
+    }
+}
+
+async function readCachedBlocker(cachePath) {
+    let stats;
+    try {
+        stats = await fs.promises.stat(cachePath);
+    } catch (_) {
+        return { blocker: null, isFresh: false };
+    }
+    try {
+        const buffer = await fs.promises.readFile(cachePath);
+        const blocker = ElectronBlocker.deserialize(buffer);
+        disableMutationObserver(blocker);
+        const isFresh = (Date.now() - stats.mtimeMs) <= FILTER_CACHE_MAX_AGE_MS;
+        return { blocker, isFresh };
+    } catch (_) {
+        console.warn('Adblocker cache version mismatch or corrupted file. Rebuilding cache...');
+        try { await fs.promises.unlink(cachePath); } catch (e) {}
+        return { blocker: null, isFresh: false };
+    }
+}
+
 // Sessions start together on startup. Share the pending engine build so
 // they cannot download, deserialise, and retain separate copies of the filter set.
 function getAdblocker(filterLists) {
@@ -626,29 +813,32 @@ function getAdblocker(filterLists) {
                 : undefined;
             const cachePath = getFilterCachePath(urls);
 
-            if (fs.existsSync(cachePath)) {
+            const cached = await readCachedBlocker(cachePath);
+            let staleFallback = null;
+            if (cached.blocker && cached.isFresh) {
+                blockerInstance = cached.blocker;
+            } else {
+                staleFallback = cached.blocker;
                 try {
-                    const buffer = fs.readFileSync(cachePath);
-                    blockerInstance = ElectronBlocker.deserialize(buffer);
-                    if (blockerInstance && blockerInstance.config) {
-                        blockerInstance.config.enableMutationObserver = false;
+                    const built = await buildFn(currentFilterLists);
+                    blockerInstance = built.blocker;
+                    disableMutationObserver(blockerInstance);
+                    try {
+                        await writeCacheFileAtomic(cachePath, built.cacheBytes);
+                    } catch (writeErr) {
+                        console.warn('Failed to write adblocker cache:', writeErr);
                     }
-                } catch (_) {
-                    console.warn('Adblocker cache version mismatch or corrupted file. Rebuilding cache...');
-                    if (fs.existsSync(cachePath)) {
-                        try { fs.unlinkSync(cachePath); } catch (e) {}
+                } catch (buildErr) {
+                    if (staleFallback) {
+                        console.warn('Failed to refresh stale adblocker cache, retaining cached engine:', buildErr && buildErr.message ? buildErr.message : buildErr);
+                        blockerInstance = staleFallback;
+                    } else {
+                        throw buildErr;
                     }
                 }
             }
-            if (!blockerInstance) {
-                const built = await buildFn(currentFilterLists);
-                blockerInstance = built.blocker;
-                try {
-                    fs.writeFileSync(cachePath, built.cacheBytes);
-                } catch (writeErr) {
-                    console.warn('Failed to write adblocker cache:', writeErr);
-                }
-            }
+
+            disableMutationObserver(blockerInstance);
             applyDefaultExceptions(blockerInstance);
             await applyTrustedDomainExceptions(blockerInstance);
             return blockerInstance;
@@ -682,9 +872,8 @@ async function initialiseAdblocker(targetSession, filterLists = null) {
     }
 }
 
-async function reloadAdblocker(filterLists, extraSessions = []) {
+async function reloadAdblocker(filterLists, extraSessions = [], { forceRefresh = false } = {}) {
     currentFilterLists = filterLists;
-    blockerInitialisation = null;
 
     const buildFn = require('./adblocker-build');
     const urls = typeof buildFn.resolveListUrls === 'function'
@@ -692,58 +881,75 @@ async function reloadAdblocker(filterLists, extraSessions = []) {
         : undefined;
     const cachePath = getFilterCachePath(urls);
 
-    let newBlocker = null;
-    if (fs.existsSync(cachePath)) {
-        try {
-            const buffer = fs.readFileSync(cachePath);
-            newBlocker = ElectronBlocker.deserialize(buffer);
-        } catch (_) {
-            try { fs.unlinkSync(cachePath); } catch (e) {}
-        }
+    if (inFlightReload && inFlightReload.cachePath === cachePath) {
+        return inFlightReload.promise;
     }
 
-    if (!newBlocker) {
-        const built = await buildFn(filterLists);
-        newBlocker = built.blocker;
-        try {
-            fs.writeFileSync(cachePath, built.cacheBytes);
-        } catch (writeErr) {
-            console.warn('Failed to persist filter cache:', writeErr);
+    const reloadPromise = (async () => {
+        let newBlocker = null;
+        if (!forceRefresh) {
+            const cached = await readCachedBlocker(cachePath);
+            if (cached.blocker && cached.isFresh) {
+                newBlocker = cached.blocker;
+            }
+        }
+
+        if (!newBlocker) {
+            const built = await buildFn(filterLists);
+            newBlocker = built.blocker;
+            disableMutationObserver(newBlocker);
+            try {
+                await writeCacheFileAtomic(cachePath, built.cacheBytes);
+            } catch (writeErr) {
+                console.warn('Failed to persist filter cache:', writeErr);
+            }
+        }
+
+        disableMutationObserver(newBlocker);
+        applyDefaultExceptions(newBlocker);
+        await applyTrustedDomainExceptions(newBlocker);
+
+        const sessionsToUpdate = new Set(attachedSessions);
+        if (Array.isArray(extraSessions)) {
+            extraSessions.forEach(s => s && sessionsToUpdate.add(s));
+        }
+
+        GHOSTERY_IPC_CHANNELS.forEach(channel => {
+            try { ipcMain.removeHandler(channel); } catch (e) {}
+        });
+
+        blockerInstance = newBlocker;
+        blockerInitialisation = Promise.resolve(newBlocker);
+
+        for (const targetSession of sessionsToUpdate) {
+            if (!targetSession || (typeof targetSession.isDestroyed === 'function' && targetSession.isDestroyed())) {
+                attachedSessions.delete(targetSession);
+                continue;
+            }
+            try {
+                blockerInstance.enableBlockingInSession(targetSession);
+                attachNetworkHandlers(targetSession);
+            } catch (sessErr) {
+                console.error('Failed to attach recompiled filter list to session:', sessErr);
+            }
+        }
+
+        ipcInitialized = true;
+        return {
+            success: true,
+            ruleCount: getFilterRuleCount(blockerInstance)
+        };
+    })();
+
+    const entry = { cachePath, promise: reloadPromise };
+    inFlightReload = entry;
+    try {
+        return await reloadPromise;
+    } finally {
+        if (inFlightReload === entry) {
+            inFlightReload = null;
         }
     }
-
-    applyDefaultExceptions(newBlocker);
-    await applyTrustedDomainExceptions(newBlocker);
-
-    const sessionsToUpdate = new Set(attachedSessions);
-    if (Array.isArray(extraSessions)) {
-        extraSessions.forEach(s => s && sessionsToUpdate.add(s));
-    }
-
-    GHOSTERY_IPC_CHANNELS.forEach(channel => {
-        try { ipcMain.removeHandler(channel); } catch (e) {}
-    });
-
-    blockerInstance = newBlocker;
-
-    for (const targetSession of sessionsToUpdate) {
-        if (!targetSession || (typeof targetSession.isDestroyed === 'function' && targetSession.isDestroyed())) {
-            attachedSessions.delete(targetSession);
-            continue;
-        }
-        try {
-            blockerInstance.enableBlockingInSession(targetSession);
-            attachNetworkHandlers(targetSession);
-        } catch (sessErr) {
-            console.error('Failed to attach recompiled filter list to session:', sessErr);
-        }
-    }
-
-    ipcInitialized = true;
-    return {
-        success: true,
-        ruleCount: getFilterRuleCount(blockerInstance)
-    };
 }
 
 function getFilterStatus() {

@@ -32,6 +32,44 @@ let inMemoryHistory = null;
 let historyFlushTimer = null;
 let keepHistoryEnabled = true;
 
+const jsonFileCache = new Map();
+const MAX_JSON_FILE_CACHE_ENTRIES = 16;
+
+function getFileStatSignature(targetPath) {
+    try {
+        const st = fs.statSync(targetPath);
+        return { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size };
+    } catch (_) {
+        return null;
+    }
+}
+
+function getCachedJsonValue(targetPath) {
+    const resolved = path.resolve(targetPath);
+    const cached = jsonFileCache.get(resolved);
+    if (!cached) return undefined;
+    const sig = getFileStatSignature(targetPath);
+    if (!sig || cached.ino !== sig.ino || cached.mtimeMs !== sig.mtimeMs || cached.size !== sig.size) {
+        jsonFileCache.delete(resolved);
+        return undefined;
+    }
+    return structuredClone(cached.value);
+}
+
+function setCachedJsonValue(targetPath, value) {
+    const sig = getFileStatSignature(targetPath);
+    if (!sig) return;
+    const resolved = path.resolve(targetPath);
+    if (jsonFileCache.size >= MAX_JSON_FILE_CACHE_ENTRIES && !jsonFileCache.has(resolved)) {
+        const oldest = jsonFileCache.keys().next().value;
+        if (oldest !== undefined) jsonFileCache.delete(oldest);
+    }
+    jsonFileCache.set(resolved, {
+        ...sig,
+        value: structuredClone(value)
+    });
+}
+
 function isPlainObject(val) {
     return typeof val === 'object' && val !== null && !Array.isArray(val);
 }
@@ -235,9 +273,24 @@ function readBookmarks(targetPath = BOOKMARKS_PATH) {
     try {
         if (!fs.existsSync(targetPath)) {
             atomicWriteFileSync(targetPath, JSON.stringify([]));
+            setCachedJsonValue(targetPath, []);
             return [];
         }
-        return readJsonFileOrBackup(targetPath, Array.isArray, () => []);
+        const cached = getCachedJsonValue(targetPath);
+        if (cached !== undefined) return cached;
+        let isValidFile = true;
+        const result = readJsonFileOrBackup(targetPath, (val) => {
+            const ok = Array.isArray(val);
+            if (!ok) isValidFile = false;
+            return ok;
+        }, () => {
+            isValidFile = false;
+            return [];
+        });
+        if (isValidFile) {
+            setCachedJsonValue(targetPath, result);
+        }
+        return result;
     } catch (err) {
         return [];
     }
@@ -249,6 +302,7 @@ function saveBookmarks(data, targetPath = BOOKMARKS_PATH) {
         const serialized = JSON.stringify(data, null, 4);
         if (typeof serialized !== 'string' || serialized.length > MAX_STORAGE_SIZE) return false;
         atomicWriteFileSync(targetPath, serialized);
+        setCachedJsonValue(targetPath, data);
         return true;
     } catch (err) {
         return false;
@@ -259,9 +313,24 @@ function readQuickmarks(targetPath = QUICKMARKS_PATH) {
     try {
         if (!fs.existsSync(targetPath)) {
             atomicWriteFileSync(targetPath, JSON.stringify({}));
+            setCachedJsonValue(targetPath, {});
             return {};
         }
-        return readJsonFileOrBackup(targetPath, isPlainObject, () => ({}));
+        const cached = getCachedJsonValue(targetPath);
+        if (cached !== undefined) return cached;
+        let isValidFile = true;
+        const result = readJsonFileOrBackup(targetPath, (val) => {
+            const ok = isPlainObject(val);
+            if (!ok) isValidFile = false;
+            return ok;
+        }, () => {
+            isValidFile = false;
+            return {};
+        });
+        if (isValidFile) {
+            setCachedJsonValue(targetPath, result);
+        }
+        return result;
     } catch (err) {
         return {};
     }
@@ -273,6 +342,7 @@ function saveQuickmarks(data, targetPath = QUICKMARKS_PATH) {
         const serialized = JSON.stringify(data, null, 4);
         if (typeof serialized !== 'string' || serialized.length > MAX_STORAGE_SIZE) return false;
         atomicWriteFileSync(targetPath, serialized);
+        setCachedJsonValue(targetPath, data);
         return true;
     } catch (err) {
         return false;
@@ -365,10 +435,25 @@ function readNotifications(targetPath = NOTIFICATIONS_PATH) {
     try {
         if (!fs.existsSync(targetPath)) {
             atomicWriteFileSync(targetPath, JSON.stringify([]));
+            setCachedJsonValue(targetPath, []);
             return [];
         }
-        const rawList = readJsonFileOrBackup(targetPath, Array.isArray, () => []);
-        return rawList.map(sanitiseNotificationRecord).filter(Boolean).slice(0, MAX_PERSISTED_NOTIFICATIONS);
+        const cached = getCachedJsonValue(targetPath);
+        if (cached !== undefined) return cached;
+        let isValidFile = true;
+        const rawList = readJsonFileOrBackup(targetPath, (val) => {
+            const ok = Array.isArray(val);
+            if (!ok) isValidFile = false;
+            return ok;
+        }, () => {
+            isValidFile = false;
+            return [];
+        });
+        const sanitised = rawList.map(sanitiseNotificationRecord).filter(Boolean).slice(0, MAX_PERSISTED_NOTIFICATIONS);
+        if (isValidFile) {
+            setCachedJsonValue(targetPath, sanitised);
+        }
+        return sanitised;
     } catch (err) {
         return [];
     }
@@ -376,13 +461,16 @@ function readNotifications(targetPath = NOTIFICATIONS_PATH) {
 
 function saveNotifications(data, targetPath = NOTIFICATIONS_PATH) {
     try {
-        if (!Array.isArray(data)) return false;
-        const rawCheck = JSON.stringify(data);
-        if (typeof rawCheck !== 'string' || rawCheck.length > MAX_STORAGE_SIZE) return false;
-        const sanitised = data.map(sanitiseNotificationRecord).filter(Boolean).slice(0, MAX_PERSISTED_NOTIFICATIONS);
+        if (!Array.isArray(data) || data.length > 5000) return false;
+        const sanitised = [];
+        for (let i = 0; i < data.length && sanitised.length < MAX_PERSISTED_NOTIFICATIONS; i += 1) {
+            const record = sanitiseNotificationRecord(data[i]);
+            if (record) sanitised.push(record);
+        }
         const serialized = JSON.stringify(sanitised, null, 4);
         if (typeof serialized !== 'string' || serialized.length > MAX_STORAGE_SIZE) return false;
         atomicWriteFileSync(targetPath, serialized);
+        setCachedJsonValue(targetPath, sanitised);
         return true;
     } catch (err) {
         return false;

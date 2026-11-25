@@ -375,6 +375,12 @@ async function runTests() {
             if (request === './config') {
                 return {
                     loadBrowserConfig: () => ({ trusted_certificates: [...inMemTrusted] }),
+                    updateBrowserConfig: (patch) => {
+                        const next = { trusted_certificates: [...inMemTrusted], ...patch };
+                        persistedWrites.push(next);
+                        inMemTrusted = [...next.trusted_certificates];
+                        return { success: true, config: next };
+                    },
                     writeConfigFile: (cfg) => {
                         persistedWrites.push(cfg);
                         inMemTrusted = [...cfg.trusted_certificates];
@@ -392,6 +398,12 @@ async function runTests() {
             loaded: true,
             exports: {
                 loadBrowserConfig: () => ({ trusted_certificates: [...inMemTrusted] }),
+                updateBrowserConfig: (patch) => {
+                    const next = { trusted_certificates: [...inMemTrusted], ...patch };
+                    persistedWrites.push(next);
+                    inMemTrusted = [...next.trusted_certificates];
+                    return { success: true, config: next };
+                },
                 writeConfigFile: (cfg) => {
                     persistedWrites.push(cfg);
                     inMemTrusted = [...cfg.trusted_certificates];

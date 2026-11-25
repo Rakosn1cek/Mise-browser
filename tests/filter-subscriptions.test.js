@@ -139,6 +139,7 @@ console.log('Running Mise filter list subscriptions regression tests...');
         ];
 
         const fakeEngine = {
+            config: { enableMutationObserver: true },
             serialize: () => Buffer.from('mock-cache'),
             updateFromDiff: () => {},
             getFilters: () => ({
@@ -243,13 +244,81 @@ console.log('Running Mise filter list subscriptions regression tests...');
 
         assert.equal(swapResult.success, true, 'Hot-swap reload must succeed');
         assert.equal(swapResult.ruleCount, 2, 'Rule count must reflect active engine filters');
+        assert.equal(fakeEngine.config.enableMutationObserver, false, 'reloadAdblocker must keep enableMutationObserver disabled');
 
         // Verify all sessions remain protected after hot-swap
         for (const sess of mockSessions) {
             assert.equal(sess.enabled, true, 'Session must remain protected after hot-swap');
         }
 
-        console.log('✓ Dynamic session hot-swapping and network handler delegation verified');
+        // forceRefresh must bypass fresh disk cache and rebuild, while preserving engine on failure
+        const buildsBeforeForce = builds;
+        fakeEngine.config.enableMutationObserver = true;
+        const forcedResult = await context.module.exports.reloadAdblocker(
+            { easylist: true, easyprivacy: true, annoyances: true },
+            mockSessions,
+            { forceRefresh: true }
+        );
+        assert.equal(builds, buildsBeforeForce + 1, 'forceRefresh must bypass disk cache and rebuild');
+        assert.equal(forcedResult.success, true);
+        assert.equal(fakeEngine.config.enableMutationObserver, false, 'forceRefresh reload must enforce enableMutationObserver = false');
+
+        // Concurrent reloadAdblocker calls for the same recipe must coalesce (single-flight)
+        const buildsBeforeConcurrent = builds;
+        const [r1, r2] = await Promise.all([
+            context.module.exports.reloadAdblocker({ easylist: true, easyprivacy: true, annoyances: true }, mockSessions),
+            context.module.exports.reloadAdblocker({ easylist: true, easyprivacy: true, annoyances: true }, mockSessions)
+        ]);
+        assert.equal(r1.success, true);
+        assert.equal(r2.success, true);
+        assert.equal(builds, buildsBeforeConcurrent, 'Reloads with fresh disk cache must not rebuild unnecessarily');
+
+        // Verify resilient Promise.allSettled custom list fetching in adblocker-build.js
+        const buildSource = fs.readFileSync(path.join(__dirname, '../adblocker-build.js'), 'utf8');
+        const buildCtx = {
+            __dirname: path.resolve(__dirname, '..'),
+            Uint8Array,
+            AbortSignal,
+            console: { warn() {} },
+            fetch: async (url) => {
+                if (url.includes('dead.invalid')) {
+                    return { ok: false, status: 404, text: async () => '' };
+                }
+                if (url.includes('good.example')) {
+                    return { ok: true, status: 200, text: async () => '||good-custom.example^\n' };
+                }
+                return { ok: false, status: 500, text: async () => '' };
+            },
+            module: { exports: {} },
+            require: Object.assign(id => {
+                if (id === '@ghostery/adblocker-electron') {
+                    return {
+                        ElectronBlocker,
+                        adsLists: ['https://core.example/easylist.txt'],
+                        adsAndTrackingLists,
+                        fetchLists: async () => ['||core-ad.example^\n'],
+                        fetchResources: async () => JSON.stringify({ redirects: [], scriptlets: [] })
+                    };
+                }
+                return require(id);
+            }, { resolve: require.resolve })
+        };
+        vm.runInNewContext(buildSource, buildCtx);
+        const resilientBuild = await buildCtx.module.exports({
+            easylist: true,
+            easyprivacy: false,
+            custom_urls: ['https://dead.invalid/404.txt', 'https://good.example/rules.txt']
+        });
+        assert(
+            resilientBuild.blocker.match(Request.fromRawDetails({ url: 'https://core-ad.example/ad.js', type: 'script' })).match,
+            'Core rules must remain active when a custom URL fails'
+        );
+        assert(
+            resilientBuild.blocker.match(Request.fromRawDetails({ url: 'https://good-custom.example/track.js', type: 'script' })).match,
+            'Working custom URL rules must still apply when another custom URL fails'
+        );
+
+        console.log('✓ Dynamic session hot-swapping, async cache hardening, and resilient custom list builds verified');
     } finally {
         try { fs.rmSync(temporary, { recursive: true, force: true }); } catch (_) {}
     }

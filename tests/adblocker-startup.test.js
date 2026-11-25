@@ -43,9 +43,12 @@ const source = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
                     if (id === 'fs') {
                         return {
                             ...fs,
-                            writeFileSync: (...args) => {
-                                writes++;
-                                return fs.writeFileSync(...args);
+                            promises: {
+                                ...fs.promises,
+                                writeFile: (...args) => {
+                                    writes++;
+                                    return fs.promises.writeFile(...args);
+                                }
                             }
                         };
                     }
@@ -93,7 +96,18 @@ const source = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
                 };
             });
 
+            const waitForBuild = async (expectedCount) => {
+                for (let i = 0; i < 100 && builds < expectedCount; i += 1) {
+                    await new Promise(resolve => setTimeout(resolve, 5));
+                }
+            };
+
             let pending = targets.map(target => context.initialiseAdblocker(target));
+            if (scenario === 'cached') {
+                await new Promise(resolve => setTimeout(resolve, 20));
+            } else {
+                await waitForBuild(1);
+            }
             assert.equal(builds, scenario === 'cached' ? 0 : 1, 'Concurrent sessions must share a single pending build');
 
             if (scenario !== 'cached') release(scenario !== 'retry');
@@ -102,6 +116,7 @@ const source = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
             if (scenario === 'retry') {
                 assert.equal(sessions.size, 0, 'Failed build must not attach an uninitialised engine');
                 pending = targets.map(target => context.initialiseAdblocker(target));
+                await waitForBuild(2);
                 assert.equal(builds, 2, 'Subsequent request must retry once for all waiting sessions');
                 release(true);
                 await Promise.all(pending);

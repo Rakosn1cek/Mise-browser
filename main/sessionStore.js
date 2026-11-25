@@ -13,6 +13,15 @@ let isCrashRecovery = false;
 let pendingSessionData = null;
 let sessionFlushTimer = null;
 
+const SESSION_WORKSPACE_MAPS = ['workspaces', 'tab_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals'];
+const HTTP_SCHEME_RE = /^https?:\/\//i;
+const SENSITIVE_PARAM_RE = /^(access_token|id_token|refresh_token|auth_token|oauth_token|token|auth|code|password|passwd|pwd|secret|api_key|apikey|client_secret|cvv|cvc|card_number|pin|otp|session_id|sid|jwt|bearer)$/i;
+const SENSITIVE_HASH_RE = /(?:access_token|id_token|refresh_token|auth_token|token|code|secret|password|passwd|api_key)=/i;
+const SNAPSHOT_FILE_RE = /^session\.snap-\d{8}-\d{6}\.json$/;
+const SNAPSHOT_COOLDOWN_MS = 10 * 60 * 1000;
+const persistedStateByPath = new Map();
+const snapshotCacheByDir = new Map();
+
 function checkAndInitializeSentinel(targetDir = CONFIG_DIR, targetSentinel = sentinelPath) {
     try {
         if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
@@ -94,7 +103,7 @@ function migrateLegacyPrivateWorkspace(sessionData) {
 }
 
 function scrubSensitiveUrl(rawUrl) {
-    if (typeof rawUrl !== 'string' || !rawUrl || !/^https?:\/\//i.test(rawUrl)) return rawUrl;
+    if (typeof rawUrl !== 'string' || !rawUrl || !HTTP_SCHEME_RE.test(rawUrl)) return rawUrl;
     try {
         const parsed = new URL(rawUrl);
         let modified = false;
@@ -103,14 +112,13 @@ function scrubSensitiveUrl(rawUrl) {
             parsed.password = '';
             modified = true;
         }
-        const sensitiveParamRe = /^(access_token|id_token|refresh_token|auth_token|oauth_token|token|auth|code|password|passwd|pwd|secret|api_key|apikey|client_secret|cvv|cvc|card_number|pin|otp|session_id|sid|jwt|bearer)$/i;
         for (const key of Array.from(parsed.searchParams.keys())) {
-            if (sensitiveParamRe.test(key)) {
+            if (SENSITIVE_PARAM_RE.test(key)) {
                 parsed.searchParams.delete(key);
                 modified = true;
             }
         }
-        if (parsed.hash && /(?:access_token|id_token|refresh_token|auth_token|token|code|secret|password|passwd|api_key)=/i.test(parsed.hash)) {
+        if (parsed.hash && SENSITIVE_HASH_RE.test(parsed.hash)) {
             parsed.hash = '';
             modified = true;
         }
@@ -122,24 +130,27 @@ function scrubSensitiveUrl(rawUrl) {
 
 function sanitizeSessionForDisk(sessionData) {
     if (!sessionData || typeof sessionData !== 'object') return sessionData;
-    const clone = JSON.parse(JSON.stringify(sessionData));
+    const clone = { ...sessionData };
     const isPrivateWS = (k) => String(k).trim().toLowerCase() === 'private';
 
-    for (const key of ['workspaces', 'tab_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals']) {
-        if (clone[key] && typeof clone[key] === 'object') {
-            for (const ws of Object.keys(clone[key])) {
-                if (isPrivateWS(ws)) {
-                    delete clone[key][ws];
+    for (const key of SESSION_WORKSPACE_MAPS) {
+        const sourceMap = sessionData[key];
+        if (sourceMap && typeof sourceMap === 'object' && !Array.isArray(sourceMap)) {
+            const nextMap = {};
+            for (const ws of Object.keys(sourceMap)) {
+                if (isPrivateWS(ws)) continue;
+                const entry = sourceMap[ws];
+                if (key === 'workspaces' && Array.isArray(entry)) {
+                    nextMap[ws] = entry.map(scrubSensitiveUrl);
+                } else if (Array.isArray(entry)) {
+                    nextMap[ws] = entry.slice();
+                } else if (entry && typeof entry === 'object') {
+                    nextMap[ws] = { ...entry };
+                } else {
+                    nextMap[ws] = entry;
                 }
             }
-        }
-    }
-
-    if (clone.workspaces && typeof clone.workspaces === 'object') {
-        for (const ws of Object.keys(clone.workspaces)) {
-            if (Array.isArray(clone.workspaces[ws])) {
-                clone.workspaces[ws] = clone.workspaces[ws].map(scrubSensitiveUrl);
-            }
+            clone[key] = nextMap;
         }
     }
 
@@ -190,22 +201,35 @@ function parseSnapshotTimestamp(filename) {
     return new Date(Number(yyyy), Number(mm) - 1, Number(dd), Number(hh), Number(min), Number(ss)).getTime();
 }
 
-function maybeCreateSnapshot(targetDir, sourceFilePath, sessionObj) {
+function maybeCreateSnapshot(targetDir, sourceFilePath, sessionOrCounts) {
     if (!fs.existsSync(sourceFilePath)) return;
-    const counts = countSessionTabs(sessionObj);
+    const counts = (sessionOrCounts && typeof sessionOrCounts.total === 'number' && typeof sessionOrCounts.blank === 'number')
+        ? sessionOrCounts
+        : countSessionTabs(sessionOrCounts);
     if (counts.total === 0 || (counts.blank / counts.total) >= 0.5) return;
     if (typeof fs.readdirSync !== 'function') return;
 
+    const now = Date.now();
+    const cachedSnap = snapshotCacheByDir.get(targetDir);
+    if (cachedSnap && (now - cachedSnap.lastSnapshotAt) < SNAPSHOT_COOLDOWN_MS) {
+        if (!cachedSnap.lastSnapshotPath || fs.existsSync(cachedSnap.lastSnapshotPath)) {
+            return;
+        }
+    }
+
     try {
         const existingSnapshots = fs.readdirSync(targetDir)
-            .filter(f => /^session\.snap-\d{8}-\d{6}\.json$/.test(f))
+            .filter(f => SNAPSHOT_FILE_RE.test(f))
             .sort();
 
-        const now = Date.now();
         if (existingSnapshots.length > 0) {
             const newest = existingSnapshots[existingSnapshots.length - 1];
             const newestTime = parseSnapshotTimestamp(newest);
-            if (newestTime !== null && (now - newestTime) < 10 * 60 * 1000) {
+            if (newestTime !== null && (now - newestTime) < SNAPSHOT_COOLDOWN_MS) {
+                snapshotCacheByDir.set(targetDir, {
+                    lastSnapshotAt: newestTime,
+                    lastSnapshotPath: path.join(targetDir, newest)
+                });
                 return;
             }
         }
@@ -216,6 +240,11 @@ function maybeCreateSnapshot(targetDir, sourceFilePath, sessionObj) {
         if (process.platform !== 'win32' && typeof fs.chmodSync === 'function') {
             try { fs.chmodSync(snapPath, 0o600); } catch (_) {}
         }
+
+        snapshotCacheByDir.set(targetDir, {
+            lastSnapshotAt: now,
+            lastSnapshotPath: snapPath
+        });
 
         existingSnapshots.push(snapName);
         existingSnapshots.sort();
@@ -228,6 +257,16 @@ function maybeCreateSnapshot(targetDir, sourceFilePath, sessionObj) {
             }
         }
     } catch (e) {}
+}
+
+function getFileStatSignature(targetPath) {
+    if (typeof fs.statSync !== 'function') return null;
+    try {
+        const st = fs.statSync(targetPath);
+        return { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size };
+    } catch (_) {
+        return null;
+    }
 }
 
 function flushSessionToDisk(customPaths = {}) {
@@ -244,23 +283,49 @@ function flushSessionToDisk(customPaths = {}) {
         const dir = path.dirname(targetSessionPath);
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 
-        // Read existing session file before writing
-        let existingSession = null;
-        if (fs.existsSync(targetSessionPath) && typeof fs.readFileSync === 'function') {
-            try {
-                const raw = fs.readFileSync(targetSessionPath, 'utf8');
-                existingSession = JSON.parse(raw);
-            } catch (e) {
-                existingSession = null;
+        // Inspect existing session summary via stat-validated cache before falling back to disk read
+        const existingExists = fs.existsSync(targetSessionPath);
+        let existingCounts = { total: 0, blank: 0 };
+        let hasValidExistingSession = false;
+
+        if (existingExists) {
+            const statSig = getFileStatSignature(targetSessionPath);
+            const cachedState = persistedStateByPath.get(targetSessionPath);
+            if (
+                cachedState &&
+                statSig &&
+                cachedState.ino === statSig.ino &&
+                cachedState.mtimeMs === statSig.mtimeMs &&
+                cachedState.size === statSig.size
+            ) {
+                existingCounts = cachedState.counts;
+                hasValidExistingSession = cachedState.hasValidSession;
+            } else if (typeof fs.readFileSync === 'function') {
+                let existingSession = null;
+                try {
+                    const raw = fs.readFileSync(targetSessionPath, 'utf8');
+                    existingSession = JSON.parse(raw);
+                } catch (e) {
+                    existingSession = null;
+                }
+                existingCounts = countSessionTabs(existingSession);
+                hasValidExistingSession = existingSession !== null;
+                if (statSig) {
+                    if (persistedStateByPath.size >= 32) persistedStateByPath.clear();
+                    persistedStateByPath.set(targetSessionPath, {
+                        ...statSig,
+                        counts: existingCounts,
+                        hasValidSession: hasValidExistingSession
+                    });
+                }
             }
         }
 
         const sanitizedNew = sanitizeSessionForDisk(pendingSessionData);
         const newCounts = countSessionTabs(sanitizedNew);
-        const existingCounts = countSessionTabs(existingSession);
 
         const isNewSuspect = newCounts.blank >= 3 && newCounts.total > 0 && (newCounts.blank / newCounts.total) >= 0.5;
-        const isExistingHealthy = existingSession !== null && existingCounts.total > 0 && (existingCounts.blank / existingCounts.total) <= 0.2;
+        const isExistingHealthy = hasValidExistingSession && existingCounts.total > 0 && (existingCounts.blank / existingCounts.total) <= 0.2;
 
         if (isNewSuspect && isExistingHealthy) {
             fs.writeFileSync(targetSuspectPath, JSON.stringify(sanitizedNew, null, 4), { encoding: 'utf8', mode: 0o600 });
@@ -287,22 +352,32 @@ function flushSessionToDisk(customPaths = {}) {
         }
 
         // Rotate existing valid session to backup only if it parses and is not mostly blank
-        const isExistingParsableAndNotMostlyBlank = existingSession !== null && existingCounts.total > 0 && (existingCounts.blank / existingCounts.total) < 0.5;
-        if (fs.existsSync(targetSessionPath) && isExistingParsableAndNotMostlyBlank) {
+        const isExistingParsableAndNotMostlyBlank = hasValidExistingSession && existingCounts.total > 0 && (existingCounts.blank / existingCounts.total) < 0.5;
+        if (existingExists && isExistingParsableAndNotMostlyBlank) {
             try {
                 fs.copyFileSync(targetSessionPath, targetBackupPath);
                 if (process.platform !== 'win32' && typeof fs.chmodSync === 'function') {
                     try { fs.chmodSync(targetBackupPath, 0o600); } catch (_) {}
                 }
             } catch (copyErr) {}
-            maybeCreateSnapshot(dir, targetSessionPath, existingSession);
+            maybeCreateSnapshot(dir, targetSessionPath, existingCounts);
         }
 
         // Atomically rename temporary file to destination
         fs.renameSync(tempPath, targetSessionPath);
 
+        const nextStatSig = getFileStatSignature(targetSessionPath);
+        if (nextStatSig) {
+            if (persistedStateByPath.size >= 32) persistedStateByPath.clear();
+            persistedStateByPath.set(targetSessionPath, {
+                ...nextStatSig,
+                counts: newCounts,
+                hasValidSession: true
+            });
+        }
+
         // Keep initial snapshot if no snapshots exist yet
-        maybeCreateSnapshot(dir, targetSessionPath, sanitizedNew);
+        maybeCreateSnapshot(dir, targetSessionPath, newCounts);
 
         pendingSessionData = null;
         return true;
@@ -360,6 +435,61 @@ function readCurrentSession(customPaths = {}) {
     return { current_workspace: "Workspace 1", workspaces: { "Workspace 1": ["https://duckduckgo.com"] } };
 }
 
+const MAX_SESSION_PAYLOAD_BYTES = 5 * 1024 * 1024;
+const SESSION_SIZE_FAST_THRESHOLD = Math.floor(MAX_SESSION_PAYLOAD_BYTES * 0.85);
+
+function estimateJsonPayloadSize(rootValue, softLimit) {
+    let totalBytes = 0;
+    const ancestors = new Set();
+
+    function walk(val) {
+        if (totalBytes > softLimit) return true;
+        if (val === null) {
+            totalBytes += 4;
+            return false;
+        }
+        const type = typeof val;
+        if (type === 'string') {
+            totalBytes += val.length + 2;
+            return totalBytes > softLimit;
+        }
+        if (type === 'number' || type === 'boolean') {
+            totalBytes += 8;
+            return totalBytes > softLimit;
+        }
+        if (type !== 'object') {
+            return false;
+        }
+        if (ancestors.has(val)) {
+            throw new TypeError('Converting circular structure to JSON');
+        }
+        ancestors.add(val);
+        try {
+            if (Array.isArray(val)) {
+                totalBytes += 2;
+                for (let i = 0; i < val.length; i += 1) {
+                    if (i > 0) totalBytes += 1;
+                    if (walk(val[i])) return true;
+                }
+            } else {
+                totalBytes += 2;
+                const keys = Object.keys(val);
+                for (let i = 0; i < keys.length; i += 1) {
+                    const k = keys[i];
+                    totalBytes += k.length + 4;
+                    if (walk(val[k])) return true;
+                }
+            }
+        } finally {
+            ancestors.delete(val);
+        }
+        return totalBytes > softLimit;
+    }
+
+    const exceeded = walk(rootValue);
+    return { exceeded, totalBytes };
+}
+
 function registerSessionIpc(ipcMain) {
     ipcMain.handle('get-session-recovery-status', async () => {
         return { wasCrash: isCrashRecovery };
@@ -371,17 +501,6 @@ function registerSessionIpc(ipcMain) {
 
     ipcMain.handle('save-session', async (event, sessionData) => {
         if (!sessionData || typeof sessionData !== 'object' || Array.isArray(sessionData)) {
-            return false;
-        }
-
-        let serialized;
-        try {
-            serialized = JSON.stringify(sessionData);
-        } catch (e) {
-            return false;
-        }
-
-        if (!serialized || serialized.length > 5 * 1024 * 1024) {
             return false;
         }
 
@@ -428,6 +547,18 @@ function registerSessionIpc(ipcMain) {
                     return false;
                 }
             }
+        }
+
+        try {
+            const estimate = estimateJsonPayloadSize(sessionData, SESSION_SIZE_FAST_THRESHOLD);
+            if (estimate.exceeded) {
+                const serialized = JSON.stringify(sessionData);
+                if (!serialized || serialized.length > MAX_SESSION_PAYLOAD_BYTES) {
+                    return false;
+                }
+            }
+        } catch (e) {
+            return false;
         }
 
         return scheduleSessionSave(sessionData);

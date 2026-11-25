@@ -27,6 +27,11 @@ const DANGEROUS_EXTENSIONS = new Set([
 ]);
 
 const trackedRealpaths = new Set();
+const IS_LINUX = process.platform === 'linux';
+const PROGRESS_IPC_THROTTLE_MS = 200;
+const FILE_MANAGER_PROBE_TTL_MS = 60000;
+let cachedDbusFileManager = null;
+let cachedDefaultFileManager = null;
 
 function isDangerousExtension(filePath) {
     if (!filePath || typeof filePath !== 'string') return false;
@@ -45,6 +50,12 @@ function resolvePathCanonical(p) {
             return '';
         }
     }
+}
+
+function addTrackedRealpath(filePath) {
+    const canonical = resolvePathCanonical(filePath);
+    if (canonical) trackedRealpaths.add(canonical);
+    return canonical;
 }
 
 function getTrackedRealpaths() {
@@ -110,11 +121,16 @@ function savePersistedDownloadPaths(paths = persistedDownloadPaths, targetPath =
 function recordPersistedDownloadPath(filePath, targetPath = activeTrackedDownloadsPath) {
     const canonical = resolvePathCanonical(filePath);
     if (!canonical) return false;
-    const next = [canonical, ...persistedDownloadPaths.filter((p) => p !== canonical)]
-        .slice(0, MAX_PERSISTED_DOWNLOAD_PATHS);
-    persistedDownloadPaths = next;
+    const prevLen = persistedDownloadPaths.length;
+    const filtered = persistedDownloadPaths.filter((p) => p !== canonical);
+    const evicted = filtered.length >= MAX_PERSISTED_DOWNLOAD_PATHS;
+    persistedDownloadPaths = [canonical, ...filtered].slice(0, MAX_PERSISTED_DOWNLOAD_PATHS);
     activeTrackedDownloadsPath = targetPath || activeTrackedDownloadsPath;
-    getTrackedRealpaths();
+    if (evicted || prevLen > MAX_PERSISTED_DOWNLOAD_PATHS) {
+        getTrackedRealpaths();
+    } else {
+        trackedRealpaths.add(canonical);
+    }
     return savePersistedDownloadPaths(persistedDownloadPaths, activeTrackedDownloadsPath);
 }
 
@@ -170,13 +186,19 @@ function parseDesktopExec(execLine, targetPath) {
 }
 
 function hasDbusFileManager() {
+    const now = Date.now();
+    if (cachedDbusFileManager && now < cachedDbusFileManager.expiresAt) {
+        return Promise.resolve(cachedDbusFileManager.value);
+    }
     return new Promise((resolve) => {
         try {
             execFile('busctl', ['status', 'org.freedesktop.FileManager1'], {
                 timeout: 500,
                 stdio: 'ignore'
             }, (error) => {
-                resolve(!error);
+                const result = !error;
+                cachedDbusFileManager = { value: result, expiresAt: Date.now() + FILE_MANAGER_PROBE_TTL_MS };
+                resolve(result);
             });
         } catch (e) {
             resolve(false);
@@ -185,17 +207,19 @@ function hasDbusFileManager() {
 }
 
 function queryDefaultFileManager() {
+    const now = Date.now();
+    if (cachedDefaultFileManager && now < cachedDefaultFileManager.expiresAt) {
+        return Promise.resolve(cachedDefaultFileManager.value);
+    }
     return new Promise((resolve) => {
         try {
             execFile('xdg-mime', ['query', 'default', 'inode/directory'], {
                 encoding: 'utf8',
                 timeout: 1000
             }, (error, stdout) => {
-                if (error || !stdout) {
-                    resolve('');
-                    return;
-                }
-                resolve(stdout.trim().split('\n')[0].trim());
+                const result = (error || !stdout) ? '' : stdout.trim().split('\n')[0].trim();
+                cachedDefaultFileManager = { value: result, expiresAt: Date.now() + FILE_MANAGER_PROBE_TTL_MS };
+                resolve(result);
             });
         } catch (e) {
             resolve('');
@@ -287,9 +311,15 @@ function configureDownloads(targetSession, options = {}) {
         let lastProgressTime = Date.now();
         let currentSpeed = 0;
         let trackedFd = null;
+        let lastKnownSavePath = item.getSavePath() || '';
+        let lastTrackedCanonicalPath = '';
+        let lastProgressSentAt = 0;
+        let lastSentState = null;
+        let lastSentPaused = null;
 
         function updateTrackedFd(targetPath) {
-            if (!targetPath || typeof targetPath !== 'string') return;
+            if (!IS_LINUX || !targetPath || typeof targetPath !== 'string') return;
+            if (trackedFd !== null && targetPath === lastKnownSavePath) return;
             try {
                 if (fs.existsSync(targetPath)) {
                     if (trackedFd !== null) {
@@ -305,12 +335,13 @@ function configureDownloads(targetSession, options = {}) {
             } catch (e) {}
         }
 
-        function resolveLiveSavePath() {
+        function resolveLiveSavePath(forceFdCheck = false) {
             const currentPath = item.getSavePath();
-            if (currentPath) {
+            if (currentPath && (trackedFd === null || currentPath !== lastKnownSavePath)) {
                 updateTrackedFd(currentPath);
+                lastKnownSavePath = currentPath;
             }
-            if (trackedFd !== null) {
+            if (IS_LINUX && forceFdCheck && trackedFd !== null) {
                 try {
                     const fdPath = `/proc/self/fd/${trackedFd}`;
                     if (fs.existsSync(fdPath)) {
@@ -321,7 +352,7 @@ function configureDownloads(targetSession, options = {}) {
                     }
                 } catch (e) {}
             }
-            return currentPath;
+            return currentPath || lastKnownSavePath;
         }
 
         activeDownloads.set(downloadId, {
@@ -331,15 +362,17 @@ function configureDownloads(targetSession, options = {}) {
             totalBytes: item.getTotalBytes(),
             receivedBytes: item.getReceivedBytes(),
             state: item.getState(),
-            savePath: item.getSavePath(),
+            savePath: lastKnownSavePath,
             startTime: Date.now()
         });
-        getTrackedRealpaths();
+        if (lastKnownSavePath) {
+            lastTrackedCanonicalPath = addTrackedRealpath(lastKnownSavePath);
+        }
 
         function notifyStarted() {
             if (startedNotified) return;
             startedNotified = true;
-            const currentSavePath = resolveLiveSavePath();
+            const currentSavePath = resolveLiveSavePath(true);
             const displayName = getDisplayName(currentSavePath, item.getFilename());
             const win = typeof getMainWindow === 'function' ? getMainWindow() : null;
             if (win && !win.isDestroyed()) {
@@ -359,17 +392,20 @@ function configureDownloads(targetSession, options = {}) {
             const received = item.getReceivedBytes();
             const total = item.getTotalBytes();
 
-            const savePath = resolveLiveSavePath();
+            const savePath = resolveLiveSavePath(false);
             const displayName = getDisplayName(savePath, item.getFilename());
 
             const tracked = activeDownloads.get(downloadId);
             if (tracked) {
+                const prevSavePath = tracked.savePath;
                 tracked.receivedBytes = received;
                 tracked.totalBytes = total;
                 tracked.state = state;
                 tracked.savePath = savePath;
                 tracked.filename = displayName;
-                getTrackedRealpaths();
+                if (savePath && savePath !== lastTrackedCanonicalPath && savePath !== prevSavePath) {
+                    lastTrackedCanonicalPath = addTrackedRealpath(savePath);
+                }
             }
 
             if (!startedNotified && (received > 0 || savePath)) {
@@ -386,21 +422,31 @@ function configureDownloads(targetSession, options = {}) {
                     lastProgressTime = now;
                 }
 
-                const win = typeof getMainWindow === 'function' ? getMainWindow() : null;
-                if (win && !win.isDestroyed()) {
-                    win.webContents.send('download-progress', {
-                        id: downloadId,
-                        filename: displayName,
-                        totalBytes: total,
-                        receivedBytes: received,
-                        percent: total > 0 ? Math.round((received / total) * 100) : 0,
-                        speed: currentSpeed,
-                        state: state,
-                        savePath: savePath,
-                        isPaused: item.isPaused()
-                    });
+                const paused = typeof item.isPaused === 'function' ? Boolean(item.isPaused()) : false;
+                const stateChanged = state !== lastSentState || paused !== lastSentPaused;
+                if (stateChanged || (now - lastProgressSentAt >= PROGRESS_IPC_THROTTLE_MS)) {
+                    lastProgressSentAt = now;
+                    lastSentState = state;
+                    lastSentPaused = paused;
+                    const win = typeof getMainWindow === 'function' ? getMainWindow() : null;
+                    if (win && !win.isDestroyed()) {
+                        win.webContents.send('download-progress', {
+                            id: downloadId,
+                            filename: displayName,
+                            totalBytes: total,
+                            receivedBytes: received,
+                            percent: total > 0 ? Math.round((received / total) * 100) : 0,
+                            speed: currentSpeed,
+                            state: state,
+                            savePath: savePath,
+                            isPaused: paused
+                        });
+                    }
                 }
             } else if (state === 'interrupted') {
+                lastProgressSentAt = Date.now();
+                lastSentState = 'interrupted';
+                lastSentPaused = false;
                 const win = typeof getMainWindow === 'function' ? getMainWindow() : null;
                 if (win && !win.isDestroyed()) {
                     win.webContents.send('download-progress', {
@@ -433,7 +479,7 @@ function configureDownloads(targetSession, options = {}) {
                 notifyStarted();
             }
 
-            const finalSavePath = resolveLiveSavePath();
+            const finalSavePath = resolveLiveSavePath(true);
             if (trackedFd !== null) {
                 try { fs.closeSync(trackedFd); } catch (e) {}
                 trackedFd = null;
@@ -453,13 +499,19 @@ function configureDownloads(targetSession, options = {}) {
             };
 
             recentDownloads.unshift(finalRecord);
-            if (recentDownloads.length > MAX_RECENT_DOWNLOADS) {
+            const evictedRecent = recentDownloads.length > MAX_RECENT_DOWNLOADS;
+            if (evictedRecent) {
                 recentDownloads.pop();
             }
             if (state === 'completed' && !isPrivate && finalSavePath) {
                 recordPersistedDownloadPath(finalSavePath, trackedDownloadsPath || activeTrackedDownloadsPath);
-            } else {
+                if (evictedRecent) {
+                    getTrackedRealpaths();
+                }
+            } else if (evictedRecent) {
                 getTrackedRealpaths();
+            } else if (finalSavePath) {
+                addTrackedRealpath(finalSavePath);
             }
 
             const win = typeof getMainWindow === 'function' ? getMainWindow() : null;

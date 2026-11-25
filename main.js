@@ -17,7 +17,7 @@ if (gotSingleInstanceLock) {
     const diagnostics = require('./diagnostics');
     const widevine = require('./main/widevine');
     const config = require('./main/config');
-    const { CONFIG_DIR, loadBrowserConfig, writeConfigFile } = config;
+    const { CONFIG_DIR, loadBrowserConfig, updateBrowserConfig } = config;
     const sessionStore = require('./main/sessionStore');
     const { checkAndInitializeSentinel, markSentinelState, isCrashRecoveryState, flushSessionToDisk, readCurrentSession } = sessionStore;
     const storage = require('./main/storage');
@@ -379,7 +379,7 @@ if (gotSingleInstanceLock) {
     ipcMain.handle('get-filter-lists-status', async () => security.getFilterStatus());
     ipcMain.handle('refresh-filter-lists', async () => {
         const cfg = loadBrowserConfig();
-        return security.reloadAdblocker(cfg.filter_lists, Array.from(activeSessions));
+        return security.reloadAdblocker(cfg.filter_lists, Array.from(activeSessions), { forceRefresh: true });
     });
 
     // Register window lifecycle and management IPC channels
@@ -422,12 +422,7 @@ if (gotSingleInstanceLock) {
 
     ipcMain.handle('set-diagnostics-enabled', async (event, enabled) => {
         diagnostics.setDiagnosticsEnabled(enabled);
-        try {
-            const cfg = loadBrowserConfig();
-            cfg.enable_diagnostics = !!enabled;
-            if (!fs.existsSync(CONFIG_DIR)) fs.mkdirSync(CONFIG_DIR, { recursive: true });
-            writeConfigFile(cfg);
-        } catch (e) {}
+        updateBrowserConfig({ enable_diagnostics: !!enabled });
         return true;
     });
 

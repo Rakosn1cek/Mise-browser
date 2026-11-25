@@ -293,6 +293,77 @@ console.log('✓ Dangerous extension classification and case insensitivity verif
         assert(!persistedAfterPrivate.includes(privatePdfRealpath), 'Private session download realpath must never persist to disk');
         console.log('✓ Persisted download realpaths across restart and Private session exclusion verified');
 
+        // Subtest F: Incremental realpath tracking and throttled download-progress IPC on rapid ticks
+        const burstEvents = [];
+        let burstWillDownload = null;
+        const burstSession = {
+            isPersistent: () => true,
+            on: (evt, cb) => {
+                if (evt === 'will-download') burstWillDownload = cb;
+            }
+        };
+        const burstWin = {
+            isDestroyed: () => false,
+            webContents: {
+                send: (channel, payload) => burstEvents.push({ channel, payload })
+            }
+        };
+        downloads.configureDownloads(burstSession, {
+            getMainWindow: () => burstWin,
+            trackedDownloadsPath: persistedDownloadsFile
+        });
+
+        const burstFile = path.join(tmpDir, 'burst-archive.tar.gz');
+        fs.writeFileSync(burstFile, 'initial', 'utf8');
+        let receivedBytes = 0;
+        let pausedFlag = false;
+        const burstHandlers = {};
+        const burstItem = {
+            getFilename: () => 'burst-archive.tar.gz',
+            getTotalBytes: () => 10000,
+            getReceivedBytes: () => receivedBytes,
+            getState: () => 'progressing',
+            getSavePath: () => burstFile,
+            isPaused: () => pausedFlag,
+            on: (evt, cb) => { burstHandlers[evt] = cb; },
+            once: (evt, cb) => { burstHandlers[evt] = cb; }
+        };
+
+        const origRealpathSync = fs.realpathSync;
+        let realpathCalls = 0;
+        fs.realpathSync = (...args) => {
+            realpathCalls += 1;
+            return origRealpathSync(...args);
+        };
+        try {
+            burstWillDownload({}, burstItem);
+            const callsAtStart = realpathCalls;
+            assert.strictEqual(callsAtStart, 1, 'Initial download start must resolve canonical path once');
+
+            for (let i = 1; i <= 15; i += 1) {
+                receivedBytes = i * 500;
+                burstHandlers.updated({}, 'progressing');
+            }
+            assert.strictEqual(realpathCalls, callsAtStart, 'Progress ticks must not trigger fs.realpathSync storm');
+
+            const progressCountAfterBurst = burstEvents.filter((e) => e.channel === 'download-progress').length;
+            assert.strictEqual(progressCountAfterBurst, 1, 'Rapid synchronous progressing ticks must throttle download-progress IPC');
+
+            pausedFlag = true;
+            burstHandlers.updated({}, 'progressing');
+            const progressCountAfterPause = burstEvents.filter((e) => e.channel === 'download-progress').length;
+            assert.strictEqual(progressCountAfterPause, 2, 'Pause state transition must emit download-progress immediately');
+
+            burstHandlers.updated({}, 'interrupted');
+            const progressCountAfterInterrupt = burstEvents.filter((e) => e.channel === 'download-progress').length;
+            assert.strictEqual(progressCountAfterInterrupt, 3, 'Interrupted transition must emit download-progress immediately');
+
+            burstHandlers.done({}, 'cancelled');
+        } finally {
+            fs.realpathSync = origRealpathSync;
+        }
+        console.log('✓ Incremental realpath tracking and throttled download-progress IPC verified');
+
     } finally {
         downloads.activeDownloads.clear();
         downloads.recentDownloads.length = 0;

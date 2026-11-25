@@ -25,6 +25,31 @@ function resetTaskManagerCaches() {
 
 let cachedReaderDistillerCode = null;
 let cachedHinterCode = null;
+let cachedLinuxTerminal = null;
+
+const DEFAULT_CPU_COUNT = Math.max(
+    1,
+    typeof os.availableParallelism === 'function'
+        ? os.availableParallelism()
+        : ((typeof os.cpus === 'function' && Array.isArray(os.cpus())) ? os.cpus().length : 1)
+);
+
+function launchLinuxTerminal(chosenTerm) {
+    try {
+        const child = spawn(chosenTerm, [], { detached: true, stdio: 'ignore' });
+        child.on('error', () => {
+            if (chosenTerm !== 'xdg-terminal-exec') {
+                cachedLinuxTerminal = null;
+                try {
+                    const fb = spawn('xdg-terminal-exec', [], { detached: true, stdio: 'ignore' });
+                    fb.on('error', () => {});
+                    fb.unref();
+                } catch (_) {}
+            }
+        });
+        child.unref();
+    } catch (_) {}
+}
 
 function compactMemory() {
     if (typeof global.gc === 'function') {
@@ -135,7 +160,7 @@ async function gatherTaskManagerMetrics(options = {}) {
     const clkTck = typeof options.clkTck === 'number' && options.clkTck > 0 ? options.clkTck : PROC_CLK_TCK;
     const cpuCount = (typeof options.cpuCount === 'number' && options.cpuCount > 0)
         ? options.cpuCount
-        : Math.max(1, (typeof os.cpus === 'function' && Array.isArray(os.cpus())) ? os.cpus().length : 1);
+        : DEFAULT_CPU_COUNT;
     const useCache = options.useCache !== undefined ? Boolean(options.useCache) : !options.fs;
     const forceSmapsRefresh = Boolean(options.forceSmapsRefresh);
 
@@ -569,10 +594,8 @@ function registerSystemIpc(ipcMain, options = {}) {
         if (cachedHinterCode) return cachedHinterCode;
         try {
             const hinterPath = path.join(appDir, 'hinter.js');
-            if (fs.existsSync(hinterPath)) {
-                cachedHinterCode = fs.readFileSync(hinterPath, 'utf8');
-                return cachedHinterCode;
-            }
+            cachedHinterCode = await fs.promises.readFile(hinterPath, 'utf8');
+            return cachedHinterCode;
         } catch (err) {}
         return '';
     });
@@ -581,10 +604,8 @@ function registerSystemIpc(ipcMain, options = {}) {
         if (cachedReaderDistillerCode) return cachedReaderDistillerCode;
         try {
             const distillerPath = path.join(appDir, 'modules', 'readerDistiller.js');
-            if (fs.existsSync(distillerPath)) {
-                cachedReaderDistillerCode = fs.readFileSync(distillerPath, 'utf8');
-                return cachedReaderDistillerCode;
-            }
+            cachedReaderDistillerCode = await fs.promises.readFile(distillerPath, 'utf8');
+            return cachedReaderDistillerCode;
         } catch (err) {}
         return '';
     });
@@ -597,13 +618,18 @@ function registerSystemIpc(ipcMain, options = {}) {
 
         const platform = process.platform;
         if (platform === 'linux') {
+            if (process.env.TERMINAL) {
+                launchLinuxTerminal(process.env.TERMINAL);
+                return;
+            }
+            if (cachedLinuxTerminal && (cachedLinuxTerminal === 'xdg-terminal-exec' || fs.existsSync(cachedLinuxTerminal))) {
+                launchLinuxTerminal(cachedLinuxTerminal);
+                return;
+            }
             const emulators = ['kitty', 'alacritty', 'foot', 'ghostty', 'wezterm', 'konsole', 'gnome-terminal', 'terminator', 'xfce4-terminal', 'st', 'xterm'];
             exec('which ' + emulators.join(' '), (err, stdout) => {
                 let chosenTerm = '';
-                if (process.env.TERMINAL) {
-                    chosenTerm = process.env.TERMINAL;
-                }
-                if (!chosenTerm && stdout) {
+                if (stdout) {
                     const validPaths = stdout
                         .trim()
                         .split('\n')
@@ -616,19 +642,8 @@ function registerSystemIpc(ipcMain, options = {}) {
                 if (!chosenTerm) {
                     chosenTerm = 'xdg-terminal-exec';
                 }
-                try {
-                    const child = spawn(chosenTerm, [], { detached: true, stdio: 'ignore' });
-                    child.on('error', () => {
-                        if (chosenTerm !== 'xdg-terminal-exec') {
-                            try {
-                                const fb = spawn('xdg-terminal-exec', [], { detached: true, stdio: 'ignore' });
-                                fb.on('error', () => {});
-                                fb.unref();
-                            } catch (_) {}
-                        }
-                    });
-                    child.unref();
-                } catch (_) {}
+                cachedLinuxTerminal = chosenTerm;
+                launchLinuxTerminal(chosenTerm);
             });
         } else if (platform === 'darwin') {
             spawn('open', ['-a', 'Terminal'], { detached: true, stdio: 'ignore' }).unref();
@@ -665,13 +680,15 @@ function registerSystemIpc(ipcMain, options = {}) {
         } catch (_) {}
         if (security.isLocalOrPrivateHost(hostOnly)) {
             try {
-                const { loadBrowserConfig, writeConfigFile } = require('./config');
-                const cfg = loadBrowserConfig();
+                const cfg = config.loadBrowserConfig();
                 const existing = Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates : [];
                 if (!existing.includes(cleanHost)) {
-                    existing.push(cleanHost);
-                    cfg.trusted_certificates = existing;
-                    writeConfigFile(cfg);
+                    const updated = [...existing, cleanHost];
+                    if (typeof config.updateBrowserConfig === 'function') {
+                        config.updateBrowserConfig({ trusted_certificates: updated });
+                    } else if (typeof config.writeConfigFile === 'function') {
+                        config.writeConfigFile({ ...cfg, trusted_certificates: updated });
+                    }
                 }
             } catch (_) {}
         }
