@@ -17,10 +17,14 @@ const configuredOptions = {
     getMainWindow: null
 };
 
+let cachedDefaultAutoUpdater = null;
+
 function getDefaultAutoUpdater() {
+    if (cachedDefaultAutoUpdater) return cachedDefaultAutoUpdater;
     try {
         const updaterModule = require('electron-updater');
-        return updaterModule && updaterModule.autoUpdater ? updaterModule.autoUpdater : null;
+        cachedDefaultAutoUpdater = updaterModule && updaterModule.autoUpdater ? updaterModule.autoUpdater : null;
+        return cachedDefaultAutoUpdater;
     } catch (e) {
         return null;
     }
@@ -124,6 +128,13 @@ function getAppVersion(targetApp = app) {
 
 function initAutoUpdater(options = {}) {
     mergeConfiguredOptions(options);
+    const hasInjectedUpdater = Boolean(
+        (options && options.autoUpdater) || configuredOptions.autoUpdater
+    );
+    const targetApp = resolveApp(options);
+    if (!hasInjectedUpdater && (!targetApp || !targetApp.isPackaged)) {
+        return null;
+    }
     const updaterInstance = resolveAutoUpdater(options);
     if (!updaterInstance) return null;
 
@@ -295,7 +306,10 @@ function quitAndInstall(options = {}) {
 }
 
 function registerUpdaterIpc(ipcMain, options = {}) {
-    initAutoUpdater(options);
+    mergeConfiguredOptions(options);
+    if (options && options.autoUpdater) {
+        initAutoUpdater(options);
+    }
 
     ipcMain.handle('get-app-version', () => {
         return getAppVersion(resolveApp(options));

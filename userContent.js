@@ -12,9 +12,6 @@ const nodeNet = require('net');
 const crypto = require('crypto');
 const atomicFile = require('./main/atomicFile');
 let UndiciAgent = null;
-try {
-    UndiciAgent = require('undici').Agent;
-} catch {}
 
 const defaultBaseDir = path.join(os.homedir(), '.config', 'mise-browser');
 let scriptsDir = path.join(defaultBaseDir, 'scripts');

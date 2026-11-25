@@ -259,7 +259,7 @@ function createMainWindow(options = {}) {
     });
 
     mainWindow.webContents.once('did-finish-load', () => {
-        updater.initAutoUpdater({ getMainWindow: () => mainWindow });
+        updater.setMainWindowGetter(() => mainWindow);
 
         setTimeout(() => {
             if (!isRendererReady) {
@@ -273,6 +273,7 @@ function createMainWindow(options = {}) {
         // Check for updates in background after startup
         setTimeout(async () => {
             try {
+                updater.initAutoUpdater({ getMainWindow: () => mainWindow });
                 const updateInfo = await updater.checkAppUpdates(false);
                 if (updateInfo && updateInfo.updateAvailable && mainWindow && !mainWindow.isDestroyed()) {
                     mainWindow.webContents.send('update-available', updateInfo);

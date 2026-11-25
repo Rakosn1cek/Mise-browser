@@ -74,6 +74,60 @@ function createMockAutoUpdater(checkImpl) {
 }
 
 (async () => {
+    // 3b. Lazy loading of electron-updater
+    {
+        const updaterResolvedPath = require.resolve('electron-updater');
+        assert.equal(
+            require.cache[updaterResolvedPath],
+            undefined,
+            'electron-updater must not be eagerly loaded when requiring main/updater'
+        );
+
+        const dummyIpc = { handle() {} };
+        updater.registerUpdaterIpc(dummyIpc, {
+            app: { isPackaged: false, getVersion: () => '1.0.0' },
+            getMainWindow: () => null
+        });
+        assert.equal(
+            require.cache[updaterResolvedPath],
+            undefined,
+            'registerUpdaterIpc must not eagerly load electron-updater in unpackaged builds'
+        );
+
+        updater.registerUpdaterIpc(dummyIpc, {
+            app: { isPackaged: true, getVersion: () => '1.0.0' },
+            getMainWindow: () => null
+        });
+        assert.equal(
+            require.cache[updaterResolvedPath],
+            undefined,
+            'registerUpdaterIpc must not eagerly load electron-updater before check/init runs'
+        );
+
+        const initRes = updater.initAutoUpdater({
+            app: { isPackaged: false, getVersion: () => '1.0.0' }
+        });
+        assert.equal(initRes, null, 'initAutoUpdater must return null in unpackaged builds without injected updater');
+        assert.equal(
+            require.cache[updaterResolvedPath],
+            undefined,
+            'initAutoUpdater must not load electron-updater in unpackaged builds'
+        );
+
+        const bypassedCheck = await updater.checkAppUpdates(false, {
+            app: { isPackaged: false, getVersion: () => '1.0.0' },
+            diagnostics: { logEvent() {} }
+        });
+        assert.equal(bypassedCheck.bypassed, true, 'Unpackaged checkAppUpdates must bypass live check');
+        assert.equal(
+            require.cache[updaterResolvedPath],
+            undefined,
+            'checkAppUpdates must not load electron-updater in unpackaged builds'
+        );
+
+        console.log('✓ Lazy electron-updater loading verified');
+    }
+
     // 4. Unpackaged environment guards
     {
         const logs = [];

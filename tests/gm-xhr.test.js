@@ -5,6 +5,12 @@ const assert = require('assert');
 const userContent = require('../userContent.js');
 const { executeGmXmlHttpRequest } = userContent;
 
+assert.strictEqual(
+    require.cache[require.resolve('undici')],
+    undefined,
+    'undici must not be eagerly loaded when importing userContent.js'
+);
+
 console.log('Running Mise GM_xmlhttpRequest regression tests...');
 
 const baseValidate = async (u) => Object.assign(new URL(u), { pinnedIp: '93.184.216.34', pinnedFamily: 4 });
@@ -492,6 +498,25 @@ const baseDispatcher = () => ({ destroy() {} });
         }
 
         console.log('✓ Module exports integrity verified');
+    }
+
+    // 10. Lazy loading of undici on demand
+    {
+        const dispatcher = userContent.createPinnedDispatcher({
+            hostname: 'example.com',
+            pinnedIp: '93.184.216.34',
+            pinnedFamily: 4
+        });
+        assert(dispatcher, 'createPinnedDispatcher must return an Undici Agent dispatcher');
+        assert.notStrictEqual(
+            require.cache[require.resolve('undici')],
+            undefined,
+            'undici must be lazily loaded when createPinnedDispatcher is invoked'
+        );
+        if (typeof dispatcher.destroy === 'function') {
+            await dispatcher.destroy();
+        }
+        console.log('✓ Lazy undici loading on demand verified');
     }
 
     console.log('\nAll GM_xmlhttpRequest regression tests passed successfully!');
