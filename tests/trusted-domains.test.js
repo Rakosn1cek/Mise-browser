@@ -25,10 +25,15 @@ Module.prototype.require = function(id) {
 const security = require('../security.js');
 const {
     isTrustedDomain,
-    isPermissionTrustedRequest,
     normalizeTrustedDomains,
     setTrustedDomains
 } = security;
+
+assert.strictEqual(
+    security.isPermissionTrustedRequest,
+    undefined,
+    'Deprecated isPermissionTrustedRequest must be removed from security.js'
+);
 
 console.log('Running Mise trusted domains regression tests...');
 
@@ -85,107 +90,7 @@ console.log('Running Mise trusted domains regression tests...');
     console.log('✓ isTrustedDomain infrastructure and UGC exclusion verified');
 }
 
-// 2. Verify isPermissionTrustedRequest with frame hierarchy and user trust scoping
-{
-    setTrustedDomains(['bank.com']);
-
-    // Main frame requests
-    assert.strictEqual(
-        isPermissionTrustedRequest({
-            requestingUrl: 'https://bank.com/x',
-            topLevelUrl: 'https://bank.com/x',
-            isMainFrame: true
-        }),
-        true,
-        'Main frame on bank.com/x must be trusted'
-    );
-
-    assert.strictEqual(
-        isPermissionTrustedRequest({
-            requestingUrl: 'https://www.bank.com',
-            topLevelUrl: 'https://www.bank.com',
-            isMainFrame: true
-        }),
-        true,
-        'Main frame on www.bank.com subdomain must be trusted'
-    );
-
-    // Google infrastructure must not receive automatic permission trust
-    assert.strictEqual(
-        isPermissionTrustedRequest({
-            requestingUrl: 'https://accounts.google.com',
-            topLevelUrl: 'https://accounts.google.com',
-            isMainFrame: true
-        }),
-        false,
-        'accounts.google.com must not be permission trusted'
-    );
-
-    assert.strictEqual(
-        isPermissionTrustedRequest({
-            requestingUrl: 'https://www.youtube.com',
-            topLevelUrl: 'https://www.youtube.com',
-            isMainFrame: true
-        }),
-        false,
-        'youtube.com must not be permission trusted'
-    );
-
-    // Iframe scenarios
-    assert.strictEqual(
-        isPermissionTrustedRequest({
-            requestingUrl: 'https://evil.com',
-            topLevelUrl: 'https://bank.com',
-            isMainFrame: false
-        }),
-        false,
-        'Untrusted iframe on trusted top-level page must be denied'
-    );
-
-    assert.strictEqual(
-        isPermissionTrustedRequest({
-            requestingUrl: 'https://bank.com',
-            topLevelUrl: 'https://evil.com',
-            isMainFrame: false
-        }),
-        false,
-        'Trusted iframe on untrusted top-level page must be denied'
-    );
-
-    assert.strictEqual(
-        isPermissionTrustedRequest({
-            requestingUrl: 'https://bank.com',
-            topLevelUrl: 'https://bank.com',
-            isMainFrame: false
-        }),
-        true,
-        'Trusted iframe on trusted top-level page must be allowed'
-    );
-
-    // Invalid URLs, empty strings, and undefined arguments
-    assert.strictEqual(isPermissionTrustedRequest(), false, 'Undefined args must return false');
-    assert.strictEqual(isPermissionTrustedRequest(undefined), false, 'Explicit undefined must return false');
-    assert.strictEqual(isPermissionTrustedRequest({}), false, 'Empty options must return false');
-    assert.strictEqual(
-        isPermissionTrustedRequest({ requestingUrl: '', topLevelUrl: '' }),
-        false,
-        'Empty URLs must return false'
-    );
-    assert.strictEqual(
-        isPermissionTrustedRequest({ requestingUrl: 'invalid-url', topLevelUrl: 'https://bank.com' }),
-        false,
-        'Invalid requestingUrl must fail closed'
-    );
-    assert.strictEqual(
-        isPermissionTrustedRequest({ requestingUrl: 'https://bank.com', topLevelUrl: 'invalid-url' }),
-        false,
-        'Invalid topLevelUrl must fail closed'
-    );
-
-    console.log('✓ isPermissionTrustedRequest frame hierarchy and fail-closed logic verified');
-}
-
-// 3. Verify normalizeTrustedDomains filtering and public suffix rejection
+// 2. Verify normalizeTrustedDomains filtering and public suffix rejection
 {
     const rawList = [
         'Bank.COM ',
@@ -214,7 +119,7 @@ console.log('Running Mise trusted domains regression tests...');
     console.log('✓ normalizeTrustedDomains validation, blocklist, and deduplication verified');
 }
 
-// 4. Verify empty trustedDomains fast-path and trustVersion cache invalidation
+// 3. Verify empty trustedDomains fast-path and trustVersion cache invalidation
 {
     let beforeRequestListener = null;
     const mockSession = {

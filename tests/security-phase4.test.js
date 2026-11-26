@@ -16,11 +16,11 @@ async function runTests() {
         console.log('✓ LOW-01: Single bubble-webview-key IPC registration verified');
     }
 
-    // LOW-02: Legacy permission helpers deprecated & fail closed for sensitive permissions
+    // LOW-02: Deprecated legacy permission helpers removed from security.js in favour of main/permissions.js
     {
         const securitySrc = fs.readFileSync(path.join(REPO_ROOT, 'security.js'), 'utf8');
-        assert.ok(securitySrc.includes('@deprecated Legacy permission helper'), 'Expected decidePermission annotated as @deprecated');
-        assert.ok(securitySrc.includes('@deprecated Legacy permission trust helper'), 'Expected isPermissionTrustedRequest annotated as @deprecated');
+        assert.strictEqual(securitySrc.includes('function decidePermission'), false, 'Expected decidePermission removed from security.js');
+        assert.strictEqual(securitySrc.includes('function isPermissionTrustedRequest'), false, 'Expected isPermissionTrustedRequest removed from security.js');
 
         const Module = require('module');
         const origLoad = Module._load;
@@ -35,18 +35,21 @@ async function runTests() {
             return origLoad.apply(this, arguments);
         };
         const absSec = path.join(REPO_ROOT, 'security.js');
+        const absPerm = path.join(REPO_ROOT, 'main/permissions.js');
         delete require.cache[absSec];
+        delete require.cache[absPerm];
         let security;
+        let permissions;
         try {
             security = require(absSec);
+            permissions = require(absPerm);
         } finally {
             Module._load = origLoad;
         }
-        assert.strictEqual(security.decidePermission('media', { trusted: true }), false);
-        assert.strictEqual(security.decidePermission('geolocation', { trusted: true }), false);
-        assert.strictEqual(security.decidePermission('clipboard-read', { trusted: true }), false);
-        assert.strictEqual(security.decidePermission('fullscreen', { trusted: false }), true);
-        console.log('✓ LOW-02: Deprecated legacy permission helpers fail closed for sensors');
+        assert.strictEqual(security.decidePermission, undefined);
+        assert.strictEqual(security.isPermissionTrustedRequest, undefined);
+        assert.strictEqual(typeof permissions.configureSessionPermissions, 'function');
+        console.log('✓ LOW-02: Deprecated legacy permission helpers removed; main/permissions.js owns permission policy');
     }
 
     // LOW-03: Dead code removal and launchEmailComposer version string fix

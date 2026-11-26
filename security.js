@@ -298,38 +298,6 @@ function isTrustedDomain(hostname) {
     return isGoogleInfraHost(host) || isUserTrustedDomain(host);
 }
 
-/**
- * @deprecated Legacy permission trust helper retained for unit-test compatibility.
- * Runtime permission prompts and checks live exclusively in main/permissions.js.
- */
-function isPermissionTrustedRequest(options) {
-    if (!options || typeof options !== 'object') {
-        return false;
-    }
-    const { requestingUrl, topLevelUrl, isMainFrame } = options;
-    if (!requestingUrl || !topLevelUrl) {
-        return false;
-    }
-    let reqHost = '';
-    let topHost = '';
-    try {
-        reqHost = new URL(requestingUrl).hostname;
-        topHost = new URL(topLevelUrl).hostname;
-    } catch (_) {
-        return false;
-    }
-    if (!reqHost || !topHost) {
-        return false;
-    }
-    if (!isUserTrustedDomain(reqHost)) {
-        return false;
-    }
-    if (isMainFrame === false && !isUserTrustedDomain(topHost)) {
-        return false;
-    }
-    return true;
-}
-
 function normalizeTrustedDomains(list) {
     if (!Array.isArray(list)) {
         return [];
@@ -440,39 +408,6 @@ function sanitiseOutgoingReferer(headers, targetUrl) {
             headers[refKey] = `${refUrl.origin}/`;
         }
     } catch (_) {}
-}
-
-/**
- * @deprecated Legacy permission allowlist retained for backwards compatibility.
- * Runtime permission enforcement lives exclusively in main/permissions.js.
- */
-const ALLOWED = [
-    'fullscreen',
-    'clipboard-sanitized-write',
-    'pointerLock',
-    'keyboardLock',
-    'storage-access',
-    'top-level-storage-access',
-    'speaker-selection',
-    'persistent-storage',
-    'background-sync',
-    'periodic-background-sync',
-    'screen-wake-lock',
-    'system-wake-lock'
-];
-
-/**
- * @deprecated Legacy permission helper retained for backwards compatibility.
- * Never silently grants sensitive hardware or privacy-sensitive permissions for trusted domains.
- */
-function decidePermission(permission, { notificationsEnabled } = {}) {
-    if (permission === 'notifications') {
-        return Boolean(notificationsEnabled);
-    }
-    if (ALLOWED.includes(permission)) {
-        return true;
-    }
-    return false;
 }
 
 function applyWebRTCPolicy(targetSession, policy = 'default_public_interface_only') {
@@ -1476,7 +1411,6 @@ module.exports = {
     isValidPartitionName,
     isPrivateSession,
     registerPrivateSession,
-    decidePermission,
     hardenSession,
     hardenWebviewPreferences,
     prepareWebviewAttach,
@@ -1485,7 +1419,6 @@ module.exports = {
     isTrustedDomain,
     isUserTrustedDomain,
     isGoogleInfraHost,
-    isPermissionTrustedRequest,
     applySpellcheckerLanguage,
     sanitiseOutgoingReferer,
     applyWebRTCPolicy,
