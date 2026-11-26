@@ -627,6 +627,54 @@ console.log('Running Mise Notifications & Activity Overlay regression tests...')
         console.log('✓ Disk persistence, action hydration, startup merge, Private exclusion, and chip counts verified');
     }
 
+    // 7.6 Global Notifications Persistence, Mute Enforcement, & Web Notification Forwarding
+    {
+        const notiModule = await import('../modules/overlays/notifications.js');
+        notiModule.resetNotificationState();
+
+        const mainSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+        assert(mainSource.includes("ipcMain.handle('get-global-notifications-state'"), 'main.js must register get-global-notifications-state');
+        assert(mainSource.includes('global_notifications_enabled: globalNotificationsEnabled'), 'main.js must persist global_notifications_enabled');
+        assert(mainSource.includes('if ((!globalNotificationsEnabled && !force) || !Notification.isSupported()) return;'), 'sendSystemNotification must obey globalNotificationsEnabled');
+
+        const sidebarSource = fs.readFileSync(path.join(__dirname, '../modules/renderer/sidebarController.js'), 'utf8');
+        assert(sidebarSource.includes('applyGlobalNotificationsButtonState'), 'sidebarController.js must define applyGlobalNotificationsButtonState');
+        assert(sidebarSource.includes('getGlobalNotificationsState'), 'sidebarController.js must hydrate mute state via getGlobalNotificationsState');
+
+        const preloadSource = fs.readFileSync(path.join(__dirname, '../webview-preload.js'), 'utf8');
+        assert(preloadSource.includes('new Proxy(OrigNotification'), 'webview-preload.js must proxy window.Notification');
+        assert(preloadSource.includes("target.permission === 'granted'"), 'webview-preload.js must gate forwarding on granted permission');
+        assert(preloadSource.includes("ipcRenderer.sendToHost('web-notification'"), 'webview-preload.js must forward via sendToHost web-notification');
+
+        const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
+        assert(factorySource.includes("e.channel === 'web-notification'"), 'factory.js must handle web-notification ipc-message');
+        assert(factorySource.includes('state.globalNotificationsEnabled === false'), 'factory.js must honour global mute for web notifications');
+        assert(factorySource.includes('window.recordWebNotification'), 'factory.js must forward web notifications to window.recordWebNotification');
+
+        const longTitle = 'A'.repeat(200);
+        const longBody = 'B'.repeat(500);
+        const webItem = notiModule.recordWebNotification({
+            title: longTitle,
+            body: longBody,
+            url: 'https://example.org/alerts'
+        });
+        assert(webItem && webItem.category === 'web', 'recordWebNotification must record web category item');
+        assert.equal(webItem.title.length, 160, 'recordWebNotification must cap title at 160 chars');
+        assert.equal(webItem.message.length, 400, 'recordWebNotification must cap body at 400 chars');
+        assert.equal(webItem.actionType, 'open-url');
+        assert.equal(webItem.actionPayload, 'https://example.org/alerts');
+
+        const unsafeWebItem = notiModule.recordWebNotification({
+            title: 'Blocked Scheme',
+            body: 'Body',
+            url: 'javascript:alert(1)'
+        });
+        assert.equal(unsafeWebItem.actionType, '', 'Unsafe javascript: URL must not create actionType');
+        assert.equal(unsafeWebItem.action, null, 'Unsafe javascript: URL must not hydrate action');
+
+        console.log('✓ Global notifications persistence, mute enforcement, and web notification forwarding verified');
+    }
+
     // 8. Line Budget Verification
     {
         const rendererFile = path.join(__dirname, '../renderer.js');

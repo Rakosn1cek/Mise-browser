@@ -876,18 +876,22 @@ export async function toggleNotificationsOverlay() {
  * @param {Object} data Web notification data
  */
 export function recordWebNotification(data) {
-    if (!data) return;
-    addNotificationItem({
+    if (!data || typeof data !== 'object') return null;
+    const rawUrl = typeof data.url === 'string' ? data.url.trim().slice(0, 2048) : '';
+    const safeUrl = isSafeHttpUrl(rawUrl) ? rawUrl : '';
+    const rawTitle = typeof data.title === 'string' ? data.title.trim().slice(0, 160) : '';
+    const rawBody = typeof data.body === 'string' ? data.body.trim().slice(0, 400) : '';
+    return addNotificationItem({
         category: 'web',
-        title: data.title || 'Web Notification',
-        message: data.body || '',
-        details: data.url || '',
+        title: rawTitle || 'Web Notification',
+        message: rawBody,
+        details: safeUrl,
         timestamp: Date.now(),
         icon: 'fa-solid fa-globe',
-        actionLabel: data.url ? 'Open' : '',
-        actionType: data.url ? 'open-url' : '',
-        actionPayload: data.url ? String(data.url) : '',
-        action: data.url && typeof window.spawnTabWithUrl === 'function' ? () => window.spawnTabWithUrl(data.url) : null
+        actionLabel: safeUrl ? 'Open' : '',
+        actionType: safeUrl ? 'open-url' : '',
+        actionPayload: safeUrl,
+        action: safeUrl && typeof window.spawnTabWithUrl === 'function' ? () => window.spawnTabWithUrl(safeUrl) : null
     });
 }
 

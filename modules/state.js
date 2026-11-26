@@ -26,6 +26,7 @@ export const state = {
     preferencesActive: false,
     historyActive: false,
     keepHistory: true,
+    globalNotificationsEnabled: true,
     globalPrivateModeActive: false,
     notesActive: false,
     isEditingNotes: false,

@@ -139,8 +139,10 @@ if (gotSingleInstanceLock) {
         if (security.isSafeTabUrl(url) || security.isAllowedLocalDocumentUrl(url)) dispatchTabUrl(url);
     });
 
-    function sendSystemNotification(title, body) {
-        if (!Notification.isSupported()) return;
+    let globalNotificationsEnabled = coldBootCfg.global_notifications_enabled !== false;
+
+    function sendSystemNotification(title, body, { force = false } = {}) {
+        if ((!globalNotificationsEnabled && !force) || !Notification.isSupported()) return;
         const notification = new Notification({
             title, body,
             icon: path.join(__dirname, 'assets', 'icons', 'Mise-logo256.png'),
@@ -148,8 +150,6 @@ if (gotSingleInstanceLock) {
         });
         notification.show();
     }
-
-    let globalNotificationsEnabled = true;
 
     // Generates a filesystem-safe persistent container partition string for a workspace
     function getWorkspacePartition(workspaceName) {
@@ -234,8 +234,11 @@ if (gotSingleInstanceLock) {
         areNotificationsEnabled: () => globalNotificationsEnabled
     });
 
+    ipcMain.handle('get-global-notifications-state', () => globalNotificationsEnabled);
+
     ipcMain.handle('toggle-global-notifications', (event, enabled) => {
-        globalNotificationsEnabled = enabled;
+        globalNotificationsEnabled = Boolean(enabled);
+        updateBrowserConfig({ global_notifications_enabled: globalNotificationsEnabled });
         return globalNotificationsEnabled;
     });
 
@@ -366,7 +369,8 @@ if (gotSingleInstanceLock) {
         onDiagnosticsChange: diagnostics.setDiagnosticsEnabled,
         onWebRTCPolicyChange: applyWebRTCPolicyToAllSessions,
         onDoHChange: (provider, customUrl) => applyDoHConfiguration(app, provider, customUrl),
-        onFilterListsChange: (lists) => security.reloadAdblocker(lists, Array.from(activeSessions))
+        onFilterListsChange: (lists) => security.reloadAdblocker(lists, Array.from(activeSessions)),
+        onGlobalNotificationsChange: (enabled) => { globalNotificationsEnabled = Boolean(enabled); }
     });
 
     ipcMain.handle('get-filter-lists-status', async () => security.getFilterStatus());

@@ -28,13 +28,15 @@ const config = require('../main/config');
             const calls = {
                 trusted: [],
                 spellchecker: [],
-                diagnostics: []
+                diagnostics: [],
+                notifications: []
             };
 
             const hooks = {
                 onTrustedDomainsChange: (domains) => calls.trusted.push(domains),
                 onSpellcheckerChange: (lang) => calls.spellchecker.push(lang),
-                onDiagnosticsChange: (enabled) => calls.diagnostics.push(enabled)
+                onDiagnosticsChange: (enabled) => calls.diagnostics.push(enabled),
+                onGlobalNotificationsChange: (enabled) => calls.notifications.push(enabled)
             };
 
             config.registerConfigIpc(fakeIpcMain, hooks);
@@ -42,7 +44,18 @@ const config = require('../main/config');
             assert.strictEqual(typeof updateHandler, 'function', 'update-browser-settings handler must be registered');
 
             // Initialise config file with defaults
-            config.loadBrowserConfig();
+            const initialCfg = config.loadBrowserConfig();
+            assert.strictEqual(config.DEFAULT_CONFIG.global_notifications_enabled, true, 'global_notifications_enabled must default to true');
+            assert.strictEqual(initialCfg.global_notifications_enabled, true);
+
+            const invalidPatch = config.validateConfigPatch({ global_notifications_enabled: 'yes' });
+            assert(invalidPatch.rejected.includes('global_notifications_enabled'), 'Non-boolean global_notifications_enabled must be rejected');
+
+            await updateHandler(null, { global_notifications_enabled: false });
+            assert.strictEqual(calls.notifications.length, 1, 'onGlobalNotificationsChange must be called once on change');
+            assert.strictEqual(calls.notifications[0], false);
+            await updateHandler(null, { global_notifications_enabled: false });
+            assert.strictEqual(calls.notifications.length, 1, 'onGlobalNotificationsChange must not be called when unchanged');
 
             // update { theme: 'light' } -> none of the three hooks called
             await updateHandler(null, { theme: 'light' });

@@ -65,7 +65,8 @@ const DEFAULT_CONFIG = {
     keep_history: true,
     media_offload_enabled: true,
     media_offload_quality: '1080p',
-    media_offload_pause_tab: true
+    media_offload_pause_tab: true,
+    global_notifications_enabled: true
 };
 
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
@@ -149,6 +150,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             media_offload_enabled: typeof parsed.media_offload_enabled === 'boolean' ? parsed.media_offload_enabled : true,
             media_offload_quality: VALID_MEDIA_QUALITIES.has(parsed.media_offload_quality) ? parsed.media_offload_quality : '1080p',
             media_offload_pause_tab: typeof parsed.media_offload_pause_tab === 'boolean' ? parsed.media_offload_pause_tab : true,
+            global_notifications_enabled: typeof parsed.global_notifications_enabled === 'boolean' ? parsed.global_notifications_enabled : true,
             theme_colors: {
                 dark: { ...DEFAULT_THEME_COLORS.dark, ...(parsed.theme_colors?.dark || {}) },
                 light: { ...DEFAULT_THEME_COLORS.light, ...(parsed.theme_colors?.light || {}) }
@@ -388,7 +390,8 @@ function validateConfigPatch(patch) {
             case 'show_window_controls':
             case 'allow_local_documents':
             case 'threat_protection':
-            case 'keep_history': {
+            case 'keep_history':
+            case 'global_notifications_enabled': {
                 if (typeof val === 'boolean') {
                     clean[key] = val;
                 } else {
@@ -705,6 +708,11 @@ function registerConfigIpc(ipcMain, hooks = {}) {
                 JSON.stringify(before.filter_lists) !== JSON.stringify(merged.filter_lists);
             if (filterListsChanged && typeof hooks.onFilterListsChange === 'function') {
                 hooks.onFilterListsChange(merged.filter_lists);
+            }
+            if (Object.hasOwn(payload, 'global_notifications_enabled') &&
+                before.global_notifications_enabled !== merged.global_notifications_enabled &&
+                typeof hooks.onGlobalNotificationsChange === 'function') {
+                hooks.onGlobalNotificationsChange(merged.global_notifications_enabled);
             }
             return true;
         } catch (e) {

@@ -643,6 +643,64 @@ try {
     }
 } catch (e) {}
 
+// Forward permitted foreground web notifications to host Notifications Overlay
+try {
+    if (window === window.top && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
+        const bytes = new Uint8Array(12);
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            window.crypto.getRandomValues(bytes);
+        } else {
+            for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+        }
+        const webNotiEventName = 'mise-web-noti-' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        const webNotiTimestamps = [];
+
+        window.addEventListener(webNotiEventName, (evt) => {
+            if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+            if (typeof window.Notification !== 'function' || window.Notification.permission !== 'granted') return;
+
+            const now = Date.now();
+            while (webNotiTimestamps.length > 0 && (now - webNotiTimestamps[0]) > 10000) {
+                webNotiTimestamps.shift();
+            }
+            if (webNotiTimestamps.length >= 5) return;
+            webNotiTimestamps.push(now);
+
+            const detail = (evt && evt.detail && typeof evt.detail === 'object') ? evt.detail : {};
+            const rawTitle = typeof detail.title === 'string' ? detail.title.trim() : '';
+            const rawBody = typeof detail.body === 'string' ? detail.body.trim() : '';
+            const title = (rawTitle || window.location.hostname || 'Web Notification').slice(0, 160);
+            const body = rawBody.slice(0, 400);
+            const url = String(window.location.href || '').slice(0, 2048);
+            try {
+                ipcRenderer.sendToHost('web-notification', { title, body, url });
+            } catch (_) {}
+        });
+
+        webFrame.executeJavaScript(`(function() {
+            try {
+                const OrigNotification = window.Notification;
+                if (typeof OrigNotification !== 'function') return;
+                const channel = ${JSON.stringify(webNotiEventName)};
+                window.Notification = new Proxy(OrigNotification, {
+                    construct(target, args, newTarget) {
+                        const instance = Reflect.construct(target, args, newTarget);
+                        try {
+                            if (target.permission === 'granted') {
+                                const title = args && args[0] !== undefined ? String(args[0]) : '';
+                                const opts = args && args[1] && typeof args[1] === 'object' ? args[1] : {};
+                                const body = opts.body !== undefined ? String(opts.body) : '';
+                                window.dispatchEvent(new CustomEvent(channel, { detail: { title, body } }));
+                            }
+                        } catch (_) {}
+                        return instance;
+                    }
+                });
+            } catch (_) {}
+        })();`);
+    }
+} catch (_) {}
+
 // Recursively resolve active element across shadow DOM and frame boundaries
 function getDeepActiveElement() {
     let el = document.activeElement;

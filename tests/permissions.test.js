@@ -31,6 +31,7 @@ Module.prototype.require = function (id) {
 const security = require('../security.js');
 const {
     configureSessionPermissions,
+    setDomainPermission,
     SAFE_BENIGN_PERMISSIONS,
     resetPermissionsCacheForTesting
 } = require('../main/permissions.js');
@@ -165,21 +166,67 @@ try {
         console.log('✓ Cross-origin subframe permission requests fail closed');
     }
 
-    // 5. Notifications check handler follows areNotificationsEnabled() for unset domains
+    // 5. Notifications check and request handlers follow vault rules and global mute
     {
         notificationsEnabled = true;
         assert.strictEqual(
             standardSession.check(exampleWc, 'notifications', 'https://example.com', {}),
-            true,
-            'Unset notifications check reflects enabled global notifications'
+            false,
+            'Unset domain must return false on check even when global notifications are enabled'
         );
+
+        const promptsBefore = promptsSent.length;
+        standardSession.request(
+            exampleWc,
+            'notifications',
+            { requestingUrl: 'https://example.com/app', isMainFrame: true }
+        );
+        assert.strictEqual(
+            promptsSent.length,
+            promptsBefore + 1,
+            'Unset domain notifications request must dispatch interactive prompt when global notifications are enabled'
+        );
+
+        setDomainPermission('notify-allowed.example', 'notifications', 'allow');
+        const allowedWc = { getURL: () => 'https://notify-allowed.example/app' };
+        assert.strictEqual(
+            standardSession.check(allowedWc, 'notifications', 'https://notify-allowed.example', {}),
+            true,
+            'Explicitly allowed domain must return true on check when global notifications are enabled'
+        );
+        assert.strictEqual(
+            standardSession.request(allowedWc, 'notifications', { requestingUrl: 'https://notify-allowed.example/app', isMainFrame: true }),
+            true,
+            'Explicitly allowed domain must return true on request when global notifications are enabled'
+        );
+
         notificationsEnabled = false;
         assert.strictEqual(
             standardSession.check(exampleWc, 'notifications', 'https://example.com', {}),
             false,
-            'Unset notifications check reflects muted global notifications'
+            'Muted global notifications must deny unset domain on check'
         );
-        console.log('✓ Notifications check handler honours global notification toggle');
+        assert.strictEqual(
+            standardSession.request(exampleWc, 'notifications', { requestingUrl: 'https://example.com/app', isMainFrame: true }),
+            false,
+            'Muted global notifications must deny unset domain on request'
+        );
+        assert.strictEqual(
+            standardSession.check(allowedWc, 'notifications', 'https://notify-allowed.example', {}),
+            false,
+            'Muted global notifications must deny even vault-allowed domain on check'
+        );
+        assert.strictEqual(
+            standardSession.request(allowedWc, 'notifications', { requestingUrl: 'https://notify-allowed.example/app', isMainFrame: true }),
+            false,
+            'Muted global notifications must deny even vault-allowed domain on request'
+        );
+        assert.strictEqual(
+            promptsSent.length,
+            promptsBefore + 1,
+            'Muted global notifications must never dispatch interactive prompts'
+        );
+        console.log('✓ Notifications check and request handlers honour vault rules and global mute');
     }
 
     console.log('All session permission regression tests passed successfully!');

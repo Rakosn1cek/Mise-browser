@@ -187,6 +187,15 @@ function configureSessionPermissions(targetSession, options = {}) {
             return;
         }
 
+        // 2b. Global notifications mute fails closed without prompting
+        if (permission === 'notifications' && typeof options.areNotificationsEnabled === 'function' && !options.areNotificationsEnabled()) {
+            diagnostics.logEvent('info', 'permissions', 'Blocked notifications request while global notifications muted', {
+                domain
+            });
+            callback(false);
+            return;
+        }
+
         // 3. Subframe validation: cross-origin embedded frames fail closed
         if (!isMainFrame) {
             let topHost = '';
@@ -300,6 +309,10 @@ function configureSessionPermissions(targetSession, options = {}) {
             return false;
         }
 
+        if (permission === 'notifications' && typeof options.areNotificationsEnabled === 'function' && !options.areNotificationsEnabled()) {
+            return false;
+        }
+
         let hostname = '';
         try {
             hostname = new URL(requestingOrigin).hostname;
@@ -310,10 +323,6 @@ function configureSessionPermissions(targetSession, options = {}) {
         const vault = getPermissionsCache();
         const domainRecord = vault.domains[domain];
         if (!domainRecord) {
-            // Notifications fallback to global toggle if not explicitly recorded
-            if (permission === 'notifications' && typeof options.areNotificationsEnabled === 'function') {
-                return Boolean(options.areNotificationsEnabled());
-            }
             return false;
         }
 

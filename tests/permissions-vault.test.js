@@ -300,6 +300,24 @@ console.log('Running Mise Granular Permission Vault regression tests...');
     assert.strictEqual(unsupportedAllowed, false, 'Unsupported capability must fail closed');
     assert.strictEqual(mockWebContents.lastSent, null, 'Unsupported capability must not trigger prompt banner');
 
+    // 4g. Global notifications mute fails closed across checkHandler and requestHandler even for allowed domains
+    setDomainPermission('alert-site.com', 'notifications', 'allow');
+    assert.strictEqual(
+        mockPersistentSession.checkHandler({}, 'notifications', 'https://alert-site.com', {}),
+        false,
+        'Global mute must deny notifications checkHandler even when domain is allowed in vault'
+    );
+    mockWebContents.lastSent = null;
+    let mutedNotificationAllowed = null;
+    mockPersistentSession.requestHandler(
+        { getURL: () => 'https://alert-site.com' },
+        'notifications',
+        (res) => { mutedNotificationAllowed = res; },
+        { requestingUrl: 'https://alert-site.com', isMainFrame: true }
+    );
+    assert.strictEqual(mutedNotificationAllowed, false, 'Global mute must deny notifications requestHandler even when allowed in vault');
+    assert.strictEqual(mockWebContents.lastSent, null, 'Global mute must not trigger prompt banner');
+
     console.log('✓ Persistent workspace permission checks, requests, and prompt broker verified');
 }
 

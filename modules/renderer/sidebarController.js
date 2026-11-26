@@ -80,6 +80,20 @@ export function focusSidebar() {
     }
 }
 
+export function applyGlobalNotificationsButtonState(enabled) {
+    const isEnabled = enabled !== false;
+    state.globalNotificationsEnabled = isEnabled;
+    const notiBtn = document.getElementById('noti-toggle-btn');
+    if (!notiBtn) return;
+    if (isEnabled) {
+        notiBtn.innerHTML = '<i class="fa-regular fa-bell"></i>';
+        notiBtn.title = 'Notifications & Activity (Ctrl+Shift+N) | Right-click to mute';
+    } else {
+        notiBtn.innerHTML = '<i class="fa-solid fa-bell-slash"></i>';
+        notiBtn.title = 'Notifications Muted | Right-click to unmute';
+    }
+}
+
 export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
     const pinSidebarBtn = document.getElementById('pin-sidebar-btn');
     if (pinSidebarBtn) {
@@ -314,16 +328,17 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
             e.preventDefault();
             const isMuted = !!notiBtn.querySelector('.fa-bell-slash');
             const targetState = isMuted;
+            let nextState = targetState;
 
             if (window.miseAPI && typeof window.miseAPI.toggleGlobalNotifications === 'function') {
-                await window.miseAPI.toggleGlobalNotifications(targetState);
+                nextState = await window.miseAPI.toggleGlobalNotifications(targetState);
             }
-
-            if (targetState) {
-                notiBtn.innerHTML = '<i class="fa-solid fa-bell"></i>';
-            } else {
-                notiBtn.innerHTML = '<i class="fa-solid fa-bell-slash"></i>';
-            }
+            applyGlobalNotificationsButtonState(nextState);
         });
+        if (window.miseAPI && typeof window.miseAPI.getGlobalNotificationsState === 'function') {
+            Promise.resolve(window.miseAPI.getGlobalNotificationsState())
+                .then((enabled) => applyGlobalNotificationsButtonState(enabled))
+                .catch(() => {});
+        }
     }
 }

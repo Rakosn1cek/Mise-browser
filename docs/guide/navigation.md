@@ -355,6 +355,16 @@ Customise page scrolling dynamics for touchpads and precision mice:
 * **Toggle in Preferences**: Enable or disable kinetic smooth scrolling under Preferences (**Ctrl + H**) -> **Performance & Engine**.
 * **Engine Flag Delegation**: Configures Chromium's internal smooth scrolling flags cleanly, eliminating micro-stutter on high refresh rate displays whilst allowing low-power devices to save compositor cycles.
 
+***
+
+## Notifications & Activity Overlay (`Ctrl + Shift + N`)
+
+Review recent download events, browser system alerts, and foreground website notifications in one keyboard-driven drawer:
+
+* **Filter Categories**: Press **1** through **4** (or **h** / **l** / **Left** / **Right**) to switch between **All**, **Downloads**, **System**, and **Web** events.
+* **Persisted Global Mute**: Right-click the sidebar bell button to mute or unmute notifications across restarts. While muted, desktop alerts and site notification prompts are suppressed.
+* **Foreground Web Alerts & Platform Limits**: Websites granted notification permission in standard workspaces populate the **Web** tab when they raise foreground `Notification` alerts on awake tabs. Background W3C Web Push (Google FCM, used by services such as Reddit and X.com) is unsupported by upstream Electron, and hibernated tabs suspend background web polling until reactivated.
+
 
 
 

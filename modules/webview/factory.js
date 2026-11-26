@@ -558,6 +558,47 @@ export function createWebView(url, currentWS, idx) {
                 else if (value === 'toggle-dashboard') window.toggleDashboardView?.();
                 else if (value === 'toggle-palette') window.toggleCommandPaletteView?.();
             }
+        } else if (e.channel === 'web-notification') {
+            if (state.globalNotificationsEnabled === false) return;
+            const isPrivate = webview.getAttribute('partition') === 'MisePrivateProfile' ||
+                currentWS === 'Private' ||
+                getWorkspacePartition(currentWS) === 'MisePrivateProfile' ||
+                !!state.globalPrivateModeActive;
+            if (isPrivate) return;
+
+            const now = Date.now();
+            if (!Array.isArray(webview.__miseWebNotiTimestamps)) {
+                webview.__miseWebNotiTimestamps = [];
+            }
+            while (webview.__miseWebNotiTimestamps.length > 0 && (now - webview.__miseWebNotiTimestamps[0]) > 10000) {
+                webview.__miseWebNotiTimestamps.shift();
+            }
+            if (webview.__miseWebNotiTimestamps.length >= 5) return;
+            webview.__miseWebNotiTimestamps.push(now);
+
+            const payload = e.args[0];
+            if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+
+            const webviewUrl = typeof webview.getURL === 'function' ? (webview.getURL() || '') : '';
+            let targetUrl = '';
+            if (webviewUrl && isSafeTabUrl(webviewUrl)) {
+                targetUrl = webviewUrl;
+            } else if (typeof payload.url === 'string' && isSafeTabUrl(payload.url)) {
+                targetUrl = payload.url;
+            }
+            if (!targetUrl) return;
+
+            const title = typeof payload.title === 'string' ? payload.title.trim().slice(0, 160) : '';
+            const body = typeof payload.body === 'string' ? payload.body.trim().slice(0, 400) : '';
+            if (!title && !body) return;
+
+            if (typeof window.recordWebNotification === 'function') {
+                window.recordWebNotification({
+                    title: title || 'Web Notification',
+                    body,
+                    url: targetUrl
+                });
+            }
         }
     }, listenerOptions);
 

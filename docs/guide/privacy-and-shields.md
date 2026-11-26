@@ -87,6 +87,13 @@ Mise provides a per-domain Permissions Vault that strictly isolates hardware sen
 * **Vault Management in Preferences**: Open **Preferences** (**F1** or **Ctrl + H**) and navigate to **Permissions Vault** to search, inspect, or revoke domain permissions individually or perform a complete reset.
 * **Zero-Trust Private Profile**: When browsing in the Private workspace (`MisePrivateProfile`), an unconditional Zero-Trust policy applies. All sensor requests are rejected immediately to guarantee zero identity leakage or physical environment fingerprinting.
 
+### Notifications, Global Mute, & Web Push Support
+
+* **Persisted Global Mute**: Right-click the bell icon in the sidebar to mute or unmute all notifications (`global_notifications_enabled` in `~/.config/mise-browser/config.json`). When muted, OS desktop alerts are suppressed and website `notifications` permission checks and requests fail closed without prompting.
+* **Vault Consistency**: For sites without an explicit `allow` rule in the Permissions Vault, synchronous notification permission checks report denied until the user grants access via the interactive prompt banner or Permissions Vault.
+* **Foreground Web Notifications**: Permitted websites calling `new Notification(...)` on awake tabs in standard workspaces are forwarded to the **Web** category inside the Notifications & Activity Overlay (**Ctrl + Shift + N**).
+* **Upstream Electron Web Push Limitation**: Background push alerts via `ServiceWorkerRegistration.pushManager` (used by sites such as Reddit and X.com) depend on Google Firebase Cloud Messaging (FCM), which upstream Electron omits. Additionally, hibernated tabs pause in-page polling and WebSockets until woken.
+
 ---
 
 ## WebRTC Leak Protection & IP Handling
