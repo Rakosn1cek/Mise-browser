@@ -35,7 +35,7 @@ benchmark_help() {
   print ""
   print "Options:"
   print "  -d <seconds>        Sampling duration in seconds (default: 5)"
-  print "  -w <seconds>        Settle wait time before sampling (default: 20)"
+  print "  -w <seconds>        Settle wait time before sampling (default: 30)"
   print "  -s <5|10|15>        Preset URL suite size (default: 10)"
   print "  -u <file>           Custom URL list file"
   print "  -t <tabs>           Explicit tab count label for record (default: 10)"
@@ -90,7 +90,7 @@ benchmark_matches_target() {
 
   case "$target" in
     mise)
-      [[ "$args" == (*MiseBrowser*|*mise-browser*) ]]
+      [[ "$args" == (*MiseBrowser*|*mise-browser*) && "$args" != *"electron/cli.js"* && "$args" != *"npm "* ]]
       ;;
     brave|brave-origin)
       [[ "$args" == (*brave-origin*|*brave-browser*|*brave*) ]]
@@ -456,7 +456,7 @@ EOF
 benchmark_run() {
   local target="$1"
   local suite_size="${2:-10}"
-  local settle_time="${3:-20}"
+  local settle_time="${3:-30}"
   local sample_time="${4:-5}"
   local custom_url_file="${5:-}"
   local url_file=""
@@ -475,22 +475,65 @@ benchmark_run() {
   print "Starting automated test for $TARGET_LABEL ($tab_count tabs)..."
   print "URL Suite: $url_file"
 
+  local -i bench_pid=0
   if [[ "$TARGET_NAME" == "mise" ]]; then
-    print "Launching Mise Browser..."
-    ( cd "$PROJECT_ROOT" && npm start -- "${urls[@]}" >/dev/null 2>&1 ) &
+    local tmp_dir="/tmp/mise_bench_mise_profile"
+    local cfg_dir="${tmp_dir}/.config/mise-browser"
+    local real_cfg_dir="${HOME}/.config/mise-browser"
+    rm -rf "$tmp_dir" && mkdir -p "$cfg_dir" "${tmp_dir}/user-data"
+
+    if [[ -d "$real_cfg_dir" ]]; then
+      local cache_file
+      for cache_file in "$real_cfg_dir"/adblock_cache*.bin(N); do
+        cp "$cache_file" "$cfg_dir/"
+      done
+    fi
+
+    local pkg_ver="1.8.1"
+    local pkg_json="$(< "${PROJECT_ROOT}/package.json")"
+    if [[ "$pkg_json" =~ '"version":[[:space:]]*"([^"]+)"' ]]; then
+      pkg_ver="$match[1]"
+    fi
+
+    cat <<EOF > "${cfg_dir}/config.json"
+{"last_seen_version": "${pkg_ver}"}
+EOF
+    cat <<EOF > "${cfg_dir}/session.json"
+{"current_workspace": "Workspace 1", "workspaces": {"Workspace 1": []}}
+EOF
+
+    print "Launching Mise Browser with isolated temporary profile..."
+    local electron_bin="${PROJECT_ROOT}/node_modules/electron/dist/electron"
+    if [[ -x "$electron_bin" ]]; then
+      HOME="$tmp_dir" "$electron_bin" "$PROJECT_ROOT" --user-data-dir="${tmp_dir}/user-data" --log-level=3 "${urls[@]}" >/dev/null 2>&1 &
+    else
+      ( cd "$PROJECT_ROOT" && HOME="$tmp_dir" npm start -- "${urls[@]}" >/dev/null 2>&1 ) &
+    fi
+    bench_pid=$!
   elif [[ "$TARGET_NAME" == "brave" ]]; then
     local tmp_dir="/tmp/mise_bench_brave_profile"
     rm -rf "$tmp_dir" && mkdir -p "$tmp_dir"
     print "Launching Brave Origin with isolated temporary profile..."
     "$LAUNCH_CMD" --user-data-dir="$tmp_dir" --no-first-run "${urls[@]}" >/dev/null 2>&1 &
+    bench_pid=$!
   else
     "$LAUNCH_CMD" "${urls[@]}" >/dev/null 2>&1 &
+    bench_pid=$!
   fi
 
   print "Waiting ${settle_time}s for pages to finish loading and settle..."
   sleep "$settle_time"
 
   benchmark_sample "$target" "$sample_time" "$tab_count"
+  local -i rc=$?
+
+  if (( bench_pid > 0 )); then
+    kill -TERM "$bench_pid" 2>/dev/null || true
+    sleep 1
+    kill -KILL "$bench_pid" 2>/dev/null || true
+  fi
+
+  return $rc
 }
 
 # Test memory before and after tab hibernation
@@ -554,7 +597,7 @@ main() {
     run)
       local target="mise"
       local -i suite=10
-      local -i settle=20
+      local -i settle=30
       local -i dur=5
       local custom_urls=""
       while [[ $# -gt 0 ]]; do

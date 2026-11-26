@@ -11,12 +11,12 @@ Automated multi-process resource evaluation conducted on Linux Wayland.
 
 | Metric | Mise Browser | Brave Origin | Variance |
 | :--- | :--- | :--- | :--- |
-| **Real RAM (PSS Total)** | **810.2480468750 MB** | **942.7275390625 MB** | **-14.0527869080%** |
-| Reported RSS | 2582.9882812500 MB | 2913.0937500000 MB | -330.10546875 MB |
-| Private Memory (USS) | 555.3125000000 MB | 630.6132812500 MB | -75.30078125 MB |
-| Settled CPU Draw | 0.7612508910% | 0.7552125855% | 0.0060383054999999519% |
+| **Real RAM (PSS Total)** | **802.0810546875 MB** | **942.7275390625 MB** | **-14.9191021316%** |
+| Reported RSS | 2605.5429687500 MB | 2913.0937500000 MB | -307.55078125 MB |
+| Private Memory (USS) | 567.0351562500 MB | 630.6132812500 MB | -63.578125 MB |
+| Settled CPU Draw | 4.3856985545% | 0.7552125855% | 3.6304859690000004% |
 | Process Count | 18 | 21 | -3 |
-| Real RAM per Tab | 81.024804687499994 MB | 94.272753906250003 MB | -13.247949218750009 MB |
+| Real RAM per Tab | 80.208105468750006 MB | 94.272753906250003 MB | -14.064648437499997 MB |
 
 ## Key Insights
 1. **Accurate Memory Accounting**: Traditional task managers sum resident set size (RSS), which multiplies shared system libraries across every child process. Proportional Set Size (PSS) divides shared code pages evenly, presenting genuine physical memory usage.

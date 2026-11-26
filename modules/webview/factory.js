@@ -35,6 +35,8 @@ import { spawnTabWithUrl } from './tabOperations.js';
 import { resolveWorkspaceVisual } from '../workspaceVisuals.js';
 import { handleNavigation, displayAddressOverlay } from '../navigation.js';
 
+let cachedHinterCode = null;
+
 function getLiveTabIndex(webview, wsName) {
     const views = state.activeViewsCache[wsName];
     if (Array.isArray(views)) {
@@ -363,7 +365,10 @@ export function createWebView(url, currentWS, idx) {
         webview.style.opacity = '1';
 
         try {
-            const hinterCode = await window.miseAPI.readHinterCode();
+            if (!cachedHinterCode) {
+                cachedHinterCode = await window.miseAPI.readHinterCode();
+            }
+            const hinterCode = cachedHinterCode;
             if (hinterCode && typeof webview.executeJavaScript === 'function') {
                 const safeExecutionWrapper = `try { ${hinterCode} } catch(e) {}`;
                 webview.executeJavaScript(safeExecutionWrapper, false).catch(() => {});

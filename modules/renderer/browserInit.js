@@ -247,7 +247,11 @@ export async function initializeBrowser() {
         }, 400);
     }
 
-    if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
+    if (initialCfg) {
+        if (initialCfg.show_status_bar === false) {
+            toggleStatusBar(false);
+        }
+    } else if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
         window.miseAPI.getBrowserSettings().then((cfg) => {
             if (cfg && cfg.show_status_bar === false) {
                 toggleStatusBar(false);
@@ -275,23 +279,26 @@ export async function initializeBrowser() {
                 if (badge) badge.textContent = text;
                 if (welcomeBadge) welcomeBadge.textContent = text;
 
-                if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
-                    window.miseAPI.getBrowserSettings().then((cfg) => {
-                        const lastSeen = cfg?.last_seen_version;
-                        if (!lastSeen) {
-                            window.miseAPI.updateBrowserSettings({ last_seen_version: appVer }).catch(() => {});
-                            if (typeof window.miseAPI.getWelcomePath === 'function') {
-                                const welcomePath = window.miseAPI.getWelcomePath();
-                                if (welcomePath) spawnTabWithUrl(welcomePath);
-                            }
-                        } else if (lastSeen !== appVer) {
-                            window.miseAPI.updateBrowserSettings({ last_seen_version: appVer }).catch(() => {});
-                            if (typeof window.miseAPI.getWhatsNewPath === 'function') {
-                                const whatsNewPath = window.miseAPI.getWhatsNewPath();
-                                if (whatsNewPath) spawnTabWithUrl(whatsNewPath);
-                            }
+                const handleVersionWelcome = (cfg) => {
+                    const lastSeen = cfg?.last_seen_version;
+                    if (!lastSeen) {
+                        window.miseAPI.updateBrowserSettings({ last_seen_version: appVer }).catch(() => {});
+                        if (typeof window.miseAPI.getWelcomePath === 'function') {
+                            const welcomePath = window.miseAPI.getWelcomePath();
+                            if (welcomePath) spawnTabWithUrl(welcomePath);
                         }
-                    }).catch(() => {});
+                    } else if (lastSeen !== appVer) {
+                        window.miseAPI.updateBrowserSettings({ last_seen_version: appVer }).catch(() => {});
+                        if (typeof window.miseAPI.getWhatsNewPath === 'function') {
+                            const whatsNewPath = window.miseAPI.getWhatsNewPath();
+                            if (whatsNewPath) spawnTabWithUrl(whatsNewPath);
+                        }
+                    }
+                };
+                if (initialCfg) {
+                    handleVersionWelcome(initialCfg);
+                } else if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
+                    window.miseAPI.getBrowserSettings().then(handleVersionWelcome).catch(() => {});
                 }
             }
         }).catch(() => {});

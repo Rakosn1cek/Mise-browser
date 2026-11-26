@@ -270,7 +270,7 @@ function createMainWindow(options = {}) {
         if (typeof global.gc === 'function') {
             const startupGcTimer = setTimeout(() => {
                 try { global.gc(); } catch (e) {}
-            }, 10000);
+            }, 20000);
             if (typeof startupGcTimer.unref === 'function') startupGcTimer.unref();
         }
 

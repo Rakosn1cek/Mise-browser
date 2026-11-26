@@ -64,6 +64,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "media_offload_enabled": true,
     "media_offload_quality": "1080p",
     "media_offload_pause_tab": true,
+    "global_notifications_enabled": true,
     "trusted_certificates": [],
     "filter_lists": {
         "easylist": true,
@@ -108,6 +109,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`media_offload_enabled`**: When `true` (default), enables hardware-accelerated video offloading to native `mpv` via `yt-dlp` stream extraction, saving memory and CPU cycles on Linux.
 - **`media_offload_quality`**: Target streaming resolution when offloading video to `mpv` (`best`, `2160p`, `1440p`, `1080p`, `720p`, `480p`, or `360p`). Defaults to `1080p`.
 - **`media_offload_pause_tab`**: When `true` (default), automatically pauses HTML5 video in the active tab when offloading to `mpv` to avoid dual audio/video playback and free decoder resources.
+- **`global_notifications_enabled`**: When `true` (default), allows OS desktop alerts and permitted website notifications. Right-clicking the sidebar bell toggles and persists this setting; when `false`, desktop alerts are silenced and site `notifications` permission checks and prompts fail closed.
 - **`trusted_certificates`**: Array of host and port endpoints explicitly permitted to bypass TLS certificate verification (e.g. `["192.168.1.61:9090"]`).
 - **`filter_lists`**: Object configuring active adblocking and tracker filter list subscriptions:
   - **`easylist`**: Enables core EasyList ad and banner blocking rules (default: `true`).
