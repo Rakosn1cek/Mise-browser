@@ -1,0 +1,176 @@
+// main/userContent/ipcHandlers.js
+// User content subsystem initialisation, quit cleanup, and IPC channel handlers
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { app, shell, ipcMain } = require('electron');
+const {
+    setStorageDir,
+    getStorageDir,
+    sanitizeScriptId,
+    isValidStorageKey,
+    loadScriptStorage,
+    setScriptValue,
+    deleteScriptValue,
+    flushScriptStorage,
+    hasStorageGrant
+} = require('./scriptStorage');
+const { activeTokens, validateTokenSender } = require('./tokens');
+const { executeGmXmlHttpRequest } = require('./gmXhr');
+const {
+    configureLoader,
+    getScriptsDir,
+    getStylesDir,
+    getLoadedScripts,
+    getLoadedStyles,
+    reloadScripts,
+    reloadStyles,
+    notifyRenderer,
+    setupWatchers,
+    closeWatchers,
+    createTemplateFilesIfEmpty,
+    getMatchingUserStyles,
+    getMatchingUserContent
+} = require('./loader');
+
+let beforeQuitRegistered = false;
+
+function initializeUserContent(configDir, mainWindow) {
+    configureLoader(configDir, mainWindow);
+    setStorageDir(path.join(configDir, 'script-storage'));
+
+    const scriptsDir = getScriptsDir();
+    const stylesDir = getStylesDir();
+    const storageDir = getStorageDir();
+
+    if (!fs.existsSync(scriptsDir)) fs.mkdirSync(scriptsDir, { recursive: true });
+    if (!fs.existsSync(stylesDir)) fs.mkdirSync(stylesDir, { recursive: true });
+    if (!fs.existsSync(storageDir)) fs.mkdirSync(storageDir, { recursive: true });
+
+    createTemplateFilesIfEmpty();
+    reloadScripts();
+    reloadStyles();
+    setupWatchers();
+
+    if (!beforeQuitRegistered && app && typeof app.on === 'function') {
+        app.on('before-quit', () => {
+            closeWatchers();
+            flushScriptStorage();
+        });
+        beforeQuitRegistered = true;
+    }
+
+    ipcMain.handle('get-user-content-for-url', (event, url) => {
+        return getMatchingUserContent(url);
+    });
+
+    ipcMain.handle('get-user-styles-for-url', (event, url) => {
+        return getMatchingUserStyles(url);
+    });
+
+    ipcMain.handle('reload-user-content', () => {
+        const scCount = reloadScripts();
+        const stCount = reloadStyles();
+        notifyRenderer('all');
+        return { scriptsCount: scCount, stylesCount: stCount };
+    });
+
+    ipcMain.handle('open-user-scripts-dir', async () => {
+        const dir = getScriptsDir();
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        return shell.openPath(dir);
+    });
+
+    ipcMain.handle('open-user-styles-dir', async () => {
+        const dir = getStylesDir();
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        return shell.openPath(dir);
+    });
+
+    ipcMain.handle('open-user-script-storage-dir', async () => {
+        const dir = getStorageDir();
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        return shell.openPath(dir);
+    });
+
+    ipcMain.handle('get-user-content-summary', () => {
+        const scripts = getLoadedScripts();
+        const styles = getLoadedStyles();
+        return {
+            scriptsCount: scripts.length,
+            stylesCount: styles.length,
+            scripts: scripts.map(s => ({ name: s.name, filename: s.filename })),
+            styles: styles.map(s => ({ name: s.name, filename: s.filename }))
+        };
+    });
+
+    ipcMain.handle('gm-xmlhttprequest', async (event, payload) => {
+        const { token, details } = payload || {};
+        if (!token || !activeTokens.has(token)) {
+            throw new Error('Unauthorized: Invalid or expired GM token');
+        }
+        const tokenData = activeTokens.get(token);
+        validateTokenSender(tokenData, event);
+        return executeGmXmlHttpRequest(details, tokenData);
+    });
+
+    ipcMain.handle('gm-storage-set', async (event, payload) => {
+        const { token, scriptId, key, value } = payload || {};
+        if (!token || !activeTokens.has(token)) {
+            throw new Error('Unauthorized: Invalid or expired GM token');
+        }
+        const tokenData = activeTokens.get(token);
+        validateTokenSender(tokenData, event);
+        if (!tokenData || tokenData.scriptId !== sanitizeScriptId(scriptId)) {
+            throw new Error('Unauthorized: Script ID mismatch');
+        }
+        if (!hasStorageGrant(tokenData)) {
+            throw new Error('Permission denied: userscript does not declare storage @grant');
+        }
+        if (!isValidStorageKey(key)) {
+            throw new Error('Permission denied: invalid or forbidden storage key');
+        }
+        setScriptValue(scriptId, key, value, { defer: true });
+        return true;
+    });
+
+    ipcMain.handle('gm-storage-delete', async (event, payload) => {
+        const { token, scriptId, key } = payload || {};
+        if (!token || !activeTokens.has(token)) {
+            throw new Error('Unauthorized: Invalid or expired GM token');
+        }
+        const tokenData = activeTokens.get(token);
+        validateTokenSender(tokenData, event);
+        if (!tokenData || tokenData.scriptId !== sanitizeScriptId(scriptId)) {
+            throw new Error('Unauthorized: Script ID mismatch');
+        }
+        if (!hasStorageGrant(tokenData)) {
+            throw new Error('Permission denied: userscript does not declare storage @grant');
+        }
+        if (!isValidStorageKey(key)) {
+            return true;
+        }
+        deleteScriptValue(scriptId, key, { defer: true });
+        return true;
+    });
+
+    ipcMain.handle('gm-storage-get', async (event, payload) => {
+        const { token, scriptId } = payload || {};
+        if (!token || !activeTokens.has(token)) {
+            throw new Error('Unauthorized: Invalid or expired GM token');
+        }
+        const tokenData = activeTokens.get(token);
+        validateTokenSender(tokenData, event);
+        if (!tokenData || tokenData.scriptId !== sanitizeScriptId(scriptId)) {
+            throw new Error('Unauthorized: Script ID mismatch');
+        }
+        if (!hasStorageGrant(tokenData)) {
+            throw new Error('Permission denied: userscript does not declare storage @grant');
+        }
+        return loadScriptStorage(scriptId);
+    });
+}
+
+module.exports = {
+    initializeUserContent
+};

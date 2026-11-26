@@ -410,11 +410,11 @@ console.log('Running Mise Task Manager Overlay regression tests...');
             beforeQuitIdx !== -1 && mainSrc.includes('clearInterval(memoryWatcherTimer)', beforeQuitIdx),
             'main.js must clear memoryWatcherTimer on before-quit'
         );
-        const userContentSrc = fs.readFileSync(path.join(__dirname, '../userContent.js'), 'utf8');
-        const ucQuitIdx = userContentSrc.indexOf("app.on('before-quit'");
+        const userContentIpcSrc = fs.readFileSync(path.join(__dirname, '../main/userContent/ipcHandlers.js'), 'utf8');
+        const ucQuitIdx = userContentIpcSrc.indexOf("app.on('before-quit'");
         assert(
-            ucQuitIdx !== -1 && userContentSrc.includes('closeWatchers()', ucQuitIdx),
-            'userContent.js must close fs.watch handles on before-quit'
+            ucQuitIdx !== -1 && userContentIpcSrc.includes('closeWatchers()', ucQuitIdx),
+            'main/userContent/ipcHandlers.js must close fs.watch handles on before-quit'
         );
 
         console.log('✓ Main process smaps_rollup parser, stat delta CPU, cache guards, and memory watcher verified');

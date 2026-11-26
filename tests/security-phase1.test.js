@@ -15,10 +15,11 @@ function loadWithMockedElectron(moduleRelPath, {
 } = {}) {
     const absPath = path.join(REPO_ROOT, moduleRelPath);
     delete require.cache[absPath];
-    if (moduleRelPath === 'security.js') {
-        const secSubdir = path.join(REPO_ROOT, 'main', 'security') + path.sep;
+    if (moduleRelPath === 'security.js' || moduleRelPath === 'userContent.js') {
+        const subdirName = moduleRelPath === 'security.js' ? 'security' : 'userContent';
+        const modSubdir = path.join(REPO_ROOT, 'main', subdirName) + path.sep;
         for (const cachedPath of Object.keys(require.cache)) {
-            if (cachedPath.startsWith(secSubdir)) {
+            if (cachedPath.startsWith(modSubdir)) {
                 delete require.cache[cachedPath];
             }
         }
