@@ -19,8 +19,17 @@ async function runTests() {
     // LOW-02: Deprecated legacy permission helpers removed from security.js in favour of main/permissions.js
     {
         const securitySrc = fs.readFileSync(path.join(REPO_ROOT, 'security.js'), 'utf8');
-        assert.strictEqual(securitySrc.includes('function decidePermission'), false, 'Expected decidePermission removed from security.js');
-        assert.strictEqual(securitySrc.includes('function isPermissionTrustedRequest'), false, 'Expected isPermissionTrustedRequest removed from security.js');
+        const securityDir = path.join(REPO_ROOT, 'main', 'security');
+        const allSecuritySources = [
+            ['security.js', securitySrc],
+            ...fs.readdirSync(securityDir)
+                .filter((f) => f.endsWith('.js'))
+                .map((f) => [`main/security/${f}`, fs.readFileSync(path.join(securityDir, f), 'utf8')])
+        ];
+        for (const [label, src] of allSecuritySources) {
+            assert.strictEqual(src.includes('function decidePermission'), false, `Expected decidePermission removed from ${label}`);
+            assert.strictEqual(src.includes('function isPermissionTrustedRequest'), false, `Expected isPermissionTrustedRequest removed from ${label}`);
+        }
 
         const Module = require('module');
         const origLoad = Module._load;
@@ -38,6 +47,12 @@ async function runTests() {
         const absPerm = path.join(REPO_ROOT, 'main/permissions.js');
         delete require.cache[absSec];
         delete require.cache[absPerm];
+        const secSubdir = securityDir + path.sep;
+        for (const cachedPath of Object.keys(require.cache)) {
+            if (cachedPath.startsWith(secSubdir)) {
+                delete require.cache[cachedPath];
+            }
+        }
         let security;
         let permissions;
         try {

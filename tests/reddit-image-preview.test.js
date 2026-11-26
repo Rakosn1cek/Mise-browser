@@ -216,12 +216,18 @@ console.log('Running universal media preview and duplicate tab suppression tests
     console.log('✓ Context menu Open Image in New Tab integration verified');
 }
 
-// 7. Verify zero domain hardcoding in security.js and contextMenus.js
+// 7. Verify zero domain hardcoding in security.js, main/security/*, and contextMenus.js
 {
     const securitySource = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
+    const securityDir = path.join(__dirname, '../main/security');
     const contextMenuSource = fs.readFileSync(path.join(__dirname, '../main/contextMenus.js'), 'utf8');
 
     assert.ok(!securitySource.includes("includes('reddit.com')"), 'security.js must not hardcode reddit.com');
+    for (const file of fs.readdirSync(securityDir)) {
+        if (!file.endsWith('.js')) continue;
+        const subSource = fs.readFileSync(path.join(securityDir, file), 'utf8');
+        assert.ok(!subSource.includes("includes('reddit.com')"), `main/security/${file} must not hardcode reddit.com`);
+    }
     assert.ok(!contextMenuSource.includes("includes('reddit.com')"), 'main/contextMenus.js must not hardcode reddit.com');
 
     console.log('✓ Zero domain hardcoding verified in security and context menu layers');

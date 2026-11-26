@@ -9,7 +9,41 @@ const vm = require('node:vm');
 
 console.log('Running Mise shared adblocker startup regression tests...');
 
-const source = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
+const rootDir = path.resolve(__dirname, '..');
+
+function loadSecurityInVm(customRequire) {
+    const cache = new Map();
+    const securitySubdir = path.join(rootDir, 'main', 'security') + path.sep;
+    const facadePath = path.join(rootDir, 'security.js');
+    const mockConsole = { warn() {}, error() {}, log() {} };
+
+    const loadModule = (filePath) => {
+        const resolved = require.resolve(filePath);
+        if (cache.has(resolved)) return cache.get(resolved).exports;
+        const mod = { exports: {} };
+        cache.set(resolved, mod);
+        const dir = path.dirname(resolved);
+        const code = fs.readFileSync(resolved, 'utf8');
+        const wrapped = `(function (exports, require, module, __filename, __dirname, console) {\n${code}\n})`;
+        const fn = vm.runInThisContext(wrapped, { filename: resolved });
+        const localRequire = (id) => {
+            const custom = customRequire(id, dir);
+            if (custom !== undefined) return custom;
+            if (id.startsWith('.') || id.startsWith('/')) {
+                const target = require.resolve(path.resolve(dir, id));
+                if (target === facadePath || target.startsWith(securitySubdir)) {
+                    return loadModule(target);
+                }
+                return require(target);
+            }
+            return require(id);
+        };
+        fn(mod.exports, localRequire, mod, resolved, dir, mockConsole);
+        return mod.exports;
+    };
+
+    return loadModule(facadePath);
+}
 
 (async () => {
     for (const scenario of ['cold', 'cached', 'corrupt', 'retry']) {
@@ -34,56 +68,47 @@ const source = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
                 onHeadersReceived: (details, callback) => callback({ responseHeaders: details.responseHeaders })
             };
 
-            const context = {
-                module: { exports: {} },
-                __dirname: path.resolve(__dirname, '..'),
-                console: { warn() {}, error() {} },
-                process,
-                require: id => {
-                    if (id === 'fs' || id === 'node:fs') {
-                        return {
-                            ...fs,
-                            promises: {
-                                ...fs.promises,
-                                writeFile: (...args) => {
-                                    writes++;
-                                    return fs.promises.writeFile(...args);
-                                }
-                            }
-                        };
+            const mockFs = {
+                ...fs,
+                promises: {
+                    ...fs.promises,
+                    writeFile: (...args) => {
+                        writes++;
+                        return fs.promises.writeFile(...args);
                     }
-                    if (id === 'electron') {
-                        return {
-                            app: { getPath: () => temporary },
-                            ipcMain: { removeHandler() {} }
-                        };
+                }
+            };
+            const mockElectron = {
+                app: { getPath: () => temporary },
+                ipcMain: { removeHandler() {} }
+            };
+            const mockBuildFn = () => {
+                builds++;
+                return new Promise((resolve, reject) => {
+                    release = ok => ok ? resolve({ blocker: engine, cacheBytes: Buffer.from('cached') }) : reject(new Error('Network offline'));
+                });
+            };
+            const mockAdblockerPkg = {
+                ElectronBlocker: {
+                    deserialize: buffer => {
+                        deserialisations++;
+                        if (buffer.toString() === 'corrupt') throw new Error('Invalid cache binary');
+                        return engine;
                     }
-                    if (id === './adblocker-build') {
-                        return () => {
-                            builds++;
-                            return new Promise((resolve, reject) => {
-                                release = ok => ok ? resolve({ blocker: engine, cacheBytes: Buffer.from('cached') }) : reject(new Error('Network offline'));
-                            });
-                        };
-                    }
-                    if (id === '@ghostery/adblocker-electron') {
-                        return {
-                            ElectronBlocker: {
-                                deserialize: buffer => {
-                                    deserialisations++;
-                                    if (buffer.toString() === 'corrupt') throw new Error('Invalid cache binary');
-                                    return engine;
-                                }
-                            }
-                        };
-                    }
-                    return require(id);
                 }
             };
 
-            vm.createContext(context);
-            vm.runInContext(source, context);
-            context.module.exports.setTrustedDomains(['example.org']);
+            const security = loadSecurityInVm((id, dir) => {
+                if (id === 'fs' || id === 'node:fs') return mockFs;
+                if (id === 'electron') return mockElectron;
+                if (id === '@ghostery/adblocker-electron') return mockAdblockerPkg;
+                if (id === './adblocker-build' || path.resolve(dir, id) === path.join(rootDir, 'adblocker-build')) {
+                    return mockBuildFn;
+                }
+                return undefined;
+            });
+
+            security.setTrustedDomains(['example.org']);
 
             const targets = Array.from({ length: 3 }, () => {
                 const handlers = {};
@@ -102,7 +127,7 @@ const source = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
                 }
             };
 
-            let pending = targets.map(target => context.initialiseAdblocker(target));
+            let pending = targets.map(target => security.initialiseAdblocker(target));
             if (scenario === 'cached') {
                 await new Promise(resolve => setTimeout(resolve, 20));
             } else {
@@ -115,7 +140,7 @@ const source = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
 
             if (scenario === 'retry') {
                 assert.equal(sessions.size, 0, 'Failed build must not attach an uninitialised engine');
-                pending = targets.map(target => context.initialiseAdblocker(target));
+                pending = targets.map(target => security.initialiseAdblocker(target));
                 await waitForBuild(2);
                 assert.equal(builds, 2, 'Subsequent request must retry once for all waiting sessions');
                 release(true);

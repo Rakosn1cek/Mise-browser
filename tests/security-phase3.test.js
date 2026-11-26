@@ -11,6 +11,14 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 function loadWithMockedElectron(moduleRelPath, { customElectron = null } = {}) {
     const absPath = path.join(REPO_ROOT, moduleRelPath);
     delete require.cache[absPath];
+    if (moduleRelPath === 'security.js') {
+        const secSubdir = path.join(REPO_ROOT, 'main', 'security') + path.sep;
+        for (const cachedPath of Object.keys(require.cache)) {
+            if (cachedPath.startsWith(secSubdir)) {
+                delete require.cache[cachedPath];
+            }
+        }
+    }
     const originalLoad = Module._load;
 
     const sessions = new Map();

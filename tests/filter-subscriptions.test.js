@@ -128,15 +128,9 @@ console.log('Running Mise filter list subscriptions regression tests...');
 (async () => {
     const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-hotswap-test-'));
     try {
-        const securitySource = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
+        const rootDir = path.resolve(__dirname, '..');
 
         let builds = 0;
-        let release;
-
-        const fakeRules = [
-            'example.com##.banner',
-            '||adserver.example^\n@@||allowed.adserver.example^'
-        ];
 
         const fakeEngine = {
             config: { enableMutationObserver: true },
@@ -163,44 +157,61 @@ console.log('Running Mise filter list subscriptions regression tests...');
             onHeadersReceived: (details, callback) => callback({ responseHeaders: details.responseHeaders })
         };
 
-        const context = {
-            module: { exports: {} },
-            __dirname: path.resolve(__dirname, '..'),
-            console: { warn() {}, error() {}, log() {} },
-            process,
-            require: (id) => {
-                if (id === 'electron') {
-                    return {
-                        app: { getPath: () => temporary },
-                        ipcMain: { removeHandler() {} }
-                    };
-                }
-                if (id === './adblocker-build') {
-                    const fn = (opts) => {
-                        builds++;
-                        return Promise.resolve({
-                            blocker: fakeEngine,
-                            cacheBytes: Buffer.from('mock-cache'),
-                            urls: opts ? ['https://custom.filter'] : adsAndTrackingLists
-                        });
-                    };
-                    fn.resolveListUrls = () => ['https://mock.recipe'];
-                    return fn;
-                }
-                if (id === '@ghostery/adblocker-electron') {
-                    return {
-                        ElectronBlocker: {
-                            deserialize: () => fakeEngine
-                        },
-                        adsAndTrackingLists
-                    };
-                }
-                return require(id);
-            }
+        const mockElectron = {
+            app: { getPath: () => temporary },
+            ipcMain: { removeHandler() {} }
+        };
+        const mockBuildFn = Object.assign((opts) => {
+            builds++;
+            return Promise.resolve({
+                blocker: fakeEngine,
+                cacheBytes: Buffer.from('mock-cache'),
+                urls: opts ? ['https://custom.filter'] : adsAndTrackingLists
+            });
+        }, {
+            resolveListUrls: () => ['https://mock.recipe']
+        });
+        const mockAdblockerPkg = {
+            ElectronBlocker: {
+                deserialize: () => fakeEngine
+            },
+            adsAndTrackingLists
         };
 
-        vm.createContext(context);
-        vm.runInContext(securitySource, context);
+        const vmCache = new Map();
+        const securitySubdir = path.join(rootDir, 'main', 'security') + path.sep;
+        const facadePath = path.join(rootDir, 'security.js');
+        const mockConsole = { warn() {}, error() {}, log() {} };
+
+        const loadSecurityModule = (filePath) => {
+            const resolved = require.resolve(filePath);
+            if (vmCache.has(resolved)) return vmCache.get(resolved).exports;
+            const mod = { exports: {} };
+            vmCache.set(resolved, mod);
+            const dir = path.dirname(resolved);
+            const code = fs.readFileSync(resolved, 'utf8');
+            const wrapped = `(function (exports, require, module, __filename, __dirname, console) {\n${code}\n})`;
+            const fn = vm.runInThisContext(wrapped, { filename: resolved });
+            const localRequire = (id) => {
+                if (id === 'electron') return mockElectron;
+                if (id === '@ghostery/adblocker-electron') return mockAdblockerPkg;
+                if (id === './adblocker-build' || path.resolve(dir, id) === path.join(rootDir, 'adblocker-build')) {
+                    return mockBuildFn;
+                }
+                if (id.startsWith('.') || id.startsWith('/')) {
+                    const target = require.resolve(path.resolve(dir, id));
+                    if (target === facadePath || target.startsWith(securitySubdir)) {
+                        return loadSecurityModule(target);
+                    }
+                    return require(target);
+                }
+                return require(id);
+            };
+            fn(mod.exports, localRequire, mod, resolved, dir, mockConsole);
+            return mod.exports;
+        };
+
+        const securityMod = loadSecurityModule(facadePath);
 
         const mockSessions = Array.from({ length: 3 }, () => {
             const handlers = {};
@@ -216,8 +227,8 @@ console.log('Running Mise filter list subscriptions regression tests...');
 
         // Initialize adblocker in mock sessions
         for (const sess of mockSessions) {
-            context.module.exports.hardenSession(sess);
-            await context.initialiseAdblocker(sess);
+            securityMod.hardenSession(sess);
+            await securityMod.initialiseAdblocker(sess);
             assert.equal(sess.enabled, true, 'Session must have blocking enabled');
         }
 
@@ -237,7 +248,7 @@ console.log('Running Mise filter list subscriptions regression tests...');
         assert.equal(allowed, true, 'Clean network request must be allowed');
 
         // Hot-swap adblocker with new subscription options
-        const swapResult = await context.module.exports.reloadAdblocker(
+        const swapResult = await securityMod.reloadAdblocker(
             { easylist: true, easyprivacy: true, annoyances: true },
             mockSessions
         );
@@ -254,7 +265,7 @@ console.log('Running Mise filter list subscriptions regression tests...');
         // forceRefresh must bypass fresh disk cache and rebuild, while preserving engine on failure
         const buildsBeforeForce = builds;
         fakeEngine.config.enableMutationObserver = true;
-        const forcedResult = await context.module.exports.reloadAdblocker(
+        const forcedResult = await securityMod.reloadAdblocker(
             { easylist: true, easyprivacy: true, annoyances: true },
             mockSessions,
             { forceRefresh: true }
@@ -266,8 +277,8 @@ console.log('Running Mise filter list subscriptions regression tests...');
         // Concurrent reloadAdblocker calls for the same recipe must coalesce (single-flight)
         const buildsBeforeConcurrent = builds;
         const [r1, r2] = await Promise.all([
-            context.module.exports.reloadAdblocker({ easylist: true, easyprivacy: true, annoyances: true }, mockSessions),
-            context.module.exports.reloadAdblocker({ easylist: true, easyprivacy: true, annoyances: true }, mockSessions)
+            securityMod.reloadAdblocker({ easylist: true, easyprivacy: true, annoyances: true }, mockSessions),
+            securityMod.reloadAdblocker({ easylist: true, easyprivacy: true, annoyances: true }, mockSessions)
         ]);
         assert.equal(r1.success, true);
         assert.equal(r2.success, true);

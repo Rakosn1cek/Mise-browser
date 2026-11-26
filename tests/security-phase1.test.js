@@ -15,6 +15,14 @@ function loadWithMockedElectron(moduleRelPath, {
 } = {}) {
     const absPath = path.join(REPO_ROOT, moduleRelPath);
     delete require.cache[absPath];
+    if (moduleRelPath === 'security.js') {
+        const secSubdir = path.join(REPO_ROOT, 'main', 'security') + path.sep;
+        for (const cachedPath of Object.keys(require.cache)) {
+            if (cachedPath.startsWith(secSubdir)) {
+                delete require.cache[cachedPath];
+            }
+        }
+    }
 
     const originalLoad = Module._load;
     const mockPrivateSession = { partition: privatePartitionName };
@@ -51,7 +59,7 @@ function loadWithMockedElectron(moduleRelPath, {
         if (request === 'electron') {
             return mockElectron;
         }
-        if (blockerOverride && request === './adblocker-build') {
+        if (blockerOverride && (request === './adblocker-build' || request.endsWith('/adblocker-build') || request.endsWith('\\adblocker-build'))) {
             return blockerOverride.buildFn;
         }
         if (blockerOverride && request === '@ghostery/adblocker-electron') {

@@ -260,14 +260,14 @@ function buildSyntheticFeed() {
 })().then(() => {
     // 6. Source wiring and style checks
     const rootDir = path.resolve(__dirname, '..');
-    const securitySrc = fs.readFileSync(path.join(rootDir, 'security.js'), 'utf8');
-    const onBeforeIdx = securitySrc.indexOf('targetSession.webRequest.onBeforeRequest');
-    const shouldBlockIdx = securitySrc.indexOf('shouldBlock(details', onBeforeIdx);
-    const trustedIdx = securitySrc.indexOf('isTrustedPageRequest(details)', onBeforeIdx);
+    const adblockerSrc = fs.readFileSync(path.join(rootDir, 'main', 'security', 'adblocker.js'), 'utf8');
+    const onBeforeIdx = adblockerSrc.indexOf('targetSession.webRequest.onBeforeRequest');
+    const shouldBlockIdx = adblockerSrc.indexOf('shouldBlock(details', onBeforeIdx);
+    const trustedIdx = adblockerSrc.indexOf('isTrustedPageRequest(details)', onBeforeIdx);
     assert(onBeforeIdx !== -1 && shouldBlockIdx !== -1 && trustedIdx !== -1);
     assert(
         shouldBlockIdx < trustedIdx,
-        'security.js must invoke Threat Shield shouldBlock before isTrustedPageRequest'
+        'main/security/adblocker.js must invoke Threat Shield shouldBlock before isTrustedPageRequest'
     );
 
     const errorHtml = fs.readFileSync(path.join(rootDir, 'assets', 'error.html'), 'utf8');
@@ -288,43 +288,54 @@ function buildSyntheticFeed() {
 }).then(async () => {
     // 7. Security onBeforeRequest main-frame error interstitial wiring (VM test)
     const rootDir = path.resolve(__dirname, '..');
-    const securitySrc = fs.readFileSync(path.join(rootDir, 'security.js'), 'utf8');
     const threatShieldPath = path.join(rootDir, 'main', 'threatShield.js');
 
     const wcById = new Map();
-    const context = {
-        module: { exports: {} },
-        __dirname: rootDir,
-        console: { warn() {}, error() {}, log() {} },
-        process,
-        setImmediate,
-        URL,
-        URLSearchParams,
-        require: (id) => {
-            if (id === 'electron') {
-                return {
-                    app: { getPath: () => os.tmpdir() },
-                    ipcMain: { removeHandler() {} },
-                    session: {},
-                    webContents: { fromId: (idNum) => wcById.get(idNum) || null }
-                };
-            }
-            if (id === '@ghostery/adblocker-electron') {
-                return { ElectronBlocker: {} };
-            }
-            if (id === threatShieldPath) {
-                return {
-                    threatShield: {
-                        shouldBlock: (details) => Boolean(details?.url && details.url.includes('phish.example'))
-                    }
-                };
-            }
-            return require(id);
+    const mockElectron = {
+        app: { getPath: () => os.tmpdir() },
+        ipcMain: { removeHandler() {} },
+        session: {},
+        webContents: { fromId: (idNum) => wcById.get(idNum) || null }
+    };
+    const mockAdblockerPkg = { ElectronBlocker: {} };
+    const mockThreatShield = {
+        threatShield: {
+            shouldBlock: (details) => Boolean(details?.url && details.url.includes('phish.example'))
         }
     };
 
-    vm.createContext(context);
-    vm.runInContext(securitySrc, context);
+    const vmCache = new Map();
+    const securitySubdir = path.join(rootDir, 'main', 'security') + path.sep;
+    const facadePath = path.join(rootDir, 'security.js');
+    const mockConsole = { warn() {}, error() {}, log() {} };
+
+    const loadSecurityModule = (filePath) => {
+        const resolved = require.resolve(filePath);
+        if (vmCache.has(resolved)) return vmCache.get(resolved).exports;
+        const mod = { exports: {} };
+        vmCache.set(resolved, mod);
+        const dir = path.dirname(resolved);
+        const code = fs.readFileSync(resolved, 'utf8');
+        const wrapped = `(function (exports, require, module, __filename, __dirname, console) {\n${code}\n})`;
+        const fn = vm.runInThisContext(wrapped, { filename: resolved });
+        const localRequire = (id) => {
+            if (id === 'electron') return mockElectron;
+            if (id === '@ghostery/adblocker-electron') return mockAdblockerPkg;
+            if (id === threatShieldPath || path.resolve(dir, id) === threatShieldPath) return mockThreatShield;
+            if (id.startsWith('.') || id.startsWith('/')) {
+                const target = require.resolve(path.resolve(dir, id));
+                if (target === facadePath || target.startsWith(securitySubdir)) {
+                    return loadSecurityModule(target);
+                }
+                return require(target);
+            }
+            return require(id);
+        };
+        fn(mod.exports, localRequire, mod, resolved, dir, mockConsole);
+        return mod.exports;
+    };
+
+    const securityMod = loadSecurityModule(facadePath);
 
     let onBeforeRequestCb = null;
     const mockSession = {
@@ -333,7 +344,7 @@ function buildSyntheticFeed() {
             onHeadersReceived: () => {}
         }
     };
-    context.module.exports.attachNetworkHandlers(mockSession);
+    securityMod.attachNetworkHandlers(mockSession);
     assert.equal(typeof onBeforeRequestCb, 'function');
 
     const flushImmediate = () => new Promise((resolve) => setImmediate(resolve));
