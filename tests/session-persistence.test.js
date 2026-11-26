@@ -63,8 +63,12 @@ console.log('Running Mise session persistence and IPC throttling regression test
         };
     `;
 
+    const { atomicWriteFileSync, formatTimestamp } = require('../main/atomicFile');
+    const { scrubSensitiveUrl } = require('../main/urlUtils');
+
     const runner = new Function(
         'path', 'fs', 'sessionPath', 'sessionBackupPath', 'diagnostics', 'setTimeout', 'clearTimeout',
+        'scrubSensitiveUrl', 'formatTimestamp', 'atomicWriteFileSync',
         wrappedCode
     );
 
@@ -77,7 +81,10 @@ console.log('Running Mise session persistence and IPC throttling regression test
         },
         (timer) => {
             if (timer) timer.cleared = true;
-        }
+        },
+        scrubSensitiveUrl,
+        formatTimestamp,
+        atomicWriteFileSync
     );
 
     // Initial state

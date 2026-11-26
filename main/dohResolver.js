@@ -29,8 +29,7 @@ function applyDoHConfiguration(app, provider, customUrl) {
             app.configureHostResolver({
                 enableBuiltInResolver: true,
                 secureDnsMode: 'secure',
-                secureDnsServers: [customUrl],
-                secureDnsServerTemplates: [customUrl]
+                secureDnsServers: [customUrl]
             });
             return;
         }
@@ -47,8 +46,7 @@ function applyDoHConfiguration(app, provider, customUrl) {
         app.configureHostResolver({
             enableBuiltInResolver: true,
             secureDnsMode: 'secure',
-            secureDnsServers: [template],
-            secureDnsServerTemplates: [template]
+            secureDnsServers: [template]
         });
         return;
     }

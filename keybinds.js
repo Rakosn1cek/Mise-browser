@@ -1,8 +1,8 @@
 // keybinds.js
 // Centralised action registry and keybind configuration manager for Mise Browser
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 const { atomicWriteFileSync } = require('./main/atomicFile');
 
 const DEFAULT_KEYBINDS = {

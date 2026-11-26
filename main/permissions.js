@@ -1,10 +1,9 @@
 // main/permissions.js
 // Granular Per-Domain Permission Vault and session permission controller
 
-const path = require('path');
-const fs = require('fs');
-const crypto = require('crypto');
-const { app, session } = require('electron');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { session } = require('electron');
 const { atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
 const { isPrivateSession } = require('./sessionUtils');
 const config = require('./config');
@@ -209,7 +208,6 @@ function configureSessionPermissions(targetSession, options = {}) {
 
         let allAllowed = true;
         let anyDenied = false;
-        let needsPrompt = false;
 
         for (const cap of requiredCaps) {
             const state = domainRecord[cap];
@@ -221,7 +219,6 @@ function configureSessionPermissions(targetSession, options = {}) {
                 break;
             } else {
                 allAllowed = false;
-                needsPrompt = true;
             }
         }
 

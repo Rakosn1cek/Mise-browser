@@ -1,6 +1,8 @@
-const path = require('path');
-const fs = require('fs');
+const path = require('node:path');
+const fs = require('node:fs');
 const { app, dialog } = require('electron');
+const { atomicWriteFileSync, backupCorruptFile } = require('./atomicFile');
+const { isLocalOrPrivateHost } = require('./urlUtils');
 
 const DEFAULT_THEME_COLORS = {
     dark: {
@@ -66,6 +68,23 @@ const DEFAULT_CONFIG = {
     media_offload_pause_tab: true
 };
 
+const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
+const VALID_STARTUP_BEHAVIORS = new Set(['restore', 'dashboard', 'new-tab']);
+const VALID_WEBRTC_POLICIES = new Set([
+    'default_public_interface_only',
+    'disable_non_proxied_udp',
+    'disabled',
+    'default'
+]);
+const VALID_DOH_PROVIDERS = new Set(['off', 'quad9', 'mullvad', 'cloudflare', 'custom']);
+const VALID_MEDIA_QUALITIES = new Set(['best', '1080p', '720p', '480p']);
+const ALLOWED_THEME_MODES = new Set(['dark', 'light']);
+const THEME_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
+const THEME_COLOR_KEYS = new Set(['accent', 'bg_main', 'bg_sidebar', 'text']);
+const THEME_OPACITY_KEYS = new Set(['sidebar_opacity', 'overlay_opacity']);
+const SEARCH_ALIAS_KEY_REGEX = /^[A-Za-z0-9_-]{1,16}$/;
+const FILTER_LIST_BOOL_KEYS = ['easylist', 'easyprivacy', 'annoyances', 'social'];
+
 function resolveConfigDir() {
     try {
         if (app && typeof app.getPath === 'function') {
@@ -86,12 +105,7 @@ let cachedConfig = null;
 // DEFAULT_CONFIG and have the next save persist those defaults over the user's settings.
 // Synchronous on purpose: saves never interleave, so no update can be lost either.
 function writeConfigFile(cfg, targetPath = CONFIG_PATH) {
-    const tmpPath = `${targetPath}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(cfg, null, 4), { encoding: 'utf-8', mode: 0o600 });
-    if (process.platform !== 'win32' && typeof fs.chmodSync === 'function') {
-        try { fs.chmodSync(tmpPath, 0o600); } catch (_) {}
-    }
-    fs.renameSync(tmpPath, targetPath);
+    atomicWriteFileSync(targetPath, JSON.stringify(cfg, null, 4), { mode: 0o600 });
     if (targetPath === CONFIG_PATH) {
         cachedConfig = null;
     }
@@ -127,13 +141,13 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             trusted_certificates: Array.isArray(parsed.trusted_certificates) ? parsed.trusted_certificates : [],
             doh_provider: parsed.doh_provider || 'off',
             doh_custom_url: typeof parsed.doh_custom_url === 'string' ? parsed.doh_custom_url : '',
-            startup_behavior: ['restore', 'dashboard', 'new-tab'].includes(parsed.startup_behavior) ? parsed.startup_behavior : 'restore',
+            startup_behavior: VALID_STARTUP_BEHAVIORS.has(parsed.startup_behavior) ? parsed.startup_behavior : 'restore',
             filter_lists: {
                 ...DEFAULT_FILTER_LISTS,
                 ...(parsed.filter_lists && typeof parsed.filter_lists === 'object' && !Array.isArray(parsed.filter_lists) ? parsed.filter_lists : {})
             },
             media_offload_enabled: typeof parsed.media_offload_enabled === 'boolean' ? parsed.media_offload_enabled : true,
-            media_offload_quality: ['best', '1080p', '720p', '480p'].includes(parsed.media_offload_quality) ? parsed.media_offload_quality : '1080p',
+            media_offload_quality: VALID_MEDIA_QUALITIES.has(parsed.media_offload_quality) ? parsed.media_offload_quality : '1080p',
             media_offload_pause_tab: typeof parsed.media_offload_pause_tab === 'boolean' ? parsed.media_offload_pause_tab : true,
             theme_colors: {
                 dark: { ...DEFAULT_THEME_COLORS.dark, ...(parsed.theme_colors?.dark || {}) },
@@ -147,7 +161,6 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
     } catch (e) {
         try {
             if (fs.existsSync(targetPath)) {
-                const { backupCorruptFile } = require('./atomicFile');
                 backupCorruptFile(targetPath);
             }
         } catch (_) {}
@@ -275,21 +288,17 @@ function validateThemeColors(tc) {
     if (!tc || typeof tc !== 'object' || Array.isArray(tc)) return false;
     const modes = Object.keys(tc);
     if (modes.length === 0) return false;
-    const allowedModes = new Set(['dark', 'light']);
-    const hexRegex = /^#[0-9a-fA-F]{6}$/;
-    const colorKeys = new Set(['accent', 'bg_main', 'bg_sidebar', 'text']);
-    const opacityKeys = new Set(['sidebar_opacity', 'overlay_opacity']);
 
     for (const mode of modes) {
-        if (!allowedModes.has(mode)) return false;
+        if (!ALLOWED_THEME_MODES.has(mode)) return false;
         const modeObj = tc[mode];
         if (!modeObj || typeof modeObj !== 'object' || Array.isArray(modeObj)) return false;
         const props = Object.keys(modeObj);
         for (const prop of props) {
             const val = modeObj[prop];
-            if (colorKeys.has(prop)) {
-                if (typeof val !== 'string' || !hexRegex.test(val)) return false;
-            } else if (opacityKeys.has(prop)) {
+            if (THEME_COLOR_KEYS.has(prop)) {
+                if (typeof val !== 'string' || !THEME_HEX_REGEX.test(val)) return false;
+            } else if (THEME_OPACITY_KEYS.has(prop)) {
                 if (!Number.isInteger(val) || val < 0 || val > 100) return false;
             } else {
                 return false;
@@ -303,37 +312,19 @@ function validateCustomSearchAliases(aliases) {
     if (!aliases || typeof aliases !== 'object' || Array.isArray(aliases)) return false;
     const entries = Object.entries(aliases);
     if (entries.length > 100) return false;
-    const aliasKeyRegex = /^[A-Za-z0-9_-]{1,16}$/;
     for (const [key, val] of entries) {
-        if (!aliasKeyRegex.test(key)) return false;
+        if (!SEARCH_ALIAS_KEY_REGEX.test(key)) return false;
         if (!isValidHttpUrlTemplate(val)) return false;
     }
     return true;
 }
 
-function isPrivateOrLocalHost(hostname) {
-    const host = String(hostname || '').toLowerCase().trim();
-    if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '0.0.0.0') {
-        return true;
-    }
-    if (host.startsWith('10.') || host.startsWith('192.168.') || host.startsWith('169.254.')) {
-        return true;
-    }
-    const match172 = host.match(/^172\.(\d+)\./);
-    if (match172) {
-        const secondOctet = parseInt(match172[1], 10);
-        if (secondOctet >= 16 && secondOctet <= 31) return true;
-    }
-    return false;
-}
-
 function validateFilterLists(fl) {
     if (!fl || typeof fl !== 'object' || Array.isArray(fl)) return null;
 
-    const boolKeys = ['easylist', 'easyprivacy', 'annoyances', 'social'];
     const result = {};
 
-    for (const key of boolKeys) {
+    for (const key of FILTER_LIST_BOOL_KEYS) {
         if (key in fl) {
             if (typeof fl[key] !== 'boolean') return null;
             result[key] = fl[key];
@@ -354,7 +345,7 @@ function validateFilterLists(fl) {
             try {
                 const parsed = new URL(trimmed);
                 if (parsed.protocol !== 'https:') return null;
-                if (!parsed.hostname || isPrivateOrLocalHost(parsed.hostname)) return null;
+                if (!parsed.hostname || isLocalOrPrivateHost(parsed.hostname)) return null;
                 cleanUrls.push(parsed.href);
             } catch (_) {
                 return null;
@@ -373,10 +364,8 @@ function validateConfigPatch(patch) {
         return { clean, rejected };
     }
 
-    const defaultKeys = new Set(Object.keys(DEFAULT_CONFIG));
-
     for (const key of Object.keys(patch)) {
-        if (!defaultKeys.has(key)) {
+        if (!DEFAULT_CONFIG_KEYS.has(key)) {
             rejected.push(key);
             continue;
         }
@@ -437,7 +426,7 @@ function validateConfigPatch(patch) {
             }
 
             case 'startup_behavior': {
-                if (['restore', 'dashboard', 'new-tab'].includes(val)) {
+                if (VALID_STARTUP_BEHAVIORS.has(val)) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
@@ -446,13 +435,7 @@ function validateConfigPatch(patch) {
             }
 
             case 'webrtc_policy': {
-                const validPolicies = new Set([
-                    'default_public_interface_only',
-                    'disable_non_proxied_udp',
-                    'disabled',
-                    'default'
-                ]);
-                if (typeof val === 'string' && validPolicies.has(val)) {
+                if (typeof val === 'string' && VALID_WEBRTC_POLICIES.has(val)) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
@@ -551,8 +534,7 @@ function validateConfigPatch(patch) {
             }
 
             case 'doh_provider': {
-                const validProviders = new Set(['off', 'quad9', 'mullvad', 'cloudflare', 'custom']);
-                if (typeof val === 'string' && validProviders.has(val)) {
+                if (typeof val === 'string' && VALID_DOH_PROVIDERS.has(val)) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
@@ -579,8 +561,7 @@ function validateConfigPatch(patch) {
             }
 
             case 'media_offload_quality': {
-                const allowed = new Set(['best', '1080p', '720p', '480p']);
-                if (typeof val === 'string' && allowed.has(val.toLowerCase())) {
+                if (typeof val === 'string' && VALID_MEDIA_QUALITIES.has(val.toLowerCase())) {
                     clean[key] = val.toLowerCase();
                 } else {
                     rejected.push(key);
@@ -617,7 +598,7 @@ function validateConfigPatch(patch) {
 }
 
 async function handleExternalNotesPrompt(patch, clean, dialogRef) {
-    if (patch && typeof patch === 'object' && Object.prototype.hasOwnProperty.call(patch, 'external_notes_command')) {
+    if (patch && typeof patch === 'object' && Object.hasOwn(patch, 'external_notes_command')) {
         const rawCmd = patch.external_notes_command;
         if (typeof rawCmd === 'string' && rawCmd.trim().length > 0) {
             if (dialogRef && typeof dialogRef.showMessageBox === 'function') {
@@ -663,64 +644,64 @@ function registerConfigIpc(ipcMain, hooks = {}) {
             if (!res.success) return false;
             const merged = res.config;
             const payload = clean || {};
-            if (Object.prototype.hasOwnProperty.call(payload, 'trusted_domains') &&
+            if (Object.hasOwn(payload, 'trusted_domains') &&
                 JSON.stringify(before.trusted_domains) !== JSON.stringify(merged.trusted_domains) &&
                 Array.isArray(merged.trusted_domains) &&
                 typeof hooks.onTrustedDomainsChange === 'function') {
                 hooks.onTrustedDomainsChange(merged.trusted_domains);
             }
-            if (Object.prototype.hasOwnProperty.call(payload, 'allow_local_certificates') &&
+            if (Object.hasOwn(payload, 'allow_local_certificates') &&
                 before.allow_local_certificates !== merged.allow_local_certificates &&
                 typeof hooks.onAllowLocalCertificatesChange === 'function') {
                 hooks.onAllowLocalCertificatesChange(merged.allow_local_certificates);
             }
-            if (Object.prototype.hasOwnProperty.call(payload, 'allow_local_documents') &&
+            if (Object.hasOwn(payload, 'allow_local_documents') &&
                 before.allow_local_documents !== merged.allow_local_documents &&
                 typeof hooks.onAllowLocalDocumentsChange === 'function') {
                 hooks.onAllowLocalDocumentsChange(merged.allow_local_documents);
             }
-            if (Object.prototype.hasOwnProperty.call(payload, 'threat_protection') &&
+            if (Object.hasOwn(payload, 'threat_protection') &&
                 before.threat_protection !== merged.threat_protection &&
                 typeof hooks.onThreatProtectionChange === 'function') {
                 hooks.onThreatProtectionChange(merged.threat_protection);
             }
-            if (Object.prototype.hasOwnProperty.call(payload, 'keep_history') &&
+            if (Object.hasOwn(payload, 'keep_history') &&
                 before.keep_history !== merged.keep_history &&
                 typeof hooks.onKeepHistoryChange === 'function') {
                 hooks.onKeepHistoryChange(merged.keep_history);
             }
-            if (Object.prototype.hasOwnProperty.call(payload, 'trusted_certificates') &&
+            if (Object.hasOwn(payload, 'trusted_certificates') &&
                 JSON.stringify(before.trusted_certificates) !== JSON.stringify(merged.trusted_certificates) &&
                 Array.isArray(merged.trusted_certificates) &&
                 typeof hooks.onTrustedCertificatesChange === 'function') {
                 hooks.onTrustedCertificatesChange(merged.trusted_certificates);
             }
-            if (Object.prototype.hasOwnProperty.call(payload, 'spellchecker_language') &&
+            if (Object.hasOwn(payload, 'spellchecker_language') &&
                 JSON.stringify(before.spellchecker_language) !== JSON.stringify(merged.spellchecker_language) &&
                 merged.spellchecker_language !== undefined &&
                 typeof hooks.onSpellcheckerChange === 'function') {
                 hooks.onSpellcheckerChange(merged.spellchecker_language);
             }
-            if (Object.prototype.hasOwnProperty.call(payload, 'enable_diagnostics') &&
+            if (Object.hasOwn(payload, 'enable_diagnostics') &&
                 JSON.stringify(before.enable_diagnostics) !== JSON.stringify(merged.enable_diagnostics) &&
                 merged.enable_diagnostics !== undefined &&
                 typeof hooks.onDiagnosticsChange === 'function') {
                 hooks.onDiagnosticsChange(merged.enable_diagnostics);
             }
-            if (Object.prototype.hasOwnProperty.call(payload, 'webrtc_policy') &&
+            if (Object.hasOwn(payload, 'webrtc_policy') &&
                 JSON.stringify(before.webrtc_policy) !== JSON.stringify(merged.webrtc_policy) &&
                 merged.webrtc_policy !== undefined &&
                 typeof hooks.onWebRTCPolicyChange === 'function') {
                 hooks.onWebRTCPolicyChange(merged.webrtc_policy);
             }
-            const dohChanged = (Object.prototype.hasOwnProperty.call(payload, 'doh_provider') &&
+            const dohChanged = (Object.hasOwn(payload, 'doh_provider') &&
                 before.doh_provider !== merged.doh_provider) ||
-                (Object.prototype.hasOwnProperty.call(payload, 'doh_custom_url') &&
+                (Object.hasOwn(payload, 'doh_custom_url') &&
                 before.doh_custom_url !== merged.doh_custom_url);
             if (dohChanged && typeof hooks.onDoHChange === 'function') {
                 hooks.onDoHChange(merged.doh_provider, merged.doh_custom_url);
             }
-            const filterListsChanged = Object.prototype.hasOwnProperty.call(payload, 'filter_lists') &&
+            const filterListsChanged = Object.hasOwn(payload, 'filter_lists') &&
                 JSON.stringify(before.filter_lists) !== JSON.stringify(merged.filter_lists);
             if (filterListsChanged && typeof hooks.onFilterListsChange === 'function') {
                 hooks.onFilterListsChange(merged.filter_lists);

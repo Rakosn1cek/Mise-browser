@@ -1,7 +1,9 @@
-const path = require('path');
-const fs = require('fs');
+const path = require('node:path');
+const fs = require('node:fs');
 const config = require('./config');
 const diagnostics = require('../diagnostics');
+const { atomicWriteFileSync, formatTimestamp } = require('./atomicFile');
+const { scrubSensitiveUrl } = require('./urlUtils');
 
 const CONFIG_DIR = config.CONFIG_DIR;
 const sessionPath = path.join(CONFIG_DIR, 'session.json');
@@ -14,9 +16,6 @@ let pendingSessionData = null;
 let sessionFlushTimer = null;
 
 const SESSION_WORKSPACE_MAPS = ['workspaces', 'tab_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals'];
-const HTTP_SCHEME_RE = /^https?:\/\//i;
-const SENSITIVE_PARAM_RE = /^(access_token|id_token|refresh_token|auth_token|oauth_token|token|auth|code|password|passwd|pwd|secret|api_key|apikey|client_secret|cvv|cvc|card_number|pin|otp|session_id|sid|jwt|bearer)$/i;
-const SENSITIVE_HASH_RE = /(?:access_token|id_token|refresh_token|auth_token|token|code|secret|password|passwd|api_key)=/i;
 const SNAPSHOT_FILE_RE = /^session\.snap-\d{8}-\d{6}\.json$/;
 const SNAPSHOT_COOLDOWN_MS = 10 * 60 * 1000;
 const persistedStateByPath = new Map();
@@ -45,12 +44,7 @@ function markSentinelState(cleanExit, targetDir = CONFIG_DIR, targetSentinel = s
             timestamp: Date.now(),
             pid: process.pid
         };
-        const tmpPath = targetSentinel + '.tmp';
-        fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 });
-        if (process.platform !== 'win32' && typeof fs.chmodSync === 'function') {
-            try { fs.chmodSync(tmpPath, 0o600); } catch (_) {}
-        }
-        fs.renameSync(tmpPath, targetSentinel);
+        atomicWriteFileSync(targetSentinel, JSON.stringify(data, null, 2), { mode: 0o600 });
     } catch (err) {}
 }
 
@@ -100,32 +94,6 @@ function migrateLegacyPrivateWorkspace(sessionData) {
     }
 
     return sessionData;
-}
-
-function scrubSensitiveUrl(rawUrl) {
-    if (typeof rawUrl !== 'string' || !rawUrl || !HTTP_SCHEME_RE.test(rawUrl)) return rawUrl;
-    try {
-        const parsed = new URL(rawUrl);
-        let modified = false;
-        if (parsed.username || parsed.password) {
-            parsed.username = '';
-            parsed.password = '';
-            modified = true;
-        }
-        for (const key of Array.from(parsed.searchParams.keys())) {
-            if (SENSITIVE_PARAM_RE.test(key)) {
-                parsed.searchParams.delete(key);
-                modified = true;
-            }
-        }
-        if (parsed.hash && SENSITIVE_HASH_RE.test(parsed.hash)) {
-            parsed.hash = '';
-            modified = true;
-        }
-        return modified ? parsed.toString() : rawUrl;
-    } catch (_) {
-        return rawUrl;
-    }
 }
 
 function sanitizeSessionForDisk(sessionData) {
@@ -183,17 +151,6 @@ function countSessionTabs(sessionData) {
     return { total, blank };
 }
 
-function formatSnapshotTimestamp(date = new Date()) {
-    const pad = (n) => String(n).padStart(2, '0');
-    const yyyy = date.getFullYear();
-    const mm = pad(date.getMonth() + 1);
-    const dd = pad(date.getDate());
-    const hh = pad(date.getHours());
-    const min = pad(date.getMinutes());
-    const ss = pad(date.getSeconds());
-    return `${yyyy}${mm}${dd}-${hh}${min}${ss}`;
-}
-
 function parseSnapshotTimestamp(filename) {
     const match = filename.match(/^session\.snap-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.json$/);
     if (!match) return null;
@@ -234,7 +191,7 @@ function maybeCreateSnapshot(targetDir, sourceFilePath, sessionOrCounts) {
             }
         }
 
-        const snapName = `session.snap-${formatSnapshotTimestamp(new Date(now))}.json`;
+        const snapName = `session.snap-${formatTimestamp(new Date(now))}.json`;
         const snapPath = path.join(targetDir, snapName);
         fs.copyFileSync(sourceFilePath, snapPath);
         if (process.platform !== 'win32' && typeof fs.chmodSync === 'function') {
@@ -328,10 +285,7 @@ function flushSessionToDisk(customPaths = {}) {
         const isExistingHealthy = hasValidExistingSession && existingCounts.total > 0 && (existingCounts.blank / existingCounts.total) <= 0.2;
 
         if (isNewSuspect && isExistingHealthy) {
-            fs.writeFileSync(targetSuspectPath, JSON.stringify(sanitizedNew, null, 4), { encoding: 'utf8', mode: 0o600 });
-            if (process.platform !== 'win32' && typeof fs.chmodSync === 'function') {
-                try { fs.chmodSync(targetSuspectPath, 0o600); } catch (_) {}
-            }
+            atomicWriteFileSync(targetSuspectPath, JSON.stringify(sanitizedNew, null, 4), { mode: 0o600 });
             diagnostics.logEvent('warn', 'session', 'Suspect session write intercepted with excessive blank tabs', {
                 newTotalTabs: newCounts.total,
                 newBlankTabs: newCounts.blank,

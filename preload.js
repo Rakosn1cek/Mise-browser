@@ -20,7 +20,6 @@ contextBridge.exposeInMainWorld('miseAPI', {
     isAllowedLocalDocumentUrl: (url) => ipcRenderer.sendSync('is-allowed-local-document-url', url),
     readHinterCode: () => ipcRenderer.invoke('read-hinter-code'),
     readReaderCode: () => ipcRenderer.invoke('read-reader-code'),
-    showContextMenu: (params) => ipcRenderer.send('show-context-menu', params),
     getBrowserSettings: () => ipcRenderer.invoke('get-browser-settings'),
     saveBrowserSettings: (cfg) => ipcRenderer.invoke('save-browser-settings', cfg),
     updateBrowserSettings: (cfg) => ipcRenderer.invoke('update-browser-settings', cfg),

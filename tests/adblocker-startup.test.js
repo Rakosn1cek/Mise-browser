@@ -40,7 +40,7 @@ const source = fs.readFileSync(path.join(__dirname, '../security.js'), 'utf8');
                 console: { warn() {}, error() {} },
                 process,
                 require: id => {
-                    if (id === 'fs') {
+                    if (id === 'fs' || id === 'node:fs') {
                         return {
                             ...fs,
                             promises: {

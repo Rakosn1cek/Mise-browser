@@ -2,11 +2,13 @@
 // Decoupled security configuration module for the Mise browser
 
 const { ElectronBlocker } = require('@ghostery/adblocker-electron');
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const net = require('net');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const net = require('node:net');
 const { app, ipcMain, session, webContents } = require('electron');
+const { atomicWriteFile } = require(path.join(__dirname, 'main', 'atomicFile'));
+const { isLocalOrPrivateHost } = require(path.join(__dirname, 'main', 'urlUtils'));
 const { isPrivateSession, registerPrivateSession } = require(path.join(__dirname, 'main', 'sessionUtils'));
 
 let threatShieldModule;
@@ -161,7 +163,7 @@ function getWebContentsNavState(details) {
 // Define a permanent location for the compiled adblocker cache file
 const userDataDir = (app && typeof app.getPath === 'function')
     ? app.getPath('userData')
-    : path.join(require('os').tmpdir(), 'mise-browser');
+    : path.join(require('node:os').tmpdir(), 'mise-browser');
 const CACHE_PATH = path.join(userDataDir, 'adblock_cache.bin');
 
 function getFilterCachePath(recipeUrls) {
@@ -766,19 +768,6 @@ function disableMutationObserver(blocker) {
     }
 }
 
-async function writeCacheFileAtomic(cachePath, bytes) {
-    const dir = path.dirname(cachePath);
-    await fs.promises.mkdir(dir, { recursive: true });
-    const tmpPath = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
-    try {
-        await fs.promises.writeFile(tmpPath, bytes, { mode: 0o600 });
-        await fs.promises.rename(tmpPath, cachePath);
-    } catch (err) {
-        try { await fs.promises.unlink(tmpPath); } catch (_) {}
-        throw err;
-    }
-}
-
 async function readCachedBlocker(cachePath) {
     let stats;
     try {
@@ -824,7 +813,7 @@ function getAdblocker(filterLists) {
                     blockerInstance = built.blocker;
                     disableMutationObserver(blockerInstance);
                     try {
-                        await writeCacheFileAtomic(cachePath, built.cacheBytes);
+                        await atomicWriteFile(cachePath, built.cacheBytes, { fsModule: fs });
                     } catch (writeErr) {
                         console.warn('Failed to write adblocker cache:', writeErr);
                     }
@@ -899,7 +888,7 @@ async function reloadAdblocker(filterLists, extraSessions = [], { forceRefresh =
             newBlocker = built.blocker;
             disableMutationObserver(newBlocker);
             try {
-                await writeCacheFileAtomic(cachePath, built.cacheBytes);
+                await atomicWriteFile(cachePath, built.cacheBytes, { fsModule: fs });
             } catch (writeErr) {
                 console.warn('Failed to persist filter cache:', writeErr);
             }
@@ -1397,66 +1386,6 @@ function isAllowedLocalDocumentUrl(url) {
 
 let allowLocalCertificates = true;
 let trustedCertificates = new Set();
-
-function isLocalOrPrivateHost(hostname) {
-    if (!hostname || typeof hostname !== 'string') return false;
-    const cleanHost = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
-
-    if (cleanHost === 'localhost' || cleanHost === '127.0.0.1' || cleanHost === '::1') {
-        return true;
-    }
-
-    const localSuffixes = ['.local', '.lan', '.home.arpa', '.internal', '.localhost'];
-    for (const suffix of localSuffixes) {
-        if (cleanHost.endsWith(suffix)) {
-            return true;
-        }
-    }
-
-    if (net.isIPv4(cleanHost)) {
-        const parts = cleanHost.split('.').map(Number);
-        if (parts.length !== 4 || parts.some(n => isNaN(n) || n < 0 || n > 255)) {
-            return false;
-        }
-
-        // Loopback 127.0.0.0/8
-        if (parts[0] === 127) return true;
-
-        // RFC 1918 10.0.0.0/8
-        if (parts[0] === 10) return true;
-
-        // RFC 1918 172.16.0.0/12 (172.16.0.0 to 172.31.255.255)
-        if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-
-        // RFC 1918 192.168.0.0/16
-        if (parts[0] === 192 && parts[1] === 168) return true;
-
-        // Link local 169.254.0.0/16
-        if (parts[0] === 169 && parts[1] === 254) return true;
-
-        return false;
-    }
-
-    if (net.isIPv6(cleanHost)) {
-        // Unique Local Address fc00::/7
-        if (/^f[cd][0-9a-f]{2}:/i.test(cleanHost)) return true;
-
-        // Link local fe80::/10
-        if (/^fe[89ab][0-9a-f]:/i.test(cleanHost)) return true;
-
-        // IPv4 mapped loopback or private
-        if (cleanHost.startsWith('::ffff:')) {
-            const mapped = cleanHost.slice(7);
-            if (net.isIPv4(mapped)) {
-                return isLocalOrPrivateHost(mapped);
-            }
-        }
-
-        return false;
-    }
-
-    return false;
-}
 
 function setAllowLocalCertificates(enabled) {
     allowLocalCertificates = enabled !== false;

@@ -2,9 +2,9 @@
 // Subsystem for detecting and registering host Widevine CDM binaries on Linux
 // Provides descriptive fallback diagnostics across Linux, macOS, and Windows
 
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
 
 /**
  * Platform messages and guidance.

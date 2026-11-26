@@ -1,9 +1,9 @@
 // main/mediaOffload.js
 // Subsystem for low-resource media offloading to native mpv and yt-dlp on Linux
 
-const fs = require('fs');
-const path = require('path');
-const { spawn, execFile } = require('child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
 
 let cachedDetection = null;
 let detectionTimestamp = 0;
@@ -22,6 +22,8 @@ const YOUTUBE_HOSTS = new Set([
     'gaming.youtube.com',
     'youtu.be'
 ]);
+
+const YOUTUBE_HOST_SUFFIXES = Array.from(YOUTUBE_HOSTS, (h) => '.' + h);
 
 function getLinuxCandidatePaths(binaryName) {
     const home = process.env.HOME || '';
@@ -80,7 +82,7 @@ function detectMediaBinaries(options = {}) {
 
 function isYouTubeMediaUrl(parsed) {
     const hostname = parsed.hostname.toLowerCase();
-    const isYtHost = YOUTUBE_HOSTS.has(hostname) || Array.from(YOUTUBE_HOSTS).some(h => hostname.endsWith('.' + h));
+    const isYtHost = YOUTUBE_HOSTS.has(hostname) || YOUTUBE_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
     if (!isYtHost) return false;
 
     if (hostname === 'youtu.be' || hostname.endsWith('.youtu.be')) {

@@ -1,17 +1,24 @@
 // tests/atomic-file.test.js
 // Regression tests for atomic file writes, backup rotation, and safe JSON reading
 
-const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
-const { atomicWriteFileSync, backupCorruptFile, readJsonFileOrBackup } = require('../main/atomicFile');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { formatTimestamp, atomicWriteFile, atomicWriteFileSync, backupCorruptFile, readJsonFileOrBackup } = require('../main/atomicFile');
 
 console.log('Running Mise atomic file & corrupt backup regression tests...');
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-atomic-file-test-'));
 
+(async () => {
 try {
+    // 0. Verify formatTimestamp produces YYYYMMDD-HHMMSS
+    {
+        const sample = new Date(2026, 10, 5, 9, 4, 7);
+        assert.strictEqual(formatTimestamp(sample), '20261105-090407');
+        console.log('✓ formatTimestamp formatting verified');
+    }
     // 1. Verify atomicWriteFileSync content, tmp cleanup, and permissions
     {
         const targetPath = path.join(tmpDir, 'atomic-target.json');
@@ -131,9 +138,41 @@ try {
         console.log('✓ readJsonFileOrBackup missing, corrupt, validation, and parsing verified');
     }
 
+    // 5. Verify async atomicWriteFile content, tmp cleanup, permissions, and error recovery
+    {
+        const asyncTarget = path.join(tmpDir, 'async-nested', 'async-target.json');
+        const payload = JSON.stringify({ async: true, value: 42 }, null, 2);
+
+        await atomicWriteFile(asyncTarget, payload, { mode: 0o600, dirMode: 0o700 });
+        assert(fs.existsSync(asyncTarget), 'Async target file must exist after atomicWriteFile');
+        assert.strictEqual(fs.readFileSync(asyncTarget, 'utf8'), payload, 'Async payload must match');
+
+        const remainingTmp = fs.readdirSync(path.dirname(asyncTarget)).filter((n) => n.endsWith('.tmp'));
+        assert.strictEqual(remainingTmp.length, 0, 'No temporary files should remain after async write');
+
+        if (process.platform !== 'win32') {
+            const stats = fs.statSync(asyncTarget);
+            assert.strictEqual(stats.mode & 0o777, 0o600, 'Async write must enforce 0o600 file mode');
+        }
+
+        const blockedParent = path.join(tmpDir, 'async-blocked-file');
+        fs.writeFileSync(blockedParent, 'untouched', 'utf8');
+        let asyncFailed = false;
+        try {
+            await atomicWriteFile(path.join(blockedParent, 'child.json'), 'fail');
+        } catch (_) {
+            asyncFailed = true;
+        }
+        assert.strictEqual(asyncFailed, true, 'atomicWriteFile must rethrow when parent creation fails');
+        assert.strictEqual(fs.readFileSync(blockedParent, 'utf8'), 'untouched', 'Existing blocking file must remain intact');
+
+        console.log('✓ atomicWriteFile async write, permissions, and error recovery verified');
+    }
+
     console.log('All atomic file & corrupt backup regression tests passed successfully!');
 } finally {
     try {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     } catch (_) {}
 }
+})();

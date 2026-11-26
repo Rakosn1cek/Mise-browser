@@ -262,6 +262,58 @@ const keybinds = require('../keybinds');
     const noPageItem = menuWithPlainLink.items.find(item => item.label === 'Play Page in mpv');
     assert.equal(noPageItem, undefined, 'Play Page in mpv must not appear for non-media page');
 
+    // Verify Back/Forward context menu items use navigationHistory (and legacy fallback) rather than webContents.send
+    let backCalls = 0;
+    let forwardCalls = 0;
+    let reloadCalls = 0;
+    let sentMessages = 0;
+    const mockNavWebContents = {
+        getURL: () => 'https://example.com/article',
+        getTitle: () => 'Article',
+        isDestroyed: () => false,
+        send: () => { sentMessages += 1; },
+        reload: () => { reloadCalls += 1; },
+        navigationHistory: {
+            canGoBack: () => true,
+            canGoForward: () => false,
+            goBack: () => { backCalls += 1; },
+            goForward: () => { forwardCalls += 1; }
+        }
+    };
+
+    const pageMenu = contextMenus.buildWebviewContextMenu({}, mockNavWebContents);
+    const backItem = pageMenu.items.find(item => item.label === 'Back');
+    const forwardItem = pageMenu.items.find(item => item.label === 'Forward');
+    const reloadItem = pageMenu.items.find(item => item.label === 'Reload');
+    assert.ok(backItem && forwardItem && reloadItem, 'Back, Forward, and Reload items must appear on plain page context menu');
+    assert.equal(backItem.enabled, true, 'Back item must reflect navigationHistory.canGoBack()');
+    assert.equal(forwardItem.enabled, false, 'Forward item must reflect navigationHistory.canGoForward()');
+
+    backItem.click();
+    forwardItem.click();
+    reloadItem.click();
+    assert.equal(backCalls, 1, 'Back click must invoke navigationHistory.goBack()');
+    assert.equal(forwardCalls, 0, 'Disabled Forward navigationHistory must not invoke goForward()');
+    assert.equal(reloadCalls, 1, 'Reload click must invoke webContents.reload()');
+    assert.equal(sentMessages, 0, 'Back/Forward must not emit master-shortcut to guest webContents');
+
+    let legacyBack = 0;
+    let legacyForward = 0;
+    const legacyWebContents = {
+        getURL: () => 'https://example.com/legacy',
+        getTitle: () => 'Legacy',
+        canGoBack: () => true,
+        canGoForward: () => true,
+        goBack: () => { legacyBack += 1; },
+        goForward: () => { legacyForward += 1; },
+        reload: () => {}
+    };
+    const legacyMenu = contextMenus.buildWebviewContextMenu({}, legacyWebContents);
+    legacyMenu.items.find(item => item.label === 'Back').click();
+    legacyMenu.items.find(item => item.label === 'Forward').click();
+    assert.equal(legacyBack, 1, 'Legacy fallback must invoke webContents.goBack()');
+    assert.equal(legacyForward, 1, 'Legacy fallback must invoke webContents.goForward()');
+
     console.log('✓ Context menu item injection and contextual visibility verified');
 }
 

@@ -1,6 +1,6 @@
-const path = require('path');
-const fs = require('fs');
-const { spawn, execFile } = require('child_process');
+const path = require('node:path');
+const fs = require('node:fs');
+const { spawn, execFile } = require('node:child_process');
 const config = require('./config');
 const { atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
 

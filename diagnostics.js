@@ -2,12 +2,12 @@
 // Privacy-preserving in-memory diagnostics subsystem for Mise Browser
 // Retains volatile operational logs in RAM only when explicitly enabled by user
 
-const os = require('os');
-const path = require('path');
+const os = require('node:os');
 const { app } = require('electron');
 const widevine = require('./main/widevine');
 
 const MAX_LOGS = 100;
+const FORBIDDEN_DIAGNOSTIC_KEYS = new Set(['trusted_domains', 'cookies', 'headers', 'password', 'token', 'auth', 'secret']);
 let diagnosticsEnabled = false;
 const inMemoryLogs = [];
 
@@ -73,11 +73,10 @@ function sanitizeObject(obj, seen = new WeakSet(), depth = 0) {
         return obj.slice(0, 50).map(item => sanitizeObject(item, seen, depth + 1));
     }
 
-    const forbiddenKeys = new Set(['trusted_domains', 'cookies', 'headers', 'password', 'token', 'auth', 'secret']);
     const clean = {};
 
     for (const [key, val] of Object.entries(obj)) {
-        if (forbiddenKeys.has(key.toLowerCase())) {
+        if (FORBIDDEN_DIAGNOSTIC_KEYS.has(key.toLowerCase())) {
             clean[key] = '[REDACTED]';
             continue;
         }

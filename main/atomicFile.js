@@ -1,5 +1,5 @@
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const backedUpVersions = new Map();
 
@@ -46,6 +46,26 @@ function atomicWriteFileSync(targetPath, data, { mode = 0o600 } = {}) {
             if (fs.existsSync(tmpPath)) {
                 fs.unlinkSync(tmpPath);
             }
+        } catch (_) {}
+        throw err;
+    }
+}
+
+async function atomicWriteFile(targetPath, data, { mode = 0o600, dirMode, fsModule = fs } = {}) {
+    const parentDir = path.dirname(targetPath);
+    const mkdirOptions = dirMode !== undefined ? { recursive: true, mode: dirMode } : { recursive: true };
+    await fsModule.promises.mkdir(parentDir, mkdirOptions);
+
+    const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+    try {
+        await fsModule.promises.writeFile(tmpPath, data, { mode });
+        if (process.platform !== 'win32' && typeof fsModule.promises.chmod === 'function') {
+            try { await fsModule.promises.chmod(tmpPath, mode); } catch (_) {}
+        }
+        await fsModule.promises.rename(tmpPath, targetPath);
+    } catch (err) {
+        try {
+            await fsModule.promises.unlink(tmpPath);
         } catch (_) {}
         throw err;
     }
@@ -134,6 +154,8 @@ function readJsonFileOrBackup(targetPath, isValid, fallbackFactory) {
 }
 
 module.exports = {
+    formatTimestamp,
+    atomicWriteFile,
     atomicWriteFileSync,
     backupCorruptFile,
     readJsonFileOrBackup

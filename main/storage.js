@@ -1,6 +1,6 @@
-const path = require('path');
-const fs = require('fs');
-const { spawn } = require('child_process');
+const path = require('node:path');
+const fs = require('node:fs');
+const { spawn } = require('node:child_process');
 
 let electronModule;
 try {
@@ -14,6 +14,7 @@ const shell = (electronModule && electronModule.shell) ? electronModule.shell : 
 
 const config = require('./config');
 const { atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
+const { scrubSensitiveUrl } = require('./urlUtils');
 const CONFIG_DIR = config.CONFIG_DIR;
 
 const NOTES_PATH = path.join(CONFIG_DIR, 'notes.md');
@@ -132,33 +133,6 @@ function isRecordableHistoryUrl(url) {
         return true;
     } catch {
         return false;
-    }
-}
-
-function scrubSensitiveUrl(rawUrl) {
-    if (typeof rawUrl !== 'string' || !rawUrl || !/^https?:\/\//i.test(rawUrl)) return rawUrl;
-    try {
-        const parsed = new URL(rawUrl);
-        let modified = false;
-        if (parsed.username || parsed.password) {
-            parsed.username = '';
-            parsed.password = '';
-            modified = true;
-        }
-        const sensitiveParamRe = /^(access_token|id_token|refresh_token|auth_token|oauth_token|token|auth|code|password|passwd|pwd|secret|api_key|apikey|client_secret|cvv|cvc|card_number|pin|otp|session_id|sid|jwt|bearer)$/i;
-        for (const key of Array.from(parsed.searchParams.keys())) {
-            if (sensitiveParamRe.test(key)) {
-                parsed.searchParams.delete(key);
-                modified = true;
-            }
-        }
-        if (parsed.hash && /(?:access_token|id_token|refresh_token|auth_token|token|code|secret|password|passwd|api_key)=/i.test(parsed.hash)) {
-            parsed.hash = '';
-            modified = true;
-        }
-        return modified ? parsed.toString() : rawUrl;
-    } catch (_) {
-        return rawUrl;
     }
 }
 

@@ -1,5 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { atomicWriteFile } = require('./atomicFile');
 
 let cachedFiltersEngine = null;
 let cachedFromElectronDetails = null;
@@ -45,19 +46,6 @@ function defaultLog(msg, data) {
     try {
         require('../diagnostics').logEvent('warn', 'security', msg, data);
     } catch (_) {}
-}
-
-async function writeFileAtomic(targetPath, data) {
-    const dir = path.dirname(targetPath);
-    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-    const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
-    try {
-        await fs.writeFile(tmpPath, data, { mode: 0o600 });
-        await fs.rename(tmpPath, targetPath);
-    } catch (err) {
-        try { await fs.unlink(tmpPath); } catch (_) {}
-        throw err;
-    }
 }
 
 async function unlinkIfExists(targetPath) {
@@ -142,8 +130,8 @@ function createThreatShield({
             const paths = getCachePaths();
             if (paths) {
                 await Promise.all([
-                    writeFileAtomic(paths.binPath, bytes),
-                    writeFileAtomic(paths.metaPath, JSON.stringify(nextMeta))
+                    atomicWriteFile(paths.binPath, bytes, { dirMode: 0o700 }),
+                    atomicWriteFile(paths.metaPath, JSON.stringify(nextMeta), { dirMode: 0o700 })
                 ]);
             }
 

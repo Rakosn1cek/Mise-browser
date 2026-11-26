@@ -132,8 +132,7 @@ const dohResolver = require('../main/dohResolver');
             assert.deepStrictEqual(calls[0], {
                 enableBuiltInResolver: true,
                 secureDnsMode: 'secure',
-                secureDnsServers: ['https://dns.quad9.net/dns-query'],
-                secureDnsServerTemplates: ['https://dns.quad9.net/dns-query']
+                secureDnsServers: ['https://dns.quad9.net/dns-query']
             });
 
             dohResolver.applyDoHConfiguration(mockApp, 'mullvad', '');
@@ -141,8 +140,7 @@ const dohResolver = require('../main/dohResolver');
             assert.deepStrictEqual(calls[1], {
                 enableBuiltInResolver: true,
                 secureDnsMode: 'secure',
-                secureDnsServers: ['https://dns.mullvad.net/dns-query'],
-                secureDnsServerTemplates: ['https://dns.mullvad.net/dns-query']
+                secureDnsServers: ['https://dns.mullvad.net/dns-query']
             });
 
             dohResolver.applyDoHConfiguration(mockApp, 'cloudflare', '');
@@ -150,8 +148,7 @@ const dohResolver = require('../main/dohResolver');
             assert.deepStrictEqual(calls[2], {
                 enableBuiltInResolver: true,
                 secureDnsMode: 'secure',
-                secureDnsServers: ['https://cloudflare-dns.com/dns-query'],
-                secureDnsServerTemplates: ['https://cloudflare-dns.com/dns-query']
+                secureDnsServers: ['https://cloudflare-dns.com/dns-query']
             });
 
             // Test custom provider with valid HTTPS URL
@@ -160,8 +157,7 @@ const dohResolver = require('../main/dohResolver');
             assert.deepStrictEqual(calls[3], {
                 enableBuiltInResolver: true,
                 secureDnsMode: 'secure',
-                secureDnsServers: ['https://custom.dns/dns-query'],
-                secureDnsServerTemplates: ['https://custom.dns/dns-query']
+                secureDnsServers: ['https://custom.dns/dns-query']
             });
 
             // Test provider "off"

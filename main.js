@@ -7,10 +7,9 @@ if (!gotSingleInstanceLock) {
 }
 
 if (gotSingleInstanceLock) {
-    const path = require('path');
-    const fs = require('fs');
-    const v8 = require('v8');
-    const vm = require('vm');
+    const path = require('node:path');
+    const v8 = require('node:v8');
+    const vm = require('node:vm');
 
     const security = require('./security');
     const keybinds = require('./keybinds');
@@ -344,12 +343,6 @@ if (gotSingleInstanceLock) {
             sendSystemNotification('Mise Error', `Workspace cookie wipe failed: ${err.message}`);
             return false;
         }
-    });
-
-    ipcMain.on('toggle-active-devtools', () => {
-        const win = getMainWindow();
-        if (!win) return;
-        win.webContents.send('master-shortcut', 'toggle-devtools');
     });
 
     ipcMain.on('set-native-theme', (event, mode) => {

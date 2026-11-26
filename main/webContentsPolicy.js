@@ -1,4 +1,4 @@
-const path = require('path');
+const path = require('node:path');
 const { session } = require('electron');
 const security = require('../security');
 const diagnostics = require('../diagnostics');

@@ -1,8 +1,7 @@
-const path = require('path');
-const fs = require('fs');
+const path = require('node:path');
+const fs = require('node:fs');
 const { BrowserWindow, Menu, nativeTheme, session } = require('electron');
 const security = require('../security');
-const diagnostics = require('../diagnostics');
 const keybinds = require('../keybinds');
 const userContent = require('../userContent');
 const updater = require('./updater');
@@ -133,7 +132,7 @@ function registerWindowIpc(ipcMain) {
     ipcMain.on('bubble-webview-key', (event, action) => {
         if (typeof action !== 'string' || action.length > 64) return;
         const metadata = keybinds.getActionMetadata();
-        if (!metadata || !Object.prototype.hasOwnProperty.call(metadata, action)) return;
+        if (!metadata || !Object.hasOwn(metadata, action)) return;
         if (mainWindow && mainWindow.webContents) {
             mainWindow.webContents.send('master-shortcut', action);
         }

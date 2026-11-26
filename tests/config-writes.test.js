@@ -11,12 +11,14 @@ console.log('Running Mise config write safety tests...');
 
 const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
 const configSource = fs.readFileSync(path.join(__dirname, '..', 'main', 'config.js'), 'utf8');
+const atomicFileSource = fs.readFileSync(path.join(__dirname, '..', 'main', 'atomicFile.js'), 'utf8');
 
 // 1. Verify that direct un-atomic writes to CONFIG_PATH are prevented
 {
     const directWrites = (mainSource + configSource).match(/(writeFileSync|writeFile)\(CONFIG_PATH/g) || [];
     assert.strictEqual(directWrites.length, 0, 'config.json must only be written through writeConfigFile');
-    assert(/function writeConfigFile\(cfg[\s\S]*?renameSync\(tmpPath, targetPath\)/.test(configSource), 'writeConfigFile writes a temporary file and renames it into place');
+    assert(/function writeConfigFile\(cfg[\s\S]*?atomicWriteFileSync\(targetPath/.test(configSource), 'writeConfigFile must delegate to atomicWriteFileSync');
+    assert(/function atomicWriteFileSync\(targetPath[\s\S]*?renameSync\(tmpPath, targetPath\)/.test(atomicFileSource), 'atomicWriteFileSync writes a temporary file and renames it into place');
     console.log('✓ config.json is replaced atomically');
 }
 

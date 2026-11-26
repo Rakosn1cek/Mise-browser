@@ -3,16 +3,17 @@
 // Monitors ~/.config/mise-browser/scripts and ~/.config/mise-browser/styles
 // Injects matching .user.js and .user.css on dom-ready without extension runtime overhead
 
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
 const { app, shell, ipcMain, net, session } = require('electron');
-const dns = require('dns');
-const nodeNet = require('net');
-const crypto = require('crypto');
+const dns = require('node:dns');
+const nodeNet = require('node:net');
+const crypto = require('node:crypto');
 const atomicFile = require('./main/atomicFile');
 const { isPrivateSession } = require('./main/sessionUtils');
 let UndiciAgent = null;
+const ALLOWED_GM_XHR_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 
 const defaultBaseDir = path.join(os.homedir(), '.config', 'mise-browser');
 let scriptsDir = path.join(defaultBaseDir, 'scripts');
@@ -184,7 +185,7 @@ function setScriptValue(scriptId, key, value, { defer = false } = {}) {
     const cleanId = sanitizeScriptId(scriptId);
     const store = loadScriptStorage(cleanId);
     const strKey = String(key);
-    const hadKey = Object.prototype.hasOwnProperty.call(store, strKey);
+    const hadKey = Object.hasOwn(store, strKey);
 
     if (!hadKey && Object.keys(store).length >= MAX_STORAGE_KEYS) {
         throw new Error('Storage quota exceeded');
@@ -758,8 +759,7 @@ async function executeGmXmlHttpRequest(details, tokenData = null, deps = {}) {
     }
 
     const method = String(details.method || 'GET').toUpperCase();
-    const ALLOWED_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
-    if (!ALLOWED_METHODS.includes(method)) {
+    if (!ALLOWED_GM_XHR_METHODS.has(method)) {
         throw new Error('Unsupported HTTP method');
     }
 

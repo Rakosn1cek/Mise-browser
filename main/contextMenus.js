@@ -1,5 +1,5 @@
-const path = require('path');
-const fs = require('fs');
+const path = require('node:path');
+const fs = require('node:fs');
 const { Menu, MenuItem, shell, clipboard } = require('electron');
 const config = require('./config');
 const {
@@ -308,9 +308,51 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
     }
 
     if (menu.items.length === 0) {
-        menu.append(new MenuItem({ label: 'Back', click: () => { webContents.send('master-shortcut', 'go-back-signal'); } }));
-        menu.append(new MenuItem({ label: 'Forward', click: () => { webContents.send('master-shortcut', 'go-forward-signal'); } }));
-        menu.append(new MenuItem({ label: 'Reload', click: () => { webContents.reload(); } }));
+        const isAlive = () => webContents && (typeof webContents.isDestroyed !== 'function' || !webContents.isDestroyed());
+        const navHistory = webContents && webContents.navigationHistory;
+        const canGoBack = (navHistory && typeof navHistory.canGoBack === 'function')
+            ? navHistory.canGoBack()
+            : (typeof webContents?.canGoBack === 'function' ? webContents.canGoBack() : true);
+        const canGoForward = (navHistory && typeof navHistory.canGoForward === 'function')
+            ? navHistory.canGoForward()
+            : (typeof webContents?.canGoForward === 'function' ? webContents.canGoForward() : true);
+
+        menu.append(new MenuItem({
+            label: 'Back',
+            enabled: Boolean(canGoBack),
+            click: () => {
+                if (!isAlive()) return;
+                if (webContents.navigationHistory && typeof webContents.navigationHistory.goBack === 'function') {
+                    if (typeof webContents.navigationHistory.canGoBack !== 'function' || webContents.navigationHistory.canGoBack()) {
+                        webContents.navigationHistory.goBack();
+                    }
+                } else if (typeof webContents.goBack === 'function') {
+                    webContents.goBack();
+                }
+            }
+        }));
+        menu.append(new MenuItem({
+            label: 'Forward',
+            enabled: Boolean(canGoForward),
+            click: () => {
+                if (!isAlive()) return;
+                if (webContents.navigationHistory && typeof webContents.navigationHistory.goForward === 'function') {
+                    if (typeof webContents.navigationHistory.canGoForward !== 'function' || webContents.navigationHistory.canGoForward()) {
+                        webContents.navigationHistory.goForward();
+                    }
+                } else if (typeof webContents.goForward === 'function') {
+                    webContents.goForward();
+                }
+            }
+        }));
+        menu.append(new MenuItem({
+            label: 'Reload',
+            click: () => {
+                if (isAlive() && typeof webContents.reload === 'function') {
+                    webContents.reload();
+                }
+            }
+        }));
     }
 
     const activePageUrl = params.pageURL || (typeof webContents.getURL === 'function' ? webContents.getURL() : '');

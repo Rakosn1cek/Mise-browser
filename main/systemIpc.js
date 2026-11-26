@@ -1,7 +1,7 @@
-const path = require('path');
-const fs = require('fs');
-const os = require('os');
-const { exec, spawn } = require('child_process');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const { exec, spawn } = require('node:child_process');
 const { app, dialog, clipboard, session, net, webContents } = require('electron');
 const security = require('../security');
 const config = require('./config');

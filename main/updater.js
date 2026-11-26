@@ -32,13 +32,13 @@ function getDefaultAutoUpdater() {
 
 function mergeConfiguredOptions(options = {}) {
     if (!options || typeof options !== 'object') return;
-    if (Object.prototype.hasOwnProperty.call(options, 'app') && options.app !== undefined) {
+    if (Object.hasOwn(options, 'app') && options.app !== undefined) {
         configuredOptions.app = options.app;
     }
-    if (Object.prototype.hasOwnProperty.call(options, 'autoUpdater') && options.autoUpdater !== undefined) {
+    if (Object.hasOwn(options, 'autoUpdater') && options.autoUpdater !== undefined) {
         configuredOptions.autoUpdater = options.autoUpdater;
     }
-    if (Object.prototype.hasOwnProperty.call(options, 'diagnostics') && options.diagnostics !== undefined) {
+    if (Object.hasOwn(options, 'diagnostics') && options.diagnostics !== undefined) {
         configuredOptions.diagnostics = options.diagnostics;
     }
     if (typeof options.getMainWindow === 'function') {
@@ -53,7 +53,7 @@ function setMainWindowGetter(getter) {
 }
 
 function resolveApp(options = {}) {
-    if (options && Object.prototype.hasOwnProperty.call(options, 'app') && options.app !== undefined) {
+    if (options && Object.hasOwn(options, 'app') && options.app !== undefined) {
         return options.app;
     }
     if (configuredOptions.app !== null && configuredOptions.app !== undefined) {
