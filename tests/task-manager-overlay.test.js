@@ -249,6 +249,72 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         assert.equal(gathered4Core.totals.cpuPercent, 4.9);
         assert.equal(gathered4Core.totals.singleCoreCpuPercent, 19.5);
 
+        // Verify serviceName, name, and mainWindowPid forwarding (with window webContents fallback)
+        const serviceMockApp = {
+            getAppMetrics: () => [
+                {
+                    pid: 205,
+                    type: 'Tab',
+                    cpu: { percentCPUUsage: 1.5 },
+                    memory: { residentSet: 80000 }
+                },
+                {
+                    pid: 206,
+                    type: 'Utility',
+                    serviceName: 'storage.mojom.StorageService',
+                    name: 'Storage Service',
+                    cpu: { percentCPUUsage: 0.4 },
+                    memory: { residentSet: 32000 }
+                },
+                {
+                    pid: 207,
+                    type: 'Utility',
+                    serviceName: 'network.mojom.NetworkService',
+                    name: 'Network Service',
+                    cpu: { percentCPUUsage: 0.9 },
+                    memory: { residentSet: 48000 }
+                }
+            ]
+        };
+        const serviceMockWebContents = {
+            getAllWebContents: () => [
+                {
+                    id: 1,
+                    isDestroyed: () => false,
+                    getOSProcessId: () => 205,
+                    getType: () => 'window',
+                    getURL: () => 'file:///index.html',
+                    getTitle: () => 'Mise Browser'
+                }
+            ]
+        };
+        const gatheredWithWindow = await systemIpc.gatherTaskManagerMetrics({
+            app: serviceMockApp,
+            webContents: { getAllWebContents: () => [] },
+            fs: mockFs,
+            platform: 'linux',
+            cpuCount: 1,
+            getMainWindow: () => ({
+                isDestroyed: () => false,
+                webContents: { getOSProcessId: () => 205 }
+            })
+        });
+        assert.equal(gatheredWithWindow.mainWindowPid, 205, 'gatherTaskManagerMetrics must forward mainWindowPid from getMainWindow');
+        const proc206 = gatheredWithWindow.processes.find((p) => p.pid === 206);
+        const proc207 = gatheredWithWindow.processes.find((p) => p.pid === 207);
+        assert.equal(proc206.serviceName, 'storage.mojom.StorageService');
+        assert.equal(proc206.name, 'Storage Service');
+        assert.equal(proc207.serviceName, 'network.mojom.NetworkService');
+
+        const gatheredWindowFallback = await systemIpc.gatherTaskManagerMetrics({
+            app: serviceMockApp,
+            webContents: serviceMockWebContents,
+            fs: mockFs,
+            platform: 'linux',
+            cpuCount: 1
+        });
+        assert.equal(gatheredWindowFallback.mainWindowPid, 205, 'gatherTaskManagerMetrics must fall back to window webContents PID when getMainWindow is absent');
+
         // Verify readProcStatTicks parsing with spaces and nested parentheses in comm
         systemIpc.resetTaskManagerCaches();
         const makeStatLine = (pid, comm, utime, stime) => {
@@ -870,13 +936,20 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         assert.equal(state.taskManagerActive, false, 'Escape must close Task Manager overlay');
         assert.equal(elements['TaskManagerOverlay'].style.display, 'none');
 
-        // Verify Browser Infrastructure Processes appear under 'System' with protected actions
+        // Verify Browser Infrastructure Processes appear under 'System' with accurate Utility & Renderer labels
         const metricsWithSystem = {
-            totals: { pssMB: 350.0, rssMB: 750.0, ussMB: 280.0, cpuPercent: 3.5, singleCoreCpuPercent: 14.0, processCount: 4 },
+            mainWindowPid: 1004,
+            totals: { pssMB: 450.0, rssMB: 950.0, ussMB: 360.0, cpuPercent: 4.5, singleCoreCpuPercent: 18.0, processCount: 9 },
             processes: [
                 { pid: 1001, type: 'Browser', cpuPercent: 0.5, singleCoreCpuPercent: 2.0, pssMB: 120.0, rssMB: 250.0, ussMB: 95.0 },
                 { pid: 1002, type: 'GPU', cpuPercent: 0.8, singleCoreCpuPercent: 3.2, pssMB: 80.0, rssMB: 200.0, ussMB: 60.0 },
-                { pid: 1003, type: 'Utility', cpuPercent: 0.1, singleCoreCpuPercent: 0.4, pssMB: 35.0, rssMB: 90.0, ussMB: 25.0 },
+                { pid: 1003, type: 'Utility', serviceName: 'network.mojom.NetworkService', name: 'Network Service', cpuPercent: 0.1, singleCoreCpuPercent: 0.4, pssMB: 35.0, rssMB: 90.0, ussMB: 25.0 },
+                { pid: 1004, type: 'Tab', cpuPercent: 0.4, singleCoreCpuPercent: 1.6, pssMB: 65.0, rssMB: 130.0, ussMB: 55.0 },
+                { pid: 1005, type: 'Utility', serviceName: 'storage.mojom.StorageService', name: 'Storage Service', cpuPercent: 0.2, singleCoreCpuPercent: 0.8, pssMB: 18.0, rssMB: 40.0, ussMB: 14.0 },
+                { pid: 1006, type: 'Utility', serviceName: 'audio.mojom.AudioService', name: 'Audio Service', cpuPercent: 0.1, singleCoreCpuPercent: 0.4, pssMB: 12.0, rssMB: 30.0, ussMB: 10.0 },
+                { pid: 1007, type: 'Utility', serviceName: 'data_decoder.mojom.DataDecoderService', name: '', cpuPercent: 0.1, singleCoreCpuPercent: 0.4, pssMB: 10.0, rssMB: 24.0, ussMB: 8.0 },
+                { pid: 1008, type: 'Utility', serviceName: '', name: '', cpuPercent: 0.1, singleCoreCpuPercent: 0.4, pssMB: 8.0, rssMB: 20.0, ussMB: 6.0 },
+                { pid: 1009, type: 'Tab', cpuPercent: 0.6, singleCoreCpuPercent: 2.4, pssMB: 42.0, rssMB: 96.0, ussMB: 34.0 },
                 { pid: 4001, type: 'Tab', cpuPercent: 2.1, singleCoreCpuPercent: 8.4, pssMB: 115.0, rssMB: 210.0, ussMB: 100.0 }
             ],
             webContentsMap: {
@@ -887,6 +960,13 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         const sysBrowser = allRows.find((r) => r.isSystem && r.pid === 1001);
         const sysGpu = allRows.find((r) => r.isSystem && r.pid === 1002);
         const sysUtil = allRows.find((r) => r.isSystem && r.pid === 1003);
+        const sysHostRenderer = allRows.find((r) => r.isSystem && r.pid === 1004);
+        const sysStorage = allRows.find((r) => r.isSystem && r.pid === 1005);
+        const sysAudio = allRows.find((r) => r.isSystem && r.pid === 1006);
+        const sysDecoder = allRows.find((r) => r.isSystem && r.pid === 1007);
+        const sysGenericUtil = allRows.find((r) => r.isSystem && r.pid === 1008);
+        const sysSubframe = allRows.find((r) => r.isSystem && r.pid === 1009);
+
         assert.ok(sysBrowser, 'Browser (Main) must be listed in Task Manager rows');
         assert.equal(sysBrowser.workspace, 'System');
         assert.equal(sysBrowser.title, 'Browser (Main Process)');
@@ -894,6 +974,34 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         assert.equal(sysGpu.title, 'GPU Compositor');
         assert.ok(sysUtil, 'Network utility process must be listed in Task Manager rows');
         assert.equal(sysUtil.title, 'Network Service');
+        assert.equal(sysUtil.url, 'mise://core/network');
+        assert.equal(sysStorage.title, 'Storage Service');
+        assert.equal(sysStorage.url, 'mise://core/storage');
+        assert.equal(sysAudio.title, 'Audio Service');
+        assert.equal(sysAudio.url, 'mise://core/audio');
+        assert.equal(sysDecoder.title, 'Data Decoder Service');
+        assert.equal(sysDecoder.url, 'mise://core/data-decoder');
+        assert.equal(sysGenericUtil.title, 'Utility Service');
+        assert.equal(sysGenericUtil.url, 'mise://core/utility');
+        assert.equal(sysHostRenderer.title, 'Mise Interface (Renderer)');
+        assert.equal(sysHostRenderer.url, 'mise://ui/chrome');
+        assert.equal(sysSubframe.title, 'Subframe / Worker (Renderer)');
+        assert.equal(sysSubframe.url, 'mise://renderer/subframe');
+        assert.equal(allRows.filter((r) => r.title === 'Mise Interface (Renderer)').length, 1, 'Only the host window PID may be labelled Mise Interface (Renderer)');
+        assert.equal(allRows.filter((r) => r.title === 'Network Service').length, 1, 'Non-network utility processes must not be labelled Network Service');
+
+        // Verify fallback host window identification via webContentsMap when mainWindowPid is omitted
+        const fallbackRows = taskManager.buildTaskManagerTabRows({
+            processes: [
+                { pid: 1004, type: 'Tab', cpuPercent: 0.4, pssMB: 65.0, rssMB: 130.0, ussMB: 55.0 },
+                { pid: 1009, type: 'Tab', cpuPercent: 0.6, pssMB: 42.0, rssMB: 96.0, ussMB: 34.0 }
+            ],
+            webContentsMap: {
+                1: { webContentsId: 1, pid: 1004, type: 'window', url: 'file:///index.html', cpuPercent: 0.4, pssMB: 65.0, rssMB: 130.0, ussMB: 55.0 }
+            }
+        });
+        assert.equal(fallbackRows.find((r) => r.pid === 1004).title, 'Mise Interface (Renderer)');
+        assert.equal(fallbackRows.find((r) => r.pid === 1009).title, 'Subframe / Worker (Renderer)');
 
         taskManager.resetTaskManagerState();
         console.log('✓ Task Manager UI, multi-workspace ordering, webview guards, hotkeys, and XSS escaping verified');
@@ -910,12 +1018,14 @@ console.log('Running Mise Task Manager Overlay regression tests...');
         assert(indexLines <= 260, `index.html must be <= 260 lines (currently ${indexLines})`);
 
         const touchedFiles = [
+            'main/systemIpc.js',
             'modules/overlays/taskManager.js',
             'templates/task-manager.html',
             'styles/overlays/taskManager.css',
             'docs/reference/keybinds.md',
             'docs/guide/navigation.md',
             'plans/TASK_MANAGER_AND_RESOURCES_CPU_OPTIMISATION_PLAN.md',
+            'plans/NEED_ATTENTION.md',
             'tests/task-manager-overlay.test.js'
         ];
         for (const rel of touchedFiles) {

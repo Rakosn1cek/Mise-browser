@@ -164,6 +164,24 @@ async function gatherTaskManagerMetrics(options = {}) {
     const useCache = options.useCache !== undefined ? Boolean(options.useCache) : !options.fs;
     const forceSmapsRefresh = Boolean(options.forceSmapsRefresh);
 
+    let mainWindowPid = (typeof options.mainWindowPid === 'number' && options.mainWindowPid > 0)
+        ? options.mainWindowPid
+        : null;
+    if (mainWindowPid === null && typeof options.getMainWindow === 'function') {
+        try {
+            const mainWin = options.getMainWindow();
+            if (mainWin && (typeof mainWin.isDestroyed !== 'function' || !mainWin.isDestroyed()) &&
+                mainWin.webContents && typeof mainWin.webContents.getOSProcessId === 'function') {
+                const pid = mainWin.webContents.getOSProcessId();
+                if (typeof pid === 'number' && pid > 0) {
+                    mainWindowPid = pid;
+                }
+            }
+        } catch (_) {
+            mainWindowPid = null;
+        }
+    }
+
     let appMetrics = [];
     try {
         if (targetApp && typeof targetApp.getAppMetrics === 'function') {
@@ -180,6 +198,8 @@ async function gatherTaskManagerMetrics(options = {}) {
         if (processesByPid.has(pid)) continue;
 
         const type = metric.type || 'Unknown';
+        const serviceName = typeof metric.serviceName === 'string' ? metric.serviceName.trim() : '';
+        const name = typeof metric.name === 'string' ? metric.name.trim() : '';
         const rawCpu = (metric.cpu && typeof metric.cpu.percentCPUUsage === 'number')
             ? metric.cpu.percentCPUUsage
             : 0;
@@ -196,6 +216,8 @@ async function gatherTaskManagerMetrics(options = {}) {
         processesByPid.set(pid, {
             pid,
             type,
+            serviceName,
+            name,
             cpuPercent,
             singleCoreCpuPercent,
             fallbackRssKB,
@@ -270,6 +292,8 @@ async function gatherTaskManagerMetrics(options = {}) {
         processesByPid.set(entry.pid, {
             pid: entry.pid,
             type: entry.type,
+            serviceName: entry.serviceName,
+            name: entry.name,
             cpuPercent,
             singleCoreCpuPercent,
             pssKB,
@@ -308,6 +332,10 @@ async function gatherTaskManagerMetrics(options = {}) {
                         }
                     } catch (_) {}
 
+                    if (mainWindowPid === null && wcType === 'window' && typeof osPid === 'number' && osPid > 0) {
+                        mainWindowPid = osPid;
+                    }
+
                     let wcUrl = '';
                     try {
                         if (typeof wc.getURL === 'function') {
@@ -342,6 +370,7 @@ async function gatherTaskManagerMetrics(options = {}) {
 
     return {
         timestamp: Date.now(),
+        mainWindowPid,
         totals: {
             pssMB: Math.round((totalPssKB / 1024) * 10) / 10,
             rssMB: Math.round((totalRssKB / 1024) * 10) / 10,
@@ -754,9 +783,30 @@ function registerSystemIpc(ipcMain, options = {}) {
         return result;
     });
 
-    ipcMain.handle('get-task-manager-metrics', async (_event, reqOptions) => {
+    ipcMain.handle('get-task-manager-metrics', async (event, reqOptions) => {
         const forceSmapsRefresh = Boolean(reqOptions && typeof reqOptions === 'object' && reqOptions.forceRefresh);
-        return gatherTaskManagerMetrics({ forceSmapsRefresh });
+        let mainWindowPid = null;
+        try {
+            const win = resolveWindow();
+            if (win && (typeof win.isDestroyed !== 'function' || !win.isDestroyed()) &&
+                win.webContents && typeof win.webContents.getOSProcessId === 'function') {
+                const pid = win.webContents.getOSProcessId();
+                if (typeof pid === 'number' && pid > 0) {
+                    mainWindowPid = pid;
+                }
+            }
+        } catch (_) {}
+        if (mainWindowPid === null) {
+            try {
+                if (event && event.sender && typeof event.sender.getOSProcessId === 'function') {
+                    const senderPid = event.sender.getOSProcessId();
+                    if (typeof senderPid === 'number' && senderPid > 0) {
+                        mainWindowPid = senderPid;
+                    }
+                }
+            } catch (_) {}
+        }
+        return gatherTaskManagerMetrics({ forceSmapsRefresh, mainWindowPid, getMainWindow: resolveWindow });
     });
 
     ipcMain.handle('get-threat-shield-status', () => threatShield.getStatus());

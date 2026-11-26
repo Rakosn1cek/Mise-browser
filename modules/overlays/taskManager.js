@@ -241,6 +241,49 @@ function safelyReadWebviewAudible(webview) {
     }
 }
 
+const UTILITY_SERVICE_CATALOG = [
+    { tokens: ['networkservice', 'network service'], title: 'Network Service', url: 'mise://core/network', order: 1 },
+    { tokens: ['storageservice', 'storage service'], title: 'Storage Service', url: 'mise://core/storage', order: 2 },
+    { tokens: ['audioservice', 'audio service'], title: 'Audio Service', url: 'mise://core/audio', order: 3 },
+    { tokens: ['data_decoder', 'datadecoderservice', 'data decoder'], title: 'Data Decoder Service', url: 'mise://core/data-decoder', order: 4 },
+    { tokens: ['video_capture', 'videocaptureservice', 'video capture'], title: 'Video Capture Service', url: 'mise://core/video-capture', order: 5 },
+    { tokens: ['cdmservice', 'content decryption module'], title: 'Content Decryption Service', url: 'mise://core/cdm', order: 6 },
+    { tokens: ['proxy_resolver', 'proxyresolver', 'proxy resolver'], title: 'Proxy Resolver Service', url: 'mise://core/proxy-resolver', order: 7 }
+];
+
+function resolveUtilityProcessMeta(proc) {
+    const serviceName = typeof proc?.serviceName === 'string' ? proc.serviceName.trim() : '';
+    const rawName = typeof proc?.name === 'string' ? proc.name.trim() : '';
+    const serviceLower = serviceName.toLowerCase();
+    const nameLower = rawName.toLowerCase();
+
+    for (const candidate of [serviceLower, nameLower]) {
+        if (!candidate) continue;
+        for (const entry of UTILITY_SERVICE_CATALOG) {
+            if (entry.tokens.some((token) => candidate.includes(token))) {
+                return { title: entry.title, url: entry.url, order: entry.order };
+            }
+        }
+    }
+
+    if (rawName && nameLower !== 'utility' && nameLower !== 'utility process') {
+        const slug = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'utility';
+        return { title: rawName, url: `mise://core/utility/${slug}`, order: 50 };
+    }
+
+    if (serviceName) {
+        const shortSeg = serviceName.split('.').pop() || serviceName;
+        const formatted = shortSeg
+            .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+            .replace(/_/g, ' ')
+            .trim();
+        const slug = formatted.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'utility';
+        return { title: formatted || 'Utility Service', url: `mise://core/utility/${slug}`, order: 50 };
+    }
+
+    return { title: 'Utility Service', url: 'mise://core/utility', order: 99 };
+}
+
 /**
  * Builds ordered resource rows: Browser infrastructure processes followed by workspace tabs.
  */
@@ -346,6 +389,19 @@ export function buildTaskManagerTabRows(metricsData = null) {
         'Zygote': 5
     };
 
+    let hostWindowPid = (typeof metricsData?.mainWindowPid === 'number' && metricsData.mainWindowPid > 0)
+        ? metricsData.mainWindowPid
+        : null;
+    if (hostWindowPid === null) {
+        for (const entry of Object.values(webContentsMap)) {
+            if (entry && entry.type === 'window' && typeof entry.pid === 'number' && entry.pid > 0) {
+                hostWindowPid = entry.pid;
+                break;
+            }
+        }
+    }
+
+    const systemRowMetaByPid = new Map();
     const systemRows = [];
     for (const proc of processList) {
         if (!proc || !proc.pid) continue;
@@ -354,6 +410,8 @@ export function buildTaskManagerTabRows(metricsData = null) {
         let title = 'System Service';
         let url = 'mise://core/system';
         const pType = proc.type || 'System';
+        let priority = typePriority[pType] || 99;
+        let subOrder = 0;
 
         if (pType === 'Browser') {
             title = 'Browser (Main Process)';
@@ -362,11 +420,19 @@ export function buildTaskManagerTabRows(metricsData = null) {
             title = 'GPU Compositor';
             url = 'mise://core/gpu';
         } else if (pType === 'Utility') {
-            title = 'Network Service';
-            url = 'mise://core/network';
+            const utilMeta = resolveUtilityProcessMeta(proc);
+            title = utilMeta.title;
+            url = utilMeta.url;
+            subOrder = utilMeta.order;
         } else if (pType === 'Renderer' || pType === 'Tab') {
-            title = 'Mise Interface (Renderer)';
-            url = 'mise://ui/chrome';
+            if (hostWindowPid !== null && proc.pid === hostWindowPid) {
+                title = 'Mise Interface (Renderer)';
+                url = 'mise://ui/chrome';
+            } else {
+                title = 'Subframe / Worker (Renderer)';
+                url = 'mise://renderer/subframe';
+                priority = 6;
+            }
         } else if (pType === 'Zygote') {
             title = 'Zygote Daemon';
             url = 'mise://core/zygote';
@@ -375,11 +441,13 @@ export function buildTaskManagerTabRows(metricsData = null) {
             url = `mise://core/${String(pType).toLowerCase()}`;
         }
 
+        systemRowMetaByPid.set(proc.pid, { priority, subOrder });
         systemRows.push({
             workspace: 'System',
             tabIndex: -1,
             url,
             title,
+            serviceName: typeof proc.serviceName === 'string' ? proc.serviceName : '',
             isSystem: true,
             isSleeping: false,
             isActive: false,
@@ -397,11 +465,9 @@ export function buildTaskManagerTabRows(metricsData = null) {
     }
 
     systemRows.sort((a, b) => {
-        const procA = processByPid.get(a.pid);
-        const procB = processByPid.get(b.pid);
-        const prioA = typePriority[procA?.type] || 99;
-        const prioB = typePriority[procB?.type] || 99;
-        return prioA - prioB;
+        const metaA = systemRowMetaByPid.get(a.pid) || { priority: 99, subOrder: 0 };
+        const metaB = systemRowMetaByPid.get(b.pid) || { priority: 99, subOrder: 0 };
+        return (metaA.priority - metaB.priority) || (metaA.subOrder - metaB.subOrder) || (a.pid - b.pid);
     });
 
     const formattedTabRows = rawRows.map((row) => {
@@ -544,7 +610,13 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
         const pidText = row.pid ? `PID ${row.pid}` : row.statusLabel;
         let statusTitle = `${row.statusLabel}${row.pid ? ` - PID ${row.pid}` : ''}`;
         if (row.isSystem) {
-            statusTitle = `Core system process (PID ${row.pid})`;
+            if (row.url === 'mise://renderer/subframe') {
+                statusTitle = `Site-isolated subframe or worker process (PID ${row.pid})`;
+            } else if (row.serviceName) {
+                statusTitle = `Chromium utility service (${row.serviceName}, PID ${row.pid})`;
+            } else {
+                statusTitle = `Core system process (PID ${row.pid})`;
+            }
         } else if (row.pid && row.sharedCount > 1) {
             statusTitle = `${row.statusLabel} - Process PID ${row.pid} (shared across ${row.sharedCount} tabs)`;
         }
