@@ -264,6 +264,10 @@ console.log('Running Mise Site Certificate Inspector regression tests...');
         assert.equal(keybinds.DEFAULT_KEYBINDS['inspect-site-certificate'], 'Ctrl+Shift+K');
         assert.ok(keybinds.ACTION_METADATA['inspect-site-certificate']);
 
+        const prefsHtml = fs.readFileSync(path.join(__dirname, '../templates/preferences.html'), 'utf8');
+        assert.ok(prefsHtml.includes('data-action="inspect-site-certificate"'), 'Preferences [Help & Shortcut Reference] must include inspect-site-certificate');
+        assert.ok(prefsHtml.includes('Ctrl + Shift + K'), 'Preferences [Help & Shortcut Reference] must display Ctrl + Shift + K');
+
         const indexHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
         assert.match(indexHtml, /id="StatusBarSecurity"[^>]*role="button"[^>]*aria-haspopup="dialog"/);
         assert.equal(indexHtml.includes('AddressBarCertBtn'), false, 'WideAddressBar must remain uncluttered');
