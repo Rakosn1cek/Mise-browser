@@ -61,14 +61,23 @@ console.log('Running Mise Site Certificate Inspector regression tests...');
             certificate: { data: SAMPLE_PEM },
             validatedCertificate: { data: SAMPLE_PEM },
             isIssuedByKnownRoot: true,
-            verificationResult: 'OK',
+            verificationResult: 'net::OK',
             errorCode: 0
         }, (code) => {
             verifyCode = code;
         });
 
         assert.equal(verifyCode, -3, 'Passive observer must always delegate trust decisions back to Chromium (-3)');
-        assert.ok(getCachedCertificateForSession(normalSession, 'example.org'), 'Normal session should cache observed certificate');
+        const cachedOk = getCachedCertificateForSession(normalSession, 'example.org');
+        assert.ok(cachedOk, 'Normal session should cache observed certificate');
+        const netOkReport = parseCertificateDetails(cachedOk.certificate, {
+            host: 'example.org',
+            hostname: 'example.org',
+            isIssuedByKnownRoot: cachedOk.isIssuedByKnownRoot,
+            verificationResult: cachedOk.verificationResult,
+            errorCode: cachedOk.errorCode
+        });
+        assert.equal(netOkReport.verdict, 'verified', 'Chromium net::OK verification result must resolve to verified');
         assert.equal(getCachedCertificateForSession(privateSession, 'example.org'), null, 'Private session must remain isolated');
 
         // Verify callback(-3) is still invoked even if request is malformed

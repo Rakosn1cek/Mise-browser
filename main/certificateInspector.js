@@ -75,7 +75,7 @@ function attachSessionCertificateObserver(targetSession) {
                     hostname: request.hostname.trim().toLowerCase(),
                     certificate: request.certificate || null,
                     validatedCertificate: request.validatedCertificate || null,
-                    isIssuedByKnownRoot: Boolean(request.isIssuedByKnownRoot),
+                    isIssuedByKnownRoot: typeof request.isIssuedByKnownRoot === 'boolean' ? request.isIssuedByKnownRoot : undefined,
                     verificationResult: String(request.verificationResult || ''),
                     errorCode: Number(request.errorCode || 0),
                     errorText: '',
@@ -372,6 +372,7 @@ function determineVerdict(leafParsed, context = {}) {
         isLocalHost = false,
         isIssuedByKnownRoot = true,
         verificationResult = '',
+        errorCode = 0,
         allowedByPolicy = null,
         authorized = null,
         authorizationError = ''
@@ -385,10 +386,12 @@ function determineVerdict(leafParsed, context = {}) {
     }
 
     const normResult = String(verificationResult || '').trim();
-    const hasVerifyFailure = (normResult && normResult !== 'OK') || authorized === false;
+    const isOkResult = !normResult || normResult === 'OK' || normResult === 'net::OK';
+    const hasErrorCode = typeof errorCode === 'number' && Number.isFinite(errorCode) && errorCode !== 0;
+    const hasVerifyFailure = !isOkResult || hasErrorCode || authorized === false;
     const isValidityBroken = Boolean(leafParsed.validity.isExpired || leafParsed.validity.isNotYetValid);
 
-    if (isLocalHost && (allowedByPolicy || hasVerifyFailure || !isIssuedByKnownRoot || isValidityBroken)) {
+    if (isLocalHost && (allowedByPolicy || hasVerifyFailure || isIssuedByKnownRoot === false || isValidityBroken)) {
         return {
             verdict: 'local-tls',
             summary: 'Local or private network connection using a self-signed or local certificate'
@@ -396,7 +399,7 @@ function determineVerdict(leafParsed, context = {}) {
     }
 
     if (hasVerifyFailure || isValidityBroken) {
-        const reason = authorizationError || (normResult && normResult !== 'OK' ? normResult : '') || (leafParsed.validity.isExpired ? 'Certificate expired' : 'Certificate not trusted');
+        const reason = authorizationError || (!isOkResult ? normResult : '') || (leafParsed.validity.isExpired ? 'Certificate expired' : 'Certificate not trusted');
         return {
             verdict: 'untrusted',
             summary: `Certificate verification warning: ${reason}`
@@ -631,6 +634,7 @@ async function inspectSiteCertificate(options = {}, deps = {}) {
             validatedCertificate: cached.validatedCertificate,
             isIssuedByKnownRoot: cached.isIssuedByKnownRoot,
             verificationResult: cached.verificationResult || (extracted.errorDesc ? extracted.errorDesc : ''),
+            errorCode: cached.errorCode,
             errorText: cached.errorText || extracted.errorDesc || '',
             allowedByPolicy: cached.allowedByPolicy,
             isLocalHost,

@@ -149,6 +149,7 @@
 .cert-modal-body {
     padding: 14px 16px;
     overflow-y: auto;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -192,6 +193,8 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 10.5px;
     user-select: text;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .cert-expiry-pill {
@@ -255,6 +258,8 @@
     background: var(--bg-main, #1a1b26);
     border: 1px solid var(--border, #24283b);
     font-size: 11px;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .cert-chain-role {
