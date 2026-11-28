@@ -259,102 +259,77 @@
                 <img src="icons/Mise-logo48.png" alt="Mise Logo">
                 <h1>What's New in Mise v1.8.1</h1>
             </div>
-            <p class="subtitle">The v1.8.0 Media Offload, Zero-Cloud Mobility, Resource Inspection &amp; Security Hardening Milestone: Hardware-accelerated mpv media offload, Zero-Cloud Send to Mobile SVG QR code generation, Linux procfs Task Manager overlay, background delta updates, collapsible workspace dashboard nodes, webview zoom controls, smooth scrolling toggle, history privacy controls with single-item deletion, and four-phase defence-in-depth security hardening.</p>
+            <p class="subtitle">The v1.9.0 Site Certificate Inspector, Threat Shield, Zen Bento New Tab, Persistent Notifications &amp; Modular Architecture Milestone: Interactive X.509 Site Certificate Inspector, opt-in local Malware &amp; Phishing Threat Shield, offline Zen Bento New Tab Deck, persisted Notifications &amp; Activity feed with global mute and foreground web alerts, system-normalised Task Manager accounting, modularised security, user-content, and webview subsystems, startup performance optimisations, and Electron v45.5.0 (Chromium 156).</p>
         </header>
 
         <section class="feature-card">
-            <h2 class="feature-title">Low-Resource Media Offload (mpv &amp; yt-dlp)</h2>
+            <h2 class="feature-title">Interactive Site Certificate Inspector</h2>
             <p class="feature-desc">
-                Offload video streams directly to external native mpv player instances using yt-dlp stream extraction, eliminating heavy Chromium decoding overhead.
+                Inspect TLS trust, issuer chains, Subject Alternative Names, validity windows, and cryptographic fingerprints directly from the status bar or keyboard.
             </p>
             <ul class="feature-points">
-                <li><strong>Hardware Video Acceleration:</strong> Bypasses browser media pipeline in favour of native VA-API / VDPAU acceleration on Linux, saving significant CPU cycles and memory on fanless hardware.</li>
-                <li><strong>Instant Keyboard &amp; Status Bar Offload:</strong> Press <kbd>Ctrl + Shift + Y</kbd> to offload active video streams immediately, or click the blue <strong>MPV</strong> status bar badge.</li>
-                <li><strong>Context Menu Stream Routing:</strong> Right-click video links or thumbnails to launch mpv directly without loading the web page, with automatic tab pausing to eliminate dual playback.</li>
+                <li><strong>Instant Inspection Modal:</strong> Press <kbd>Ctrl + Shift + K</kbd> or click the status bar security badge (<code>HTTPS</code>, <code>LOCAL TLS</code>, <code>TLS EXCEPTION</code>) to inspect the site's X.509 certificate chain.</li>
+                <li><strong>Passive Observation &amp; Live Re-Verification:</strong> Passively records Chromium's observed certificates with zero extra background traffic; press <kbd>r</kbd> for an on-demand live TLS handshake or <kbd>c</kbd> to copy the SHA-256 fingerprint.</li>
+                <li><strong>Private Profile Isolation &amp; Exception Revocation:</strong> Skips unsolicited probes in the Private workspace and lets you revoke active session TLS exceptions directly from the modal footer.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Send to Mobile (Zero-Cloud QR Code)</h2>
+            <h2 class="feature-title">Opt-In Malware &amp; Phishing Threat Shield</h2>
             <p class="feature-desc">
-                Transfer URLs directly to mobile devices without cloud relays, accounts, or telemetry using an embedded pure vanilla SVG generator.
+                Local-only protection against phishing, scam, and malware domains across both top-level navigations and subresources, disabled by default.
             </p>
             <ul class="feature-points">
-                <li><strong>Zero-Cloud Privacy:</strong> Pure ISO/IEC 18004 SVG matrix encoding executed entirely on-device, communicating with zero external network APIs.</li>
-                <li><strong>Instant Modal Access:</strong> Press <kbd>Ctrl + Shift + M</kbd> or click the status bar QR badge to display crisp high-contrast codes scan-ready for phone cameras.</li>
-                <li><strong>Modal Lifecycle:</strong> Instant dismissal via <kbd>Escape</kbd> with automatic focus restoration back to the active tab.</li>
+                <li><strong>100% Local Matching:</strong> Evaluates requests on-device against HaGeZi's Threat Intelligence Feed (<code>tif.medium.txt</code>) compiled off-thread with zero outbound URL telemetry.</li>
+                <li><strong>Background Feed Refreshes:</strong> Refreshes twice daily when enabled in Preferences under <strong>Privacy &amp; Protection</strong>, backed by atomic <code>0600</code> disk caching.</li>
+                <li><strong>Warning Interstitial &amp; Scoped Bypasses:</strong> Blocked pages show a clear warning screen with a session-only bypass option, whilst <strong>Trusted Sites</strong> remain exempt.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Task Manager &amp; Tab Resource Inspector</h2>
+            <h2 class="feature-title">Offline Zen Bento New Tab Deck</h2>
             <p class="feature-desc">
-                Kernel-level Linux resource inspection overlay revealing exact physical RAM (PSS, RSS, USS) and live CPU percentage per tab.
+                Opening a new tab (<kbd>Ctrl + T</kbd> or <kbd>t</kbd>) now loads a fast, zero-network Bento deck tailored to your active container workspace.
             </p>
             <ul class="feature-points">
-                <li><strong>Precise procfs Accounting:</strong> Computes accurate memory metrics directly from <code>/proc/[pid]/smaps_rollup</code>, eliminating shared library duplication errors.</li>
-                <li><strong>Multi-Workspace Overview:</strong> Keyboard-driven overlay (<kbd>Ctrl + Shift + T</kbd>) grouping processes by workspace with category filters (All, Active, Sleeping, Background).</li>
-                <li><strong>Surgical Process Management:</strong> Terminate runaway renderer processes or trigger instant tab hibernation directly from the inspector interface.</li>
+                <li><strong>Live Workspace Telemetry:</strong> Displays your active workspace glyph, container partition, sleeping tab count, estimated memory saved, and cookie isolation state.</li>
+                <li><strong>Omni-Jump Input &amp; Search Bangs:</strong> Submit queries directly, type <code>/</code> to open the Command Palette, press <kbd>ArrowDown</kbd> or <kbd>Tab</kbd> for status bar autocomplete, or click quick pills for <code>@ddg</code>, <code>@gh</code>, <code>@arch</code>, <code>@w</code>, and <code>=</code>.</li>
+                <li><strong>Quick Actions &amp; Theme Parity:</strong> Instant access to Notes, Split View, Bookmarks, and Dashboard with full Tokyo Night dark and light mode support.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Background Delta Updates &amp; Engine Enhancements</h2>
+            <h2 class="feature-title">Persistent Notifications, Global Mute &amp; Foreground Web Alerts</h2>
             <p class="feature-desc">
-                Silent differential updates via electron-updater and upgraded engine runtime components.
+                The Notifications &amp; Activity overlay (<kbd>Ctrl + Shift + N</kbd>) now preserves activity across restarts and surfaces live foreground website alerts.
             </p>
             <ul class="feature-points">
-                <li><strong>Differential Delta Streaming:</strong> Streams compact binary delta patches in the background for Linux AppImage (zsync), Windows NSIS, and macOS.</li>
-                <li><strong>Non-Intrusive Readiness Pill:</strong> Displays a discreet status bar indicator (<code>[⟳ Restart to update]</code>) when an update is fully staged, applying on click.</li>
-                <li><strong>Engine Upgrades:</strong> Upgraded to Electron v45.4.1 (Chromium 156) with extensive zero-copy GPU flags and expanded disk and media caching.</li>
+                <li><strong>Atomic Feed &amp; Category Counts:</strong> Persists up to 50 recent events to <code>notifications.json</code> with live category tab counters (All, Downloads, System, Web) and verified recent download paths.</li>
+                <li><strong>Persisted Global Mute:</strong> Right-click the sidebar bell to mute or unmute notifications across restarts; while muted, desktop alerts and site notification prompts fail closed.</li>
+                <li><strong>Foreground Web Alerts &amp; Private Exclusion:</strong> Permitted awake tabs forward <code>window.Notification</code> alerts into the <strong>Web</strong> tab, whilst the volatile <strong>Private</strong> workspace leaves zero disk traces.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Workspace Dashboard Collapsible Nodes &amp; Visual Identity</h2>
+            <h2 class="feature-title">Task Manager Process &amp; CPU Accounting</h2>
             <p class="feature-desc">
-                Streamlined multi-workspace management with compact tree nodes, tab count badges, and persistent expansion state.
+                Enhanced kernel-level resource accounting and complete process visibility inside the Task Manager overlay (<kbd>Ctrl + Shift + T</kbd>).
             </p>
             <ul class="feature-points">
-                <li><strong>Collapsible Tree Hierarchy:</strong> Large workspace sessions remain compact; inactive workspaces start collapsed with count badges (e.g. <code>8 tabs</code>), expanding via <kbd>Space</kbd> or arrow keys.</li>
-                <li><strong>Session Memory:</strong> Expanded and collapsed states persist across dashboard toggles for the duration of the browser session.</li>
-                <li><strong>Container Isolation:</strong> Header tags display container partitions (<code>persist:work</code>, <code>volatile</code>) alongside live cookie counts and surgical container wiping.</li>
+                <li><strong>System-Normalised CPU Scaling:</strong> Normalises CPU percentages to 100% total system capacity across all cores to align directly with <code>btop</code> and desktop monitors.</li>
+                <li><strong>Core &amp; Utility Process Labels:</strong> Clearly identifies Browser Main, GPU Compositor, Mise Interface, Chromium utility services (Network, Storage, Audio, Data Decoder), and site-isolated subframe renderers.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Webview Zoom Controls &amp; Media Deduplication</h2>
+            <h2 class="feature-title">Modular Architecture, Startup Performance &amp; Engine Upgrade</h2>
             <p class="feature-desc">
-                Precise per-tab magnification controls and cleaner navigation when opening web media.
+                Substantial internal modularisation, faster startup paths, and an updated Chromium runtime.
             </p>
             <ul class="feature-points">
-                <li><strong>Granular Zoom Scaling:</strong> Zoom in <kbd>Ctrl + =</kbd>, zoom out <kbd>Ctrl + -</kbd>, and reset <kbd>Ctrl + 0</kbd> between 50% and 300% with live factor toasts.</li>
-                <li><strong>Direct Media Loading:</strong> Suppresses self-referencing duplicate tabs and bypasses interstitial HTML wrappers when opening direct images or media links.</li>
-            </ul>
-        </section>
-
-        <section class="feature-card">
-            <h2 class="feature-title">History Privacy Controls &amp; Smooth Scrolling</h2>
-            <p class="feature-desc">
-                Enhanced browsing privacy options, granular history management, and custom scrolling dynamics.
-            </p>
-            <ul class="feature-points">
-                <li><strong>Keep History Toggle:</strong> Pause future visit logging in Preferences without purging existing records; private workspaces and peek modals remain unconditionally excluded.</li>
-                <li><strong>Single-Item History Deletion:</strong> Delete individual history entries with <kbd>x</kbd> or <kbd>Delete</kbd> alongside full database purges.</li>
-                <li><strong>Kinetic Smooth Scrolling:</strong> Optional engine-level smooth scrolling toggle in Preferences for touchpad and mouse navigation.</li>
-            </ul>
-        </section>
-
-        <section class="feature-card">
-            <h2 class="feature-title">Four-Phase Security Hardening Audit</h2>
-            <p class="feature-desc">
-                Comprehensive defence-in-depth hardening across four audited security phases:
-            </p>
-            <ul class="feature-points">
-                <li><strong>Phase 1:</strong> Sensitive token and credential scrubbing from URLs, checkout hijacking prevention, fail-closed userscript permissions, and private workspace storage isolation.</li>
-                <li><strong>Phase 2:</strong> Payment and PIN input element detection, query-distinct popup isolation, guest session scoping for saved images, canvas fingerprinting jitter, and TLS exception subframe isolation.</li>
-                <li><strong>Phase 3:</strong> Canonical path validation with PDF symlink traversal blocking, comprehensive domain and workspace storage wiping, cross-origin Referer truncation and protocol downgrade stripping, race-free ephemeral webview tagging, and private profile spellchecker network isolation.</li>
-                <li><strong>Phase 4:</strong> Elimination of redundant IPC channels, dead code cleanup, and complete synchronisation between runtime checks and documentation.</li>
+                <li><strong>Subsystem Modularisation:</strong> Decomposed <code>modules/webview.js</code> (9 submodules), <code>security.js</code> (7 <code>main/security/</code> submodules), and <code>userContent.js</code> (6 <code>main/userContent/</code> submodules) into lean facades.</li>
+                <li><strong>Faster Cold Starts &amp; Lower Heap Spikes:</strong> Lazy-loads <code>undici</code> and <code>electron-updater</code>, exits early on duplicate instances, lazily allocates the Private session, caches renderer configuration, and cleans up timers on quit.</li>
+                <li><strong>Engine Upgrade:</strong> Updated to <strong>Electron v45.5.0</strong> (<strong>Chromium 156</strong>), backed by 97 automated test suites.</li>
             </ul>
         </section>
 

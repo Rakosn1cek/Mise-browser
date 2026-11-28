@@ -13,7 +13,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 | Shortcut | Action | Description |
 | :--- | :--- | :--- |
 | **F1** | `toggle-menu-bar` | Toggles the Mise Settings and Menu Bar |
-| **Ctrl + T** | `spawn-tab` | Opens a new blank tab (defaults to configured search engine) |
+| **Ctrl + T** | `spawn-tab` | Opens a new tab with the offline Zen Bento New Tab Deck |
 | **Ctrl + L** | `toggle-address` | Focuses the centered status bar address bar |
 | **Ctrl + X** | `remove-tab` | Closes the currently active tab or selected dashboard node |
 | **Ctrl + Shift + W** | `toggle-dashboard` | Opens the Workspace Dashboard tree overlay |
@@ -160,6 +160,19 @@ When the History overlay is active (`Ctrl + Shift + H`):
 | `x` / `Delete` | Remove the highlighted history entry from `history.json` (`x` deletes when search is empty or after list navigation) |
 | `Tab` / `Shift + Tab` | Cycle focus between the search input, Purge History button, and Close button |
 | `Escape` | Dismiss overlay and restore focus to active webview |
+
+---
+
+## Site Certificate Inspector Navigation
+
+When the Site Certificate Inspector modal is active (`Ctrl + Shift + K` or clicking the status bar security badge):
+
+| Key | Action |
+| :--- | :--- |
+| `r` | Run live TLS verification handshake (HTTPS pages) |
+| `c` | Copy the leaf certificate SHA-256 fingerprint to clipboard |
+| `Tab` / `Shift + Tab` | Cycle focus across modal action buttons (Re-verify Live, Copy SHA-256, Copy PEM, Revoke Exception, Close) |
+| `Escape` | Dismiss modal and restore focus to active webview |
 
 ---
 

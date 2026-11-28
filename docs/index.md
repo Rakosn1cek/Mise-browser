@@ -26,7 +26,7 @@ features:
   - title: Mouse-Free Navigation
     details: Full Vim-inspired link hints (f), quickmark speed-dial (go), status bar omnibar, and granular shortcut remapping in keybinds.json.
   - title: Native Privacy Shields
-    details: Built-in Ghostery request filtering stops trackers, cryptominers, and analytics at the network layer. Trusted domains bypass fingerprint farbling on banking portals.
+    details: Built-in Ghostery request filtering, opt-in local Threat Shield (HaGeZi TIF), DNS-over-HTTPS, WebRTC leak controls, and an interactive X.509 Site Certificate Inspector (Ctrl + Shift + K).
   - title: Clipboard-Mediated Oversight
     details: Web commands and script executions stage safely onto your system clipboard. External terminal scanning tools like Oversight can inspect actions before execution.
   - title: User Scripts & Styles Engine
@@ -59,14 +59,18 @@ Keep your hands on the home row. Every major workflow is reachable via concise, 
 
 | Shortcut | Command | Action |
 | :--- | :--- | :--- |
+| `Ctrl + T` / `t` | New Tab | Open the offline Zen Bento New Tab Deck |
 | `f` | Link Hints | Highlight all clickable page links with two-letter tags |
 | `/` | Find in Page | Search page text with match counter and Vim n/N navigation |
 | `Ctrl + Shift + S` | Dual Split | Toggle side-by-side split screen view |
 | `Ctrl + \` | Swap Panes | Swap active page and split page positions |
 | `1` to `9` (sidebar) | Tab Jump | Jump directly to numbered tabs in the active workspace |
 | `Ctrl + Shift + W` | Workspace Dashboard | Visualise, transfer tabs, and manage isolated containers |
+| `Ctrl + Shift + T` | Task Manager | Inspect live per-tab CPU and PSS/RSS/USS memory usage |
+| `Ctrl + Shift + K` | Certificate Inspector | Inspect X.509 site certificate chain and live TLS state |
+| `Ctrl + Shift + N` | Notifications | Open persisted Notifications & Activity overlay |
 | `Ctrl + L` / `o` | Omnibar | Focus status bar address bar with search engine aliases |
-| `Ctrl + Shift + H` | History Overlay | Search, reopen, or purge visited history records |
+| `Ctrl + Shift + H` | History Overlay | Search, reopen, delete, or purge visited history records |
 | `Ctrl + N` | Scratchpad | Open Markdown quick-notes scratchpad |
 | `Ctrl + Shift + P` | Private Window | Open zero-trace volatile browsing container |
 | `Ctrl + H` / `?` | Preferences | Adjust hardware flags, sleep timeouts, and site shields |
@@ -122,6 +126,7 @@ Mise combines the battle-tested rendering speed of Chromium and Electron with cu
 ## Community & Fediverse
 
 * [Matrix Community (#mise-browser:matrix.org)](https://matrix.to/#/#mise-browser:matrix.org)
+* [Discord Community](https://discord.gg/zR4H7PNWJu)
 * [Email Developer (rakosn1cek@zohomail.eu)](mailto:rakosn1cek@zohomail.eu?subject=%5BMise%20Browser%20Feedback%5D)
 * [GitHub Discussions & Source](https://github.com/Rakosn1cek/Mise-browser)
 * [Reddit (r/mise_browser)](https://www.reddit.com/r/mise_browser/)

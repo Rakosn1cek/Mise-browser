@@ -196,7 +196,7 @@ Mise Browser provides a Vim-inspired modal navigation engine that frees you from
 | `l` | Scroll Right | Scroll right by 80px |
 | `gg` | Jump to Top | Jump to top of page |
 | `G` | Jump to Bottom | Jump to bottom of page |
-| `t` | New Tab | Opens a new tab with default search engine |
+| `t` | New Tab | Opens a new tab with the offline Zen Bento New Tab Deck |
 | `x` | Close Tab | Closes the current active tab |
 | `o` | Address Bar | Focuses centered status bar address bar |
 | `r` | Reload | Reloads active tab |
@@ -281,11 +281,11 @@ Manage ongoing and completed file downloads directly within the application with
 
 ***
 
-## In-Page Search & Match Navigation (`Ctrl + Shift + F` / `F3` / `/`)
+## In-Page Search & Match Navigation (`Ctrl + Shift + F` / `/`)
 
 Find text across active web content with instant matching and Vim-style navigation:
 
-* **Instant Search Activation**: Press **Ctrl + Shift + F**, **F3**, or press **/** in NORMAL mode to display the floating Tokyo Night search bar (`#FindBarOverlay`).
+* **Instant Search Activation**: Press **Ctrl + Shift + F** or press **/** in NORMAL mode to display the floating Tokyo Night search bar (`#FindBarOverlay`).
 * **Live Match Counter**: Displays real-time match statistics as you type (such as `4 of 21 matches`, `1 of 1 match`, or `0 matches` with high-contrast alert styling when no matches are found). Chromium natively highlights all match positions along the vertical scrollbar track.
 * **Automatic Vim SmartCase**: Adopts standard Vim search behaviour. Searching with an all-lowercase query performs case-insensitive matching; typing any uppercase character automatically engages case-sensitive matching.
 * **Case Sensitivity Toggle (`Aa`)**: Click the `Aa` button or navigate to it via keyboard to manually toggle case matching, with an illuminated accent border reflecting active status.
@@ -326,8 +326,8 @@ Transfer URLs directly to mobile devices without cloud relays, accounts, or tele
 
 Scale web content smoothly whilst preserving layout stability:
 
-* **Granular Zoom Scaling**: Press **Ctrl + =** (or hold **Ctrl** whilst rolling the mouse wheel up) to zoom in, scaling content upwards in 10% steps up to 300%.
-* **Zoom Out**: Press **Ctrl + -** (or hold **Ctrl** whilst rolling the mouse wheel down) to zoom out down to 50%.
+* **Granular Zoom Scaling**: Press **Ctrl + =** (or hold **Ctrl** whilst rolling the mouse wheel up) to zoom in, scaling content upwards across preset steps up to 500%.
+* **Zoom Out**: Press **Ctrl + -** (or hold **Ctrl** whilst rolling the mouse wheel down) to zoom out down to 25%.
 * **Zoom Reset**: Press **Ctrl + 0** to restore content magnification to default 100%.
 * **Status Feedback**: Each zoom level adjustment displays a non-intrusive status toast confirming the active magnification factor.
 

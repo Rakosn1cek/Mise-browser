@@ -85,6 +85,17 @@ Next, open the exact same tabs in Brave Origin and run:
 ./scripts/benchmark.zsh measure brave -d 5 -t 10
 ```
 
+### Automated Isolated Benchmark Run (`run`)
+
+To launch Mise Browser or a comparison browser in an isolated temporary profile (`/tmp/mise_bench_*_profile`), open a preset URL suite, wait for page load settling, and capture metrics automatically:
+
+```zsh
+# Launch Mise Browser in an isolated profile with the 10-tab suite, settle 30s, sample 5s
+./scripts/benchmark.zsh run mise -s 10 -w 30 -d 5
+```
+
+This copies cached adblock binaries cleanly without mutating your primary `~/.config/mise-browser/` directory.
+
 ### Side-by-Side Comparison (`compare`)
 
 To compare the two latest snapshots side by side:

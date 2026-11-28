@@ -32,6 +32,9 @@ All data created during your browsing sessions is stored strictly on your local 
 | `quickmarks.json` | Single-key speed-dial navigation mappings | Plaintext JSON |
 | `notes.md` | Built-in Markdown scratchpad notes | Plaintext Markdown |
 | `keybinds.json` | Customised keyboard shortcut mappings | Plaintext JSON |
+| `permissions.json` | Granular per-domain hardware sensor permissions (`0600`) | Plaintext JSON |
+| `notifications.json` | Persisted notification feed for non-private workspaces (max 50, `0600`) | Plaintext JSON |
+| `recent-downloads.json` | Canonical path allowlist for recent non-private downloads (max 50, `0600`) | Plaintext JSON |
 | `user.css` | Optional user stylesheet overrides | Plaintext CSS |
 | `user.js` | Optional user script automation scripts | Plaintext JavaScript |
 
@@ -66,6 +69,7 @@ Pressing **Ctrl + Shift + P** activates Private Browsing Mode:
 Mise actively protects your privacy against third-party web trackers:
 
 * **In-Process Request Blocking:** Network requests are filtered locally using Ghostery's block engine to neutralise marketing trackers, ads, and telemetry scripts before packets leave your machine.
+* **Opt-In Local Threat Shield:** When enabled in Preferences (`threat_protection`), requests are checked locally against HaGeZi's Threat Intelligence Feed (`tif.medium.txt`), refreshed every 12 hours with zero outbound URL telemetry.
 * **Fingerprint Farbling:** Injects subtle, domain-bound mathematical noise into Canvas, WebGL, and Audio API outputs to disrupt passive browser fingerprinting.
 * **Identity Standardisation:** Strips internal Electron and Mise identifiers from user-agent headers and Client Hints, presenting a standardised Linux Chromium profile. The one exception is Google's sign-in page (`accounts.google.com`), which receives Electron's own User-Agent, because Google refuses sign-in from the standardised profile.
 * **WebRTC Leak Protection & IP Handling:** Prevents STUN and ICE probes from exposing local LAN IP addresses or bypassing VPN/proxy tunnels. Users can select from four policies in Preferences (Balanced, Strict / Proxy Safe, Disabled, or Permissive) and toggle protection from the Command Palette.

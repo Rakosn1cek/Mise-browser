@@ -10,7 +10,7 @@ The Command Centre gives you rapid, searchable access to all Mise operations, in
 
 - Press **Ctrl + P** from anywhere in Mise.
 - Type to fuzzy-search commands, shortcuts, and keywords dynamically.
-- Click category filter chips (**All**, **Tabs & Navigation**, **Workspaces**, **Split View**, **Performance**, **Tools & Notes**, **Scripts & Styles**, **Preferences**) or use **Left** and **Right** arrow keys when the list is focused to switch categories.
+- Click category filter chips (**All**, **Tabs & Navigation**, **Workspaces & Dashboard**, **Split View**, **Performance & Memory**, **Tools & Notes**, **User Scripts & Styles**, **Preferences & System**) or use **Left** and **Right** arrow keys when the list is focused to switch categories.
 - Use **Up** and **Down** arrow keys anywhere in the overlay (whether focused on the search input, list, execute button, or close button) to navigate commands.
 - Press **Tab** to cycle focus cleanly between the search input, command list, execute button, and close button (trapped within the overlay, cycling back to the top without escaping).
 - View the right-hand **Feature Inspector** card for in-depth architecture descriptions, default and customised keybindings, and workflow tips.
@@ -33,7 +33,7 @@ The Command Centre gives you rapid, searchable access to all Mise operations, in
 
 | Command Title | Shortcut | Action ID | Description |
 | :--- | :--- | :--- | :--- |
-| **New Blank Tab** | `Ctrl+T` | `spawn-tab` | Creates an isolated webview in the current workspace. |
+| **New Blank Tab** | `Ctrl+T` | `spawn-tab` | Creates an isolated webview in the current workspace loading the offline Zen Bento New Tab Deck. |
 | **Focus Status Bar Address Bar** | `Ctrl+L` | `toggle-address` | Focuses status bar address bar with upward query completion and search aliases. |
 | **Toggle Actionable History** | `Ctrl+Shift+H` | `toggle-history` | Local `history.json` ledger with live filtering, single-entry deletion, and full purging. |
 | **Toggle Link Hints Overlay** | `Ctrl+F` | `trigger-hints` | Letter tags overlaid on clickable webpage links for keyboard browsing. |
@@ -44,11 +44,13 @@ The Command Centre gives you rapid, searchable access to all Mise operations, in
 | **Reload Active Tab** | `Ctrl+R` / `r` | `reload-active-tab` | Refreshes current webview document while preserving session state. |
 | **Close Current Tab** | `Ctrl+X` | `remove-tab` | Disposes of active webview and reclaims allocated V8 heap memory. |
 | **Pin / Unpin Active Tab** | `F4` / `p` | `toggle-pin-tab` | Pins essential tab to the top of the workspace or unpins it. |
-| **Reset Tab Zoom Level** | - | - | Restores webview zoom factor back to 100% default. |
+| **Zoom In** | `Ctrl+=` | `zoom-in` | Increases active webview zoom factor up to 500%. |
+| **Zoom Out** | `Ctrl+-` | `zoom-out` | Decreases active webview zoom factor down to 25%. |
+| **Reset Zoom (100%)** | `Ctrl+0` | `zoom-reset` | Restores webview zoom factor back to 100% default. |
 | **Focus Sidebar Tab List** | `s` (Normal mode) | `focus-sidebar` | Moves keyboard focus directly into the vertical tab list. |
 | **Focus Navigation Buttons** | `Ctrl+Tab` | `focus-nav-buttons` | Cycles keyboard focus across toolbar navigation controls. |
 | **Focus Active Webview** | `Ctrl+W` | `focus-webview` | Returns keyboard and typing focus directly to the guest webpage. |
-| **Toggle Sidebar (Expand / Collapse)** | `Ctrl+Shift+Z` | `toggle-zen-mode` | Alternates sidebar between 220px expanded width and 48px icon strip. |
+| **Toggle Sidebar (Expand / Collapse)** | `Ctrl+Shift+Z` | `toggle-zen-mode` | Alternates sidebar between 260px expanded width and 36px icon strip. |
 | **Toggle Status & Mode Bar** | `Ctrl+/` | `toggle-status-bar` | 30px footer status bar displaying modal state, target URL, and TLS encryption. |
 | **Toggle Auto-Collapse Sidebar** | - | - | Pins sidebar open or enables auto-shrink to 36px strip with hover expansion. |
 | **Toggle Zen Mode (Hide Sidebar)** | - | - | Completely hides peripheral sidebar chrome for edge-to-edge reading. |
@@ -58,28 +60,28 @@ The Command Centre gives you rapid, searchable access to all Mise operations, in
 | Command Title | Shortcut | Action ID | Description |
 | :--- | :--- | :--- | :--- |
 | **Toggle Workspace Dashboard** | `Ctrl+Shift+W` | `toggle-dashboard` | Full-page hierarchical tree of all workspaces, tabs, and windows. |
-| **Create New Workspace** | — | `create-workspace` | Opens the workspace creation dialogue to register a new isolated container partition. |
-| **Rename Active Workspace** | — | `rename-workspace` | Renames the current container workspace and migrates active tabs to the new partition. |
-| **Delete Active Workspace** | — | `delete-workspace` | Removes the active container workspace and its tabs after confirmation. |
+| **Create New Workspace** | - | `create-workspace` | Opens the workspace creation dialogue to register a new isolated container partition. |
+| **Rename Active Workspace** | - | `rename-workspace` | Renames the current container workspace and migrates active tabs to the new partition. |
+| **Delete Active Workspace** | - | `delete-workspace` | Removes the active container workspace and its tabs after confirmation. |
 
 ### Split View
 
 | Command Title | Shortcut | Action ID | Description |
 | :--- | :--- | :--- | :--- |
 | **Toggle Dual-Split View (Side-by-Side)** | `Ctrl+Shift+S` | `toggle-split` | Tiles two webviews side by side in equal columns for multitasking. |
-| **Toggle Dual-Split View (Stacked)** | — | — | Tiles two webviews stacked vertically in top and bottom rows. |
-| **Cycle Split View Orientation** | — | — | Cycles layout geometry between vertical side-by-side and horizontal stacked. |
+| **Toggle Dual-Split View (Stacked)** | - | - | Tiles two webviews stacked vertically in top and bottom rows. |
+| **Cycle Split View Orientation** | - | - | Cycles layout geometry between vertical side-by-side and horizontal stacked. |
 | **Switch Split Pane Focus** | `Ctrl+O` | `switch-split-focus` | Moves active input and scroll focus to the opposite split pane. |
 | **Swap Split Panes** | `Ctrl+\` | `swap-split-panes` | Reverses positions of primary and secondary split panes. |
-| **Close Split View** | — | — | Exits dual-split mode and restores primary webview to full viewport. |
+| **Close Split View** | - | - | Exits dual-split mode and restores primary webview to full viewport. |
 
 ### Performance & Memory
 
 | Command Title | Shortcut | Action ID | Description |
 | :--- | :--- | :--- | :--- |
 | **Toggle Task Manager (Tab Resource Inspector)** | `Ctrl+Shift+T` | `toggle-task-manager` | Inspect live CPU and RAM usage (PSS, RSS, USS) per tab and hibernate heavy tabs. |
-| **Hibernate Inactive Tabs** | — | — | Detaches background webviews from DOM to free CPU cycles and RAM. |
-| **Wake All Tabs in Workspace** | — | — | Restores and reconnects all sleeping tabs in the active workspace. |
+| **Hibernate Inactive Tabs** | - | - | Detaches background webviews from DOM to free CPU cycles and RAM. |
+| **Wake All Tabs in Workspace** | - | - | Restores and reconnects all sleeping tabs in the active workspace. |
 
 ### Tools & Notes
 
@@ -95,48 +97,50 @@ The Command Centre gives you rapid, searchable access to all Mise operations, in
 | **Jump to Quickmark** | `Ctrl+J` | `jump-quickmark` | Prompts for assigned quickmark character to navigate immediately. |
 | **Toggle Notifications & Activity** | `Ctrl+Shift+N` | `toggle-notifications` | Central activity feed for downloads, update alerts, permissions, and web notifications. |
 | **Toggle Downloads Shelf** | `Ctrl+Shift+D` | `toggle-downloads` | Bottom drawer showing transfer speed, progress bars, and file links. |
+| **Play Video in mpv (Low-Resource Offload)** | `Ctrl+Shift+Y` | `play-in-mpv` | Offloads active video stream to native `mpv` with `yt-dlp` extraction. |
 | **Send to Mobile (Zero-Cloud QR Code)** | `Ctrl+Shift+M` | `send-to-mobile` | Generates a local SVG QR code for the active URL with zero network requests. |
+| **Verify Site Certificate / Inspect TLS** | `Ctrl+Shift+K` | `inspect-site-certificate` | Opens the X.509 site certificate inspector and live TLS verification modal. |
 | **Toggle Active Webview DevTools** | `F12` / `Ctrl+Shift+I` | `toggle-devtools` | Chromium developer tools for inspecting DOM, network, and console. |
 | **Toggle Global Media Playback** | `F10` | `toggle-global-media` | Global play and pause toggle across all active media streams. |
 | **Toggle Tab Audio Mute** | `Ctrl+M` / `m` | `toggle-tab-audio-mute` | Mute or unmute audio output on active tab without pausing playback. |
 | **Toggle Global Audio Mute** | `M` (Normal mode) | `toggle-global-audio-mute` | Mute or unmute audio output across all tabs and workspaces simultaneously. |
 | **Toggle Dark Reader on Active Tab** | `Ctrl+D` / `d` | `toggle-dark-reader` | Inverts web page colours into high-contrast dark theme. |
-| **Toggle Reader View on Active Tab** | `F9` | `toggle-reader-view` | Distils webpage into a clean, distraction-free reading layout. |
+| **Toggle Reader View on Active Tab** | `F9` / `e` | `toggle-reader-view` | Distils webpage into a clean, distraction-free reading layout. |
 
 ### User Scripts & Styles
 
 | Command Title | Shortcut | Action ID | Description |
 | :--- | :--- | :--- | :--- |
-| **Open User Scripts Directory** | — | — | Opens `~/.config/mise-browser/scripts` in default system file manager. |
-| **Open User Styles Directory** | — | — | Opens `~/.config/mise-browser/styles` in default system file manager. |
-| **Open User Script Storage Directory** | — | — | Opens `~/.config/mise-browser/script-storage` in default system file manager. |
-| **Reload User Scripts and Styles** | — | — | Hot-reloads custom scripts and stylesheets across active webviews. |
+| **Open User Scripts Directory** | - | - | Opens `~/.config/mise-browser/scripts` in default system file manager. |
+| **Open User Styles Directory** | - | - | Opens `~/.config/mise-browser/styles` in default system file manager. |
+| **Open User Script Storage Directory** | - | - | Opens `~/.config/mise-browser/script-storage` in default system file manager. |
+| **Reload User Scripts and Styles** | - | - | Hot-reloads custom scripts and stylesheets across active webviews. |
 
 ### Preferences & System
 
 | Command Title | Shortcut | Action ID | Description |
 | :--- | :--- | :--- | :--- |
 | **Open Preferences** | `Ctrl+H` | `toggle-help` | Full-page settings view for GPU switches, memory caps, and themes. |
-| **Toggle Clock & Date Display** | — | `toggle-clock` | Shows or hides the live clock in the sidebar. |
-| **Cycle Clock Format** | — | `cycle-clock-format` | Rotates clock format between standard date and time, compact time, and seconds. |
-| **Toggle Window Controls** | — | `toggle-window-controls` | Shows or hides window management buttons at the top of the sidebar. |
+| **Toggle Clock & Date Display** | - | `toggle-clock` | Shows or hides the live clock in the sidebar. |
+| **Cycle Clock Format** | - | `cycle-clock-format` | Rotates clock format between standard date and time, compact time, and seconds. |
+| **Toggle Window Controls** | - | `toggle-window-controls` | Shows or hides window management buttons at the top of the sidebar. |
 | **Switch to Private Workspace** | `Ctrl+Shift+P` | `toggle-private-mode` | Switches to the isolated Private workspace with volatile in-memory storage. |
-| **Open Diagnostics & Health Hub** | — | `open-diagnostics` | View local system health, runtime memory breakdown, and sanitised logs. |
-| **Toggle Diagnostics Recording** | — | `toggle-diagnostics-recording` | Toggles local in-memory event recording for reproduction and bug reports. |
-| **Check for Updates** | — | — | Checks GitHub Releases ledger for newer Mise versions. |
-| **Show Welcome & Quick Start Guide** | — | `show-welcome` | Opens the offline onboarding guide and keyboard cheat sheet. |
-| **Show What's New** | — | — | Opens offline release highlights and changelog for the active version. |
-| **Submit Feedback or Report Bug** | — | `submit-feedback-or-report-bug` | Opens GitHub Issues in a new tab to report bugs or submit feedback. |
-| **Send Feedback via Email** | — | `contact-developer-email` | Opens default desktop email client addressed to the developer with pre-filled version details. |
-| **Join Matrix Community Chat** | — | `open-matrix-community` | Opens official Mise Browser Matrix community room in a new tab. |
-| **Open GitHub Discussions** | — | `open-github-discussions` | Opens GitHub Discussions in a new tab to share setups and ideas. |
-| **Test Clean Google Sign-In Flow** | — | `test-google-signin` | Launches Google Sign-In in a clean, volatile scratch partition to audit authentication health. |
-| **Toggle Colour Theme (Dark / Light)** | — | — | Swaps UI styling and webview shader inversion between dark and light. |
+| **Open Diagnostics & Health Hub** | - | `open-diagnostics` | View local system health, runtime memory breakdown, and sanitised logs. |
+| **Toggle Diagnostics Recording** | - | `toggle-diagnostics-recording` | Toggles local in-memory event recording for reproduction and bug reports. |
+| **Check for Updates** | - | - | Checks GitHub Releases ledger for newer Mise versions. |
+| **Show Welcome & Quick Start Guide** | - | `show-welcome` | Opens the offline onboarding guide and keyboard cheat sheet. |
+| **Show What's New** | - | - | Opens offline release highlights and changelog for the active version. |
+| **Submit Feedback or Report Bug** | - | `submit-feedback-or-report-bug` | Opens GitHub Issues in a new tab to report bugs or submit feedback. |
+| **Send Feedback via Email** | - | `contact-developer-email` | Opens default desktop email client addressed to the developer with pre-filled version details. |
+| **Join Matrix Community Chat** | - | `open-matrix-community` | Opens official Mise Browser Matrix community room in a new tab. |
+| **Open GitHub Discussions** | - | `open-github-discussions` | Opens GitHub Discussions in a new tab to share setups and ideas. |
+| **Test Clean Google Sign-In Flow** | - | `test-google-signin` | Launches Google Sign-In in a clean, volatile scratch partition to audit authentication health. |
+| **Toggle Colour Theme (Dark / Light)** | - | - | Swaps UI styling and webview shader inversion between dark and light. |
 | **Toggle Application Menu Bar** | `F1` | `toggle-menu-bar` | Shows or hides the native top window menu bar. |
-| **WebRTC Policy: Balanced (Default)** | — | `webrtc-policy-balanced` | Restricts WebRTC to default public interface only to avoid LAN IP leakage. |
-| **WebRTC Policy: Strict (Proxy Safe)** | — | `webrtc-policy-strict` | Disables non-proxied UDP to force WebRTC traffic through VPN or proxy. |
-| **WebRTC Policy: Completely Disabled** | — | `webrtc-policy-disabled` | Completely disables WebRTC peer connection creation in webviews. |
-| **WebRTC Policy: Permissive** | — | `webrtc-policy-permissive` | Allows standard WebRTC public and private interface binding. |
-| **Cycle WebRTC Privacy Policy** | — | `cycle-webrtc-policy` | Cycles through available WebRTC leak prevention policies on the fly. |
-| **Toggle WebRTC Leak Protection** | — | `toggle-webrtc-protection` | Quick toggle between strict proxy-safe and balanced policies. |
-| **Inspect WebRTC Privacy Status** | — | `inspect-webrtc-status` | Displays currently active WebRTC IP policy in the status bar. |
+| **WebRTC Policy: Balanced (Default)** | - | `webrtc-policy-balanced` | Restricts WebRTC to default public interface only to avoid LAN IP leakage. |
+| **WebRTC Policy: Strict (Proxy Safe)** | - | `webrtc-policy-strict` | Disables non-proxied UDP to force WebRTC traffic through VPN or proxy. |
+| **WebRTC Policy: Completely Disabled** | - | `webrtc-policy-disabled` | Completely disables WebRTC peer connection creation in webviews. |
+| **WebRTC Policy: Permissive** | - | `webrtc-policy-permissive` | Allows standard WebRTC public and private interface binding. |
+| **Cycle WebRTC Privacy Policy** | - | `cycle-webrtc-policy` | Cycles through available WebRTC leak prevention policies on the fly. |
+| **Toggle WebRTC Leak Protection** | - | `toggle-webrtc-protection` | Quick toggle between strict proxy-safe and balanced policies. |
+| **Inspect WebRTC Privacy Status** | - | `inspect-webrtc-status` | Displays currently active WebRTC IP policy in the status bar. |

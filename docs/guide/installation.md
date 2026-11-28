@@ -32,18 +32,18 @@ cd mise-browser-bin
 makepkg -si
 ```
 
-### Linux (Distro-Agnostic AppImage)
+### Linux (Distro-Agnostic AppImage & Tarball)
 
 The AppImage runs out of the box on Ubuntu, Debian, Fedora, Arch Linux, openSUSE, and any standard modern Linux distribution without package managers or root privileges.
 
-1. Download the latest `Mise-<version>-x86_64.AppImage`.
+1. Download the latest `Mise.Browser-<version>.AppImage` (or standalone tarball `mise-browser-<version>.tar.gz`).
 2. Make the file executable:
    ```bash
-   chmod +x Mise-*.AppImage
+   chmod +x Mise.Browser-*.AppImage
    ```
 3. Run the AppImage directly:
    ```bash
-   ./Mise-*.AppImage
+   ./Mise.Browser-*.AppImage
    ```
 
 The AppImage uses the static AppImage runtime, so it does not need `libfuse2`. It only requires FUSE, which almost every desktop distribution provides through `fuse3`. On systems without FUSE (such as minimal containers), execute the AppImage with the extract-and-run argument or unpack the package contents directly.
@@ -52,9 +52,9 @@ To integrate with desktop menus, you can also place the AppImage in your `~/Appl
 
 ### macOS (DMG & Zip)
 
-1. Download the appropriate image for your Mac architecture:
-   - Apple Silicon (M1 / M2 / M3 / M4): `Mise-<version>-arm64.dmg`
-   - Intel processors: `Mise-<version>-x64.dmg`
+1. Download the Apple Silicon (`arm64`) package from GitHub Releases:
+   - DMG installer: `Mise.Browser-<version>-arm64.dmg`
+   - Standalone ZIP bundle: `Mise.Browser-<version>-arm64-mac.zip`
 2. Open the `.dmg` file and drag **Mise Browser** into your **Applications** folder.
 3. **First-Launch Note**: Because independent open-source projects do not carry paid enterprise code-signing certificates, macOS Gatekeeper may present an unverified developer dialog. Right-click **Mise Browser** in Finder and select **Open**, or run the following command in Terminal:
    ```bash
@@ -63,9 +63,7 @@ To integrate with desktop menus, you can also place the AppImage in your `~/Appl
 
 ### Windows (Portable & Setup Installer)
 
-1. Download either release artefact:
-   - **Portable**: `Mise-<version>-portable.exe` (run directly from any folder, zero installation).
-   - **Setup Installer**: `Mise-Setup-<version>.exe` (installs to `%LOCALAPPDATA%` with a Start Menu entry).
+1. Download either release artefact (`Mise.Browser.<version>.exe` for the NSIS Setup installer or Portable binary from GitHub Releases).
 2. **First-Launch Note**: Windows SmartScreen may present a *"Windows protected your PC"* banner on freshly released binaries. Click **More info** followed by **Run anyway**.
 
 ---
@@ -147,7 +145,7 @@ To integrate a source install directly into your desktop application launcher (s
 npm run install-desktop
 ```
 
-This installs `mise.desktop` into `~/.local/share/applications/` and deploys icons across 48x48, 128x128, and 256x256 resolutions to `~/.local/share/icons/hicolor/`.
+This installs `mise-browser.desktop` into `~/.local/share/applications/`, AppStream metainfo into `~/.local/share/metainfo/`, and deploys icons across 48x48, 128x128, and 256x256 resolutions to `~/.local/share/icons/hicolor/`.
 
 ---
 
@@ -181,11 +179,14 @@ All runtime configuration and persistent session data are stored locally in stan
 
 ```text
 ~/.config/mise-browser/
-├── config.json          # Core engine and preference settings
-├── keybinds.json        # Customisable keyboard shortcuts map
-├── session.json         # Workspaces, open tabs, titles, and scroll offsets
-├── bookmarks.json       # Saved browser bookmarks
-├── quickmarks.json      # Single-key jump assignments
-├── history.json         # Actionable history entries
-└── notes.md             # Integrated markdown notes
+├── config.json             # Core engine and preference settings
+├── keybinds.json           # Customisable keyboard shortcuts map
+├── session.json            # Workspaces, open tabs, titles, and scroll offsets
+├── permissions.json        # Granular per-domain hardware sensor permissions
+├── notifications.json      # Persisted notification and activity feed (max 50)
+├── recent-downloads.json   # Canonical realpath allowlist for recent downloads
+├── bookmarks.json          # Saved browser bookmarks
+├── quickmarks.json         # Single-key jump assignments
+├── history.json            # Actionable history entries
+└── notes.md                # Integrated markdown notes
 ```
