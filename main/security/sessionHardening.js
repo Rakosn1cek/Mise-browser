@@ -14,6 +14,7 @@ const {
     isCandidateImageUrl
 } = require('./requestHeaders');
 const { attachNetworkHandlers, initialiseAdblocker } = require('./adblocker');
+const { attachSessionCertificateObserver } = require('../certificateInspector');
 
 function applySpellcheckerLanguage(targetSession, languageCode) {
     if (!targetSession) return;
@@ -62,6 +63,7 @@ function hardenSession(targetSession, spellLang = 'en-GB', webrtcPolicy = 'defau
     // Apply WebRTC IP handling policy
     applyWebRTCPolicy(targetSession, webrtcPolicy);
 
+    attachSessionCertificateObserver(targetSession);
     attachNetworkHandlers(targetSession);
 
     if (targetSession.webRequest && typeof targetSession.webRequest.onBeforeSendHeaders === 'function') {

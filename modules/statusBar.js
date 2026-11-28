@@ -62,16 +62,20 @@ export function initStatusBar() {
 
     if (!statusBarEl) return;
 
-    for (const badge of [partitionBadgeEl, modeBadgeEl, permissionsBadgeEl, mediaOffloadBadgeEl, qrBadgeEl, updateBadgeEl]) {
+    for (const badge of [partitionBadgeEl, modeBadgeEl, permissionsBadgeEl, securityBadgeEl, mediaOffloadBadgeEl, qrBadgeEl, updateBadgeEl]) {
         if (!badge) continue;
         badge.tabIndex = 0;
-        badge.setAttribute('role', 'button');
-        badge.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                badge.click();
-            }
-        });
+        if (typeof badge.setAttribute === 'function') {
+            badge.setAttribute('role', 'button');
+        }
+        if (typeof badge.addEventListener === 'function') {
+            badge.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    badge.click();
+                }
+            });
+        }
     }
 
     if (updateBadgeEl) {
@@ -109,6 +113,17 @@ export function initStatusBar() {
         mediaOffloadBadgeEl.addEventListener('click', async (e) => {
             e.stopPropagation();
             await triggerMediaOffloadForActiveTab();
+        });
+    }
+
+    // Attach click handler on security badge to open Site Certificate Inspector
+    if (securityBadgeEl && typeof securityBadgeEl.addEventListener === 'function') {
+        securityBadgeEl.addEventListener('click', (e) => {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            closePermissionsPopover();
+            if (typeof window !== 'undefined' && typeof window.toggleCertificateModal === 'function') {
+                window.toggleCertificateModal();
+            }
         });
     }
 
@@ -232,22 +247,23 @@ export function setTargetUrl(url, timeoutMs = 0) {
     }
 }
 
-export function updateSecurityStatus(url) {
+export function updateSecurityStatus(url, options = {}) {
     if (!securityBadgeEl) securityBadgeEl = document.getElementById('StatusBarSecurity');
-    if (!securityBadgeEl || lastSecurityUrl === url) return;
+    const force = Boolean(options && options.force);
+    if (!securityBadgeEl || (!force && lastSecurityUrl === url)) return;
     lastSecurityUrl = url;
 
     if (!url || checkIsNewTabUrl(url)) {
         securityBadgeEl.innerHTML = '<i class="fa-solid fa-circle-minus"></i><span class="status-badge-text">BLANK</span>';
         securityBadgeEl.className = 'status-badge status-badge-security security-neutral';
-        securityBadgeEl.title = 'Empty page';
+        securityBadgeEl.title = 'Empty page (Click to inspect connection status)';
         return;
     }
 
     if (url.includes('error.html')) {
         securityBadgeEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i><span class="status-badge-text">LOAD ERROR</span>';
         securityBadgeEl.className = 'status-badge status-badge-security security-insecure';
-        securityBadgeEl.title = 'Page navigation failed';
+        securityBadgeEl.title = 'Page navigation failed (Click to inspect certificate)';
         return;
     }
 
@@ -264,35 +280,49 @@ export function updateSecurityStatus(url) {
             if (isLocal) {
                 securityBadgeEl.innerHTML = '<i class="fa-solid fa-shield-halved"></i><span class="status-badge-text">LOCAL TLS</span>';
                 securityBadgeEl.className = 'status-badge status-badge-security security-local';
-                securityBadgeEl.title = `Local connection with self-signed certificate | Host: ${parsed.hostname}`;
+                securityBadgeEl.title = `Local connection with self-signed certificate | Host: ${parsed.hostname} (Click to inspect certificate)`;
             } else if (isTrustedException) {
                 securityBadgeEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i><span class="status-badge-text">TLS EXCEPTION</span>';
                 securityBadgeEl.className = 'status-badge status-badge-security security-local';
-                securityBadgeEl.title = `Untrusted certificate exception bypassed | Host: ${parsed.host}`;
+                securityBadgeEl.title = `Untrusted certificate exception bypassed | Host: ${parsed.host} (Click to inspect certificate)`;
             } else {
                 securityBadgeEl.innerHTML = '<i class="fa-solid fa-lock"></i><span class="status-badge-text">HTTPS</span>';
                 securityBadgeEl.className = 'status-badge status-badge-security security-secure';
-                securityBadgeEl.title = `Secure connection (TLS) | Host: ${parsed.hostname}`;
+                securityBadgeEl.title = `Secure connection (TLS) | Host: ${parsed.hostname} (Click to inspect certificate)`;
             }
         } else if (parsed.protocol === 'http:') {
             securityBadgeEl.innerHTML = '<i class="fa-solid fa-lock-open"></i><span class="status-badge-text">HTTP</span>';
             securityBadgeEl.className = 'status-badge status-badge-security security-insecure';
-            securityBadgeEl.title = `Insecure connection (HTTP) | Host: ${parsed.hostname}`;
+            securityBadgeEl.title = `Insecure connection (HTTP) | Host: ${parsed.hostname} (Click to inspect connection)`;
         } else if (parsed.protocol === 'file:') {
             securityBadgeEl.innerHTML = '<i class="fa-solid fa-file-code"></i><span class="status-badge-text">FILE</span>';
             securityBadgeEl.className = 'status-badge status-badge-security security-local';
-            securityBadgeEl.title = `Local file: ${parsed.pathname}`;
+            securityBadgeEl.title = `Local file: ${parsed.pathname} (Click for details)`;
         } else {
             const proto = parsed.protocol.replace(':', '').toUpperCase();
             const safeProto = typeof escapeHtml === 'function' ? escapeHtml(proto) : proto;
             securityBadgeEl.innerHTML = `<i class="fa-solid fa-globe"></i><span class="status-badge-text">${safeProto}</span>`;
             securityBadgeEl.className = 'status-badge status-badge-security security-neutral';
-            securityBadgeEl.title = `Protocol: ${parsed.protocol}`;
+            securityBadgeEl.title = `Protocol: ${parsed.protocol} (Click for details)`;
         }
     } catch {
         securityBadgeEl.innerHTML = '<i class="fa-solid fa-globe"></i><span class="status-badge-text">WEB</span>';
         securityBadgeEl.className = 'status-badge status-badge-security security-neutral';
         securityBadgeEl.title = url;
+    }
+}
+
+export function updateSecurityBadgeActiveState(isOpen) {
+    if (!securityBadgeEl) {
+        securityBadgeEl = document.getElementById('StatusBarSecurity');
+    }
+    if (!securityBadgeEl) return;
+
+    if (typeof securityBadgeEl.setAttribute === 'function') {
+        securityBadgeEl.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    if (securityBadgeEl.classList && typeof securityBadgeEl.classList.toggle === 'function') {
+        securityBadgeEl.classList.toggle('active', !!isOpen);
     }
 }
 

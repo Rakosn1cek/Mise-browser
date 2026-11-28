@@ -17,6 +17,10 @@ function returnFocusToWebview() {
     if ((qrModal && qrModal.style.display === 'flex') || state.qrModalActive) {
         return;
     }
+    const certModal = document.getElementById('CertificateModalOverlay');
+    if ((certModal && certModal.style.display === 'flex') || state.certificateModalActive) {
+        return;
+    }
     if (state.paletteActive || state.dashboardActive || state.preferencesActive || state.historyActive || state.notesActive || state.bookmarksActive || state.diagnosticsActive || state.notificationsActive || state.taskManagerActive) {
         return;
     }
@@ -851,6 +855,23 @@ export const COMMAND_DEFINITIONS = [
         action: () => {
             if (typeof window.toggleQrModal === 'function') {
                 window.toggleQrModal();
+            }
+        }
+    },
+    {
+        id: 'inspect-site-certificate',
+        title: 'Verify Site Certificate / Inspect TLS',
+        desc: 'Inspect the active page TLS certificate, issuer chain, validity, and fingerprint',
+        details: 'Displays the Chromium-observed X.509 certificate details, Subject Alternative Names, cryptographic algorithm, and certificate chain, with an option to run a live TLS verification handshake.',
+        tip: 'Press Ctrl+Shift+K or click the security badge in the status bar to inspect the site certificate.',
+        category: 'Tools & Notes',
+        icon: 'fa-solid fa-certificate',
+        actionId: 'inspect-site-certificate',
+        shortcut: 'Ctrl+Shift+K',
+        keywords: ['certificate', 'tls', 'ssl', 'https', 'verify', 'issuer', 'fingerprint', 'x509', 'security'],
+        action: () => {
+            if (typeof window.toggleCertificateModal === 'function') {
+                window.toggleCertificateModal();
             }
         }
     },

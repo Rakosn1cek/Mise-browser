@@ -158,3 +158,15 @@ Mise guarantees complete network silence on startup:
 
 - **Local Asset Bundling**: All icons, stylesheets, and webfonts are bundled locally inside the application package. No third-party CDN connections (such as Cloudflare or Google Fonts) are initiated when opening the browser.
 - **Strict Content Security Policy**: The application shell enforces a strict Content Security Policy (`default-src 'self'`, `form-action 'none'`), blocking unauthorised external script, style, form submission, or object injections.
+
+***
+
+## Site Certificate Verification & TLS Inspector (`Ctrl + Shift + K`)
+
+Inspect the TLS certificate, issuer chain, validity window, and cryptographic fingerprint of any active page directly from the status bar or keyboard:
+
+* **Keyboard & Status Bar Activation**: Press **Ctrl + Shift + K**, select **Verify Site Certificate / Inspect TLS** from the Command Palette (**Ctrl + P**), or click the connection security badge (`HTTPS`, `LOCAL TLS`, `TLS EXCEPTION`, `HTTP`, `FILE`) on the right side of the status bar.
+* **Passive Chromium Observation**: Mise passively records the certificate chain and trust status (`isIssuedByKnownRoot`, `verificationResult`) observed by Chromium's active session without altering Chromium's verification decisions or generating extra background traffic.
+* **On-Demand Live Verification (`r`)**: Click **Re-verify Live** (or press **r**) to perform an immediate TLS handshake and view live protocol version and cipher suite details, or press **c** to copy the SHA-256 fingerprint.
+* **Private Profile Protection**: In the Private workspace (`MisePrivateProfile`), cache misses never initiate background network connections outside Chromium's session; Mise prompts you to trigger **Re-verify Live** explicitly.
+* **Exception Revocation**: When inspecting a site with an active TLS exception (`TLS EXCEPTION`), you can revoke the exception directly from the modal footer.

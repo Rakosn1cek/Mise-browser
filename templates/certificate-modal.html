@@ -1,0 +1,43 @@
+<!-- templates/certificate-modal.html -->
+<div id="CertificateModalOverlay" class="cert-modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="CertModalTitle" tabindex="-1">
+    <div class="cert-modal-window">
+        <div class="cert-modal-header">
+            <div class="cert-modal-title-group">
+                <i class="fa-solid fa-certificate cert-modal-header-icon"></i>
+                <span id="CertModalTitle" class="cert-modal-title">Site Certificate &amp; Security</span>
+                <span id="CertModalSourceBadge" class="cert-modal-source-badge" style="display: none;">Chromium Session</span>
+            </div>
+            <button id="CloseCertificateModalBtn" class="nav-icon-button" title="Close (Escape)"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div id="CertModalVerdict" class="cert-modal-verdict verdict-neutral">
+            <div class="cert-verdict-icon"><i id="CertModalVerdictIcon" class="fa-solid fa-shield-halved"></i></div>
+            <div class="cert-verdict-copy">
+                <div id="CertModalVerdictTitle" class="cert-verdict-title">Inspecting Connection...</div>
+                <div id="CertModalVerdictSubtitle" class="cert-verdict-subtitle">Reading TLS session details</div>
+            </div>
+            <div id="CertModalTlsMeta" class="cert-tls-meta" style="display: none;"></div>
+        </div>
+
+        <div id="CertModalBody" class="cert-modal-body" aria-live="polite"></div>
+
+        <div class="cert-modal-footer">
+            <div class="cert-modal-actions-left">
+                <button id="CertModalReverifyBtn" type="button" class="cert-action-btn primary" title="Perform a fresh live TLS handshake check (r)" style="display: none;">
+                    <i class="fa-solid fa-rotate"></i> <span>Re-verify Live</span>
+                </button>
+                <button id="CertModalCopyShaBtn" type="button" class="cert-action-btn" title="Copy SHA-256 fingerprint (c)" style="display: none;">
+                    <i class="fa-regular fa-copy"></i> <span id="CertModalCopyShaText">Copy SHA-256</span>
+                </button>
+                <button id="CertModalCopyPemBtn" type="button" class="cert-action-btn" title="Copy leaf certificate PEM" style="display: none;">
+                    <i class="fa-solid fa-file-code"></i> <span id="CertModalCopyPemText">Copy PEM</span>
+                </button>
+            </div>
+            <div class="cert-modal-actions-right">
+                <button id="CertModalRevokeBtn" type="button" class="cert-action-btn danger" title="Revoke certificate exception for this host" style="display: none;">
+                    <i class="fa-solid fa-ban"></i> <span>Revoke Exception</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

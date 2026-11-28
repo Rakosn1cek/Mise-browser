@@ -8,6 +8,7 @@ const config = require('./config');
 const mediaOffload = require('./mediaOffload');
 const updater = require('./updater');
 const { threatShield } = require('./threatShield');
+const certificateInspector = require('./certificateInspector');
 
 const appDir = path.resolve(__dirname, '..');
 
@@ -736,6 +737,79 @@ function registerSystemIpc(ipcMain, options = {}) {
         } catch (_) {}
         const trusted = security.getTrustedCertificates();
         event.returnValue = trusted.includes(cleanHost) || trusted.includes(hostOnly);
+    });
+
+    ipcMain.handle('inspect-site-certificate', async (event, payload) => {
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+            return { ok: false, error: 'Invalid certificate inspection payload' };
+        }
+        const {
+            url = '',
+            partition = '',
+            webContentsId = null,
+            isPrivate = false,
+            forceLive = false
+        } = payload;
+
+        let targetSession = null;
+        if (Number.isInteger(webContentsId) && webContentsId > 0) {
+            try {
+                const wc = webContents.fromId(webContentsId);
+                if (wc && (typeof wc.isDestroyed !== 'function' || !wc.isDestroyed()) && wc.session) {
+                    targetSession = wc.session;
+                }
+            } catch (_) {}
+        }
+        if (!targetSession && typeof partition === 'string' && partition && security.isValidPartitionName(partition)) {
+            try {
+                targetSession = session.fromPartition(partition);
+            } catch (_) {}
+        }
+
+        return certificateInspector.inspectSiteCertificate({
+            url: typeof url === 'string' ? url : '',
+            isPrivate: Boolean(isPrivate) || partition === 'MisePrivateProfile',
+            forceLive: Boolean(forceLive),
+            session: targetSession
+        }, {
+            isLocalOrPrivateHost: security.isLocalOrPrivateHost,
+            getTrustedCertificates: security.getTrustedCertificates
+        });
+    });
+
+    ipcMain.handle('revoke-certificate-host', async (event, host) => {
+        if (!host || typeof host !== 'string' || host.length > 255) {
+            return { success: false, error: 'Invalid host' };
+        }
+        const cleanHost = host.trim().toLowerCase();
+        if (!cleanHost) return { success: false, error: 'Empty host' };
+        let hostOnly = cleanHost;
+        try {
+            hostOnly = new URL('https://' + cleanHost).hostname.toLowerCase();
+        } catch (_) {}
+
+        security.removeTrustedCertificate(cleanHost);
+        if (hostOnly && hostOnly !== cleanHost) {
+            security.removeTrustedCertificate(hostOnly);
+        }
+
+        try {
+            const cfg = config.loadBrowserConfig();
+            const existing = Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates : [];
+            const filtered = existing.filter((entry) => {
+                const norm = String(entry || '').trim().toLowerCase();
+                return norm !== cleanHost && norm !== hostOnly;
+            });
+            if (filtered.length !== existing.length) {
+                if (typeof config.updateBrowserConfig === 'function') {
+                    config.updateBrowserConfig({ trusted_certificates: filtered });
+                } else if (typeof config.writeConfigFile === 'function') {
+                    config.writeConfigFile({ ...cfg, trusted_certificates: filtered });
+                }
+            }
+        } catch (_) {}
+
+        return { success: true, host: cleanHost };
     });
 
     ipcMain.on('is-local-or-private-host', (event, host) => {

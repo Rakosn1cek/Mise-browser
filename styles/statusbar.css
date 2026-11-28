@@ -273,10 +273,20 @@
 }
 
 /* Security States */
+.status-badge-security {
+    cursor: pointer;
+}
+
 .status-badge-security.security-secure {
     background: rgba(158, 206, 106, 0.12);
     color: #9ece6a;
     border: 1px solid rgba(158, 206, 106, 0.25);
+}
+
+.status-badge-security.security-secure:hover,
+.status-badge-security.security-secure.active {
+    background: rgba(158, 206, 106, 0.24);
+    border-color: rgba(158, 206, 106, 0.55);
 }
 
 .status-badge-security.security-insecure {
@@ -285,10 +295,22 @@
     border: 1px solid rgba(247, 118, 142, 0.35);
 }
 
+.status-badge-security.security-insecure:hover,
+.status-badge-security.security-insecure.active {
+    background: rgba(247, 118, 142, 0.26);
+    border-color: rgba(247, 118, 142, 0.6);
+}
+
 .status-badge-security.security-local {
     background: rgba(125, 207, 255, 0.12);
     color: #7dcfff;
     border: 1px solid rgba(125, 207, 255, 0.25);
+}
+
+.status-badge-security.security-local:hover,
+.status-badge-security.security-local.active {
+    background: rgba(125, 207, 255, 0.24);
+    border-color: rgba(125, 207, 255, 0.55);
 }
 
 .status-badge-security.security-neutral {
@@ -296,6 +318,14 @@
     color: var(--text);
     opacity: 0.7;
     border: 1px solid var(--border);
+}
+
+.status-badge-security.security-neutral:hover,
+.status-badge-security.security-neutral.active {
+    background: var(--selected);
+    border-color: var(--accent);
+    color: var(--accent);
+    opacity: 1;
 }
 
 /* Media Offload Badge */
@@ -597,10 +627,38 @@ body.light-mode .status-badge-security.security-secure {
     border-color: rgba(76, 175, 80, 0.3);
 }
 
+body.light-mode .status-badge-security.security-secure:hover,
+body.light-mode .status-badge-security.security-secure.active {
+    background: rgba(76, 175, 80, 0.25);
+    border-color: rgba(46, 125, 50, 0.55);
+}
+
 body.light-mode .status-badge-security.security-insecure {
     background: rgba(211, 47, 47, 0.15);
     color: #c62828;
     border-color: rgba(211, 47, 47, 0.3);
+}
+
+body.light-mode .status-badge-security.security-insecure:hover,
+body.light-mode .status-badge-security.security-insecure.active {
+    background: rgba(211, 47, 47, 0.25);
+    border-color: rgba(198, 40, 40, 0.55);
+}
+
+body.light-mode .status-badge-security.security-local {
+    background: rgba(2, 136, 209, 0.12);
+    color: #0277bd;
+    border-color: rgba(2, 136, 209, 0.3);
+}
+
+body.light-mode .status-badge-security.security-local:hover,
+body.light-mode .status-badge-security.security-local.active {
+    background: rgba(2, 136, 209, 0.22);
+    border-color: rgba(2, 119, 189, 0.55);
+}
+
+body.light-mode .status-badge-security.security-neutral {
+    background: rgba(0, 0, 0, 0.04);
 }
 
 /* Update Downloaded Restart Pill */

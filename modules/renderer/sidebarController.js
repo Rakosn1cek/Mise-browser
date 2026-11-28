@@ -15,7 +15,7 @@ export const defaultOverlayIds = [
     'BookmarksOverlay', 'BookmarkSearchInput', 'HistoryOverlay',
     'HistorySearchInput', 'NotesOverlay', 'NotesTextArea',
     'DashboardOverlay', 'ShareModalOverlay', 'PeekModalOverlay',
-    'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'TaskManagerOverlay'
+    'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'CertificateModalOverlay', 'TaskManagerOverlay'
 ];
 
 export function applySidebarMode(autoCollapse) {

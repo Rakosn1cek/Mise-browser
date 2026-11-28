@@ -115,7 +115,9 @@ export function handleNormalModeAction(action, extra, webview, currentWS, idx) {
             openNotesInExternalApp();
             break;
         case 'escape':
-            if (typeof window.isQrModalActive === 'function' && window.isQrModalActive()) {
+            if (typeof window.isCertificateModalActive === 'function' && window.isCertificateModalActive()) {
+                window.closeCertificateModal?.();
+            } else if (typeof window.isQrModalActive === 'function' && window.isQrModalActive()) {
                 window.closeQrModal?.();
             } else if (typeof isPeekModalActive === 'function' && isPeekModalActive()) {
                 closePeekModal();

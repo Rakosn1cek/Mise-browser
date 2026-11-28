@@ -1,0 +1,376 @@
+/* Site Certificate & TLS Inspector Modal */
+
+.cert-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cert-modal-window {
+    width: 560px;
+    max-width: 94vw;
+    max-height: 86vh;
+    background: var(--bg-main, #1a1b26);
+    border: 1px solid var(--border, #24283b);
+    border-radius: 10px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--text, #c0caf5);
+}
+
+.cert-modal-header {
+    height: 42px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-sidebar, #16161e);
+    border-bottom: 1px solid var(--border, #24283b);
+    flex-shrink: 0;
+}
+
+.cert-modal-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.cert-modal-header-icon {
+    color: var(--accent, #7aa2f7);
+}
+
+.cert-modal-source-badge {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent, #7aa2f7) 14%, transparent);
+    color: var(--accent, #7aa2f7);
+    border: 1px solid color-mix(in srgb, var(--accent, #7aa2f7) 35%, transparent);
+}
+
+.cert-modal-verdict {
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border, #24283b);
+    flex-shrink: 0;
+}
+
+.cert-verdict-icon {
+    font-size: 20px;
+    width: 28px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.cert-verdict-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.cert-verdict-title {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 2px;
+}
+
+.cert-verdict-subtitle {
+    font-size: 11px;
+    opacity: 0.85;
+    word-break: break-word;
+}
+
+.cert-tls-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+}
+
+.cert-tls-pill {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border, #24283b);
+}
+
+.cert-modal-verdict.verdict-secure {
+    background: rgba(158, 206, 106, 0.1);
+}
+.cert-modal-verdict.verdict-secure .cert-verdict-icon,
+.cert-modal-verdict.verdict-secure .cert-verdict-title {
+    color: #9ece6a;
+}
+
+.cert-modal-verdict.verdict-local {
+    background: rgba(125, 207, 255, 0.1);
+}
+.cert-modal-verdict.verdict-local .cert-verdict-icon,
+.cert-modal-verdict.verdict-local .cert-verdict-title {
+    color: #7dcfff;
+}
+
+.cert-modal-verdict.verdict-warning {
+    background: rgba(224, 175, 104, 0.12);
+}
+.cert-modal-verdict.verdict-warning .cert-verdict-icon,
+.cert-modal-verdict.verdict-warning .cert-verdict-title {
+    color: #e0af68;
+}
+
+.cert-modal-verdict.verdict-insecure {
+    background: rgba(247, 118, 142, 0.12);
+}
+.cert-modal-verdict.verdict-insecure .cert-verdict-icon,
+.cert-modal-verdict.verdict-insecure .cert-verdict-title {
+    color: #f7768e;
+}
+
+.cert-modal-verdict.verdict-neutral {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.cert-modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 12px;
+}
+
+.cert-section {
+    background: var(--bg-sidebar, #16161e);
+    border: 1px solid var(--border, #24283b);
+    border-radius: 7px;
+    padding: 10px 12px;
+}
+
+.cert-section-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--accent, #7aa2f7);
+    margin-bottom: 8px;
+}
+
+.cert-grid {
+    display: grid;
+    grid-template-columns: 128px 1fr;
+    gap: 5px 10px;
+    align-items: start;
+}
+
+.cert-label {
+    opacity: 0.7;
+    font-size: 11px;
+}
+
+.cert-value {
+    font-size: 11px;
+    word-break: break-word;
+}
+
+.cert-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    user-select: text;
+}
+
+.cert-expiry-pill {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.cert-expiry-pill.ok {
+    background: rgba(158, 206, 106, 0.14);
+    color: #9ece6a;
+}
+
+.cert-expiry-pill.soon {
+    background: rgba(224, 175, 104, 0.16);
+    color: #e0af68;
+}
+
+.cert-expiry-pill.expired {
+    background: rgba(247, 118, 142, 0.18);
+    color: #f7768e;
+}
+
+.cert-san-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.cert-san-chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--bg-main, #1a1b26);
+    border: 1px solid var(--border, #24283b);
+}
+
+.cert-details-toggle {
+    font-size: 11px;
+    cursor: pointer;
+    color: var(--accent, #7aa2f7);
+    font-weight: 600;
+    user-select: none;
+}
+
+.cert-chain-list {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cert-chain-item {
+    padding: 7px 9px;
+    border-radius: 5px;
+    background: var(--bg-main, #1a1b26);
+    border: 1px solid var(--border, #24283b);
+    font-size: 11px;
+}
+
+.cert-chain-role {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--accent, #7aa2f7);
+    margin-right: 6px;
+}
+
+.cert-empty-note {
+    padding: 16px 12px;
+    text-align: center;
+    line-height: 1.5;
+    opacity: 0.85;
+}
+
+.cert-modal-footer {
+    padding: 10px 14px;
+    background: var(--bg-sidebar, #16161e);
+    border-top: 1px solid var(--border, #24283b);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.cert-modal-actions-left,
+.cert-modal-actions-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cert-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text, #c0caf5);
+    border: 1px solid var(--border, #24283b);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.cert-action-btn:hover {
+    background: var(--selected, #292e42);
+    border-color: var(--accent, #7aa2f7);
+    color: var(--accent, #7aa2f7);
+}
+
+.cert-action-btn.primary {
+    background: color-mix(in srgb, var(--accent, #7aa2f7) 16%, transparent);
+    border-color: color-mix(in srgb, var(--accent, #7aa2f7) 40%, transparent);
+    color: var(--accent, #7aa2f7);
+}
+
+.cert-action-btn.danger {
+    background: rgba(247, 118, 142, 0.14);
+    border-color: rgba(247, 118, 142, 0.35);
+    color: #f7768e;
+}
+
+.cert-action-btn.danger:hover {
+    background: rgba(247, 118, 142, 0.25);
+    border-color: #f7768e;
+}
+
+/* Light Mode Overrides */
+body.light-mode .cert-modal-window {
+    background: #ffffff;
+    color: #1f2335;
+}
+
+body.light-mode .cert-modal-header,
+body.light-mode .cert-modal-footer,
+body.light-mode .cert-section {
+    background: #f4f5f8;
+}
+
+body.light-mode .cert-san-chip,
+body.light-mode .cert-chain-item {
+    background: #ffffff;
+}
+
+body.light-mode .cert-modal-verdict.verdict-secure .cert-verdict-icon,
+body.light-mode .cert-modal-verdict.verdict-secure .cert-verdict-title,
+body.light-mode .cert-expiry-pill.ok {
+    color: #2e7d32;
+}
+
+body.light-mode .cert-modal-verdict.verdict-local .cert-verdict-icon,
+body.light-mode .cert-modal-verdict.verdict-local .cert-verdict-title {
+    color: #0277bd;
+}
+
+body.light-mode .cert-modal-verdict.verdict-warning .cert-verdict-icon,
+body.light-mode .cert-modal-verdict.verdict-warning .cert-verdict-title,
+body.light-mode .cert-expiry-pill.soon {
+    color: #ef6c00;
+}
+
+body.light-mode .cert-modal-verdict.verdict-insecure .cert-verdict-icon,
+body.light-mode .cert-modal-verdict.verdict-insecure .cert-verdict-title,
+body.light-mode .cert-expiry-pill.expired,
+body.light-mode .cert-action-btn.danger {
+    color: #c62828;
+}
+
+body.light-mode .cert-action-btn {
+    background: rgba(0, 0, 0, 0.04);
+    color: #1f2335;
+}

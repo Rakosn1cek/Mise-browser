@@ -45,7 +45,8 @@ const DEFAULT_KEYBINDS = {
     'zoom-in': ['Ctrl+=', 'Ctrl+Shift+=', 'Ctrl+Plus', 'Ctrl+Shift+Plus'],
     'zoom-out': ['Ctrl+-', 'Ctrl+_'],
     'zoom-reset': 'Ctrl+0',
-    'toggle-task-manager': 'Ctrl+Shift+T'
+    'toggle-task-manager': 'Ctrl+Shift+T',
+    'inspect-site-certificate': 'Ctrl+Shift+K'
 };
 
 const ACTION_METADATA = {
@@ -106,7 +107,8 @@ const ACTION_METADATA = {
     'zoom-in': { label: 'Zoom In', category: 'Web Interaction' },
     'zoom-out': { label: 'Zoom Out', category: 'Web Interaction' },
     'zoom-reset': { label: 'Reset Zoom (100%)', category: 'Web Interaction' },
-    'toggle-task-manager': { label: 'Toggle Task Manager (Tab Resource Inspector)', category: 'System' }
+    'toggle-task-manager': { label: 'Toggle Task Manager (Tab Resource Inspector)', category: 'System' },
+    'inspect-site-certificate': { label: 'Verify Site Certificate / Inspect TLS', category: 'System' }
 };
 
 let activeKeybinds = { ...DEFAULT_KEYBINDS };

@@ -5,6 +5,8 @@ jspm_packages/
 # Local configuration and active session caches
 .config/
 session.json
+adblock_cache*.bin
+*.bin
 
 # Operating system metadata files
 .DS_Store

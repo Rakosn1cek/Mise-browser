@@ -17,6 +17,21 @@ const elements = {
     WideAddressBar: { value: '', style: {} },
     StatusBarSecurity: {
         style: {},
+        attrs: {},
+        classList: {
+            _set: new Set(),
+            toggle(cls, force) {
+                if (force === undefined) {
+                    if (this._set.has(cls)) { this._set.delete(cls); return false; }
+                    this._set.add(cls); return true;
+                }
+                if (force) this._set.add(cls); else this._set.delete(cls);
+                return !!force;
+            },
+            contains(cls) { return this._set.has(cls); }
+        },
+        addEventListener() {},
+        setAttribute(k, v) { this.attrs[k] = v; },
         get innerHTML() { return this._html || ''; },
         set innerHTML(val) { this._html = val; htmlWrites.security += 1; }
     },
@@ -118,6 +133,13 @@ assert.doesNotMatch(elements.StatusBarPartition.innerHTML, /<img/);
 
 console.log('✓ Security and partition badge updates suppress redundant DOM operations');
 console.log('✓ Status bar badges safely escape special HTML characters');
+
+context.updateSecurityBadgeActiveState(true);
+assert.equal(elements.StatusBarSecurity.attrs['aria-expanded'], 'true');
+assert.equal(elements.StatusBarSecurity.classList.contains('active'), true);
+context.updateSecurityBadgeActiveState(false);
+assert.equal(elements.StatusBarSecurity.attrs['aria-expanded'], 'false');
+assert.equal(elements.StatusBarSecurity.classList.contains('active'), false);
 
 // 8. Permissions badge updates and throttling
 context.updatePermissionsStatus('https://example.org', true);

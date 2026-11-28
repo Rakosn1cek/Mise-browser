@@ -60,6 +60,7 @@ Press **Ctrl + L** or **o** at any time to focus the centered address bar fixed 
 - **Workspace Switching**: Type `ws` followed by a workspace name (e.g. `ws work`) to switch workspaces instantly from the address bar.
 - **Terminal Execution & Oversight**: Type terminal commands directly (e.g. `pacman -Syu`, `btop`, `git status`) or with explicit prefixes (`$`, `>`, `:sh`, `term`). High-risk system calls (`sudo`, `curl`, `wget`) and script files (`.sh`, `.py`, etc.) are automatically formatted with the `oversight` prefix for scanning, copied safely to your clipboard, and an external terminal is spawned for deliberate pasting.
 - **Local File Containment**: Entering local file paths (starting with `/` or `file://`) is strictly restricted to valid PDF documents, automatically mediating them through the offline PDF viewer. Navigation to arbitrary local file paths is blocked with a status bar alert to protect system security.
+- **Site Certificate Inspection (`Ctrl + Shift + K`)**: The wide address bar stays clean and uncluttered; click the connection security badge (`HTTPS`, `LOCAL TLS`, `TLS EXCEPTION`, `HTTP`) on the right side of the status bar or press **Ctrl + Shift + K** to inspect the site's X.509 certificate, issuer chain, and live TLS state.
 - Press **Escape** to blur the address bar, dismiss suggestions, and return focus directly to the active web page.
 
 ---

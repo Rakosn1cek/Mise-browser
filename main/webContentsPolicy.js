@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { session } = require('electron');
 const security = require('../security');
+const certificateInspector = require('./certificateInspector');
 const diagnostics = require('../diagnostics');
 const { logVisit, updateVisitTitle } = require('./storage');
 const keybinds = require('../keybinds');
@@ -321,6 +322,7 @@ function setupWebContentsPolicy(app, options = {}) {
 
         if (security.isCertificateAllowed(url, { isMainFrame, topLevelUrl })) {
             event.preventDefault();
+            certificateInspector.recordCertificateError(webContents && webContents.session, url, error, certificate, true);
             try {
                 const parsed = new URL(url);
                 diagnostics.logEvent('info', 'security', `Permitted certificate exception for ${parsed.hostname}`, { error });
@@ -329,6 +331,7 @@ function setupWebContentsPolicy(app, options = {}) {
             return;
         }
 
+        certificateInspector.recordCertificateError(webContents && webContents.session, url, error, certificate, false);
         diagnostics.logEvent('warn', 'security', `Rejected untrusted certificate for ${url}`, { error });
         callback(false);
     });
