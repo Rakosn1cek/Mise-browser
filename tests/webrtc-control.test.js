@@ -195,18 +195,18 @@ const security = require('../security');
                 'index.html must include default option'
             );
 
-            const paletteJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commandPalette.js'), 'utf8');
+            const prefsJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'preferences.js'), 'utf8');
             assert.strictEqual(
-                paletteJs.includes("document.getElementById('setting-webrtc-policy')"),
+                prefsJs.includes("document.getElementById('setting-webrtc-policy')"),
                 true,
-                'commandPalette.js must sync setting-webrtc-policy'
+                'preferences.js must sync setting-webrtc-policy'
             );
             assert.strictEqual(
-                paletteJs.includes('cfg.webrtc_policy = policy'),
+                prefsJs.includes('cfg.webrtc_policy = policy'),
                 true,
-                'commandPalette.js must handle live webrtc_policy change'
+                'preferences.js must handle live webrtc_policy change'
             );
-            console.log('✓ Preferences [F1] UI markup and commandPalette.js sync verified');
+            console.log('✓ Preferences [F1] UI markup and preferences.js sync verified');
         }
 
         // 8. Verify Command Palette definitions and action metadata
@@ -223,16 +223,16 @@ const security = require('../security');
                 'ACTION_METADATA must register toggle-webrtc-protection'
             );
 
-            const paletteJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commandPalette.js'), 'utf8');
+            const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commandCatalog.js'), 'utf8');
             assert.strictEqual(
-                paletteJs.includes("id: 'cycle-webrtc-policy'"),
+                catalogJs.includes("id: 'cycle-webrtc-policy'"),
                 true,
-                'commandPalette.js must define cycle-webrtc-policy command'
+                'commandCatalog.js must define cycle-webrtc-policy command'
             );
             assert.strictEqual(
-                paletteJs.includes("id: 'toggle-webrtc-protection'"),
+                catalogJs.includes("id: 'toggle-webrtc-protection'"),
                 true,
-                'commandPalette.js must define toggle-webrtc-protection command'
+                'commandCatalog.js must define toggle-webrtc-protection command'
             );
 
             const rendererJs = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8');
@@ -281,31 +281,31 @@ const security = require('../security');
                 'buildSettingsSubmenu must include default'
             );
 
-            const paletteJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commandPalette.js'), 'utf8');
+            const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commandCatalog.js'), 'utf8');
             assert.strictEqual(
-                paletteJs.includes("id: 'webrtc-policy-balanced'"),
+                catalogJs.includes("id: 'webrtc-policy-balanced'"),
                 true,
-                'commandPalette.js must include direct balanced command'
+                'commandCatalog.js must include direct balanced command'
             );
             assert.strictEqual(
-                paletteJs.includes("id: 'webrtc-policy-strict'"),
+                catalogJs.includes("id: 'webrtc-policy-strict'"),
                 true,
-                'commandPalette.js must include direct strict command'
+                'commandCatalog.js must include direct strict command'
             );
             assert.strictEqual(
-                paletteJs.includes("id: 'webrtc-policy-disabled'"),
+                catalogJs.includes("id: 'webrtc-policy-disabled'"),
                 true,
-                'commandPalette.js must include direct disabled command'
+                'commandCatalog.js must include direct disabled command'
             );
             assert.strictEqual(
-                paletteJs.includes("id: 'webrtc-policy-permissive'"),
+                catalogJs.includes("id: 'webrtc-policy-permissive'"),
                 true,
-                'commandPalette.js must include direct permissive command'
+                'commandCatalog.js must include direct permissive command'
             );
             assert.strictEqual(
-                paletteJs.includes("id: 'inspect-webrtc-status'"),
+                catalogJs.includes("id: 'inspect-webrtc-status'"),
                 true,
-                'commandPalette.js must include inspect-webrtc-status command'
+                'commandCatalog.js must include inspect-webrtc-status command'
             );
 
             const utilsJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'utils.js'), 'utf8');

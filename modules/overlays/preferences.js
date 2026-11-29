@@ -1,0 +1,930 @@
+// modules/overlays/preferences.js
+// Dedicated controller for the Preferences modal overlay (#PreferencesOverlay)
+
+import { state } from '../state.js';
+import { focusActiveWebview } from '../utils.js';
+import { spawnTabWithUrl } from '../webview.js';
+import { syncVisualSettingsInputs, setupVisualSettingsListeners } from '../theme.js';
+import { renderSearchAliasesUI } from './searchEngine.js';
+import { ensureOverlayMounted } from '../templateLoader.js';
+import { normalizeEmailHandler, launchEmailComposer } from '../emailHandler.js';
+
+export { syncVisualSettingsInputs };
+
+let preferencesActive = false;
+
+export function returnFocusToWebview() {
+    const shareModal = document.getElementById('ShareModalOverlay');
+    if (shareModal && shareModal.style.display === 'flex') return;
+    const qrModal = document.getElementById('QrModalOverlay');
+    if ((qrModal && qrModal.style.display === 'flex') || state.qrModalActive) return;
+    const certModal = document.getElementById('CertificateModalOverlay');
+    if ((certModal && certModal.style.display === 'flex') || state.certificateModalActive) return;
+    if (
+        state.paletteActive || state.dashboardActive || state.preferencesActive ||
+        state.historyActive || state.notesActive || state.bookmarksActive ||
+        state.diagnosticsActive || state.notificationsActive || state.taskManagerActive
+    ) {
+        return;
+    }
+    window.miseAllowWebviewFocus = true;
+    focusActiveWebview();
+}
+
+function formatThreatRelativeTime(updatedAt) {
+    if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) return '';
+    const diffSec = Math.round((updatedAt - Date.now()) / 1000);
+    const rtf = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' });
+    if (Math.abs(diffSec) < 60) return rtf.format(diffSec, 'second');
+    const diffMin = Math.round(diffSec / 60);
+    if (Math.abs(diffMin) < 60) return rtf.format(diffMin, 'minute');
+    const diffHours = Math.round(diffMin / 60);
+    if (Math.abs(diffHours) < 24) return rtf.format(diffHours, 'hour');
+    return rtf.format(Math.round(diffHours / 24), 'day');
+}
+
+async function updateThreatProtectionNote(enabled) {
+    const note = document.getElementById('setting-threat-protection-note');
+    if (!note) return;
+    if (!enabled) {
+        note.textContent = '';
+        note.classList.remove('visible');
+        return;
+    }
+    if (!window.miseAPI || typeof window.miseAPI.getThreatShieldStatus !== 'function') return;
+    try {
+        const status = await window.miseAPI.getThreatShieldStatus();
+        if (status && status.ready) {
+            const rel = formatThreatRelativeTime(status.updatedAt);
+            const count = typeof status.ruleCount === 'number' ? status.ruleCount.toLocaleString('en-GB') : '0';
+            note.textContent = rel ? `Updated ${rel}, ${count} threat rules` : `${count} threat rules`;
+        } else {
+            note.textContent = 'Downloading threat feed...';
+        }
+        note.classList.add('visible');
+    } catch (_) {
+        note.textContent = '';
+        note.classList.remove('visible');
+    }
+}
+
+async function syncVersionBadge() {
+    const badge = document.getElementById('MiseVersionBadge');
+    if (!badge) return;
+    if (window.__miseVersionFullText) {
+        badge.textContent = window.__miseVersionFullText;
+        return;
+    }
+    if (window.miseAPI && typeof window.miseAPI.getAppVersion === 'function') {
+        try {
+            const info = await window.miseAPI.getAppVersion();
+            const appVer = typeof info === 'object' ? info.version : info;
+            const electronVer = typeof info === 'object' ? info.electron : '';
+            const chromeVer = typeof info === 'object' ? info.chrome : '';
+            let text = `Mise v${appVer}`;
+            if (electronVer && chromeVer) {
+                text += ` · Electron ${electronVer} · Chromium ${chromeVer}`;
+            }
+            badge.textContent = text;
+            window.__miseVersionFullText = text;
+        } catch (_) {}
+    }
+}
+
+function setCheckboxState(id, checked) {
+    const el = document.getElementById(id);
+    if (el) el.checked = checked;
+}
+
+function setFieldValue(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.value = value;
+}
+
+export async function syncPreferencesUI(customConfig = null) {
+    let cfg = customConfig;
+    if (!cfg) {
+        if (!window.miseAPI || typeof window.miseAPI.getBrowserSettings !== 'function') return;
+        try {
+            cfg = await window.miseAPI.getBrowserSettings();
+        } catch (err) {
+            cfg = null;
+        }
+    }
+
+    try {
+        if (cfg) {
+            setCheckboxState('setting-gpu-toggle', !cfg.disable_gpu);
+            setCheckboxState('setting-throttling-toggle', !!cfg.background_throttling);
+            setCheckboxState('setting-smooth-scrolling-toggle', !!cfg.smooth_scrolling);
+            setFieldValue('setting-process-limit', String(cfg.process_limit || 3));
+            setFieldValue('setting-email-handler', normalizeEmailHandler(cfg.email_handler || 'system'));
+            setFieldValue('setting-sleep-timeout', String(cfg.tab_sleep_timeout_minutes ?? 15));
+            setCheckboxState('setting-sidebar-collapse-toggle', cfg.sidebar_auto_collapse !== false);
+            setFieldValue('setting-startup-behavior', cfg.startup_behavior || 'restore');
+            setFieldValue('setting-spellchecker-language', cfg.spellchecker_language || 'en-GB');
+
+            const webrtcSelect = document.getElementById('setting-webrtc-policy');
+            if (webrtcSelect) webrtcSelect.value = cfg.webrtc_policy || 'default_public_interface_only';
+
+            const dohProvider = cfg.doh_provider || 'off';
+            setFieldValue('setting-doh-provider', dohProvider);
+            setFieldValue('setting-doh-custom-url', cfg.doh_custom_url || '');
+            const dohCustomContainer = document.getElementById('setting-doh-custom-container');
+            if (dohCustomContainer) {
+                dohCustomContainer.style.display = dohProvider === 'custom' ? 'block' : 'none';
+            }
+
+            setCheckboxState('setting-status-bar-toggle', cfg.show_status_bar !== false);
+            setCheckboxState('setting-clock-toggle', cfg.show_clock !== false);
+            setCheckboxState('setting-window-controls-toggle', !!cfg.show_window_controls);
+            setCheckboxState('setting-diagnostics-toggle', !!cfg.enable_diagnostics);
+            setFieldValue('setting-trusted-domains', Array.isArray(cfg.trusted_domains) ? cfg.trusted_domains.join('\n') : '');
+            setCheckboxState('setting-allow-local-certificates', cfg.allow_local_certificates !== false);
+
+            const allowLocalDocsToggle = document.getElementById('setting-allow-local-documents');
+            if (allowLocalDocsToggle) allowLocalDocsToggle.checked = !!cfg.allow_local_documents;
+
+            setCheckboxState('setting-threat-protection', cfg.threat_protection === true);
+            await updateThreatProtectionNote(cfg.threat_protection === true);
+
+            setCheckboxState('setting-keep-history-toggle', cfg.keep_history !== false);
+            state.keepHistory = cfg.keep_history !== false;
+
+            setFieldValue('setting-trusted-certificates', Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates.join('\n') : '');
+            setFieldValue('setting-notes-command', cfg.external_notes_command || '');
+            setCheckboxState('setting-media-offload-enable', cfg.media_offload_enabled !== false);
+            setFieldValue('setting-media-offload-quality', cfg.media_offload_quality || '1080p');
+            setCheckboxState('setting-media-offload-pause', cfg.media_offload_pause_tab !== false);
+
+            const mediaBinaryStatusEl = document.getElementById('media-offload-binary-status');
+            if (mediaBinaryStatusEl && window.miseAPI && typeof window.miseAPI.getMediaOffloadStatus === 'function') {
+                window.miseAPI.getMediaOffloadStatus().then(status => {
+                    if (!status) return;
+                    const mpvLabel = status.mpvAvailable ? '<span style="color: #9ece6a;">mpv: Ready</span>' : '<span style="color: #f7768e;">mpv: Not found</span>';
+                    const ytdlpLabel = status.ytdlpAvailable ? '<span style="color: #9ece6a;">yt-dlp: Ready</span>' : '<span style="color: #e0af68;">yt-dlp: Optional</span>';
+                    mediaBinaryStatusEl.innerHTML = `${mpvLabel} | ${ytdlpLabel}`;
+                }).catch(() => {});
+            }
+
+            if (cfg.custom_search_aliases && typeof cfg.custom_search_aliases === 'object') {
+                state.customSearchAliases = { ...cfg.custom_search_aliases };
+            }
+            renderSearchAliasesUI();
+
+            const filterLists = cfg.filter_lists || {};
+            setCheckboxState('setting-filter-easylist', filterLists.easylist !== false);
+            setCheckboxState('setting-filter-easyprivacy', filterLists.easyprivacy !== false);
+            setCheckboxState('setting-filter-annoyances', !!filterLists.annoyances);
+            setCheckboxState('setting-filter-social', !!filterLists.social);
+            setFieldValue('setting-filter-custom-urls', Array.isArray(filterLists.custom_urls) ? filterLists.custom_urls.join('\n') : '');
+
+            if (window.miseAPI && typeof window.miseAPI.getFilterListsStatus === 'function') {
+                try {
+                    const status = await window.miseAPI.getFilterListsStatus();
+                    const badge = document.getElementById('setting-filters-rule-badge');
+                    if (badge && status && typeof status.ruleCount === 'number') {
+                        badge.textContent = `Active Rules: ${status.ruleCount.toLocaleString('en-GB')}`;
+                    }
+                } catch (_) {}
+            }
+        }
+    } catch (err) {}
+
+    setCheckboxState('setting-theme-toggle', document.body.classList.contains('dark-mode'));
+    setCheckboxState('setting-private-toggle', state.sessionState?.current_workspace === 'Private');
+
+    syncVisualSettingsInputs(cfg);
+
+    if (window.miseAPI && typeof window.miseAPI.getKeybinds === 'function') {
+        try {
+            const keybinds = await window.miseAPI.getKeybinds();
+            if (keybinds) {
+                document.querySelectorAll('.shortcut-row[data-action]').forEach(row => {
+                    const action = row.getAttribute('data-action');
+                    const binding = keybinds[action];
+                    if (binding) {
+                        const keySpan = row.querySelector('.shortcut-key');
+                        if (keySpan) {
+                            let list = Array.isArray(binding) ? binding : [binding];
+                            if (action === 'zoom-in') {
+                                const hasCustom = !list.includes('Ctrl+=');
+                                list = hasCustom ? list.slice(0, 2) : ['Ctrl+=', 'Ctrl+WheelUp'];
+                            } else if (action === 'zoom-out') {
+                                const hasCustom = !list.includes('Ctrl+-');
+                                list = hasCustom ? list.slice(0, 2) : ['Ctrl+-', 'Ctrl+WheelDown'];
+                            } else if (list.length > 2) {
+                                list = list.slice(0, 2);
+                            }
+                            const badges = list.map(b => {
+                                let text = b.replace(/\+/g, ' + ');
+                                if (action === 'set-quickmark' || action === 'jump-quickmark') {
+                                    text += ' [key]';
+                                }
+                                return `<kbd class="shortcut-badge">${text}</kbd>`;
+                            });
+                            keySpan.innerHTML = badges.join('<span class="shortcut-sep">/</span>');
+                        }
+                    }
+                });
+            }
+        } catch (err) {}
+    }
+
+    await syncVersionBadge();
+
+    if (typeof window.renderPermissionsVaultView === 'function') {
+        window.renderPermissionsVaultView();
+    }
+}
+
+let activePreferencesTab = 'tab-performance';
+
+export function switchPreferencesTab(targetTabId) {
+    if (!targetTabId) return;
+    const tabButtons = document.querySelectorAll('#SettingsTabs .settings-tab-btn');
+    const sections = document.querySelectorAll('#PreferencesOverlay .settings-section[role="tabpanel"]');
+    if (!tabButtons.length || !sections.length) return;
+
+    let targetSection = document.getElementById(targetTabId);
+    if (!targetSection) {
+        targetSection = document.getElementById(`tab-${targetTabId}`);
+    }
+    if (!targetSection) return;
+
+    activePreferencesTab = targetSection.id;
+
+    sections.forEach((sec) => {
+        sec.style.display = sec.id === activePreferencesTab ? 'flex' : 'none';
+    });
+
+    tabButtons.forEach((btn) => {
+        const isSelected = btn.dataset.tab === activePreferencesTab;
+        btn.classList.toggle('active', isSelected);
+        btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        btn.tabIndex = isSelected ? 0 : -1;
+    });
+
+    const overlay = document.getElementById('PreferencesOverlay');
+    if (overlay && overlay.scrollTop !== 0) overlay.scrollTop = 0;
+
+    if (activePreferencesTab === 'tab-permissions' && typeof window.renderPermissionsVaultView === 'function') {
+        window.renderPermissionsVaultView();
+    }
+}
+
+export function setupPreferencesTabs() {
+    const tabNav = document.getElementById('SettingsTabs');
+    if (!tabNav) return;
+
+    const tabButtons = Array.from(tabNav.querySelectorAll('.settings-tab-btn'));
+    tabButtons.forEach((btn) => {
+        btn.onclick = (e) => {
+            e.preventDefault();
+            switchPreferencesTab(btn.dataset.tab);
+        };
+    });
+
+    tabNav.onkeydown = (e) => {
+        const currentActive = tabNav.querySelector('.settings-tab-btn.active');
+        const currentIndex = tabButtons.indexOf(currentActive);
+        if (currentIndex === -1) return;
+
+        let nextIndex = null;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            nextIndex = (currentIndex + 1) % tabButtons.length;
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            nextIndex = (currentIndex - 1 + tabButtons.length) % tabButtons.length;
+        } else if (e.key === 'Home') {
+            nextIndex = 0;
+        } else if (e.key === 'End') {
+            nextIndex = tabButtons.length - 1;
+        }
+
+        if (nextIndex !== null) {
+            e.preventDefault();
+            const targetBtn = tabButtons[nextIndex];
+            switchPreferencesTab(targetBtn.dataset.tab);
+            targetBtn.focus();
+        }
+    };
+
+    if (typeof window !== 'undefined') {
+        window.switchPreferencesTab = switchPreferencesTab;
+    }
+
+    switchPreferencesTab(activePreferencesTab);
+}
+
+export function isVisibleControl(el) {
+    if (!el) return false;
+    if (el.style && el.style.display === 'none') return false;
+    if (el.hidden) return false;
+    if (typeof el.getClientRects === 'function' && el.getClientRects().length === 0) {
+        if (el.offsetParent === null && el.style?.position !== 'fixed') return false;
+    }
+    return true;
+}
+
+export function getPreferencesFocusableElements() {
+    const overlay = document.getElementById('PreferencesOverlay');
+    if (!overlay) return [];
+
+    const closeBtn = document.getElementById('CloseSettingsBtn');
+    const activeTabBtn = document.querySelector('#SettingsTabs .settings-tab-btn.active');
+    const activePanel = document.getElementById(activePreferencesTab);
+
+    const elements = [];
+    if (closeBtn && isVisibleControl(closeBtn)) {
+        elements.push(closeBtn);
+    }
+    if (activeTabBtn && isVisibleControl(activeTabBtn)) {
+        elements.push(activeTabBtn);
+    }
+    if (activePanel) {
+        const controls = Array.from(activePanel.querySelectorAll(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]'
+        )).filter(el => isVisibleControl(el) && !el.hasAttribute('disabled'));
+        elements.push(...controls);
+    }
+    return elements;
+}
+
+export function setupPreferencesListeners() {
+    setupPreferencesTabs();
+
+    const closeBtn = document.getElementById('CloseSettingsBtn');
+    if (closeBtn) {
+        closeBtn.onclick = (e) => {
+            e.preventDefault();
+            togglePreferencesView();
+        };
+    }
+
+    const overlay = document.getElementById('PreferencesOverlay');
+    if (overlay) {
+        overlay.onkeydown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                togglePreferencesView();
+                return;
+            }
+
+            if (e.key === 'Enter') {
+                const currentActive = document.activeElement;
+                if (currentActive && currentActive.type === 'checkbox' && overlay.contains(currentActive)) {
+                    e.preventDefault();
+                    currentActive.checked = !currentActive.checked;
+                    currentActive.dispatchEvent(new Event('change', { bubbles: true }));
+                    return;
+                }
+            }
+
+            if (e.key === 'F6' || (e.ctrlKey && e.key === 'ArrowUp')) {
+                const activeTabBtn = document.querySelector('#SettingsTabs .settings-tab-btn.active');
+                if (activeTabBtn) {
+                    e.preventDefault();
+                    activeTabBtn.focus();
+                    return;
+                }
+            }
+
+            if (e.key === 'Tab') {
+                const focusables = getPreferencesFocusableElements();
+                if (focusables.length === 0) return;
+
+                const firstEl = focusables[0];
+                const lastEl = focusables[focusables.length - 1];
+                const currentActive = document.activeElement;
+
+                if (!e.shiftKey) {
+                    if (currentActive === overlay) {
+                        e.preventDefault();
+                        const activeTabBtn = document.querySelector('#SettingsTabs .settings-tab-btn.active');
+                        (activeTabBtn || firstEl).focus();
+                        return;
+                    }
+                    if (currentActive === lastEl || !overlay.contains(currentActive)) {
+                        e.preventDefault();
+                        firstEl.focus();
+                    }
+                } else {
+                    if (currentActive === overlay || currentActive === firstEl || !overlay.contains(currentActive)) {
+                        e.preventDefault();
+                        lastEl.focus();
+                    }
+                }
+            }
+        };
+    }
+
+    const themeToggle = document.getElementById('setting-theme-toggle');
+    if (themeToggle) {
+        themeToggle.onchange = () => {
+            if (window.toggleInterfaceTheme) window.toggleInterfaceTheme();
+        };
+    }
+
+    const badge = document.getElementById('MiseVersionBadge');
+    if (badge) {
+        if (window.__miseVersionFullText) {
+            badge.textContent = window.__miseVersionFullText;
+        } else if (window.miseAPI && typeof window.miseAPI.getAppVersion === 'function') {
+            window.miseAPI.getAppVersion().then((info) => {
+                const appVer = typeof info === 'object' ? info.version : info;
+                const electronVer = typeof info === 'object' ? info.electron : '';
+                const chromeVer = typeof info === 'object' ? info.chrome : '';
+                let text = `Mise v${appVer}`;
+                if (electronVer && chromeVer) {
+                    text += ` · Electron ${electronVer} · Chromium ${chromeVer}`;
+                }
+                badge.textContent = text;
+                window.__miseVersionFullText = text;
+            }).catch(() => {});
+        }
+    }
+
+    const whatsNewBtn = document.getElementById('WhatsNewOpenBtn');
+    if (whatsNewBtn) {
+        whatsNewBtn.onclick = () => {
+            if (typeof window.openWhatsNewTab === 'function') {
+                window.openWhatsNewTab();
+                if (typeof window.togglePreferencesView === 'function') {
+                    window.togglePreferencesView();
+                }
+            }
+        };
+    }
+
+    const checkUpdatesBtn = document.getElementById('CheckForUpdatesBtn');
+    if (checkUpdatesBtn) {
+        checkUpdatesBtn.onclick = () => {
+            if (typeof window.checkForUpdates === 'function') {
+                window.checkForUpdates(true);
+            }
+        };
+    }
+
+    const helpEmailBtn = document.getElementById('HelpEmailFeedbackBtn');
+    if (helpEmailBtn) {
+        helpEmailBtn.onclick = () => {
+            if (typeof window.togglePreferencesView === 'function') {
+                window.togglePreferencesView();
+            }
+            launchEmailComposer();
+        };
+    }
+
+    const helpMatrixBtn = document.getElementById('HelpMatrixCommunityBtn');
+    if (helpMatrixBtn) {
+        helpMatrixBtn.onclick = () => {
+            spawnTabWithUrl('https://matrix.to/#/#mise-browser:matrix.org');
+            if (typeof window.togglePreferencesView === 'function') {
+                window.togglePreferencesView();
+            }
+        };
+    }
+
+    const helpGithubBtn = document.getElementById('HelpGithubIssuesBtn');
+    if (helpGithubBtn) {
+        helpGithubBtn.onclick = () => {
+            spawnTabWithUrl('https://github.com/Rakosn1cek/Mise-browser/issues');
+            if (typeof window.togglePreferencesView === 'function') {
+                window.togglePreferencesView();
+            }
+        };
+    }
+
+    setupVisualSettingsListeners();
+
+    const bindMergedSetting = (id, key, getVal) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.onchange = async () => {
+            if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
+                const cfg = (await window.miseAPI.getBrowserSettings()) || {};
+                cfg[key] = getVal(el);
+                await window.miseAPI.updateBrowserSettings(cfg);
+            }
+        };
+    };
+
+    const bindPartialSetting = (id, key, getVal) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.onchange = async () => {
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ [key]: getVal(el) });
+            }
+        };
+    };
+
+    const saveBtn = document.getElementById('setting-save-config-btn');
+    if (saveBtn) {
+        saveBtn.onclick = async () => {
+            const gpuToggle = document.getElementById('setting-gpu-toggle');
+            const throttleToggle = document.getElementById('setting-throttling-toggle');
+            const smoothScrollingToggle = document.getElementById('setting-smooth-scrolling-toggle');
+            const processSelect = document.getElementById('setting-process-limit');
+            const emailSelect = document.getElementById('setting-email-handler');
+            const sleepSelect = document.getElementById('setting-sleep-timeout');
+            const sidebarToggle = document.getElementById('setting-sidebar-collapse-toggle');
+            const startupSelect = document.getElementById('setting-startup-behavior');
+            const spellSelect = document.getElementById('setting-spellchecker-language');
+            const webrtcSelect = document.getElementById('setting-webrtc-policy');
+            const dohSelect = document.getElementById('setting-doh-provider');
+            const dohCustomField = document.getElementById('setting-doh-custom-url');
+            const windowControlsToggle = document.getElementById('setting-window-controls-toggle');
+            const notesCmdField = document.getElementById('setting-notes-command');
+            const mediaEnableToggle = document.getElementById('setting-media-offload-enable');
+            const mediaQualitySelect = document.getElementById('setting-media-offload-quality');
+            const mediaPauseToggle = document.getElementById('setting-media-offload-pause');
+            const keepHistoryToggle = document.getElementById('setting-keep-history-toggle');
+
+            const newCfg = {
+                disable_gpu: gpuToggle ? !gpuToggle.checked : false,
+                background_throttling: throttleToggle ? throttleToggle.checked : true,
+                smooth_scrolling: smoothScrollingToggle ? smoothScrollingToggle.checked : false,
+                process_limit: processSelect ? parseInt(processSelect.value, 10) : 3,
+                tab_sleep_timeout_minutes: sleepSelect ? parseInt(sleepSelect.value, 10) : 15,
+                sidebar_auto_collapse: sidebarToggle ? sidebarToggle.checked : true,
+                startup_behavior: startupSelect ? startupSelect.value : 'restore',
+                email_handler: emailSelect ? emailSelect.value : 'system',
+                spellchecker_language: spellSelect ? spellSelect.value : 'en-GB',
+                webrtc_policy: webrtcSelect ? webrtcSelect.value : 'default_public_interface_only',
+                doh_provider: dohSelect ? dohSelect.value : 'off',
+                doh_custom_url: dohCustomField ? dohCustomField.value.trim() : '',
+                show_window_controls: windowControlsToggle ? windowControlsToggle.checked : false,
+                external_notes_command: notesCmdField ? notesCmdField.value.trim() : '',
+                media_offload_enabled: mediaEnableToggle ? mediaEnableToggle.checked : true,
+                media_offload_quality: mediaQualitySelect ? mediaQualitySelect.value : '1080p',
+                media_offload_pause_tab: mediaPauseToggle ? mediaPauseToggle.checked : true,
+                keep_history: keepHistoryToggle ? keepHistoryToggle.checked : true,
+                custom_search_aliases: state.customSearchAliases || {}
+            };
+
+            if (window.miseAPI && typeof window.miseAPI.saveBrowserSettings === 'function') {
+                await window.miseAPI.saveBrowserSettings(newCfg);
+            }
+        };
+    }
+
+    bindMergedSetting('setting-notes-command', 'external_notes_command', el => el.value.trim());
+    bindPartialSetting('setting-media-offload-enable', 'media_offload_enabled', el => el.checked);
+    bindPartialSetting('setting-media-offload-quality', 'media_offload_quality', el => el.value);
+    bindPartialSetting('setting-media-offload-pause', 'media_offload_pause_tab', el => el.checked);
+
+    const sidebarToggle = document.getElementById('setting-sidebar-collapse-toggle');
+    if (sidebarToggle) {
+        sidebarToggle.onchange = async () => {
+            const isAuto = sidebarToggle.checked;
+            if (window.applySidebarMode) window.applySidebarMode(isAuto);
+            if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
+                const cfg = (await window.miseAPI.getBrowserSettings()) || {};
+                cfg.sidebar_auto_collapse = isAuto;
+                await window.miseAPI.updateBrowserSettings(cfg);
+            }
+        };
+    }
+
+    const statusBarToggle = document.getElementById('setting-status-bar-toggle');
+    if (statusBarToggle) {
+        statusBarToggle.onchange = () => {
+            if (typeof window.toggleStatusBar === 'function') {
+                window.toggleStatusBar(statusBarToggle.checked);
+            }
+        };
+    }
+
+    const clockToggle = document.getElementById('setting-clock-toggle');
+    if (clockToggle) {
+        clockToggle.onchange = () => {
+            if (typeof window.toggleClock === 'function') {
+                window.toggleClock(clockToggle.checked);
+            }
+        };
+    }
+
+    const windowControlsToggle = document.getElementById('setting-window-controls-toggle');
+    if (windowControlsToggle) {
+        windowControlsToggle.onchange = () => {
+            if (typeof window.toggleWindowControls === 'function') {
+                window.toggleWindowControls(windowControlsToggle.checked);
+            }
+        };
+    }
+
+    const privateToggle = document.getElementById('setting-private-toggle');
+    if (privateToggle) {
+        privateToggle.onchange = () => {
+            if (typeof window.togglePrivateWorkspace === 'function') {
+                window.togglePrivateWorkspace();
+            } else if (typeof window.handlePrivateBrowsingStateShift === 'function') {
+                window.handlePrivateBrowsingStateShift();
+            }
+        };
+    }
+
+    bindMergedSetting('setting-sleep-timeout', 'tab_sleep_timeout_minutes', el => parseInt(el.value, 10));
+    bindMergedSetting('setting-spellchecker-language', 'spellchecker_language', el => el.value);
+    bindMergedSetting('setting-email-handler', 'email_handler', el => el.value);
+    bindMergedSetting('setting-startup-behavior', 'startup_behavior', el => el.value);
+
+    const liveWebRTCSelect = document.getElementById('setting-webrtc-policy');
+    if (liveWebRTCSelect) {
+        liveWebRTCSelect.onchange = async () => {
+            const policy = liveWebRTCSelect.value;
+            if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
+                const cfg = (await window.miseAPI.getBrowserSettings()) || {};
+                cfg.webrtc_policy = policy;
+                await window.miseAPI.updateBrowserSettings(cfg);
+            }
+        };
+    }
+
+    const liveDoHProviderSelect = document.getElementById('setting-doh-provider');
+    const liveDoHCustomContainer = document.getElementById('setting-doh-custom-container');
+    const liveDoHCustomInput = document.getElementById('setting-doh-custom-url');
+
+    if (liveDoHProviderSelect) {
+        liveDoHProviderSelect.onchange = async () => {
+            const provider = liveDoHProviderSelect.value;
+            if (liveDoHCustomContainer) {
+                liveDoHCustomContainer.style.display = provider === 'custom' ? 'block' : 'none';
+            }
+            if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
+                const cfg = (await window.miseAPI.getBrowserSettings()) || {};
+                cfg.doh_provider = provider;
+                if (provider === 'custom' && liveDoHCustomInput) {
+                    cfg.doh_custom_url = liveDoHCustomInput.value.trim();
+                }
+                await window.miseAPI.updateBrowserSettings(cfg);
+            }
+        };
+    }
+
+    if (liveDoHCustomInput) {
+        const handleCustomUrlChange = async () => {
+            const customUrl = liveDoHCustomInput.value.trim();
+            if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
+                const cfg = (await window.miseAPI.getBrowserSettings()) || {};
+                cfg.doh_custom_url = customUrl;
+                await window.miseAPI.updateBrowserSettings(cfg);
+            }
+        };
+        liveDoHCustomInput.onchange = handleCustomUrlChange;
+        liveDoHCustomInput.onblur = handleCustomUrlChange;
+    }
+
+    const clearCookiesBtn = document.getElementById('setting-clear-cookies-btn');
+    if (clearCookiesBtn) {
+        clearCookiesBtn.onclick = () => {
+            if (window.executeSurgicalCookieWipe) window.executeSurgicalCookieWipe();
+        };
+    }
+
+    const clearCacheBtn = document.getElementById('setting-clear-cache-btn');
+    if (clearCacheBtn) {
+        clearCacheBtn.onclick = () => {
+            if (window.executeGlobalCacheWipe) window.executeGlobalCacheWipe();
+        };
+    }
+
+    const saveTrustedDomainsBtn = document.getElementById('setting-save-trusted-domains-btn');
+    if (saveTrustedDomainsBtn) {
+        saveTrustedDomainsBtn.onclick = async () => {
+            const field = document.getElementById('setting-trusted-domains');
+            const note = document.getElementById('setting-trusted-domains-note');
+            if (!field || !window.miseAPI || typeof window.miseAPI.updateBrowserSettings !== 'function') return;
+
+            const trustedDomains = field.value
+                .split(/[\n,]/)
+                .map(d => {
+                    let domain = d.trim().toLowerCase();
+                    if (domain.startsWith('http://') || domain.startsWith('https://')) {
+                        try {
+                            domain = new URL(domain).hostname;
+                        } catch (e) {}
+                    }
+                    if (domain.endsWith('.')) {
+                        domain = domain.slice(0, -1);
+                    }
+                    return domain;
+                })
+                .filter(Boolean);
+
+            try {
+                const currentCfg = (typeof window.miseAPI.getBrowserSettings === 'function')
+                    ? (await window.miseAPI.getBrowserSettings()) || {}
+                    : {};
+                const mergedCfg = { ...currentCfg, trusted_domains: trustedDomains };
+                await window.miseAPI.updateBrowserSettings(mergedCfg);
+
+                if (note) {
+                    note.textContent = 'Saved: applied immediately, no restart needed.';
+                    note.classList.add('visible');
+                    setTimeout(() => note.classList.remove('visible'), 2500);
+                }
+            } catch (err) {
+                if (note) {
+                    note.textContent = 'Failed to save trusted sites.';
+                    note.classList.add('visible');
+                }
+            }
+        };
+    }
+
+    bindPartialSetting('setting-allow-local-certificates', 'allow_local_certificates', el => el.checked);
+
+    const allowLocalDocsToggle = document.getElementById('setting-allow-local-documents');
+    if (allowLocalDocsToggle) {
+        allowLocalDocsToggle.onchange = async () => {
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({
+                    allow_local_documents: allowLocalDocsToggle.checked
+                });
+            }
+        };
+    }
+
+    const threatToggle = document.getElementById('setting-threat-protection');
+    if (threatToggle) {
+        threatToggle.onchange = async () => {
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({
+                    threat_protection: threatToggle.checked
+                });
+            }
+            await updateThreatProtectionNote(threatToggle.checked);
+        };
+    }
+
+    const keepHistoryToggle = document.getElementById('setting-keep-history-toggle');
+    if (keepHistoryToggle) {
+        keepHistoryToggle.onchange = async () => {
+            state.keepHistory = keepHistoryToggle.checked;
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({
+                    keep_history: keepHistoryToggle.checked
+                });
+            }
+        };
+    }
+
+    const saveTrustedCertsBtn = document.getElementById('setting-save-trusted-certificates-btn');
+    if (saveTrustedCertsBtn) {
+        saveTrustedCertsBtn.onclick = async () => {
+            const field = document.getElementById('setting-trusted-certificates');
+            const note = document.getElementById('setting-trusted-certificates-note');
+            if (!field || !window.miseAPI || typeof window.miseAPI.updateBrowserSettings !== 'function') return;
+
+            const trustedCerts = field.value
+                .split(/[\n,]/)
+                .map(d => d.trim().toLowerCase())
+                .filter(Boolean);
+
+            try {
+                await window.miseAPI.updateBrowserSettings({ trusted_certificates: trustedCerts });
+                if (note) {
+                    note.textContent = 'Saved: certificate exceptions updated.';
+                    note.classList.add('visible');
+                    setTimeout(() => note.classList.remove('visible'), 2500);
+                }
+            } catch (err) {
+                if (note) {
+                    note.textContent = 'Failed to save certificate exceptions.';
+                    note.classList.add('visible');
+                }
+            }
+        };
+    }
+
+    const applyFiltersBtn = document.getElementById('setting-apply-filters-btn');
+    if (applyFiltersBtn) {
+        applyFiltersBtn.onclick = async () => {
+            const note = document.getElementById('setting-filters-note');
+            const badge = document.getElementById('setting-filters-rule-badge');
+            const easylist = document.getElementById('setting-filter-easylist')?.checked !== false;
+            const easyprivacy = document.getElementById('setting-filter-easyprivacy')?.checked !== false;
+            const annoyances = !!document.getElementById('setting-filter-annoyances')?.checked;
+            const social = !!document.getElementById('setting-filter-social')?.checked;
+            const customUrlsVal = document.getElementById('setting-filter-custom-urls')?.value || '';
+
+            const customUrls = customUrlsVal
+                .split(/[\n,]/)
+                .map(u => u.trim())
+                .filter(u => u.length > 0 && u.startsWith('https://'));
+
+            const filterLists = {
+                easylist,
+                easyprivacy,
+                annoyances,
+                social,
+                custom_urls: customUrls
+            };
+
+            if (note) {
+                note.textContent = 'Compiling and hot-swapping filters in worker thread...';
+                note.classList.add('visible');
+            }
+
+            try {
+                if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                    const currentCfg = (typeof window.miseAPI.getBrowserSettings === 'function')
+                        ? (await window.miseAPI.getBrowserSettings()) || {}
+                        : {};
+                    await window.miseAPI.updateBrowserSettings({
+                        ...currentCfg,
+                        filter_lists: filterLists
+                    });
+                }
+
+                if (window.miseAPI && typeof window.miseAPI.refreshFilterLists === 'function') {
+                    const res = await window.miseAPI.refreshFilterLists();
+                    if (badge && res && typeof res.ruleCount === 'number') {
+                        badge.textContent = `Active Rules: ${res.ruleCount.toLocaleString('en-GB')}`;
+                    }
+                }
+
+                if (note) {
+                    note.textContent = 'Filters updated and hot-swapped successfully.';
+                    setTimeout(() => note.classList.remove('visible'), 3000);
+                }
+            } catch (err) {
+                if (note) {
+                    note.textContent = 'Failed to compile or update filter lists.';
+                }
+            }
+        };
+
+        ['setting-filter-easylist', 'setting-filter-easyprivacy', 'setting-filter-annoyances', 'setting-filter-social'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.onchange = () => applyFiltersBtn.click();
+        });
+    }
+
+    const diagToggle = document.getElementById('setting-diagnostics-toggle');
+    if (diagToggle) {
+        diagToggle.onchange = async () => {
+            const isEnabled = diagToggle.checked;
+            if (window.toggleDiagnosticsRecording) {
+                await window.toggleDiagnosticsRecording(isEnabled);
+            }
+        };
+    }
+
+    const openDiagBtn = document.getElementById('setting-open-diagnostics-btn');
+    if (openDiagBtn) {
+        openDiagBtn.onclick = () => {
+            togglePreferencesView();
+            if (window.toggleDiagnosticsView) {
+                window.toggleDiagnosticsView();
+            }
+        };
+    }
+}
+
+export async function togglePreferencesView() {
+    let overlay = document.getElementById('PreferencesOverlay');
+    if (!overlay) {
+        overlay = await ensureOverlayMounted('PreferencesOverlay', 'preferences', '#webview-container', () => {
+            setupPreferencesListeners();
+            if (typeof window.renderPermissionsVaultView === 'function') {
+                window.renderPermissionsVaultView();
+            }
+        });
+    }
+    if (!overlay) return;
+
+    preferencesActive = !preferencesActive;
+    state.preferencesActive = preferencesActive;
+    if (preferencesActive) {
+        if (state.paletteActive && typeof window.toggleCommandPaletteView === 'function') {
+            window.toggleCommandPaletteView();
+        }
+        if (state.taskManagerActive && typeof window.closeTaskManagerOverlay === 'function') window.closeTaskManagerOverlay();
+        const dash = document.getElementById('DashboardOverlay');
+        if (state.dashboardActive && dash) dash.style.display = 'none';
+
+        overlay.style.display = 'block';
+        switchPreferencesTab(activePreferencesTab);
+        await syncPreferencesUI();
+        const activeTabBtn = document.querySelector('#SettingsTabs .settings-tab-btn.active');
+        if (activeTabBtn) {
+            activeTabBtn.focus();
+        } else {
+            overlay.focus();
+        }
+    } else {
+        overlay.style.display = 'none';
+        returnFocusToWebview();
+    }
+}
+
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setupPreferencesListeners);
+    } else {
+        setupPreferencesListeners();
+    }
+}

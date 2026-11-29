@@ -85,7 +85,7 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     const guestActionsSource = fs.readFileSync(path.join(__dirname, '../modules/webview/guestActions.js'), 'utf8');
     const rendererSource = fs.readFileSync(path.join(__dirname, '../renderer.js'), 'utf8');
     const keybindsSource = fs.readFileSync(path.join(__dirname, '../keybinds.js'), 'utf8');
-    const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
+    const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
 
     assert(
         factorySource.includes("openPeekModal") &&

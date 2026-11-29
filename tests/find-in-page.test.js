@@ -189,7 +189,7 @@ console.log('Running Mise Find-in-Page match counter & Vim navigation tests...')
     assert(keybindsSource.includes("'find-next': { label: 'Find Next Match'"), 'find-next metadata must be registered');
     assert(keybindsSource.includes("'find-previous': { label: 'Find Previous Match'"), 'find-previous metadata must be registered');
 
-    const cpPath = path.join(__dirname, '../modules/overlays/commandPalette.js');
+    const cpPath = path.join(__dirname, '../modules/overlays/commandCatalog.js');
     const cpSource = fs.readFileSync(cpPath, 'utf8');
 
     assert(cpSource.includes("id: 'find-next'"), 'Command Palette must list find-next action');

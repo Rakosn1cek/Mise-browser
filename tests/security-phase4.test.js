@@ -78,9 +78,9 @@ async function runTests() {
         const factorySrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/webview/factory.js'), 'utf8');
         assert.strictEqual(factorySrc.includes('applyCSSThemeToView'), false, 'Expected unused applyCSSThemeToView removed from factory.js');
 
-        const cpSrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/overlays/commandPalette.js'), 'utf8');
+        const emailSrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/emailHandler.js'), 'utf8');
         assert.ok(
-            cpSrc.includes("appVer = (typeof v === 'object' && v.version) ? v.version : String(v)"),
+            emailSrc.includes("appVer = (typeof v === 'object' && v.version) ? v.version : String(v)"),
             'Expected launchEmailComposer to extract v.version instead of interpolating [object Object]'
         );
         console.log('✓ LOW-03: Dead fallbacks removed and launchEmailComposer version formatting verified');

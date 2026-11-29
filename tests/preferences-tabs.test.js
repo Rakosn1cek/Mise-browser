@@ -146,10 +146,10 @@ tabNav.querySelector = selector => {
 };
 
 // 3. Extract and execute tab switching & focus trap logic in VM
-const jsSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
+const jsSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/preferences.js'), 'utf8');
 const fnStart = jsSource.indexOf('let activePreferencesTab =');
 const fnEnd = jsSource.indexOf('setupVisualSettingsListeners();', fnStart);
-assert.ok(fnStart !== -1 && fnEnd !== -1, 'Tab navigation and focus trap functions must exist in commandPalette.js');
+assert.ok(fnStart !== -1 && fnEnd !== -1, 'Tab navigation and focus trap functions must exist in preferences.js');
 
 let code = jsSource.slice(fnStart, fnEnd).replace(/export /g, '') + '}\nsetupPreferencesListeners();';
 

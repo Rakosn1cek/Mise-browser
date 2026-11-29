@@ -61,15 +61,15 @@ const config = require('../main/config.js');
         'templates/preferences.html must present clear setting label'
     );
 
-    // D. Command Palette preferences hydration
-    const cmdPaletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
+    // D. Preferences overlay hydration
+    const prefsSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/preferences.js'), 'utf8');
     assert(
-        cmdPaletteSource.includes("document.getElementById('setting-allow-local-documents')"),
-        'commandPalette.js must reference setting-allow-local-documents'
+        prefsSource.includes("document.getElementById('setting-allow-local-documents')"),
+        'preferences.js must reference setting-allow-local-documents'
     );
     assert(
-        cmdPaletteSource.includes('allow_local_documents: allowLocalDocsToggle.checked'),
-        'commandPalette.js must dispatch allow_local_documents updates'
+        prefsSource.includes('allow_local_documents: allowLocalDocsToggle.checked'),
+        'preferences.js must dispatch allow_local_documents updates'
     );
 
     // E. Preload bridge exposure

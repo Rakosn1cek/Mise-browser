@@ -113,7 +113,7 @@ console.log('Running Mise Task Manager Overlay regression tests...');
             }
         }
 
-        const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
+        const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
         assert(paletteSource.includes("id: 'toggle-task-manager'"), 'Command Palette must include toggle-task-manager entry');
         assert(paletteSource.includes("shortcut: 'Ctrl+Shift+T'"), 'Command Palette must document Ctrl+Shift+T shortcut');
 
@@ -1024,12 +1024,17 @@ console.log('Running Mise Task Manager Overlay regression tests...');
             'styles/overlays/taskManager.css',
             'docs/reference/keybinds.md',
             'docs/guide/navigation.md',
-            'plans/TASK_MANAGER_AND_RESOURCES_CPU_OPTIMISATION_PLAN.md',
+            'plans/TASK_MANAGER_AND_RESOURCES_CPU_OPTIMISATION_PLAN-done.md',
             'plans/NEED_ATTENTION.md',
             'tests/task-manager-overlay.test.js'
         ];
         for (const rel of touchedFiles) {
-            const text = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+            let fullPath = path.join(__dirname, '..', rel);
+            if (!fs.existsSync(fullPath) && rel.startsWith('plans/') && rel.endsWith('.md')) {
+                const doneVariant = fullPath.replace(/\.md$/, '-done.md');
+                if (fs.existsSync(doneVariant)) fullPath = doneVariant;
+            }
+            const text = fs.readFileSync(fullPath, 'utf8');
             assert(!text.includes('\u2014'), `${rel} must not contain em-dashes`);
             // Check prose lines outside JS decrement/CSS custom properties for double hyphens
             const lines = text.split('\n');

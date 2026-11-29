@@ -466,14 +466,16 @@ const webContentsPolicy = require('../main/webContentsPolicy');
             const historyHtml = fs.readFileSync(path.join(__dirname, '../templates/history.html'), 'utf8');
             const historyJs = fs.readFileSync(path.join(__dirname, '../modules/overlays/history.js'), 'utf8');
             const preloadJs = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
-            const paletteJs = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
+            const catalogJs = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
+            const prefsJs = fs.readFileSync(path.join(__dirname, '../modules/overlays/preferences.js'), 'utf8');
             const peekJs = fs.readFileSync(path.join(__dirname, '../modules/overlays/peekModal.js'), 'utf8');
             const shareJs = fs.readFileSync(path.join(__dirname, '../modules/overlays/shareModal.js'), 'utf8');
 
             assert(prefHtml.includes('id="setting-keep-history-toggle"'), 'Preferences template must include Keep History toggle');
+            assert(prefsJs.includes('setting-keep-history-toggle'), 'preferences.js must wire setting-keep-history-toggle');
             assert(historyHtml.includes('id="PurgeHistoryBtn"'), 'History template must retain Purge All History button');
             assert(!historyJs.includes('toggleHelpMenuWindow'), 'History overlay must not retain dead toggleHelpMenuWindow reference');
-            assert(!paletteJs.includes('stored locally in SQLite'), 'Command Palette must not falsely claim SQLite history storage');
+            assert(!catalogJs.includes('stored locally in SQLite'), 'Command Catalog must not falsely claim SQLite history storage');
             assert(preloadJs.includes('deleteHistoryItem:'), 'preload.js must expose deleteHistoryItem');
             assert(preloadJs.includes('markNextWebviewEphemeral:'), 'preload.js must expose markNextWebviewEphemeral');
             assert(peekJs.includes('markNextWebviewEphemeral'), 'peekModal.js must mark ephemeral preview webviews');

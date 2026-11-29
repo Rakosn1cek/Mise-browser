@@ -394,7 +394,7 @@ console.log('Running Mise Zero-Cloud Send to Mobile (QR Code) regression tests..
             }
         }
 
-        const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
+        const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
         assert(paletteSource.includes("id: 'send-to-mobile'"), 'Command Palette must include send-to-mobile entry');
 
         const contextMenus = require('../main/contextMenus.js');

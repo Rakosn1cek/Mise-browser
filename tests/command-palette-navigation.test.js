@@ -150,7 +150,8 @@ const mockDocument = {
 const jsSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
 
 const focusablesFnStart = jsSource.indexOf('export function getCommandPaletteFocusableElements()');
-const setupFnEnd = jsSource.indexOf('if (document.readyState ===', focusablesFnStart);
+let setupFnEnd = jsSource.indexOf("if (typeof document !== 'undefined'", focusablesFnStart);
+if (setupFnEnd === -1) setupFnEnd = jsSource.indexOf('if (document.readyState ===', focusablesFnStart);
 assert.ok(focusablesFnStart !== -1 && setupFnEnd !== -1, 'Command Palette functions must exist in commandPalette.js');
 
 const codeToRun = jsSource.slice(focusablesFnStart, setupFnEnd).replace(/export /g, '');
@@ -359,7 +360,8 @@ assert.equal(closedPaletteCalled, true, 'Escape key must close command palette')
 console.log('✓ Enter execution and Escape dismissal verified');
 
 // 10. Verify command categories are cleanly grouped without duplicate or fragmented headers
-const commandDefMatches = jsSource.matchAll(/id:\s*['"]([^'"]+)['"].*?category:\s*['"]([^'"]+)['"]/gs);
+const catalogSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
+const commandDefMatches = catalogSource.matchAll(/id:\s*['"]([^'"]+)['"].*?category:\s*['"]([^'"]+)['"]/gs);
 const validCategories = new Set([
     'Tabs & Navigation',
     'Workspaces & Dashboard',

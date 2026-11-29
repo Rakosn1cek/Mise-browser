@@ -32,22 +32,22 @@ assert.ok(
 
 console.log('✓ keybinds.js metadata contains all 4 actions in Workspaces & Dashboard group');
 
-// 2. Verify Command Palette definitions in commandPalette.js
-const cpSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
+// 2. Verify Command Palette definitions in commandCatalog.js
+const cpSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
 
 assert.ok(
     cpSource.includes("id: 'create-workspace'") && cpSource.includes("category: 'Workspaces & Dashboard'"),
-    'commandPalette.js must define create-workspace under Workspaces & Dashboard'
+    'commandCatalog.js must define create-workspace under Workspaces & Dashboard'
 );
 
 assert.ok(
     cpSource.includes("id: 'rename-workspace'"),
-    'commandPalette.js must define rename-workspace'
+    'commandCatalog.js must define rename-workspace'
 );
 
 assert.ok(
     cpSource.includes("id: 'delete-workspace'"),
-    'commandPalette.js must define delete-workspace'
+    'commandCatalog.js must define delete-workspace'
 );
 
 // 3. Verify category chip in command palette template or index shell
@@ -98,8 +98,9 @@ assert.ok(
 console.log('✓ CSS layout stability and chip anti-jitter rules verified');
 
 // 6. Verify focus protection and active tab restoration contracts
+const prefsSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/preferences.js'), 'utf8');
 assert.ok(
-    cpSource.includes('state.dashboardActive') && cpSource.includes('returnFocusToWebview'),
+    prefsSource.includes('state.dashboardActive') && prefsSource.includes('returnFocusToWebview'),
     'returnFocusToWebview must avoid stealing focus when dashboard overlay is active'
 );
 

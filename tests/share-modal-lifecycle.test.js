@@ -220,27 +220,32 @@ console.log('Running Mise transient share modal lifecycle regression tests...');
 
 // 3. Verify launchEmailComposer integration with configured webmail handlers
 {
+    const emailSource = fs.readFileSync(path.join(__dirname, '../modules/emailHandler.js'), 'utf8');
     const cpSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
 
     assert(
-        cpSource.includes('export async function launchEmailComposer('),
-        'commandPalette.js must export launchEmailComposer function'
+        emailSource.includes('export async function launchEmailComposer('),
+        'emailHandler.js must export launchEmailComposer function'
     );
     assert(
-        cpSource.includes("import { openTransientShareModal } from './shareModal.js';"),
-        'commandPalette.js must import openTransientShareModal from shareModal.js'
+        emailSource.includes("import { openTransientShareModal } from './overlays/shareModal.js';"),
+        'emailHandler.js must import openTransientShareModal from overlays/shareModal.js'
     );
     assert(
-        cpSource.includes('cfg.email_handler'),
+        emailSource.includes('cfg.email_handler'),
         'launchEmailComposer must inspect cfg.email_handler configuration'
     );
     assert(
-        cpSource.includes('getBrowserSettings'),
+        emailSource.includes('getBrowserSettings'),
         'launchEmailComposer must invoke window.miseAPI.getBrowserSettings'
     );
     assert(
-        cpSource.includes('openTransientShareModal(composeUrl)'),
+        emailSource.includes('openTransientShareModal(composeUrl)'),
         'launchEmailComposer must route webmail compose URLs to openTransientShareModal'
+    );
+    assert(
+        cpSource.includes('launchEmailComposer') && cpSource.includes("'../emailHandler.js'"),
+        'commandPalette.js must re-export launchEmailComposer from emailHandler.js'
     );
 
     const shareSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/shareModal.js'), 'utf8');

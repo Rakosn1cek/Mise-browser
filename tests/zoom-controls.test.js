@@ -99,10 +99,10 @@ console.log('Running Mise webview zoom controls regression tests...');
 
 // 3. Static verification of modules and Command Palette integration
 {
-    const commandPaletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandPalette.js'), 'utf8');
-    assert.ok(commandPaletteSource.includes("id: 'zoom-in'"), 'Command Palette must register zoom-in command');
-    assert.ok(commandPaletteSource.includes("id: 'zoom-out'"), 'Command Palette must register zoom-out command');
-    assert.ok(commandPaletteSource.includes("id: 'zoom-reset'"), 'Command Palette must register zoom-reset command');
+    const commandCatalogSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
+    assert.ok(commandCatalogSource.includes("id: 'zoom-in'"), 'Command Catalog must register zoom-in command');
+    assert.ok(commandCatalogSource.includes("id: 'zoom-out'"), 'Command Catalog must register zoom-out command');
+    assert.ok(commandCatalogSource.includes("id: 'zoom-reset'"), 'Command Catalog must register zoom-reset command');
 
     const webviewSource = fs.readFileSync(path.join(__dirname, '../modules/webview.js'), 'utf8');
     const factorySource = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
