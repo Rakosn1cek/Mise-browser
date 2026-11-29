@@ -482,7 +482,7 @@ function probeLiveTlsCertificate(hostname, port = 443, timeoutMs = DEFAULT_PROBE
         const connectOpts = {
             host: cleanHost,
             port: numericPort,
-            rejectUnauthorized: false
+            rejectUnauthorized: true
         };
         if (!net.isIP(cleanHost)) {
             connectOpts.servername = cleanHost;

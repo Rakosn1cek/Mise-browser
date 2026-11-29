@@ -2,8 +2,10 @@
 // Regression tests for Site Certificate Verification & TLS Inspector subsystem
 
 const assert = require('node:assert/strict');
+const EventEmitter = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
+const tls = require('node:tls');
 const vm = require('node:vm');
 
 const {
@@ -12,6 +14,7 @@ const {
     recordCertificateError,
     extractInspectableUrl,
     parseCertificateDetails,
+    probeLiveTlsCertificate,
     inspectSiteCertificate,
     getCachedCertificateForSession,
     clearSessionCertificateCache
@@ -280,6 +283,36 @@ console.log('Running Mise Site Certificate Inspector regression tests...');
         assert(indexLines <= 260, `index.html must stay <= 260 lines (${indexLines})`);
 
         console.log('✓ Host-only IPC guard, Ctrl+Shift+K keybind, UI invariants, and line budgets verified');
+    }
+
+    // 7. Live TLS probe enforces strict certificate validation (rejectUnauthorized: true)
+    {
+        const origConnect = tls.connect;
+        let capturedOpts = null;
+        tls.connect = (opts) => {
+            capturedOpts = opts;
+            const fakeSocket = new EventEmitter();
+            fakeSocket.setTimeout = () => {};
+            fakeSocket.destroy = () => {};
+            queueMicrotask(() => {
+                fakeSocket.emit('error', Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' }));
+            });
+            return fakeSocket;
+        };
+
+        try {
+            const probeFail = await probeLiveTlsCertificate('example.test', 443);
+            assert.equal(capturedOpts.rejectUnauthorized, true, 'Live TLS probe must enforce rejectUnauthorized: true');
+            assert.equal(capturedOpts.servername, 'example.test');
+            assert.equal(probeFail.ok, false);
+            assert.match(probeFail.error, /self-signed certificate/);
+        } finally {
+            tls.connect = origConnect;
+        }
+
+        const badHost = await probeLiveTlsCertificate('invalid host', 443);
+        assert.equal(badHost.ok, false);
+        console.log('✓ Live TLS probe strict certificate validation verified');
     }
 
     console.log('All Mise Site Certificate Inspector regression tests passed successfully!');
