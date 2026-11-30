@@ -124,3 +124,12 @@ To protect your browsing session from crash corruption or transient navigation s
 - **Suspect Blank Session Quarantine**: If a write payload contains an empty workspace tree or missing active tab definitions, Mise quarantines the suspect state to `session.suspect.json` rather than overwriting `session.json`, protecting your active tabs from corruption.
 - **Non-Blank Backup Rotation**: The atomic backup file (`session.json.bak`) is updated solely on verified, non-blank session flushes.
 - **Timestamped Recovery Snapshots**: Mise automatically creates timestamped session snapshots (`session.snap-YYYYMMDD-HHMMSS.json`), rate-limited to at most one snapshot per 10 minutes and retaining the 10 most recent snapshots for point-in-time recovery.
+
+***
+
+## Partition Cache Accounting & Automated Purge on Close
+
+In Chromium and Electron, HTTP disk cache, V8 compiled bytecode, Cache API storage, and GPU shader caches are stored per container partition (`persist:<slug>`) rather than per individual tab, because tabs in the same workspace share cached stylesheets, scripts, and assets:
+
+- **Live Task Manager Storage Inspector (`Ctrl + Shift + T`, then `s`)**: View aggregate disk cache size across all persistent workspaces in the Task Manager's **Disk Cache** card and expand **Workspace Storage & Cache Partitions** to inspect per-workspace cache consumption, cookie counts, and purge individual workspace caches on demand without closing open tabs. The volatile `Private` workspace displays an `In-memory` indicator.
+- **Clear Disk Cache on Close**: Enable **Clear Disk Cache on Close** in Preferences (**Ctrl + H** -> **Privacy & Network**) to flush disk, Cache API, and shader caches across all persistent workspace partitions cleanly when exiting Mise, whilst keeping cookies, logins, bookmarks, and history intact. Note that clearing cached bytecode and shaders on exit increases initial page load latency, bandwidth consumption, and transient CPU activity on the next launch.

@@ -480,6 +480,23 @@
                                 </div>
 
                                 <div class="setting-item setting-item-stacked">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                                        <div class="setting-info">
+                                            <span class="setting-label">Clear Disk Cache on Close</span>
+                                            <span class="setting-desc">Automatically purges HTTP disk cache, service worker caches, and GPU shader cache across persistent workspace partitions upon exit. Cookies, logins, bookmarks, and history remain intact.</span>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="setting-clear-cache-on-close">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="cache-warning-callout">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        <span><strong>Performance Advisory:</strong> When enabled, all cached web resources, compiled V8 bytecode, and GPU shaders are purged on browser exit. Subsequent browser launches will experience slower initial page load times, higher network bandwidth usage, and brief CPU spikes whilst scripts are re-compiled.</span>
+                                    </div>
+                                </div>
+
+                                <div class="setting-item setting-item-stacked">
                                     <div class="setting-info">
                                         <span class="setting-label">Trusted Sites (Banking / Shopping)</span>
                                         <span class="setting-desc">Sites listed here skip fingerprint randomisation, tracker blocking and permission blocking, since banks and checkout flows treat those protections as fraud signals. Every other site keeps full protection. One domain per line, e.g. <code>yourbank.co.uk</code> (subdomains are covered automatically). Applies immediately, no restart needed.</span>

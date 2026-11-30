@@ -44,6 +44,24 @@
                 <span class="task-manager-stat-label">Process Count</span>
                 <span id="TaskManagerProcessCount" class="task-manager-stat-value">0</span>
             </div>
+            <div class="task-manager-stat-card">
+                <span class="task-manager-stat-label">Disk Cache</span>
+                <span id="TaskManagerTotalCache" class="task-manager-stat-value">0 B</span>
+            </div>
+        </div>
+
+        <div id="TaskManagerStorageSection" class="task-manager-storage-section collapsed">
+            <button type="button" id="TaskManagerStorageToggleBtn" class="task-manager-storage-header" aria-expanded="false" aria-controls="TaskManagerStorageList" title="Toggle workspace cache inspector (s)">
+                <span class="task-manager-storage-title">
+                    <i class="fa-solid fa-hard-drive"></i>
+                    <span>Workspace Storage &amp; Cache Partitions</span>
+                </span>
+                <span class="task-manager-storage-meta">
+                    <span id="TaskManagerStorageSummary" class="task-manager-storage-summary">0 workspaces · 0 B</span>
+                    <i class="fa-solid fa-chevron-down task-manager-storage-chevron" aria-hidden="true"></i>
+                </span>
+            </button>
+            <div id="TaskManagerStorageList" class="task-manager-storage-list" role="list" aria-label="Workspace storage partitions"></div>
         </div>
 
         <div class="task-manager-list-container">
@@ -63,6 +81,7 @@
             <span class="task-manager-key-hint"><kbd>z</kbd> Hibernate Tab</span>
             <span class="task-manager-key-hint"><kbd>Enter</kbd> Jump to Tab</span>
             <span class="task-manager-key-hint"><kbd>x</kbd> Close Tab</span>
+            <span class="task-manager-key-hint"><kbd>s</kbd> Storage</span>
             <span class="task-manager-key-hint"><kbd>r</kbd> Refresh</span>
             <span class="task-manager-key-hint"><kbd>Esc</kbd> Close</span>
         </div>

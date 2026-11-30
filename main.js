@@ -386,7 +386,9 @@ if (gotSingleInstanceLock) {
     systemIpc.registerSystemIpc(ipcMain, {
         getMainWindow,
         sendNotification: sendSystemNotification,
-        areNotificationsEnabled: () => globalNotificationsEnabled
+        areNotificationsEnabled: () => globalNotificationsEnabled,
+        getSessionForContext,
+        readCurrentSession
     });
 
     // Register session persistence and crash recovery IPC channels
@@ -498,12 +500,13 @@ if (gotSingleInstanceLock) {
 
     let memoryWatcherTimer = null;
 
-    app.on('before-quit', () => {
+    app.on('before-quit', (event) => {
         if (memoryWatcherTimer) { clearInterval(memoryWatcherTimer); memoryWatcherTimer = null; }
         threatShield.shutdown();
         markSentinelState(true);
         flushSessionToDisk();
         flushHistoryToDisk();
+        systemIpc.handleBeforeQuitCachePurge(event, { app, activeSessions, getSessionForContext, readCurrentSession });
     });
 
     app.whenReady().then(() => {

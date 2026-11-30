@@ -45,6 +45,7 @@ body.overlay-translucent .task-manager-overlay {
     border-bottom: 1px solid var(--border);
     gap: 16px;
     flex-wrap: wrap;
+    flex-shrink: 0;
 }
 
 .task-manager-title-group {
@@ -111,8 +112,15 @@ body.overlay-translucent .task-manager-overlay {
 
 .task-manager-totals-grid {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 12px;
+    flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+    .task-manager-totals-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
 .task-manager-stat-card {
@@ -144,14 +152,174 @@ body.overlay-translucent .task-manager-overlay {
     font-variant-numeric: tabular-nums;
 }
 
+.task-manager-storage-section {
+    background-color: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.task-manager-storage-header {
+    width: 100%;
+    background: color-mix(in srgb, var(--bg-main) 75%, var(--bg-sidebar));
+    border: none;
+    color: var(--text);
+    padding: 9px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: left;
+    outline: none;
+    transition: background-color 0.12s ease;
+}
+
+.task-manager-storage-header:hover,
+.task-manager-storage-header:focus-visible {
+    background-color: var(--selected);
+}
+
+.task-manager-storage-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent);
+}
+
+.task-manager-storage-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.task-manager-storage-summary {
+    font-size: 11.5px;
+    font-family: monospace;
+    color: var(--text);
+    opacity: 0.78;
+}
+
+.task-manager-storage-chevron {
+    font-size: 11px;
+    opacity: 0.7;
+    transition: transform 0.15s ease;
+}
+
+.task-manager-storage-section:not(.collapsed) .task-manager-storage-chevron {
+    transform: rotate(180deg);
+}
+
+.task-manager-storage-section.collapsed .task-manager-storage-list {
+    display: none;
+}
+
+.task-manager-storage-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    max-height: 190px;
+    overflow-y: auto;
+}
+
+.tm-storage-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background-color: color-mix(in srgb, var(--bg-main) 45%, var(--bg-sidebar));
+    font-size: 12px;
+}
+
+.tm-storage-identity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.tm-storage-metrics {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.tm-storage-pill,
+.tm-storage-cookie-pill,
+.tm-storage-volatile-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-family: monospace;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border);
+    background-color: color-mix(in srgb, var(--accent) 10%, var(--bg-main));
+    color: var(--text);
+}
+
+.tm-storage-cookie-pill {
+    background-color: rgba(125, 207, 255, 0.1);
+    border-color: rgba(125, 207, 255, 0.3);
+}
+
+.tm-storage-volatile-pill {
+    background-color: rgba(247, 118, 142, 0.12);
+    border-color: rgba(247, 118, 142, 0.35);
+    color: #f7768e;
+}
+
+.tm-storage-purge-btn {
+    background: transparent;
+    border: 1px solid color-mix(in srgb, #e0af68 45%, var(--border));
+    color: #e0af68;
+    border-radius: 4px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.tm-storage-purge-btn:hover:not(:disabled),
+.tm-storage-purge-btn:focus-visible:not(:disabled) {
+    background-color: rgba(224, 175, 104, 0.14);
+    border-color: #e0af68;
+}
+
+.tm-storage-purge-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
 .task-manager-list-container {
     background-color: var(--bg-sidebar);
     border: 1px solid var(--border);
     border-radius: 8px;
     display: flex;
     flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 240px;
+    flex: 1 1 0;
+    min-height: 200px;
     overflow: hidden;
 }
 
@@ -409,6 +577,7 @@ body.overlay-translucent .task-manager-overlay {
     align-items: center;
     justify-content: flex-start;
     flex-wrap: wrap;
+    flex-shrink: 0;
     gap: 14px;
     padding-top: 14px;
     background: transparent;
@@ -463,9 +632,58 @@ body.light-mode .task-manager-totals-grid {
 }
 
 body.light-mode .task-manager-stat-card,
+body.light-mode .task-manager-storage-section,
 body.light-mode .task-manager-list-container {
     background-color: #ffffff;
     border-color: #d8d8e0;
+}
+
+body.light-mode .task-manager-storage-header {
+    background-color: #f2f2f7;
+    color: #1f2335;
+}
+
+body.light-mode .task-manager-storage-header:hover,
+body.light-mode .task-manager-storage-header:focus-visible {
+    background-color: #e5edf9;
+}
+
+body.light-mode .task-manager-storage-list {
+    border-color: #d8d8e0;
+}
+
+body.light-mode .tm-storage-row {
+    background-color: #fafafc;
+    border-color: #e4e4ec;
+}
+
+body.light-mode .tm-storage-pill {
+    background-color: #eef2fb;
+    border-color: #ccd5e6;
+    color: #1f2335;
+}
+
+body.light-mode .tm-storage-cookie-pill {
+    background-color: #e8f4fb;
+    border-color: #b8ddf2;
+    color: #1f2335;
+}
+
+body.light-mode .tm-storage-volatile-pill {
+    background-color: rgba(201, 48, 77, 0.1);
+    border-color: rgba(201, 48, 77, 0.3);
+    color: #c9304d;
+}
+
+body.light-mode .tm-storage-purge-btn {
+    color: #9c6500;
+    border-color: rgba(156, 101, 0, 0.45);
+}
+
+body.light-mode .tm-storage-purge-btn:hover:not(:disabled),
+body.light-mode .tm-storage-purge-btn:focus-visible:not(:disabled) {
+    background-color: rgba(156, 101, 0, 0.12);
+    border-color: #9c6500;
 }
 
 body.light-mode .task-manager-list-header {

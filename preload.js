@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('miseAPI', {
     clearActiveCache: (options) => ipcRenderer.invoke('clear-active-cache', options),
     getWorkspaceCookieCounts: (workspaces) => ipcRenderer.invoke('get-workspace-cookie-counts', workspaces),
     clearWorkspaceCookies: (workspace) => ipcRenderer.invoke('clear-workspace-cookies', workspace),
+    getWorkspaceCacheSizes: (workspaces) => ipcRenderer.invoke('get-workspace-cache-sizes', workspaces),
+    purgeWorkspaceCache: (workspace) => ipcRenderer.invoke('purge-workspace-cache', { workspace }),
     executeTerminalCommand: (commandStr) => ipcRenderer.send('execute-terminal-command', commandStr),
     searchHistory: (query) => ipcRenderer.invoke('search-history', query),
     purgeHistory: () => ipcRenderer.invoke('purge-history'),

@@ -26,7 +26,7 @@ Named after the Czech word for *"mission"*, Mise leverages the Chromium renderin
 * **Native Privacy, Threat Shield, TLS Inspector, DoH & WebRTC Control**: Built-in request interception blocks trackers, telemetry, and advertisements without heavy third-party extensions, paired with an opt-in local Malware & Phishing Threat Shield (HaGeZi TIF), interactive X.509 Site Certificate Inspector (`Ctrl + Shift + K`), DNS-over-HTTPS resolver selection, granular WebRTC leak controls, and selective whitelisting for trusted services.
 * **Local User Scripts & Styles**: Direct native injection of `.user.js` and `.user.css` files directly from `~/.config/mise-browser/` with inotify watching and live CSS hot-reloading, avoiding the heavy memory overhead of full WebExtensions.
 * **Low-Resource Media Offload**: Offload YouTube videos and web media directly into native `mpv` player with `yt-dlp` extraction and hardware acceleration (VA-API / VDPAU), eliminating Chromium video decoding overhead and saving memory on fanless Linux hardware.
-* **Power Tools**: Integrated Markdown notes, bookmarks, quickmarks, actionable history overlay, kernel-accurate Linux Task Manager (`Ctrl + Shift + T`), persisted Notifications & Activity overlay (`Ctrl + Shift + N`), Zero-Cloud Send to Mobile QR sharing (`Ctrl + Shift + M`), and a full-page Command Centre.
+* **Power Tools**: Integrated Markdown notes, bookmarks, quickmarks, actionable history overlay, kernel-accurate Linux Task Manager (`Ctrl + Shift + T`) with per-workspace disk cache inspection and purging, persisted Notifications & Activity overlay (`Ctrl + Shift + N`), Zero-Cloud Send to Mobile QR sharing (`Ctrl + Shift + M`), and a full-page Command Centre.
 
 ***
 

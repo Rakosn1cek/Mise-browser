@@ -65,6 +65,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "media_offload_quality": "1080p",
     "media_offload_pause_tab": true,
     "global_notifications_enabled": true,
+    "clear_cache_on_close": false,
     "trusted_certificates": [],
     "filter_lists": {
         "easylist": true,
@@ -110,6 +111,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`media_offload_quality`**: Target streaming resolution when offloading video to `mpv` (`best`, `1080p`, `720p`, or `480p`). Defaults to `1080p`.
 - **`media_offload_pause_tab`**: When `true` (default), automatically pauses HTML5 video in the active tab when offloading to `mpv` to avoid dual audio/video playback and free decoder resources.
 - **`global_notifications_enabled`**: When `true` (default), allows OS desktop alerts and permitted website notifications. Right-clicking the sidebar bell toggles and persists this setting; when `false`, desktop alerts are silenced and site `notifications` permission checks and prompts fail closed.
+- **`clear_cache_on_close`**: Opt-in cache hygiene toggle (`false` by default). When `true`, automatically purges HTTP disk cache, V8 bytecode cache, Cache API storage, and GPU shader caches across persistent workspace partitions when Mise Browser exits whilst keeping cookies, logins, bookmarks, and history intact. Enabling this trades off startup latency and efficiency: subsequent launches experience slower initial page loads, increased network bandwidth usage, and brief CPU spikes whilst scripts and shaders are re-compiled.
 - **`trusted_certificates`**: Array of host and port endpoints explicitly permitted to bypass TLS certificate verification (e.g. `["192.168.1.61:9090"]`).
 - **`filter_lists`**: Object configuring active adblocking and tracker filter list subscriptions:
   - **`easylist`**: Enables core EasyList ad and banner blocking rules (default: `true`).

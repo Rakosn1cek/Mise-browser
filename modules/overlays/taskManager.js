@@ -17,13 +17,27 @@ import { setTargetUrl } from '../statusBar.js';
 import { resolveWorkspaceVisual } from '../workspaceVisuals.js';
 
 const POLL_INTERVAL_MS = 2000;
+const STORAGE_CACHE_TTL_MS = 15000;
 
 let latestMetrics = null;
+let latestStorageSnapshot = { totalBytes: 0, workspaces: {}, cookieCounts: {}, fetchedAt: 0 };
 let tabRows = [];
 let selectedIndex = 0;
 let pollTimerId = null;
 let isRefreshing = false;
+let isFetchingStorage = false;
+let storageDrawerExpanded = false;
 let lastRenderedStructureKey = '';
+let lastRenderedStorageKey = '';
+
+export function formatCacheBytes(bytes) {
+    const val = Number(bytes);
+    if (!Number.isFinite(val) || val <= 0) return '0 B';
+    if (val < 1024) return `${Math.round(val)} B`;
+    if (val < 1024 * 1024) return `${(val / 1024).toFixed(1)} KB`;
+    if (val < 1024 * 1024 * 1024) return `${(val / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(val / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
 
 function setTextIfChanged(el, value) {
     if (el && el.textContent !== value) {
@@ -563,6 +577,7 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
         cpuEl.title = `Total CPU usage normalised to 100% system capacity${cpuCountText}.${singleCoreText}`;
     }
     if (procCountEl) setTextIfChanged(procCountEl, String(totals.processCount || 0));
+    renderWorkspaceStorageSection(latestStorageSnapshot);
 
     tabRows = buildTaskManagerTabRows(metricsData);
     if (tabRows.length === 0) {
@@ -688,6 +703,173 @@ export function renderTaskManagerUI(metricsData = latestMetrics) {
 }
 
 /**
+ * Renders the Disk Cache stat card and collapsible Workspace Storage Inspector drawer.
+ */
+export function renderWorkspaceStorageSection(snapshot = latestStorageSnapshot) {
+    if (typeof document === 'undefined') return;
+
+    const totalBytes = Number(snapshot?.totalBytes) || 0;
+    const totalCacheEl = document.getElementById('TaskManagerTotalCache');
+    if (totalCacheEl) {
+        setTextIfChanged(totalCacheEl, formatCacheBytes(totalBytes));
+    }
+
+    const orderedWorkspaces = resolveOrderedWorkspaces();
+    const summaryEl = document.getElementById('TaskManagerStorageSummary');
+    if (summaryEl) {
+        const wsLabel = orderedWorkspaces.length === 1 ? 'workspace' : 'workspaces';
+        setTextIfChanged(summaryEl, `${orderedWorkspaces.length} ${wsLabel} · ${formatCacheBytes(totalBytes)}`);
+    }
+
+    const sectionEl = document.getElementById('TaskManagerStorageSection');
+    if (sectionEl && sectionEl.classList && typeof sectionEl.classList.toggle === 'function') {
+        sectionEl.classList.toggle('collapsed', !storageDrawerExpanded);
+    }
+
+    const toggleBtn = document.getElementById('TaskManagerStorageToggleBtn');
+    if (toggleBtn && typeof toggleBtn.setAttribute === 'function') {
+        toggleBtn.setAttribute('aria-expanded', storageDrawerExpanded ? 'true' : 'false');
+    }
+
+    const listEl = document.getElementById('TaskManagerStorageList');
+    if (!listEl) return;
+
+    const signature = orderedWorkspaces.map((wsName) => {
+        const visual = resolveWorkspaceVisual(wsName, state.sessionState);
+        const cacheBytes = Number(snapshot?.workspaces?.[wsName]) || 0;
+        const cookieCount = Number(snapshot?.cookieCounts?.[wsName]) || 0;
+        return [wsName, cacheBytes, cookieCount, visual.color, visual.glyph].join('\0');
+    }).join('\n');
+
+    if (signature === lastRenderedStorageKey) {
+        return;
+    }
+
+    const rowsMarkup = orderedWorkspaces.map((wsName) => {
+        const visual = resolveWorkspaceVisual(wsName, state.sessionState);
+        const isPrivate = wsName.trim().toLowerCase() === 'private';
+        const safeWs = escapeHtml(wsName);
+        const safeGlyph = escapeHtml(visual.glyph);
+        const safeColor = escapeHtml(visual.color);
+        const cacheBytes = Number(snapshot?.workspaces?.[wsName]) || 0;
+        const cookieCount = Number(snapshot?.cookieCounts?.[wsName]) || 0;
+        const cookieWord = cookieCount === 1 ? 'cookie' : 'cookies';
+
+        const cachePill = isPrivate
+            ? '<span class="tm-storage-volatile-pill" title="Volatile in-memory partition (not persisted to disk)"><i class="fa-solid fa-shield-halved"></i> In-memory</span>'
+            : `<span class="tm-storage-pill" title="HTTP, V8 code, and shader disk cache"><i class="fa-solid fa-database"></i> ${escapeHtml(formatCacheBytes(cacheBytes))}</span>`;
+
+        const purgeTitle = isPrivate
+            ? 'Private workspace uses volatile memory only'
+            : `Purge disk cache for ${safeWs}`;
+
+        return `
+            <div class="tm-storage-row" role="listitem" data-workspace="${safeWs}">
+                <div class="tm-storage-identity">
+                    <span class="tm-ws-badge" style="border-color: ${safeColor}; color: ${safeColor};" title="${safeWs}">
+                        <span>${safeGlyph}</span>
+                        <span>${safeWs}</span>
+                    </span>
+                </div>
+                <div class="tm-storage-metrics">
+                    ${cachePill}
+                    <span class="tm-storage-cookie-pill" title="Stored cookies in this workspace partition">
+                        <i class="fa-solid fa-cookie-bite"></i> ${cookieCount} ${cookieWord}
+                    </span>
+                    <button type="button" class="tm-storage-purge-btn" data-storage-action="purge" data-workspace="${safeWs}" title="${purgeTitle}"${isPrivate ? ' disabled' : ''}>
+                        <i class="fa-solid fa-broom"></i> Purge Cache
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    listEl.innerHTML = rowsMarkup;
+    lastRenderedStorageKey = signature;
+}
+
+/**
+ * Fetches workspace cache sizes and cookie counts with a 15-second TTL unless forced.
+ */
+export async function refreshWorkspaceStorageMetrics({ force = false, now = Date.now() } = {}) {
+    if (isFetchingStorage) return latestStorageSnapshot;
+    if (!force && latestStorageSnapshot.fetchedAt > 0 && (now - latestStorageSnapshot.fetchedAt) < STORAGE_CACHE_TTL_MS) {
+        return latestStorageSnapshot;
+    }
+
+    const workspaces = resolveOrderedWorkspaces();
+    const api = (typeof window !== 'undefined' && window.miseAPI) ? window.miseAPI : null;
+    const hasCacheApi = Boolean(api && typeof api.getWorkspaceCacheSizes === 'function');
+    const hasCookieApi = Boolean(api && typeof api.getWorkspaceCookieCounts === 'function');
+    if (!hasCacheApi && !hasCookieApi) {
+        return latestStorageSnapshot;
+    }
+
+    isFetchingStorage = true;
+    try {
+        const [cacheRes, cookieRes] = await Promise.all([
+            hasCacheApi ? api.getWorkspaceCacheSizes(workspaces).catch(() => null) : Promise.resolve(null),
+            hasCookieApi ? api.getWorkspaceCookieCounts(workspaces).catch(() => null) : Promise.resolve(null)
+        ]);
+
+        latestStorageSnapshot = {
+            totalBytes: Number(cacheRes?.totalBytes) || 0,
+            workspaces: (cacheRes && typeof cacheRes.workspaces === 'object' && cacheRes.workspaces)
+                ? { ...cacheRes.workspaces }
+                : {},
+            cookieCounts: (cookieRes && typeof cookieRes === 'object')
+                ? { ...cookieRes }
+                : {},
+            fetchedAt: now
+        };
+
+        if (isTaskManagerActive() || typeof document === 'undefined') {
+            renderWorkspaceStorageSection(latestStorageSnapshot);
+        }
+        return latestStorageSnapshot;
+    } finally {
+        isFetchingStorage = false;
+    }
+}
+
+export function toggleWorkspaceStorageDrawer(forceState = null) {
+    storageDrawerExpanded = typeof forceState === 'boolean' ? forceState : !storageDrawerExpanded;
+    renderWorkspaceStorageSection(latestStorageSnapshot);
+    return storageDrawerExpanded;
+}
+
+/**
+ * Purges disk, Cache API, and shader cache for a single workspace without closing tabs.
+ */
+export async function purgeWorkspaceCacheFromTaskManager(workspace) {
+    if (typeof workspace !== 'string' || !workspace.trim()) return false;
+    if (workspace.trim().toLowerCase() === 'private') {
+        setStatusFeedback('Private workspace uses volatile in-memory cache only.');
+        return false;
+    }
+
+    const api = (typeof window !== 'undefined' && window.miseAPI) ? window.miseAPI : null;
+    if (!api || typeof api.purgeWorkspaceCache !== 'function') {
+        return false;
+    }
+
+    try {
+        const res = await api.purgeWorkspaceCache(workspace);
+        if (res && res.success) {
+            const reclaimedText = res.reclaimedBytes > 0 ? ` (${formatCacheBytes(res.reclaimedBytes)} reclaimed)` : '';
+            setStatusFeedback(`Purged cache for ${workspace}${reclaimedText}.`);
+            await refreshWorkspaceStorageMetrics({ force: true });
+            return true;
+        }
+        setStatusFeedback(`Failed to purge cache for ${workspace}.`);
+        return false;
+    } catch (_) {
+        setStatusFeedback(`Failed to purge cache for ${workspace}.`);
+        return false;
+    }
+}
+
+/**
  * Fetches fresh process and memory metrics from the main process and updates the overlay.
  */
 export async function refreshTaskManagerMetrics(options = {}) {
@@ -695,8 +877,9 @@ export async function refreshTaskManagerMetrics(options = {}) {
     isRefreshing = true;
 
     try {
+        const forceRefresh = Boolean(options && options.forceRefresh);
+        refreshWorkspaceStorageMetrics({ force: forceRefresh }).catch(() => {});
         if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.getTaskManagerMetrics === 'function') {
-            const forceRefresh = Boolean(options && options.forceRefresh);
             latestMetrics = forceRefresh
                 ? await window.miseAPI.getTaskManagerMetrics({ forceRefresh: true })
                 : await window.miseAPI.getTaskManagerMetrics();
@@ -1025,6 +1208,13 @@ export function setupTaskManagerListeners(overlayEl) {
             return;
         }
 
+        if (e.key === 's' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleWorkspaceStorageDrawer();
+            return;
+        }
+
         if (e.key === 'Enter') {
             const focused = document.activeElement;
             if (focused && focused.tagName === 'BUTTON' && focused !== overlayEl) {
@@ -1038,7 +1228,16 @@ export function setupTaskManagerListeners(overlayEl) {
 
         if (e.key === 'Tab') {
             const focusables = Array.from(overlayEl.querySelectorAll('#TaskManagerHibernateAllBtn, #TaskManagerRefreshBtn, #CloseTaskManagerBtn'))
-                .filter((el) => !el.disabled);
+                .filter((el) => el && !el.disabled);
+            const storageToggleBtn = overlayEl.querySelector('#TaskManagerStorageToggleBtn') || document.getElementById('TaskManagerStorageToggleBtn');
+            if (storageToggleBtn && !storageToggleBtn.disabled && !focusables.includes(storageToggleBtn)) {
+                focusables.push(storageToggleBtn);
+            }
+            if (storageDrawerExpanded) {
+                const purgeButtons = Array.from(overlayEl.querySelectorAll('.tm-storage-purge-btn') || [])
+                    .filter((el) => el && !el.disabled);
+                focusables.push(...purgeButtons);
+            }
             if (focusables.length === 0) return;
             const first = focusables[0];
             const last = focusables[focusables.length - 1];
@@ -1101,6 +1300,25 @@ export function setupTaskManagerListeners(overlayEl) {
             closeTaskManagerOverlay();
         });
     }
+
+    const storageToggleBtn = overlayEl.querySelector('#TaskManagerStorageToggleBtn') || document.getElementById('TaskManagerStorageToggleBtn');
+    if (storageToggleBtn) {
+        storageToggleBtn.addEventListener('click', () => {
+            toggleWorkspaceStorageDrawer();
+        });
+    }
+
+    const storageListEl = overlayEl.querySelector('#TaskManagerStorageList') || document.getElementById('TaskManagerStorageList');
+    if (storageListEl) {
+        storageListEl.addEventListener('click', (e) => {
+            const purgeBtn = e.target?.closest ? e.target.closest('[data-storage-action="purge"]') : null;
+            if (!purgeBtn || purgeBtn.disabled) return;
+            const wsName = purgeBtn.dataset?.workspace || '';
+            if (wsName) {
+                purgeWorkspaceCacheFromTaskManager(wsName);
+            }
+        });
+    }
 }
 
 export function openTaskManagerOverlay() {
@@ -1122,6 +1340,7 @@ export function openTaskManagerOverlay() {
     overlay.focus();
 
     startTaskManagerPolling();
+    refreshWorkspaceStorageMetrics({ force: true }).catch(() => {});
     refreshTaskManagerMetrics();
     return true;
 }
@@ -1129,6 +1348,7 @@ export function openTaskManagerOverlay() {
 export function closeTaskManagerOverlay() {
     stopTaskManagerPolling();
     lastRenderedStructureKey = '';
+    lastRenderedStorageKey = '';
     const overlay = document.getElementById('TaskManagerOverlay');
     if (overlay) {
         overlay.style.display = 'none';
@@ -1160,10 +1380,14 @@ export async function toggleTaskManagerOverlay() {
 export function resetTaskManagerState() {
     stopTaskManagerPolling();
     latestMetrics = null;
+    latestStorageSnapshot = { totalBytes: 0, workspaces: {}, cookieCounts: {}, fetchedAt: 0 };
     tabRows = [];
     selectedIndex = 0;
     isRefreshing = false;
+    isFetchingStorage = false;
+    storageDrawerExpanded = false;
     lastRenderedStructureKey = '';
+    lastRenderedStorageKey = '';
     state.taskManagerActive = false;
     state.taskManagerSelectionIdx = 0;
 }

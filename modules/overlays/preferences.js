@@ -150,6 +150,7 @@ export async function syncPreferencesUI(customConfig = null) {
 
             setCheckboxState('setting-keep-history-toggle', cfg.keep_history !== false);
             state.keepHistory = cfg.keep_history !== false;
+            setCheckboxState('setting-clear-cache-on-close', cfg.clear_cache_on_close === true);
 
             setFieldValue('setting-trusted-certificates', Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates.join('\n') : '');
             setFieldValue('setting-notes-command', cfg.external_notes_command || '');
@@ -735,6 +736,7 @@ export function setupPreferencesListeners() {
     }
 
     bindPartialSetting('setting-allow-local-certificates', 'allow_local_certificates', el => el.checked);
+    bindPartialSetting('setting-clear-cache-on-close', 'clear_cache_on_close', el => el.checked);
 
     const allowLocalDocsToggle = document.getElementById('setting-allow-local-documents');
     if (allowLocalDocsToggle) {

@@ -922,7 +922,37 @@
     text-align: center;
 }
 
+.cache-warning-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 8px 12px;
+    background: rgba(224, 175, 104, 0.08);
+    border-left: 3px solid #e0af68;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text);
+    opacity: 0.9;
+}
+
+.cache-warning-callout i {
+    color: #e0af68;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
 /* Light mode overrides */
+body.light-mode .cache-warning-callout {
+    background: rgba(156, 101, 0, 0.08);
+    border-left-color: #9c6500;
+}
+
+body.light-mode .cache-warning-callout i {
+    color: #9c6500;
+}
+
 body.light-mode .settings-tab-btn.active,
 body.light-mode .settings-tab-btn[aria-selected="true"] {
     background-color: var(--accent);
