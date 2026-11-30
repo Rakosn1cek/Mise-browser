@@ -28,7 +28,7 @@ if (gotSingleInstanceLock) {
     const systemIpc = require('./main/systemIpc');
     const webContentsPolicy = require('./main/webContentsPolicy');
     const windowManager = require('./main/windowManager');
-    const { createMainWindow, getMainWindow, dispatchTabUrl, extractUrlsFromArgs, handleAppAction, registerWindowIpc } = windowManager;
+    const { createMainWindow, getMainWindow, dispatchTabUrl, extractUrlsFromArgs, handleAppAction, registerWindowIpc, isKeybindCaptureActive } = windowManager;
     const permissions = require('./main/permissions');
     const downloads = require('./main/downloads');
     const { installIpcGuard, GUEST_CHANNELS } = require('./main/ipcGuard');
@@ -397,18 +397,11 @@ if (gotSingleInstanceLock) {
     // Register storage and local data IPC channels
     storage.registerStorageIpc(ipcMain);
 
-    ipcMain.handle('get-keybinds', async () => {
-        return keybinds.getKeybinds();
-    });
-    ipcMain.handle('save-keybinds', async (event, binds) => {
-        return keybinds.saveKeybinds(CONFIG_DIR, binds);
-    });
-    ipcMain.handle('get-action-metadata', async () => {
-        return keybinds.getActionMetadata();
-    });
-    ipcMain.handle('reload-keybinds', async () => {
-        return keybinds.initializeKeybinds(CONFIG_DIR);
-    });
+    ipcMain.handle('get-keybinds', async () => keybinds.getKeybinds());
+    ipcMain.handle('get-default-keybinds', async () => keybinds.getDefaultKeybinds());
+    ipcMain.handle('save-keybinds', async (event, binds) => keybinds.saveKeybinds(CONFIG_DIR, binds));
+    ipcMain.handle('get-action-metadata', async () => keybinds.getActionMetadata());
+    ipcMain.handle('reload-keybinds', async () => keybinds.initializeKeybinds(CONFIG_DIR));
 
     ipcMain.handle('get-system-diagnostics', async (event, sessionStats) => {
         return diagnostics.gatherSystemDiagnostics(sessionStats);
@@ -466,7 +459,8 @@ if (gotSingleInstanceLock) {
     webContentsPolicy.setupWebContentsPolicy(app, {
         getMainWindow,
         configureAndHardenSession,
-        handleAppAction
+        handleAppAction,
+        isKeybindCaptureActive
     });
 
     app.on('second-instance', (event, commandLine) => {

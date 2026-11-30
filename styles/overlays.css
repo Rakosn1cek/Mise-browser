@@ -3,6 +3,7 @@
 @import './overlays/dashboard.css';
 @import './overlays/commandPalette.css';
 @import './overlays/preferences.css';
+@import './overlays/keybindEditor.css';
 @import './overlays/history.css';
 @import './overlays/findBar.css';
 @import './overlays/notes.css';

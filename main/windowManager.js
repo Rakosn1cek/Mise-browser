@@ -13,7 +13,16 @@ const appDir = path.resolve(__dirname, '..');
 
 let mainWindow = null;
 let isRendererReady = false;
+let keybindCaptureActive = false;
 const pendingUrls = [];
+
+function setKeybindCaptureActive(active = false) {
+    keybindCaptureActive = Boolean(active);
+}
+
+function isKeybindCaptureActive() {
+    return keybindCaptureActive;
+}
 
 function getMainWindow() {
     return mainWindow;
@@ -137,6 +146,10 @@ function registerWindowIpc(ipcMain) {
             mainWindow.webContents.send('master-shortcut', action);
         }
     });
+
+    ipcMain.on('set-keybind-capture-active', (_event, active) => {
+        setKeybindCaptureActive(Boolean(active));
+    });
 }
 
 function createMainWindow(options = {}) {
@@ -227,7 +240,7 @@ function createMainWindow(options = {}) {
     }
 
     mainWindow.webContents.on('before-input-event', (event, input) => {
-        if (input.type !== 'keyDown') return;
+        if (keybindCaptureActive || input.type !== 'keyDown') return;
 
         const action = keybinds.getActionForInput(input);
         if (action) {
@@ -238,10 +251,19 @@ function createMainWindow(options = {}) {
 
     mainWindow.loadFile(appIndexPath);
 
+    mainWindow.on('blur', () => {
+        setKeybindCaptureActive(false);
+    });
+
     mainWindow.on('close', () => {
+        setKeybindCaptureActive(false);
         if (options && typeof options.onClose === 'function') {
             options.onClose();
         }
+    });
+
+    mainWindow.webContents.on('did-finish-load', () => {
+        setKeybindCaptureActive(false);
     });
 
     mainWindow.on('maximize', () => {
@@ -295,6 +317,8 @@ module.exports = {
     createMainWindow,
     setRendererReady,
     isWindowReady,
+    setKeybindCaptureActive,
+    isKeybindCaptureActive,
     extractUrlsFromArgs,
     dispatchTabUrl,
     flushPendingUrls,

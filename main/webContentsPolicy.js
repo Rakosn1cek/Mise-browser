@@ -275,6 +275,9 @@ function setupWebContentsPolicy(app, options = {}) {
 
             webContents.on('before-input-event', (inputEvent, input) => {
                 if (input.type !== 'keyDown') return;
+                if (options && typeof options.isKeybindCaptureActive === 'function' && options.isKeybindCaptureActive()) {
+                    return;
+                }
                 const win = resolveMainWindow();
                 if (!win || !win.webContents) return;
 

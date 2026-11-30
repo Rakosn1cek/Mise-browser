@@ -2,12 +2,13 @@
 // Dedicated controller for the Preferences modal overlay (#PreferencesOverlay)
 
 import { state } from '../state.js';
-import { focusActiveWebview } from '../utils.js';
+import { focusActiveWebview, escapeHtml } from '../utils.js';
 import { spawnTabWithUrl } from '../webview.js';
 import { syncVisualSettingsInputs, setupVisualSettingsListeners } from '../theme.js';
 import { renderSearchAliasesUI } from './searchEngine.js';
 import { ensureOverlayMounted } from '../templateLoader.js';
 import { normalizeEmailHandler, launchEmailComposer } from '../emailHandler.js';
+import { initKeybindEditor } from './keybindEditor.js';
 
 export { syncVisualSettingsInputs };
 
@@ -99,6 +100,35 @@ function setCheckboxState(id, checked) {
 function setFieldValue(id, value) {
     const el = document.getElementById(id);
     if (el) el.value = value;
+}
+
+export function syncShortcutReferenceBadges(keybinds) {
+    if (!keybinds || typeof keybinds !== 'object') return;
+    document.querySelectorAll('.shortcut-row[data-action]').forEach((row) => {
+        const action = row.getAttribute('data-action');
+        if (!action || !Object.hasOwn(keybinds, action)) return;
+        const keySpan = row.querySelector('.shortcut-key');
+        if (!keySpan) return;
+
+        const binding = keybinds[action];
+        let list = (Array.isArray(binding) ? binding : [binding]).filter(Boolean);
+        if (list.length === 0) {
+            keySpan.innerHTML = '<kbd class="shortcut-badge shortcut-badge-unbound">Unbound</kbd>';
+            return;
+        }
+        if (action === 'zoom-in') {
+            list = !list.includes('Ctrl+=') ? list.slice(0, 2) : ['Ctrl+=', 'Ctrl+WheelUp'];
+        } else if (action === 'zoom-out') {
+            list = !list.includes('Ctrl+-') ? list.slice(0, 2) : ['Ctrl+-', 'Ctrl+WheelDown'];
+        } else if (list.length > 2) {
+            list = list.slice(0, 2);
+        }
+        keySpan.innerHTML = list.map((b) => {
+            let text = String(b).replace(/\+/g, ' + ');
+            if (action === 'set-quickmark' || action === 'jump-quickmark') text += ' [key]';
+            return `<kbd class="shortcut-badge">${escapeHtml(text)}</kbd>`;
+        }).join('<span class="shortcut-sep">/</span>');
+    });
 }
 
 export async function syncPreferencesUI(customConfig = null) {
@@ -200,35 +230,7 @@ export async function syncPreferencesUI(customConfig = null) {
     if (window.miseAPI && typeof window.miseAPI.getKeybinds === 'function') {
         try {
             const keybinds = await window.miseAPI.getKeybinds();
-            if (keybinds) {
-                document.querySelectorAll('.shortcut-row[data-action]').forEach(row => {
-                    const action = row.getAttribute('data-action');
-                    const binding = keybinds[action];
-                    if (binding) {
-                        const keySpan = row.querySelector('.shortcut-key');
-                        if (keySpan) {
-                            let list = Array.isArray(binding) ? binding : [binding];
-                            if (action === 'zoom-in') {
-                                const hasCustom = !list.includes('Ctrl+=');
-                                list = hasCustom ? list.slice(0, 2) : ['Ctrl+=', 'Ctrl+WheelUp'];
-                            } else if (action === 'zoom-out') {
-                                const hasCustom = !list.includes('Ctrl+-');
-                                list = hasCustom ? list.slice(0, 2) : ['Ctrl+-', 'Ctrl+WheelDown'];
-                            } else if (list.length > 2) {
-                                list = list.slice(0, 2);
-                            }
-                            const badges = list.map(b => {
-                                let text = b.replace(/\+/g, ' + ');
-                                if (action === 'set-quickmark' || action === 'jump-quickmark') {
-                                    text += ' [key]';
-                                }
-                                return `<kbd class="shortcut-badge">${text}</kbd>`;
-                            });
-                            keySpan.innerHTML = badges.join('<span class="shortcut-sep">/</span>');
-                        }
-                    }
-                });
-            }
+            if (keybinds) syncShortcutReferenceBadges(keybinds);
         } catch (err) {}
     }
 
@@ -243,6 +245,9 @@ let activePreferencesTab = 'tab-performance';
 
 export function switchPreferencesTab(targetTabId) {
     if (!targetTabId) return;
+    if (typeof window.cancelKeybindCapture === 'function') {
+        window.cancelKeybindCapture({ silent: true });
+    }
     const tabButtons = document.querySelectorAll('#SettingsTabs .settings-tab-btn');
     const sections = document.querySelectorAll('#PreferencesOverlay .settings-section[role="tabpanel"]');
     if (!tabButtons.length || !sections.length) return;
@@ -271,6 +276,8 @@ export function switchPreferencesTab(targetTabId) {
 
     if (activePreferencesTab === 'tab-permissions' && typeof window.renderPermissionsVaultView === 'function') {
         window.renderPermissionsVaultView();
+    } else if (activePreferencesTab === 'tab-keybinds' && typeof window.renderKeybindEditorView === 'function') {
+        window.renderKeybindEditorView();
     }
 }
 
@@ -365,6 +372,9 @@ export function setupPreferencesListeners() {
     const overlay = document.getElementById('PreferencesOverlay');
     if (overlay) {
         overlay.onkeydown = (e) => {
+            if (typeof window.isKeybindCapturing === 'function' && window.isKeybindCapturing()) {
+                return;
+            }
             if (e.key === 'Escape') {
                 e.preventDefault();
                 togglePreferencesView();
@@ -497,6 +507,8 @@ export function setupPreferencesListeners() {
     }
 
     setupVisualSettingsListeners();
+    if (typeof window !== 'undefined') window.syncShortcutReferenceBadges = syncShortcutReferenceBadges;
+    initKeybindEditor();
 
     const bindMergedSetting = (id, key, getVal) => {
         const el = document.getElementById(id);
@@ -918,6 +930,9 @@ export async function togglePreferencesView() {
             overlay.focus();
         }
     } else {
+        if (typeof window.cancelKeybindCapture === 'function') {
+            window.cancelKeybindCapture({ silent: true });
+        }
         overlay.style.display = 'none';
         returnFocusToWebview();
     }

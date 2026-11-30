@@ -31,6 +31,10 @@
                                 <i class="fa-solid fa-stethoscope"></i>
                                 <span>Diagnostics & System Health</span>
                             </button>
+                            <button type="button" class="settings-tab-btn" role="tab" id="tab-btn-keybinds" data-tab="tab-keybinds" aria-selected="false" aria-controls="tab-keybinds">
+                                <i class="fa-solid fa-keyboard"></i>
+                                <span>Keybinds</span>
+                            </button>
                             <button type="button" class="settings-tab-btn" role="tab" id="tab-btn-help" data-tab="tab-help" aria-selected="false" aria-controls="tab-help">
                                 <i class="fa-solid fa-circle-question"></i>
                                 <span>Help & Shortcut Reference</span>
@@ -667,6 +671,49 @@
                                 </div>
                             </section>
 
+                            <!-- Keybinds Editor Section -->
+                            <section class="settings-section" id="tab-keybinds" role="tabpanel" aria-labelledby="tab-btn-keybinds" style="display: none;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--border); padding-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+                                    <h2 style="border-bottom: none; padding-bottom: 0; margin-bottom: 0;">Keybinds Editor</h2>
+                                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                        <span id="keybinds-stats-badge" class="slider-val-badge" style="background: rgba(122, 162, 247, 0.15); color: var(--accent); border: 1px solid rgba(122, 162, 247, 0.3); font-size: 11px;">0 bindings</span>
+                                        <span class="settings-save-note visible" style="opacity: 0.75;"><i class="fa-solid fa-file-code"></i> ~/.config/mise-browser/keybinds.json</span>
+                                    </div>
+                                </div>
+
+                                <div class="keybinds-advisory">
+                                    <i class="fa-solid fa-keyboard" style="color: var(--accent); margin-right: 8px; font-size: 14px;"></i>
+                                    <span><strong>Live Remapping:</strong> Click any shortcut badge to replace it, use <strong>+</strong> to bind an additional chord, or press <strong>Escape</strong> to cancel recording. Changes save immediately without restarting. Avoid <strong>Alt</strong> chords on Linux tiling window managers.</span>
+                                </div>
+
+                                <div class="keybinds-toolbar">
+                                    <div class="keybinds-search-box">
+                                        <i class="fa-solid fa-magnifying-glass keybinds-search-icon"></i>
+                                        <input type="text" id="keybinds-search-input" class="keybinds-search-input" placeholder="Filter actions, IDs, or chords..." autocomplete="off">
+                                    </div>
+                                    <div id="keybinds-filter-chips" class="keybinds-filter-chips" role="group" aria-label="Filter keybinds by category">
+                                        <button type="button" class="palette-filter-chip active" data-kb-category="all">All</button>
+                                        <button type="button" class="palette-filter-chip" data-kb-category="Navigation & Workspaces">Navigation</button>
+                                        <button type="button" class="palette-filter-chip" data-kb-category="Workspaces & Dashboard">Workspaces</button>
+                                        <button type="button" class="palette-filter-chip" data-kb-category="Web Interaction">Web</button>
+                                        <button type="button" class="palette-filter-chip" data-kb-category="System">System</button>
+                                        <button type="button" class="palette-filter-chip" data-kb-category="customised">Customised</button>
+                                    </div>
+                                    <div class="keybinds-toolbar-actions">
+                                        <button type="button" id="keybinds-reload-btn" class="settings-action-btn" title="Reload keybinds.json from disk">
+                                            <i class="fa-solid fa-rotate"></i> Reload from Disk
+                                        </button>
+                                        <button type="button" id="keybinds-reset-all-btn" class="settings-action-btn keybinds-danger-btn" title="Restore all shortcuts to factory defaults">
+                                            <i class="fa-solid fa-rotate-left"></i> Reset All to Defaults
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="keybinds-banner" class="keybinds-banner" role="status" aria-live="polite" style="display: none;"></div>
+
+                                <div id="keybinds-editor-list" class="keybinds-editor-list"></div>
+                            </section>
+
                             <!-- Complete Help Reference & Shortcuts Section -->
                             <section class="settings-section" id="tab-help" role="tabpanel" aria-labelledby="tab-btn-help" style="display: none;">
                                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--border); padding-bottom: 8px; flex-wrap: wrap; gap: 8px;">
@@ -706,7 +753,12 @@
                                     </div>
                                 </div>
 
-                                <p style="font-size: 12px; color: var(--accent); margin: 6px 0 14px 0;">All keyboard shortcuts can be customised in <code style="color: var(--accent);">~/.config/mise-browser/keybinds.json</code></p>
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0 14px 0; flex-wrap: wrap;">
+                                    <p style="font-size: 12px; color: var(--accent); margin: 0;">All keyboard shortcuts can be customised in <code style="color: var(--accent);">~/.config/mise-browser/keybinds.json</code></p>
+                                    <button type="button" id="HelpOpenKeybindEditorBtn" class="settings-action-btn" style="padding: 4px 10px; font-size: 11px;">
+                                        <i class="fa-solid fa-keyboard"></i> Edit Keybinds
+                                    </button>
+                                </div>
                 
                                 <div class="reference-category">
                                     <h3 class="reference-subheading">Navigation & Workspaces</h3>

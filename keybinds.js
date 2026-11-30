@@ -213,35 +213,102 @@ function compileKeymap(binds) {
     return map;
 }
 
+function cloneKeybindsMap(map) {
+    const cloned = {};
+    if (!map || typeof map !== 'object') return cloned;
+    for (const [action, binding] of Object.entries(map)) {
+        cloned[action] = Array.isArray(binding) ? [...binding] : binding;
+    }
+    return cloned;
+}
+
 function mergeKeybinds(defaults, userBinds) {
-    const result = { ...defaults };
+    const result = cloneKeybindsMap(defaults);
     if (!userBinds || typeof userBinds !== 'object') return result;
 
     for (const [action, defBinding] of Object.entries(defaults)) {
-        if (userBinds[action] !== undefined) {
+        if (Object.hasOwn(userBinds, action) && userBinds[action] !== undefined) {
             const userVal = userBinds[action];
             if (Array.isArray(defBinding)) {
-                if (Array.isArray(userVal)) {
-                    result[action] = userVal;
+                if (userVal === '' || userVal === null) {
+                    result[action] = [];
+                } else if (Array.isArray(userVal)) {
+                    result[action] = [...userVal];
                 } else if (typeof userVal === 'string') {
                     const defPrimary = defBinding[0];
                     if (userVal === defPrimary) {
-                        result[action] = defBinding;
+                        result[action] = [...defBinding];
                     } else {
                         result[action] = [userVal, ...defBinding.slice(1)];
                     }
                 }
-            } else {
+            } else if (userVal === null) {
+                result[action] = '';
+            } else if (Array.isArray(userVal)) {
+                result[action] = [...userVal];
+            } else if (typeof userVal === 'string') {
                 result[action] = userVal;
             }
         }
     }
     for (const [action, userVal] of Object.entries(userBinds)) {
-        if (result[action] === undefined) {
-            result[action] = userVal;
+        if (!Object.hasOwn(result, action) && userVal !== undefined) {
+            if (Array.isArray(userVal)) {
+                if (userVal.length > 0) result[action] = [...userVal];
+            } else if (typeof userVal === 'string' && userVal) {
+                result[action] = userVal;
+            }
         }
     }
     return result;
+}
+
+function sanitiseKeybindsPayload(rawBinds) {
+    if (!rawBinds || typeof rawBinds !== 'object' || Array.isArray(rawBinds)) {
+        return null;
+    }
+
+    const sanitised = {};
+    for (const [action, val] of Object.entries(rawBinds)) {
+        if (action === '__proto__' || action === 'constructor' || action === 'prototype') continue;
+        if (!Object.hasOwn(ACTION_METADATA, action) && !Object.hasOwn(DEFAULT_KEYBINDS, action)) {
+            continue;
+        }
+
+        const isArrayDefault = Array.isArray(DEFAULT_KEYBINDS[action]);
+        if (val === '' || val === null) {
+            sanitised[action] = isArrayDefault ? [] : '';
+            continue;
+        }
+
+        if (typeof val === 'string') {
+            if (val.length > 64) continue;
+            const normalised = normalizeKeyCombination(val);
+            sanitised[action] = normalised || (isArrayDefault ? [] : '');
+            continue;
+        }
+
+        if (Array.isArray(val)) {
+            const seen = new Set();
+            const list = [];
+            for (const item of val) {
+                if (typeof item !== 'string' || item.length > 64) continue;
+                const normalised = normalizeKeyCombination(item);
+                if (!normalised) continue;
+                const lower = normalised.toLowerCase();
+                if (seen.has(lower)) continue;
+                seen.add(lower);
+                list.push(normalised);
+                if (list.length >= 8) break;
+            }
+            if (isArrayDefault || list.length !== 1) {
+                sanitised[action] = list;
+            } else {
+                sanitised[action] = list[0];
+            }
+        }
+    }
+    return sanitised;
 }
 
 function initializeKeybinds(configDir) {
@@ -250,7 +317,7 @@ function initializeKeybinds(configDir) {
         if (!fs.existsSync(configDir)) fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
         if (!fs.existsSync(keybindsPath)) {
             atomicWriteFileSync(keybindsPath, JSON.stringify(DEFAULT_KEYBINDS, null, 4), { mode: 0o600 });
-            activeKeybinds = { ...DEFAULT_KEYBINDS };
+            activeKeybinds = cloneKeybindsMap(DEFAULT_KEYBINDS);
         } else {
             const raw = fs.readFileSync(keybindsPath, 'utf8');
             const parsed = JSON.parse(raw);
@@ -258,17 +325,20 @@ function initializeKeybinds(configDir) {
         }
     } catch (err) {
         console.error('Failed to initialise keybinds configuration, using defaults:', err);
-        activeKeybinds = { ...DEFAULT_KEYBINDS };
+        activeKeybinds = cloneKeybindsMap(DEFAULT_KEYBINDS);
     }
     compiledKeymap = compileKeymap(activeKeybinds);
-    return activeKeybinds;
+    return cloneKeybindsMap(activeKeybinds);
 }
 
 function saveKeybinds(configDir, newBinds) {
+    const sanitised = sanitiseKeybindsPayload(newBinds);
+    if (!sanitised) return false;
+
     const keybindsPath = path.join(configDir, 'keybinds.json');
     try {
         if (!fs.existsSync(configDir)) fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
-        activeKeybinds = mergeKeybinds(DEFAULT_KEYBINDS, newBinds);
+        activeKeybinds = mergeKeybinds(DEFAULT_KEYBINDS, sanitised);
         atomicWriteFileSync(keybindsPath, JSON.stringify(activeKeybinds, null, 4), { mode: 0o600 });
         compiledKeymap = compileKeymap(activeKeybinds);
         return true;
@@ -285,7 +355,11 @@ function getActionForInput(input) {
 }
 
 function getKeybinds() {
-    return { ...activeKeybinds };
+    return cloneKeybindsMap(activeKeybinds);
+}
+
+function getDefaultKeybinds() {
+    return cloneKeybindsMap(DEFAULT_KEYBINDS);
 }
 
 function getActionMetadata() {
@@ -297,8 +371,10 @@ module.exports = {
     ACTION_METADATA,
     initializeKeybinds,
     saveKeybinds,
+    sanitiseKeybindsPayload,
     getActionForInput,
     getKeybinds,
+    getDefaultKeybinds,
     getActionMetadata,
     normalizeKeyCombination,
     inputEventToKeyCombination

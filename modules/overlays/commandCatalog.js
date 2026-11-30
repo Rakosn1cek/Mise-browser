@@ -1065,7 +1065,10 @@ export async function loadDynamicKeybinds() {
 }
 
 export function getCommandShortcut(cmd) {
-    return (cmd.actionId && dynamicKeybinds[cmd.actionId]) || cmd.shortcut || '';
+    if (cmd && cmd.actionId && Object.hasOwn(dynamicKeybinds, cmd.actionId)) {
+        return dynamicKeybinds[cmd.actionId];
+    }
+    return (cmd && cmd.shortcut) || '';
 }
 
 export function formatShortcutBadges(shortcut) {

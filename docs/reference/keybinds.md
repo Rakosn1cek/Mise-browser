@@ -178,7 +178,18 @@ When the Site Certificate Inspector modal is active (`Ctrl + Shift + K` or click
 
 ## Customising Shortcuts (`keybinds.json`)
 
-Keybindings are decoupled from source code and managed by `keybinds.js`. You can customise any shortcut by editing:
+Keybindings are decoupled from source code and managed by `keybinds.js`. You can customise shortcuts directly inside Mise Browser or by editing `~/.config/mise-browser/keybinds.json`.
+
+### In-App Keybind Editor (Preferences)
+
+Press `Ctrl + H` to open **Preferences** and switch to the **Keybinds** tab (or click **Edit Keybinds** from **Help & Shortcut Reference**):
+
+1. **Replace or Add Chords**: Click any shortcut badge to record a replacement chord, or click **Add** / **Bind** to assign additional chords (up to 8 per action). Press `Escape` at any time to cancel recording.
+2. **Unbind or Reset**: Click the `x` icon on a badge to remove that chord, click **Reset** on a row to restore its default binding, or use **Reset All to Defaults** in the toolbar to restore every action.
+3. **Conflict Resolution**: If a pressed chord is already assigned to another action, an inline banner prompts you to **Reassign** or **Cancel**.
+4. **Live Persistence**: Every edit writes immediately to `~/.config/mise-browser/keybinds.json` with `0600` permissions and updates global shortcuts, the Command Palette, and Help badges without restarting. Use **Reload from Disk** after editing `keybinds.json` in an external editor.
+
+### Editing `keybinds.json` Directly
 
 ```text
 ~/.config/mise-browser/keybinds.json

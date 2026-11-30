@@ -55,9 +55,11 @@ contextBridge.exposeInMainWorld('miseAPI', {
     signalRendererReady: () => ipcRenderer.send('renderer-ready'),
     toggleMenuBar: () => ipcRenderer.send('toggle-menu-bar'),
     getKeybinds: () => ipcRenderer.invoke('get-keybinds'),
+    getDefaultKeybinds: () => ipcRenderer.invoke('get-default-keybinds'),
     saveKeybinds: (binds) => ipcRenderer.invoke('save-keybinds', binds),
     getActionMetadata: () => ipcRenderer.invoke('get-action-metadata'),
     reloadKeybinds: () => ipcRenderer.invoke('reload-keybinds'),
+    setKeybindCaptureActive: (active) => ipcRenderer.send('set-keybind-capture-active', Boolean(active)),
     getWorkspacePartition: (name) => ipcRenderer.invoke('get-workspace-partition', name),
     flushSessionStore: (context) => ipcRenderer.invoke('flush-session-store', context),
     onDownloadStarted: (callback) => {

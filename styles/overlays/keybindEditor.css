@@ -1,0 +1,421 @@
+/* Preferences: In-App Keybinds Editor Subsystem */
+
+.keybinds-advisory {
+    display: flex;
+    align-items: center;
+    padding: 10px 14px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text);
+}
+
+.keybinds-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.keybinds-search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 200px;
+    min-width: 180px;
+}
+
+.keybinds-search-icon {
+    position: absolute;
+    left: 10px;
+    font-size: 12px;
+    color: var(--text);
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.keybinds-search-input {
+    width: 100%;
+    background: var(--bg-main);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px 6px 28px;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.keybinds-search-input:focus {
+    border-color: var(--accent);
+}
+
+.keybinds-search-input:focus-visible {
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.keybinds-filter-chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.keybinds-filter-chips .palette-filter-chip:focus-visible {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--bg-sidebar), 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.keybinds-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.keybinds-toolbar-actions .settings-action-btn:focus-visible,
+.keybinds-icon-btn:focus-visible,
+.keybinds-chip-key:focus-visible,
+.keybinds-chip-remove:focus-visible,
+.keybinds-banner-btn:focus-visible {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--bg-sidebar), 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.keybinds-danger-btn {
+    background-color: transparent;
+    border-color: rgba(247, 118, 142, 0.45);
+    color: #f7768e;
+}
+
+.keybinds-danger-btn:hover {
+    background-color: rgba(247, 118, 142, 0.14);
+    border-color: #f7768e;
+}
+
+.keybinds-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg-main));
+    color: var(--text);
+    flex-wrap: wrap;
+}
+
+.keybinds-banner.is-info {
+    border-color: #9ece6a;
+    background: color-mix(in srgb, #9ece6a 12%, var(--bg-main));
+}
+
+.keybinds-banner.is-warning,
+.keybinds-banner.is-conflict {
+    border-color: #e0af68;
+    background: color-mix(in srgb, #e0af68 12%, var(--bg-main));
+}
+
+.keybinds-banner.is-error {
+    border-color: #f7768e;
+    background: color-mix(in srgb, #f7768e 14%, var(--bg-main));
+}
+
+.keybinds-banner-msg {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 240px;
+}
+
+.keybinds-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.keybinds-banner-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg-sidebar);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.keybinds-banner-btn.is-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg-main);
+    font-weight: 600;
+}
+
+.keybinds-banner-btn.is-danger {
+    background: rgba(247, 118, 142, 0.18);
+    border-color: #f7768e;
+    color: #f7768e;
+    font-weight: 600;
+}
+
+.keybinds-editor-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-height: 540px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.keybinds-category-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.keybinds-category-heading {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--accent);
+    padding: 4px 2px;
+    border-bottom: 1px dashed color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.keybinds-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 8px 10px;
+    background: color-mix(in srgb, var(--bg-main) 65%, var(--bg-sidebar));
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    flex-wrap: wrap;
+}
+
+.keybinds-row:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    background: color-mix(in srgb, var(--accent) 4%, var(--bg-main));
+}
+
+.keybinds-row.is-modified {
+    border-left: 3px solid var(--accent);
+}
+
+.keybinds-row.is-capturing {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--bg-main));
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.keybinds-action-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1 1 260px;
+    min-width: 200px;
+}
+
+.keybinds-action-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.keybinds-action-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.keybinds-modified-pill {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius: 3px;
+    padding: 1px 5px;
+}
+
+.keybinds-action-id {
+    font-family: monospace;
+    font-size: 11px;
+    color: var(--text);
+    opacity: 0.55;
+}
+
+.keybinds-row-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-left: auto;
+}
+
+.keybinds-bindings-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.keybinds-chip {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.keybinds-chip-key {
+    background: transparent;
+    border: none;
+    color: var(--accent);
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.keybinds-chip-key:hover {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.keybinds-chip-remove {
+    background: transparent;
+    border: none;
+    border-left: 1px solid var(--border);
+    color: var(--text);
+    opacity: 0.65;
+    padding: 4px 6px;
+    font-size: 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.keybinds-chip-remove:hover {
+    color: #f7768e;
+    opacity: 1;
+    background: rgba(247, 118, 142, 0.14);
+}
+
+.keybinds-capture-pill {
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg-main));
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 4px 10px;
+    animation: keybindPulse 1.3s ease-in-out infinite;
+    white-space: nowrap;
+}
+
+@keyframes keybindPulse {
+    0%, 100% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+    50% {
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 0%, transparent);
+    }
+}
+
+.keybinds-unbound-badge,
+.shortcut-badge-unbound {
+    font-family: monospace;
+    font-size: 11px;
+    color: var(--text);
+    opacity: 0.5;
+    background: transparent;
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-style: italic;
+}
+
+.keybinds-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.keybinds-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    font-size: 11px;
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.keybinds-icon-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.keybinds-icon-btn[disabled] {
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: none;
+}
+
+.keybinds-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--text);
+    opacity: 0.75;
+    background: rgba(0, 0, 0, 0.12);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+}
+
+body.light-mode .keybinds-danger-btn {
+    color: #c6384d;
+    border-color: rgba(198, 56, 77, 0.45);
+}
+
+body.light-mode .keybinds-banner.is-error {
+    color: var(--text);
+    border-color: #c6384d;
+}
+
+body.light-mode .keybinds-banner-btn.is-primary {
+    color: #ffffff;
+}
+
+body.light-mode .keybinds-banner-btn.is-danger {
+    color: #c6384d;
+    border-color: #c6384d;
+}
