@@ -101,6 +101,15 @@
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.notes-overdue-pill:hover,
+.notes-overdue-pill:focus-visible {
+    background: #f7768e;
+    color: #16161e;
+    border-color: #f7768e;
+    outline: none;
 }
 
 .notes-manager-view,
@@ -139,9 +148,17 @@
     transition: all 0.15s ease;
 }
 
-.notes-tab-btn:hover,
-.notes-tab-btn:focus-visible {
+.notes-tab-btn:hover {
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg-main));
     border-color: var(--accent);
+    color: var(--accent);
+}
+
+.notes-tab-btn:focus-visible {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg-main);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
     outline: none;
 }
 
@@ -149,6 +166,11 @@
     background: var(--selected);
     border-color: var(--accent);
     color: var(--accent);
+}
+
+.notes-tab-btn.active:focus-visible {
+    background: var(--accent);
+    color: var(--bg-main);
 }
 
 .notes-tab-count {
@@ -165,6 +187,12 @@
     font-weight: 700;
 }
 
+.notes-tab-btn:focus-visible .notes-tab-count {
+    background: var(--bg-main);
+    color: var(--accent);
+    font-weight: 700;
+}
+
 .notes-search-wrap {
     flex: 1;
     min-width: 180px;
@@ -175,10 +203,13 @@
     background: var(--bg-main);
     border: 1px solid var(--border);
     border-radius: 6px;
+    transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .notes-search-wrap:focus-within {
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg-main));
     border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 .notes-search-wrap i {
@@ -204,9 +235,9 @@
 }
 
 .notes-primary-btn {
-    background: var(--accent);
-    color: var(--bg-main);
-    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg-main));
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
     border-radius: 6px;
     padding: 6px 12px;
     font-size: 12.5px;
@@ -215,17 +246,20 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: filter 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .notes-primary-btn:hover,
 .notes-primary-btn:focus-visible {
-    filter: brightness(1.08);
+    background: var(--accent);
+    color: var(--bg-main);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
     outline: none;
 }
 
 .notes-secondary-btn {
-    background: color-mix(in srgb, var(--accent) 14%, var(--bg-main));
+    background: color-mix(in srgb, var(--accent) 10%, var(--bg-main));
     color: var(--accent);
     border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
     border-radius: 6px;
@@ -236,13 +270,19 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.notes-secondary-btn:hover,
-.notes-secondary-btn:focus-visible {
+.notes-secondary-btn:hover {
     background: var(--selected);
     border-color: var(--accent);
+}
+
+.notes-secondary-btn:focus-visible {
+    background: var(--accent);
+    color: var(--bg-main);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
     outline: none;
 }
 
@@ -283,8 +323,9 @@
 }
 
 .notes-file-list:focus-visible {
-    outline: 1px solid var(--accent);
-    outline-offset: -1px;
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    outline: none;
 }
 
 .notes-empty-state {
@@ -403,17 +444,32 @@
     transition: all 0.14s ease;
 }
 
-.notes-row-btn:hover,
-.notes-row-btn:focus-visible {
+.notes-row-btn:hover {
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg-main));
     border-color: var(--accent);
     color: var(--accent);
+}
+
+.notes-row-btn:focus-visible {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg-main);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
     outline: none;
 }
 
-.notes-row-btn.danger:hover,
-.notes-row-btn.danger:focus-visible {
+.notes-row-btn.danger:hover {
+    background: rgba(247, 118, 142, 0.16);
     border-color: #f7768e;
     color: #f7768e;
+}
+
+.notes-row-btn.danger:focus-visible {
+    background: #f7768e;
+    border-color: #f7768e;
+    color: #16161e;
+    box-shadow: 0 0 0 2px rgba(247, 118, 142, 0.32);
+    outline: none;
 }
 
 .reminder-status-badge {
@@ -480,26 +536,38 @@
     font-weight: 500;
 }
 
-.notes-danger-btn:hover,
-.notes-danger-btn:focus-visible {
+.notes-danger-btn:hover {
+    background: rgba(247, 118, 142, 0.16);
     border-color: #f7768e;
     color: #f7768e;
 }
 
-.notes-danger-solid-btn {
+.notes-danger-btn:focus-visible {
     background: #f7768e;
+    border-color: #f7768e;
     color: #16161e;
-    border: 1px solid #f7768e;
+    box-shadow: 0 0 0 2px rgba(247, 118, 142, 0.32);
+    outline: none;
+}
+
+.notes-danger-solid-btn {
+    background: rgba(247, 118, 142, 0.16);
+    color: #f7768e;
+    border: 1px solid rgba(247, 118, 142, 0.55);
     border-radius: 6px;
     padding: 6px 12px;
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .notes-danger-solid-btn:hover,
 .notes-danger-solid-btn:focus-visible {
-    filter: brightness(1.08);
+    background: #f7768e;
+    color: #16161e;
+    border-color: #f7768e;
+    box-shadow: 0 0 0 2px rgba(247, 118, 142, 0.32);
     outline: none;
 }
 
@@ -619,20 +687,29 @@
 
 .close-btn {
     background: transparent;
-    border: none;
+    border: 1px solid transparent;
+    border-radius: 5px;
     cursor: pointer;
     font-size: 18px;
+    line-height: 1;
     color: var(--text);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0 4px;
-    transition: color 0.15s ease;
+    padding: 2px 7px;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.close-btn:hover,
+.close-btn:hover {
+    background: rgba(247, 118, 142, 0.16);
+    color: #f7768e;
+    border-color: rgba(247, 118, 142, 0.45);
+}
+
 .close-btn:focus-visible {
-    color: #ef4444;
+    background: #f7768e;
+    color: #16161e;
+    border-color: #f7768e;
     outline: none;
 }
 
@@ -752,10 +829,17 @@
     transition: all 0.15s ease;
 }
 
-.notes-mode-btn:hover,
-.notes-mode-btn:focus-visible {
+.notes-mode-btn:hover {
     background: var(--selected);
     border-color: var(--accent);
+    color: var(--accent);
+}
+
+.notes-mode-btn:focus-visible {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg-main);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
     outline: none;
 }
 
@@ -895,4 +979,113 @@ body.zen-mode #Sidebar {
     align-items: center;
     gap: 10px;
     padding-top: 4px;
+}
+
+/* Light Mode Contrast and Focus Adjustments */
+body.light-mode #NotesOverlay {
+    background-color: rgba(0, 0, 0, 0.28);
+}
+
+body.light-mode .notes-submodal-backdrop {
+    background: rgba(0, 0, 0, 0.35);
+}
+
+body.light-mode #NotesContent,
+body.light-mode .reminder-alert-card {
+    box-shadow: 0 16px 42px rgba(0, 0, 0, 0.2);
+}
+
+body.light-mode .notes-file-list {
+    background: color-mix(in srgb, var(--bg-main) 95%, #000000);
+}
+
+body.light-mode .notes-list-row {
+    background: var(--bg-main);
+    border-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+body.light-mode .notes-list-row:hover,
+body.light-mode .notes-list-row.selected {
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg-main));
+    border-color: var(--accent);
+}
+
+body.light-mode .notes-list-row.is-done .notes-row-title {
+    opacity: 0.85;
+}
+
+body.light-mode .reminder-status-badge.done {
+    background: rgba(76, 175, 80, 0.16);
+    color: #2e7d32;
+    border-color: rgba(46, 125, 50, 0.45);
+}
+
+body.light-mode .reminder-status-badge.overdue,
+body.light-mode .notes-overdue-pill,
+body.light-mode .notes-submodal-error {
+    background: rgba(211, 47, 47, 0.14);
+    color: #c62828;
+    border-color: rgba(198, 40, 40, 0.45);
+}
+
+body.light-mode .reminder-alert-card.is-overdue {
+    border-color: #c62828;
+}
+
+body.light-mode .reminder-alert-card.is-overdue .reminder-alert-icon {
+    background: rgba(211, 47, 47, 0.14);
+    color: #c62828;
+}
+
+body.light-mode .reminder-alert-card.is-overdue .reminder-alert-heading,
+body.light-mode .reminder-alert-card.is-overdue .reminder-alert-time {
+    color: #c62828;
+}
+
+body.light-mode .notes-tab-btn.active .notes-tab-count {
+    background: var(--accent);
+    color: #ffffff;
+}
+
+body.light-mode .notes-tab-btn:focus-visible,
+body.light-mode .notes-tab-btn.active:focus-visible,
+body.light-mode .notes-primary-btn:hover,
+body.light-mode .notes-primary-btn:focus-visible,
+body.light-mode .notes-secondary-btn:focus-visible,
+body.light-mode .notes-mode-btn:focus-visible,
+body.light-mode .notes-row-btn:focus-visible {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+}
+
+body.light-mode .notes-tab-btn:focus-visible .notes-tab-count {
+    background: #ffffff;
+    color: var(--accent);
+}
+
+body.light-mode .notes-danger-solid-btn {
+    background: rgba(211, 47, 47, 0.12);
+    color: #c62828;
+    border-color: rgba(198, 40, 40, 0.5);
+}
+
+body.light-mode .close-btn:hover,
+body.light-mode .notes-row-btn.danger:hover,
+body.light-mode .notes-danger-btn:hover {
+    background: rgba(211, 47, 47, 0.14);
+    color: #c62828;
+    border-color: rgba(198, 40, 40, 0.45);
+}
+
+body.light-mode .close-btn:focus-visible,
+body.light-mode .notes-row-btn.danger:focus-visible,
+body.light-mode .notes-danger-btn:focus-visible,
+body.light-mode .notes-danger-solid-btn:hover,
+body.light-mode .notes-danger-solid-btn:focus-visible,
+body.light-mode .notes-overdue-pill:hover,
+body.light-mode .notes-overdue-pill:focus-visible {
+    background: #c62828;
+    color: #ffffff;
+    border-color: #c62828;
 }
