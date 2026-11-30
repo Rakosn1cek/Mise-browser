@@ -7,7 +7,7 @@ import { ensureOverlayMounted, mountOverlaySync } from '../templateLoader.js';
 
 const MAX_NOTIFICATIONS = 50;
 const VALID_FILTERS = ['all', 'downloads', 'system', 'web'];
-const RESTORABLE_ACTION_TYPES = new Set(['open-download', 'open-url', 'open-external']);
+const RESTORABLE_ACTION_TYPES = new Set(['open-download', 'open-url', 'open-external', 'open-reminders']);
 
 const notificationFeed = [];
 let activeFilter = 'all';
@@ -52,6 +52,12 @@ function hydrateNotificationAction(item) {
         item.action = () => {
             if (window.miseAPI && typeof window.miseAPI.openExternal === 'function') {
                 window.miseAPI.openExternal(payload);
+            }
+        };
+    } else if (actionType === 'open-reminders') {
+        item.action = () => {
+            if (typeof window.openNotesOverlayToTab === 'function') {
+                window.openNotesOverlayToTab('reminders');
             }
         };
     } else {

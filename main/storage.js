@@ -15,6 +15,8 @@ const shell = (electronModule && electronModule.shell) ? electronModule.shell : 
 const config = require('./config');
 const { atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
 const { scrubSensitiveUrl } = require('./urlUtils');
+const notesStore = require('./notesStore');
+const remindersStore = require('./remindersStore');
 const CONFIG_DIR = config.CONFIG_DIR;
 
 const NOTES_PATH = path.join(CONFIG_DIR, 'notes.md');
@@ -27,11 +29,12 @@ const MAX_HISTORY_TITLE_LENGTH = 512;
 const MAX_PERSISTED_NOTIFICATIONS = 50;
 const MAX_STORAGE_SIZE = 5 * 1024 * 1024;
 const VALID_NOTIFICATION_CATEGORIES = new Set(['downloads', 'system', 'web']);
-const VALID_NOTIFICATION_ACTION_TYPES = new Set(['', 'open-download', 'open-url', 'open-external', 'open-shelf']);
+const VALID_NOTIFICATION_ACTION_TYPES = new Set(['', 'open-download', 'open-url', 'open-external', 'open-shelf', 'open-reminders']);
 
 let inMemoryHistory = null;
 let historyFlushTimer = null;
 let keepHistoryEnabled = true;
+let activeReminderScheduler = null;
 
 const jsonFileCache = new Map();
 const MAX_JSON_FILE_CACHE_ENTRIES = 16;
@@ -377,7 +380,7 @@ function sanitiseNotificationRecord(entry) {
             actionPayload = '';
             actionLabel = '';
         }
-    } else if (actionType === 'open-download') {
+    } else if (actionType === 'open-download' || actionType === 'open-reminders') {
         if (!actionPayload) {
             actionType = '';
             actionPayload = '';
@@ -564,7 +567,22 @@ async function exportArticleToExternal({ title, markdown } = {}, targetConfigDir
     }
 }
 
-function registerStorageIpc(ipcMain) {
+function stopReminderScheduler() {
+    if (activeReminderScheduler) {
+        activeReminderScheduler.stop();
+        activeReminderScheduler = null;
+    }
+}
+
+function registerStorageIpc(ipcMain, hooks = {}) {
+    if (hooks && (hooks.getMainWindow || hooks.sendNotification)) {
+        stopReminderScheduler();
+        activeReminderScheduler = remindersStore.startReminderScheduler({
+            getMainWindow: hooks.getMainWindow,
+            sendNotification: hooks.sendNotification
+        });
+    }
+
     ipcMain.handle('read-notes', async () => {
         return readNotes();
     });
@@ -575,6 +593,68 @@ function registerStorageIpc(ipcMain) {
 
     ipcMain.handle('open-notes-in-external-app', async () => {
         return openNotesInExternalApp();
+    });
+
+    ipcMain.handle('notes-list', async () => {
+        return notesStore.listNotes();
+    });
+
+    ipcMain.handle('notes-read-file', async (event, filename) => {
+        return notesStore.readNoteFile(filename);
+    });
+
+    ipcMain.handle('notes-save-file', async (event, payload) => {
+        return notesStore.saveNoteFile(payload);
+    });
+
+    ipcMain.handle('notes-rename-file', async (event, oldFilename, newRawName) => {
+        return notesStore.renameNoteFile(oldFilename, newRawName);
+    });
+
+    ipcMain.handle('notes-delete-file', async (event, filename) => {
+        return notesStore.deleteNoteFile(filename);
+    });
+
+    ipcMain.handle('notes-append-default', async (event, snippet) => {
+        return notesStore.appendToDefaultNote(snippet);
+    });
+
+    ipcMain.handle('notes-open-file-external', async (event, filename) => {
+        return notesStore.openNoteFileExternal(filename);
+    });
+
+    ipcMain.handle('notes-open-folder-external', async () => {
+        return notesStore.openNotesFolderExternal();
+    });
+
+    ipcMain.handle('reminders-list', async () => {
+        return remindersStore.listReminders();
+    });
+
+    ipcMain.handle('reminders-save', async (event, payload) => {
+        return remindersStore.saveReminder(payload);
+    });
+
+    ipcMain.handle('reminders-update', async (event, id, patch) => {
+        return remindersStore.updateReminder(id, patch);
+    });
+
+    ipcMain.handle('reminders-delete', async (event, id) => {
+        return remindersStore.deleteReminder(id);
+    });
+
+    ipcMain.handle('reminders-mark-done', async (event, id) => {
+        return remindersStore.markReminderDone(id);
+    });
+
+    ipcMain.handle('reminders-check-overdue', async () => {
+        if (activeReminderScheduler) {
+            return activeReminderScheduler.runStartupSweep();
+        }
+        return remindersStore.checkDueReminders({
+            isStartupSweep: true,
+            sendNotification: hooks.sendNotification
+        });
     });
 
     ipcMain.handle('export-article-to-external', async (event, data) => {
@@ -653,5 +733,6 @@ module.exports = {
     resolveSafeNotesPath,
     openNotesInExternalApp,
     exportArticleToExternal,
+    stopReminderScheduler,
     registerStorageIpc
 };

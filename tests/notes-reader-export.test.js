@@ -124,8 +124,9 @@ console.log('Running Mise notes overlay and Reader View export regression tests.
     assert.strictEqual(propagationStopped, true, 'Escape must stop propagation');
     assert.strictEqual(state.notesActive, false, 'Escape must toggle notesActive to false');
 
-    // Test 'e' key switches to edit mode in preview
+    // Test 'e' key switches to edit mode in editor preview
     state.notesActive = true;
+    state.notesViewMode = 'editor';
     state.isEditingNotes = false;
     const fakeEEvent = {
         key: 'e',
@@ -149,6 +150,7 @@ console.log('Running Mise notes overlay and Reader View export regression tests.
 
     // Clean up state
     state.notesActive = false;
+    state.notesViewMode = 'manager';
 
     console.log('✓ Notes overlay keyboard navigation and Escape dismissal verified');
 }

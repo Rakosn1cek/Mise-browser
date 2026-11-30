@@ -188,5 +188,6 @@ All runtime configuration and persistent session data are stored locally in stan
 ├── bookmarks.json          # Saved browser bookmarks
 ├── quickmarks.json         # Single-key jump assignments
 ├── history.json            # Actionable history entries
-└── notes.md                # Integrated markdown notes
+├── notes/                  # Local Markdown notes folder
+└── reminders/              # Local scheduled reminder records
 ```

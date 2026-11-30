@@ -1,22 +1,138 @@
-<!-- templates/notes.html -->
 <div id="NotesOverlay" class="overlay-container" style="display: none;" tabindex="-1">
     <div id="NotesContent" class="overlay-card" tabindex="-1">
         <div class="notes-header">
             <div class="notes-header-title">
                 <i class="fa-regular fa-note-sticky"></i>
-                <span>Quick Notes</span>
-                <span class="notes-file-hint">(~/.config/mise-browser/notes.md)</span>
-                <span id="NotesWordCount" class="notes-word-count">0 words</span>
+                <span>Notes and Reminders</span>
             </div>
             <div class="notes-header-actions">
-                <span class="notes-key-hint">Esc to close · e to edit</span>
-                <button id="ToggleEditNotesBtn" class="notes-mode-btn" title="Toggle Edit / Preview"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                <span id="NotesKeyHint" class="notes-key-hint">Esc to close · / to search · n to create</span>
+                <button id="OpenNotesFolderBtn" class="notes-mode-btn" title="Open local notes folder in file manager"><i class="fa-regular fa-folder-open"></i> Folder</button>
                 <button id="ToggleExpandNotesBtn" class="notes-mode-btn" title="Toggle Fullscreen / Expanded View"><i class="fa-solid fa-expand"></i></button>
-                <button id="OpenExternalNotesBtn" class="notes-mode-btn" title="Open in External App"><i class="fa-solid fa-arrow-up-right-from-square"></i> External</button>
-                <button id="CloseNotesBtn" class="close-btn" title="Close (Esc)" aria-label="Close notes">&times;</button>
+                <button id="CloseNotesBtn" class="close-btn" title="Close (Esc)" aria-label="Close Notes and Reminders">&times;</button>
             </div>
         </div>
-        <textarea id="NotesTextArea" style="display: none;" placeholder="Type markdown notes..."></textarea>
-        <div id="NotesMarkdownView" class="markdown-body" tabindex="0"></div>
+
+        <div id="NotesWelcomeBanner" class="notes-welcome-banner">
+            <div class="notes-welcome-copy">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span id="NotesSummaryText">Local-first workspace: 0 notes · 0 upcoming reminders</span>
+            </div>
+            <span id="NotesOverduePill" class="notes-overdue-pill" style="display: none;">0 overdue</span>
+        </div>
+
+        <div id="NotesManagerView" class="notes-manager-view">
+            <div class="notes-toolbar">
+                <div class="notes-tabs" role="tablist" aria-label="Notes and Reminders folders">
+                    <button id="NotesTabBtn" class="notes-tab-btn active" role="tab" aria-selected="true" data-tab="notes">
+                        <i class="fa-regular fa-file-lines"></i>
+                        <span>Notes</span>
+                        <span id="NotesTabCount" class="notes-tab-count">0</span>
+                    </button>
+                    <button id="RemindersTabBtn" class="notes-tab-btn" role="tab" aria-selected="false" data-tab="reminders">
+                        <i class="fa-regular fa-bell"></i>
+                        <span>Reminders</span>
+                        <span id="RemindersTabCount" class="notes-tab-count">0</span>
+                    </button>
+                </div>
+
+                <div class="notes-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input id="NotesSearchInput" type="text" placeholder="Filter by title or text..." aria-label="Filter notes and reminders" />
+                </div>
+
+                <div class="notes-create-actions">
+                    <button id="CreateNoteBtn" class="notes-primary-btn" title="Create a new Markdown note (n)">
+                        <i class="fa-solid fa-plus"></i> Create Note
+                    </button>
+                    <button id="CreateReminderBtn" class="notes-secondary-btn" title="Schedule a local reminder">
+                        <i class="fa-regular fa-clock"></i> Create Reminder
+                    </button>
+                </div>
+            </div>
+
+            <div class="notes-dir-bar">
+                <span id="NotesDirHint" class="notes-file-hint">~/.config/mise-browser/notes/</span>
+                <span class="notes-local-badge"><i class="fa-solid fa-lock"></i> Stored locally only</span>
+            </div>
+
+            <div id="NotesFileList" class="notes-file-list" role="listbox" tabindex="0" aria-label="Saved notes"></div>
+            <div id="RemindersFileList" class="notes-file-list" role="listbox" tabindex="0" aria-label="Saved reminders" style="display: none;"></div>
+        </div>
+
+        <div id="NotesEditorView" class="notes-editor-view" style="display: none;">
+            <div class="notes-editor-bar">
+                <div class="notes-editor-left">
+                    <button id="BackToNotesListBtn" class="notes-mode-btn" title="Back to file list (Esc)">
+                        <i class="fa-solid fa-arrow-left"></i> Back
+                    </button>
+                    <span id="ActiveNoteTitleLabel" class="notes-active-title">Untitled Note</span>
+                    <span id="NotesWordCount" class="notes-word-count">0 words</span>
+                </div>
+                <div class="notes-editor-right">
+                    <button id="ToggleEditNotesBtn" class="notes-mode-btn" title="Toggle Edit / Preview (e / Ctrl+E)"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                    <button id="SaveNoteBtn" class="notes-primary-btn" title="Save Note (Ctrl+S)"><i class="fa-regular fa-floppy-disk"></i> Save</button>
+                    <button id="RenameActiveNoteBtn" class="notes-mode-btn" title="Rename Note"><i class="fa-solid fa-i-cursor"></i> Rename</button>
+                    <button id="OpenExternalNotesBtn" class="notes-mode-btn" title="Open in External App"><i class="fa-solid fa-arrow-up-right-from-square"></i> External</button>
+                    <button id="DeleteActiveNoteBtn" class="notes-mode-btn notes-danger-btn" title="Delete Note"><i class="fa-regular fa-trash-can"></i></button>
+                </div>
+            </div>
+            <textarea id="NotesTextArea" style="display: none;" placeholder="Write Markdown notes here..."></textarea>
+            <div id="NotesMarkdownView" class="markdown-body" tabindex="0"></div>
+        </div>
+
+        <div id="NoteTitleModal" class="notes-submodal-backdrop" style="display: none;">
+            <div class="notes-submodal-card" role="dialog" aria-modal="true" aria-labelledby="NoteTitleModalHeading">
+                <h3 id="NoteTitleModalHeading">Save Note</h3>
+                <p class="notes-submodal-desc">Enter a file name or title for this Markdown note. Saved locally inside ~/.config/mise-browser/notes/.</p>
+                <div class="notes-input-group">
+                    <label for="NoteTitleInput">Note Title</label>
+                    <div class="notes-filename-row">
+                        <input id="NoteTitleInput" type="text" maxlength="120" placeholder="e.g. Project Ideas" />
+                        <span class="notes-ext-suffix">.md</span>
+                    </div>
+                </div>
+                <div id="NoteTitleError" class="notes-submodal-error" style="display: none;"></div>
+                <div class="notes-submodal-actions">
+                    <button id="NoteTitleCancelBtn" class="notes-mode-btn">Cancel</button>
+                    <button id="NoteTitleConfirmBtn" class="notes-primary-btn">Save Note</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="ReminderModal" class="notes-submodal-backdrop" style="display: none;">
+            <div class="notes-submodal-card" role="dialog" aria-modal="true" aria-labelledby="ReminderModalHeading">
+                <h3 id="ReminderModalHeading">Create Reminder</h3>
+                <p class="notes-submodal-desc">All reminders are stored locally and trigger desktop and in-browser notifications.</p>
+                <div class="notes-input-group">
+                    <label for="ReminderNameInput">Name of Reminder</label>
+                    <input id="ReminderNameInput" type="text" maxlength="140" placeholder="e.g. Check build status" />
+                </div>
+                <div class="notes-input-group">
+                    <label for="ReminderMessageInput">Message</label>
+                    <textarea id="ReminderMessageInput" rows="3" maxlength="1000" placeholder="Optional details to include in the notification..."></textarea>
+                </div>
+                <div class="notes-input-group">
+                    <label for="ReminderDateTimeInput">Date and Time</label>
+                    <input id="ReminderDateTimeInput" type="datetime-local" />
+                </div>
+                <div id="ReminderModalError" class="notes-submodal-error" style="display: none;"></div>
+                <div class="notes-submodal-actions">
+                    <button id="ReminderCancelBtn" class="notes-mode-btn">Cancel</button>
+                    <button id="ReminderSaveBtn" class="notes-primary-btn">Save Reminder</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="NotesDeleteModal" class="notes-submodal-backdrop" style="display: none;">
+            <div class="notes-submodal-card" role="dialog" aria-modal="true" aria-labelledby="NotesDeleteHeading">
+                <h3 id="NotesDeleteHeading">Confirm Delete</h3>
+                <p id="NotesDeleteMessage" class="notes-submodal-desc">Are you sure you want to delete this item?</p>
+                <div class="notes-submodal-actions">
+                    <button id="NotesDeleteCancelBtn" class="notes-mode-btn">Cancel</button>
+                    <button id="NotesDeleteConfirmBtn" class="notes-danger-solid-btn">Delete</button>
+                </div>
+            </div>
+        </div>
     </div>
 </div>

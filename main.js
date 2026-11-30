@@ -397,7 +397,7 @@ if (gotSingleInstanceLock) {
     sessionStore.registerSessionIpc(ipcMain);
 
     // Register storage and local data IPC channels
-    storage.registerStorageIpc(ipcMain);
+    storage.registerStorageIpc(ipcMain, { getMainWindow, sendNotification: sendSystemNotification });
 
     ipcMain.handle('get-keybinds', async () => keybinds.getKeybinds());
     ipcMain.handle('get-default-keybinds', async () => keybinds.getDefaultKeybinds());
@@ -502,6 +502,7 @@ if (gotSingleInstanceLock) {
         markSentinelState(true);
         flushSessionToDisk();
         flushHistoryToDisk();
+        storage.stopReminderScheduler();
         systemIpc.handleBeforeQuitCachePurge(event, { app, activeSessions, getSessionForContext, readCurrentSession });
     });
 

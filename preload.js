@@ -42,6 +42,25 @@ contextBridge.exposeInMainWorld('miseAPI', {
     readNotes: () => ipcRenderer.invoke('read-notes'),
     saveNotes: (content) => ipcRenderer.invoke('save-notes', content),
     openNotesInExternalApp: () => ipcRenderer.invoke('open-notes-in-external-app'),
+    listNotes: () => ipcRenderer.invoke('notes-list'),
+    readNoteFile: (filename) => ipcRenderer.invoke('notes-read-file', filename),
+    saveNoteFile: (payload) => ipcRenderer.invoke('notes-save-file', payload),
+    renameNoteFile: (oldFilename, newRawName) => ipcRenderer.invoke('notes-rename-file', oldFilename, newRawName),
+    deleteNoteFile: (filename) => ipcRenderer.invoke('notes-delete-file', filename),
+    appendToDefaultNote: (snippet) => ipcRenderer.invoke('notes-append-default', snippet),
+    openNoteFileExternal: (filename) => ipcRenderer.invoke('notes-open-file-external', filename),
+    openNotesFolderExternal: () => ipcRenderer.invoke('notes-open-folder-external'),
+    listReminders: () => ipcRenderer.invoke('reminders-list'),
+    saveReminder: (payload) => ipcRenderer.invoke('reminders-save', payload),
+    updateReminder: (id, patch) => ipcRenderer.invoke('reminders-update', id, patch),
+    deleteReminder: (id) => ipcRenderer.invoke('reminders-delete', id),
+    markReminderDone: (id) => ipcRenderer.invoke('reminders-mark-done', id),
+    checkOverdueReminders: () => ipcRenderer.invoke('reminders-check-overdue'),
+    onReminderTriggered: (callback) => {
+        const handler = (event, payload) => callback(payload);
+        ipcRenderer.on('reminder-triggered', handler);
+        return () => ipcRenderer.removeListener('reminder-triggered', handler);
+    },
     exportArticleToExternal: (data) => ipcRenderer.invoke('export-article-to-external', data),
     readBookmarks: () => ipcRenderer.invoke('read-bookmarks'),
     saveBookmarks: (data) => ipcRenderer.invoke('save-bookmarks', data),

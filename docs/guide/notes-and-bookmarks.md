@@ -4,24 +4,20 @@ Mise incorporates productivity utilities directly into the browser, saving all d
 
 ---
 
-## Markdown Quick Notes (`Ctrl + N`)
+## Notes and Reminders (`Ctrl + N`)
 
 ![Mise Browser Markdown Quick Notes](/screenshots/notes.webp)
 
-Mise includes an integrated, expansive scratchpad overlay for taking notes alongside your research:
+Mise includes a local-first **Notes and Reminders** file manager overlay backed strictly by plain files in your user configuration directory, with zero cloud sync or external network transmission:
 
-- Press **Ctrl + N** to open or close the Notes overlay.
-- **Expansive Layout & Fullscreen**: Generous, readable dimensions with a dedicated toggle button to expand into a distraction-free full canvas view.
-- **Live Statistics**: Real-time word counter and character display in the header.
-- **Markdown Preview**: Instant toggle between raw Markdown editing and formatted preview, complete with headings, lists, quotes, code blocks, thematic rules, and clickable links.
-- **Sanitised Hyperlink Security**: Clickable links in Markdown notes strictly enforce safe web schemes (`http://` and `https://`). Local file paths, pseudo-protocols, and script schemes are stripped from generated links to prevent arbitrary file access or navigation escapes.
-- **Instant Persistence**: All notes are automatically saved to:
-  ```text
-  ~/.config/mise-browser/notes.md
-  ```
-- **Export from Reader View (`Ctrl + Shift + E`)**: Distilled Reader View articles and web clippings can be appended straight into Quick Notes with a single click or keyboard shortcut. Reader View exports enforce trusted click gating (`event.isTrusted` on overlay buttons), throttle requests to once every 2 seconds per webview, extract article content host-side with string bounds (300 character title, 200,000 character body), reject files exceeding 1 MB, and cap clippings at 200 files to prevent storage exhaustion.
-- **Right-Click Text Clipping**: Highlight any text passage on a web page or in a document and right-click to choose **Save to Notes**. The snippet is formatted into a clean Markdown blockquote with source citation and timestamp, and appended directly to `notes.md`.
-- **External Note-Taking Integration**: Click the **External** button in the notes header to open `notes.md` in your preferred desktop note application (Obsidian, Logseq, Neovim, VS Code) or system default Markdown editor. Custom launch commands can be configured in Preferences. External editor launches strictly resolve paths within the application configuration directory, preventing directory traversal and safeguarding local filesystem boundaries.
+- Press **Ctrl + N** to open or close the Notes and Reminders manager.
+- **Directory-Backed Tabs**: Switch between **Notes** (`~/.config/mise-browser/notes/`) and **Reminders** (`~/.config/mise-browser/reminders/`) via click or keys `1` and `2`, filter items in real time with `/`, and view live counts in the workspace summary banner.
+- **Create Note & Markdown Editor**: Click **Create Note** (or press `n` on the Notes tab) to open a blank Markdown editor. On save (**Ctrl + S** or **Save**), Mise prompts for a file name/title and stores `<Title>.md` locally. Existing notes open in formatted Markdown preview with safe `http://` and `https://` hyperlink sanitisation, press `e` to edit, `Ctrl + E` to preview, and `f` to expand.
+- **Legacy Migration**: If an earlier `~/.config/mise-browser/notes.md` file exists, Mise automatically copies its contents into `~/.config/mise-browser/notes/Quick Notes.md` on first access.
+- **Create Reminder & Local Scheduler**: Click **Create Reminder** to open a compact modal with **Name of Reminder**, a **Message** text box, and a local **Date and Time** picker. A lightweight main-process scheduler checks due reminders every 30 seconds, fires native desktop notifications, logs entries in the **Notifications & Activity** overlay (`Ctrl + Shift + N`), and displays a centred, persistent alert modal in the browser until you dismiss it or jump to Reminders. Overdue reminders surface on startup and remain marked **Done** once triggered until deleted or rescheduled.
+- **Export from Reader View (`Ctrl + Shift + E`)**: Distilled Reader View articles and web clippings append straight into `notes/Quick Notes.md` with source citation details. Reader View exports enforce trusted click gating (`event.isTrusted` on overlay buttons), throttle requests to once every 2 seconds per webview, bound article payloads (300 character title, 200,000 character body), reject files exceeding 1 MB, and cap standalone clippings at 200 files.
+- **Save Selected Text to New Note (`Ctrl + Shift + C` or Right-Click -> Save to Notes)**: Highlight any text passage on a web page and press **Ctrl + Shift + C** (or right-click and choose **Save to Notes**). Mise opens the **Notes and Reminders** editor directly with a fresh untitled `.md` note containing the formatted Markdown blockquote, source link, and timestamp, ready to edit and save (`Ctrl + S`).
+- **External Note-Taking Integration**: Click the **External** button on any note row or inside the editor to open that `.md` file in your preferred desktop note application (Obsidian, Logseq, Neovim, VS Code) or system default Markdown editor. Custom launch commands can be configured in Preferences. External launches strictly enforce path containment inside `~/.config/mise-browser/notes/` (rejecting path traversal, hidden dotfiles, and control characters).
 
 ***
 

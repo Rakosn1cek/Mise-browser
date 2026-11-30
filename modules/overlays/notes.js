@@ -1,94 +1,354 @@
 import { state } from '../state.js';
-import { escapeHtml, focusActiveWebview, isSafeTabUrl } from '../utils.js';
+import { escapeHtml, focusActiveWebview, getActiveWebview, isSafeTabUrl, showNotificationToast } from '../utils.js';
 import { spawnTabWithUrl, switchTabFocus } from '../webview.js';
 import { ensureOverlayMounted, mountOverlaySync } from '../templateLoader.js';
+import { setTargetUrl } from '../statusBar.js';
+import {
+    parseMarkdownToHtml,
+    updateWordCountBadge,
+    formatArticleToMarkdown,
+    formatSelectionToMarkdown,
+    clearNoteAutosave,
+    renderNotesEditorView,
+    openNewNoteEditor,
+    openExistingNoteEditor,
+    openNoteTitleModal,
+    closeNoteTitleModal,
+    submitNoteTitleModal,
+    saveActiveNote,
+    scheduleNoteAutosave
+} from './notesEditor.js';
+import {
+    getFilteredReminders,
+    renderRemindersList,
+    openCreateReminderModal,
+    openEditReminderModal,
+    closeReminderModal,
+    submitReminderModal
+} from './remindersView.js';
 
-let notesSaveTimeout = null;
+export {
+    parseMarkdownToHtml,
+    updateWordCountBadge,
+    formatArticleToMarkdown,
+    formatSelectionToMarkdown
+};
 
-// Lightweight inline markdown parser
-export function parseMarkdownToHtml(text) {
-    if (!text) return '';
-    
-    let html = escapeHtml(text);
+let globalKeyListenerRegistered = false;
+let pendingDeleteTarget = null;
 
-    // Block elements: headers and dividers
-    html = html.replace(/^(\*{3,}|_{3,})$/gim, '<hr>');
-    html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
-    html = html.replace(/^## (.*$)/gim, '<h2>$1</h2>');
-    html = html.replace(/^# (.*$)/gim, '<h1>$1</h1>');
-
-    // Inline styling
-    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
-    html = html.replace(/`(.*?)`/g, '<code>$1</code>');
-
-    // Blockquotes and lists
-    html = html.replace(/^\&gt\; (.*$)/gim, '<blockquote>$1</blockquote>');
-    html = html.replace(/^> (.*$)/gim, '<blockquote>$1</blockquote>');
-    html = html.replace(/^\- (.*$)/gim, '<li>$1</li>');
-
-    // Hyperlinks [label](url) - strictly allow safe http and https schemes
-    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, label, rawUrl) => {
-        const trimmed = (rawUrl || '').trim();
-        if (/^https?:\/\//i.test(trimmed) && isSafeTabUrl(trimmed)) {
-            return `<a href="${trimmed}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-        }
-        return label;
-    });
-
-    html = html.replace(/\n/g, '<br>');
-    html = html.replace(/<\/blockquote><br><blockquote>/g, '<br>');
-
-    return html;
+function notifyStatus(msg, duration = 2500) {
+    if (typeof window !== 'undefined' && typeof window.setTargetUrl === 'function') {
+        window.setTargetUrl(msg, duration);
+    } else if (typeof setTargetUrl === 'function') {
+        setTargetUrl(msg, duration);
+    }
 }
 
-// Word and character count indicator
-export function updateWordCountBadge(text) {
+function formatNoteDate(ms) {
+    if (!ms) return '';
+    try {
+        return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms));
+    } catch (_) {
+        return new Date(ms).toLocaleDateString();
+    }
+}
+
+export function getFilteredNotes() {
+    const query = (state.notesSearchQuery || '').trim().toLowerCase();
+    const list = Array.isArray(state.notesListCache) ? state.notesListCache : [];
+    if (!query) return list;
+    return list.filter((note) => {
+        const title = (note.title || '').toLowerCase();
+        const filename = (note.filename || '').toLowerCase();
+        const preview = (note.preview || '').toLowerCase();
+        return title.includes(query) || filename.includes(query) || preview.includes(query);
+    });
+}
+
+export function updateSummaryBanner() {
     if (typeof document === 'undefined') return;
-    const badge = document.getElementById('NotesWordCount');
-    if (!badge) return;
-    const trimmed = (text || '').trim();
-    if (!trimmed) {
-        badge.textContent = '0 words';
-        badge.title = '0 words, 0 characters';
+    const summaryEl = document.getElementById('NotesSummaryText');
+    const overduePill = document.getElementById('NotesOverduePill');
+    const notesCountEl = document.getElementById('NotesTabCount');
+    const remCountEl = document.getElementById('RemindersTabCount');
+    const dirHintEl = document.getElementById('NotesDirHint');
+
+    const notes = Array.isArray(state.notesListCache) ? state.notesListCache : [];
+    const reminders = Array.isArray(state.remindersListCache) ? state.remindersListCache : [];
+    const upcomingCount = reminders.filter((r) => r.status === 'pending').length;
+    const overdueCount = reminders.filter((r) => r.status === 'overdue').length;
+
+    const noteWord = notes.length === 1 ? 'note' : 'notes';
+    const remWord = upcomingCount === 1 ? 'upcoming reminder' : 'upcoming reminders';
+    if (summaryEl) {
+        summaryEl.textContent = `Local-first workspace: ${notes.length} ${noteWord} · ${upcomingCount} ${remWord}`;
+    }
+    if (overduePill) {
+        if (overdueCount > 0) {
+            overduePill.textContent = `${overdueCount} overdue`;
+            overduePill.style.display = 'inline-flex';
+        } else {
+            overduePill.style.display = 'none';
+        }
+    }
+    if (notesCountEl) notesCountEl.textContent = String(notes.length);
+    if (remCountEl) remCountEl.textContent = String(upcomingCount + overdueCount);
+    if (dirHintEl) {
+        dirHintEl.textContent = state.notesActiveTab === 'reminders'
+            ? '~/.config/mise-browser/reminders/'
+            : '~/.config/mise-browser/notes/';
+    }
+}
+
+export function renderNotesFileList() {
+    if (typeof document === 'undefined') return;
+    const container = document.getElementById('NotesFileList');
+    if (!container) return;
+
+    const filtered = getFilteredNotes();
+    if (filtered.length === 0) {
+        const hasAny = (state.notesListCache || []).length > 0;
+        container.innerHTML = `
+            <div class="notes-empty-state">
+                <i class="fa-regular fa-note-sticky"></i>
+                <strong>${hasAny ? 'No matching notes' : 'No Markdown notes yet'}</strong>
+                <span>${hasAny ? 'Try a different search filter.' : 'Click Create Note to start writing locally.'}</span>
+            </div>
+        `;
         return;
     }
-    const words = trimmed.split(/\s+/).filter(Boolean).length;
-    const chars = trimmed.length;
-    badge.textContent = `${words} word${words === 1 ? '' : 's'}`;
-    badge.title = `${words} words, ${chars} characters`;
+
+    if (state.notesSelectionIdx >= filtered.length) {
+        state.notesSelectionIdx = filtered.length - 1;
+    }
+    if (state.notesSelectionIdx < 0) {
+        state.notesSelectionIdx = 0;
+    }
+
+    container.innerHTML = filtered.map((note, idx) => {
+        const selectedClass = idx === state.notesSelectionIdx ? ' selected' : '';
+        const previewHtml = note.preview ? `<div class="notes-row-preview">${escapeHtml(note.preview)}</div>` : '';
+        const wordsLabel = `${note.wordCount || 0} word${note.wordCount === 1 ? '' : 's'}`;
+        return `
+            <div class="notes-list-row${selectedClass}" role="option" aria-selected="${idx === state.notesSelectionIdx}" data-index="${idx}" data-filename="${escapeHtml(note.filename)}">
+                <div class="notes-row-main">
+                    <div class="notes-row-title-line">
+                        <i class="fa-regular fa-file-lines notes-row-icon"></i>
+                        <span class="notes-row-title">${escapeHtml(note.title)}</span>
+                        <span class="notes-row-ext">.md</span>
+                    </div>
+                    ${previewHtml}
+                    <div class="notes-row-meta">
+                        <span>${escapeHtml(wordsLabel)}</span>
+                        <span>Updated ${escapeHtml(formatNoteDate(note.updatedAt))}</span>
+                    </div>
+                </div>
+                <div class="notes-row-actions">
+                    <button class="notes-row-btn" data-action="open" title="Open note"><i class="fa-regular fa-folder-open"></i> Open</button>
+                    <button class="notes-row-btn" data-action="rename" title="Rename note"><i class="fa-solid fa-i-cursor"></i></button>
+                    <button class="notes-row-btn" data-action="external" title="Open in External App"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+                    <button class="notes-row-btn danger" data-action="delete" title="Delete note"><i class="fa-regular fa-trash-can"></i></button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    container.querySelectorAll('.notes-list-row').forEach((row) => {
+        row.addEventListener('click', (e) => {
+            const idx = Number(row.getAttribute('data-index'));
+            const note = filtered[idx];
+            if (!note) return;
+            const actionBtn = e.target.closest('button[data-action]');
+            if (actionBtn) {
+                e.stopPropagation();
+                const action = actionBtn.getAttribute('data-action');
+                if (action === 'open') openNoteFromManager(note.filename);
+                if (action === 'rename') openNoteTitleModal('rename', note.title, note.filename);
+                if (action === 'external') openNotesInExternalApp(note.filename);
+                if (action === 'delete') openDeleteConfirmModal('note', note);
+                return;
+            }
+            state.notesSelectionIdx = idx;
+            renderNotesFileList();
+        });
+
+        row.addEventListener('dblclick', () => {
+            const idx = Number(row.getAttribute('data-index'));
+            const note = filtered[idx];
+            if (note) openNoteFromManager(note.filename);
+        });
+    });
 }
 
-export function renderNotesView() {
+export function renderActiveNotesScreen() {
     if (typeof document === 'undefined') return;
-    const textarea = document.getElementById('NotesTextArea');
-    const mdView = document.getElementById('NotesMarkdownView');
-    const editBtn = document.getElementById('ToggleEditNotesBtn');
+    const managerView = document.getElementById('NotesManagerView');
+    const editorView = document.getElementById('NotesEditorView');
+    const notesList = document.getElementById('NotesFileList');
+    const remindersList = document.getElementById('RemindersFileList');
+    const notesTabBtn = document.getElementById('NotesTabBtn');
+    const remTabBtn = document.getElementById('RemindersTabBtn');
+    const keyHint = document.getElementById('NotesKeyHint');
 
-    if (!textarea || !mdView) return;
+    updateSummaryBanner();
 
-    updateWordCountBadge(textarea.value);
-
-    if (state.isEditingNotes) {
-        textarea.style.display = 'block';
-        mdView.style.display = 'none';
-        if (editBtn) editBtn.innerHTML = '<i class="fa-solid fa-eye"></i> Preview';
-        setTimeout(() => {
-            textarea.focus();
-            const len = textarea.value.length;
-            if (typeof textarea.setSelectionRange === 'function') {
-                textarea.setSelectionRange(len, len);
-            }
-        }, 30);
-    } else {
-        mdView.innerHTML = parseMarkdownToHtml(textarea.value);
-        textarea.style.display = 'none';
-        mdView.style.display = 'block';
-        if (editBtn) editBtn.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit';
-        setTimeout(() => {
-            mdView.focus();
-        }, 30);
+    if (state.notesViewMode === 'editor') {
+        if (managerView) managerView.style.display = 'none';
+        if (editorView) editorView.style.display = 'flex';
+        if (keyHint) keyHint.textContent = 'Esc back to list · e to edit · Ctrl+S to save';
+        renderNotesEditorView();
+        return;
     }
+
+    if (editorView) editorView.style.display = 'none';
+    if (managerView) managerView.style.display = 'flex';
+    if (keyHint) keyHint.textContent = 'Esc to close · / to search · n to create';
+
+    const isReminders = state.notesActiveTab === 'reminders';
+    if (notesTabBtn) {
+        notesTabBtn.classList.toggle('active', !isReminders);
+        notesTabBtn.setAttribute('aria-selected', String(!isReminders));
+    }
+    if (remTabBtn) {
+        remTabBtn.classList.toggle('active', isReminders);
+        remTabBtn.setAttribute('aria-selected', String(isReminders));
+    }
+
+    if (notesList) notesList.style.display = isReminders ? 'none' : 'flex';
+    if (remindersList) remindersList.style.display = isReminders ? 'flex' : 'none';
+
+    if (isReminders) {
+        renderRemindersList({
+            onSelect: () => renderActiveNotesScreen(),
+            onEdit: (rem) => openEditReminderModal(rem),
+            onMarkDone: async (rem) => {
+                if (window.miseAPI?.markReminderDone) {
+                    await window.miseAPI.markReminderDone(rem.id);
+                    await refreshNotesAndRemindersData();
+                }
+            },
+            onDelete: (rem) => openDeleteConfirmModal('reminder', rem)
+        });
+    } else {
+        renderNotesFileList();
+    }
+}
+
+// Backwards-compatible wrapper used by existing callers and tests
+export function renderNotesView() {
+    if (state.notesViewMode === 'editor') {
+        renderNotesEditorView();
+    } else {
+        renderActiveNotesScreen();
+    }
+}
+
+export async function refreshNotesAndRemindersData() {
+    if (typeof window === 'undefined' || !window.miseAPI) return;
+    try {
+        const [notesRes, remRes] = await Promise.all([
+            typeof window.miseAPI.listNotes === 'function' ? window.miseAPI.listNotes() : Promise.resolve(null),
+            typeof window.miseAPI.listReminders === 'function' ? window.miseAPI.listReminders() : Promise.resolve(null)
+        ]);
+        if (notesRes && notesRes.success && Array.isArray(notesRes.notes)) {
+            state.notesListCache = notesRes.notes;
+        }
+        if (remRes && remRes.success && Array.isArray(remRes.reminders)) {
+            state.remindersListCache = remRes.reminders;
+        }
+    } catch (err) {
+        console.error('Failed to refresh notes and reminders:', err);
+    }
+    if (state.notesActive) {
+        if (state.notesViewMode === 'editor') {
+            updateSummaryBanner();
+        } else {
+            renderActiveNotesScreen();
+        }
+    }
+}
+
+export function switchNotesTab(tab) {
+    state.notesActiveTab = tab === 'reminders' ? 'reminders' : 'notes';
+    state.notesViewMode = 'manager';
+    renderActiveNotesScreen();
+    if (typeof document !== 'undefined') {
+        const listEl = document.getElementById(state.notesActiveTab === 'reminders' ? 'RemindersFileList' : 'NotesFileList');
+        if (listEl) listEl.focus();
+    }
+}
+
+export async function openNoteFromManager(filename) {
+    if (!filename) return;
+    if (window.miseAPI?.readNoteFile) {
+        const res = await window.miseAPI.readNoteFile(filename);
+        if (!res || !res.success) {
+            notifyStatus(res?.error || 'Could not open note', 2500);
+            return;
+        }
+        openExistingNoteEditor(res.filename, res.content);
+        renderActiveNotesScreen();
+        return;
+    }
+    openExistingNoteEditor(filename, '');
+    renderActiveNotesScreen();
+}
+
+export function returnToNotesManager() {
+    clearNoteAutosave();
+    if (state.activeNoteFilename) {
+        saveActiveNote({ promptIfUntitled: false });
+    }
+    state.notesViewMode = 'manager';
+    state.isEditingNotes = false;
+    refreshNotesAndRemindersData();
+    if (typeof document !== 'undefined') {
+        const listEl = document.getElementById(state.notesActiveTab === 'reminders' ? 'RemindersFileList' : 'NotesFileList');
+        if (listEl) setTimeout(() => listEl.focus(), 20);
+    }
+}
+
+export function openDeleteConfirmModal(kind, target) {
+    if (typeof document === 'undefined' || !target) return;
+    const modal = document.getElementById('NotesDeleteModal');
+    const msgEl = document.getElementById('NotesDeleteMessage');
+    const cancelBtn = document.getElementById('NotesDeleteCancelBtn');
+    if (!modal || !msgEl) return;
+
+    pendingDeleteTarget = { kind, target };
+    state.notesSubModal = 'delete';
+    const label = kind === 'reminder' ? target.title : target.filename;
+    msgEl.textContent = `Delete "${label}" permanently from your local drive?`;
+    modal.style.display = 'flex';
+    if (cancelBtn) setTimeout(() => cancelBtn.focus(), 20);
+}
+
+export function closeDeleteConfirmModal() {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('NotesDeleteModal');
+    if (modal) modal.style.display = 'none';
+    if (state.notesSubModal === 'delete') {
+        state.notesSubModal = null;
+    }
+    pendingDeleteTarget = null;
+}
+
+export async function confirmDeleteModal() {
+    if (!pendingDeleteTarget) return;
+    const { kind, target } = pendingDeleteTarget;
+    closeDeleteConfirmModal();
+
+    if (kind === 'reminder' && window.miseAPI?.deleteReminder) {
+        await window.miseAPI.deleteReminder(target.id);
+    } else if (kind === 'note' && window.miseAPI?.deleteNoteFile) {
+        await window.miseAPI.deleteNoteFile(target.filename);
+        if (state.activeNoteFilename === target.filename) {
+            state.activeNoteFilename = null;
+            state.notesViewMode = 'manager';
+        }
+    }
+    await refreshNotesAndRemindersData();
 }
 
 export function toggleExpandNotesOverlay() {
@@ -111,93 +371,55 @@ export function toggleExpandNotesOverlay() {
     }
 }
 
-export async function openNotesInExternalApp() {
-    if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.openNotesInExternalApp === 'function') {
-        const textarea = typeof document !== 'undefined' ? document.getElementById('NotesTextArea') : null;
-        if (textarea && typeof window.miseAPI.saveNotes === 'function') {
-            await window.miseAPI.saveNotes(textarea.value);
-        }
-        const res = await window.miseAPI.openNotesInExternalApp();
-        if (res && res.success) {
-            const appName = res.app === 'system-default' ? 'default Markdown editor' : res.app;
-            if (typeof window.setTargetUrl === 'function') {
-                window.setTargetUrl(`Opened Quick Notes in ${appName}`, 3000);
-            }
-        } else if (typeof window.setTargetUrl === 'function') {
-            window.setTargetUrl(`Failed to open notes in external app: ${res?.error || 'Unknown error'}`, 3000);
-        }
+export async function openNotesInExternalApp(filename = null) {
+    if (typeof window === 'undefined' || !window.miseAPI) return;
+    const targetFilename = filename || (state.notesViewMode === 'editor' ? state.activeNoteFilename : null);
+    if (state.notesViewMode === 'editor' && state.activeNoteFilename) {
+        await saveActiveNote({ promptIfUntitled: false });
+    }
+
+    let res;
+    if (typeof window.miseAPI.openNoteFileExternal === 'function') {
+        res = await window.miseAPI.openNoteFileExternal(targetFilename || 'Quick Notes.md');
+    } else if (typeof window.miseAPI.openNotesInExternalApp === 'function') {
+        res = await window.miseAPI.openNotesInExternalApp();
+    }
+
+    if (res && res.success) {
+        const appName = res.app === 'system-default' ? 'default Markdown editor' : res.app;
+        notifyStatus(`Opened ${res.filename || 'Quick Notes'} in ${appName}`, 3000);
+    } else {
+        notifyStatus(`Failed to open notes in external app: ${res?.error || 'Unknown error'}`, 3000);
     }
 }
 
-// Convert distilled article or web clipping into clean Markdown
-export function formatArticleToMarkdown(articleData) {
-    const title = (articleData.title || 'Untitled Article').trim();
-    const url = (articleData.url || '').trim();
-    const byline = (articleData.byline || '').trim();
-    const site = (articleData.siteName || '').trim();
-    const dateStr = new Date().toISOString().replace('T', ' ').slice(0, 16);
-
-    const metaParts = [];
-    if (site) metaParts.push(`*Source:* ${site}`);
-    if (url) metaParts.push(`[Original Link](${url})`);
-    metaParts.push(`*Captured:* ${dateStr}`);
-    if (byline) metaParts.push(`*Author:* ${byline}`);
-
-    let md = `\n\n***\n\n## [${title}](${url || '#'})\n`;
-    if (metaParts.length > 0) {
-        md += `${metaParts.join(' · ')}\n\n`;
-    }
-
-    if (articleData.excerpt) {
-        md += `> ${articleData.excerpt.trim()}\n\n`;
-    }
-
-    if (articleData.textContent) {
-        const paragraphs = articleData.textContent
-            .split(/\n{2,}/)
-            .map(p => p.trim())
-            .filter(p => p.length > 0);
-        md += paragraphs.join('\n\n') + '\n';
-    }
-
-    return md;
-}
-
-// Append article clipping to quick notes
+// Append article clipping to Quick Notes.md
 export async function exportArticleToNotes(articleData) {
     if (!articleData) return;
     const markdownSnippet = formatArticleToMarkdown(articleData);
-    const textarea = document.getElementById('NotesTextArea');
 
-    let currentNotes = '';
-    if (window.miseAPI && typeof window.miseAPI.readNotes === 'function') {
-        try {
-            currentNotes = (await window.miseAPI.readNotes()) || '';
-        } catch (e) {
-            currentNotes = textarea ? textarea.value : '';
+    if (window.miseAPI && typeof window.miseAPI.appendToDefaultNote === 'function') {
+        const res = await window.miseAPI.appendToDefaultNote(markdownSnippet);
+        if (res && res.success && state.notesActive && state.activeNoteFilename === 'Quick Notes.md') {
+            const textarea = document.getElementById('NotesTextArea');
+            if (textarea) {
+                textarea.value = res.content;
+                renderNotesEditorView();
+            }
         }
-    } else if (textarea) {
-        currentNotes = textarea.value;
-    }
-
-    const newContent = currentNotes.trim()
-        ? `${currentNotes.trim()}${markdownSnippet}`
-        : markdownSnippet.trim();
-
-    if (textarea) {
-        textarea.value = newContent;
-        renderNotesView();
-    }
-
-    if (window.miseAPI && typeof window.miseAPI.saveNotes === 'function') {
+    } else if (window.miseAPI && typeof window.miseAPI.saveNotes === 'function') {
+        const current = typeof window.miseAPI.readNotes === 'function' ? ((await window.miseAPI.readNotes()) || '') : '';
+        const newContent = current.trim() ? `${current.trim()}${markdownSnippet}` : markdownSnippet.trim();
         await window.miseAPI.saveNotes(newContent);
+    }
+
+    if (state.notesActive) {
+        refreshNotesAndRemindersData();
     }
 
     const title = articleData.title || 'Article';
     const shortTitle = title.length > 35 ? `${title.slice(0, 32)}...` : title;
-    if (typeof window.setTargetUrl === 'function') {
-        window.setTargetUrl(`Exported "${shortTitle}" to Quick Notes (~/.config/mise-browser/notes.md)`, 3500);
-    }
+    notifyStatus(`Exported "${shortTitle}" to notes/Quick Notes.md`, 3500);
 }
 
 // Export clipping to standalone file in external note-taking tool
@@ -210,125 +432,229 @@ export async function exportArticleToExternalApp(articleData) {
             markdown: markdownSnippet.trim()
         });
         const appName = res && res.app === 'system-default' ? 'default Markdown editor' : res?.app || 'external editor';
-        if (typeof window.setTargetUrl === 'function') {
-            window.setTargetUrl(`Exported clipping to ${appName}`, 3500);
+        notifyStatus(`Exported clipping to ${appName}`, 3500);
+    }
+}
+
+const SELECTION_EXTRACT_SCRIPT = `(function() {
+    var selected = '';
+    var reader = document.getElementById('mise-reader-overlay');
+    if (reader && reader.shadowRoot && typeof reader.shadowRoot.getSelection === 'function') {
+        selected = (reader.shadowRoot.getSelection().toString() || '').trim();
+    }
+    if (!selected && window.getSelection) {
+        selected = (window.getSelection().toString() || '').trim();
+    }
+    if (!selected) {
+        var el = document.activeElement;
+        if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') && typeof el.selectionStart === 'number' && el.selectionEnd > el.selectionStart) {
+            selected = (el.value || '').slice(el.selectionStart, el.selectionEnd).trim();
         }
     }
-}
+    return {
+        text: selected,
+        title: document.title || 'Web clipping',
+        url: window.location.href || ''
+    };
+})()`;
 
-// Convert highlighted snippet or quote into clean Markdown
-export function formatSelectionToMarkdown(selectionData) {
-    if (!selectionData || !selectionData.text) return '';
-    const text = selectionData.text.trim();
-    if (!text) return '';
-
-    const title = (selectionData.title || 'Web clipping').trim();
-    const url = (selectionData.url || '').trim();
-    const dateStr = new Date().toISOString().replace('T', ' ').slice(0, 16);
-
-    let md = `\n\n***\n\n`;
-    if (url) {
-        md += `### [${title}](${url})\n`;
-    } else {
-        md += `### ${title}\n`;
+async function captureActiveWebviewSelection() {
+    const activeWv = typeof getActiveWebview === 'function' ? getActiveWebview() : null;
+    if (!activeWv || typeof activeWv.executeJavaScript !== 'function') {
+        return null;
     }
-    md += `*Captured: ${dateStr}*\n\n`;
-
-    const quoteLines = text
-        .split('\n')
-        .map(line => line.trim() ? `> ${line.trim()}` : '>')
-        .join('\n');
-
-    md += `${quoteLines}\n`;
-    return md;
-}
-
-// Append highlighted selection to quick notes
-export async function appendSelectionToNotes(selectionData) {
-    if (!selectionData || !selectionData.text) return;
     try {
-        const snippet = formatSelectionToMarkdown(selectionData);
-        if (!snippet) return;
+        const data = await activeWv.executeJavaScript(SELECTION_EXTRACT_SCRIPT, false);
+        if (data && typeof data.text === 'string' && data.text.trim()) {
+            return data;
+        }
+    } catch (_) {}
+    return null;
+}
 
-        const textarea = typeof document !== 'undefined' ? document.getElementById('NotesTextArea') : null;
-
-        let currentNotes = '';
-        if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.readNotes === 'function') {
-            try {
-                currentNotes = (await window.miseAPI.readNotes()) || '';
-            } catch (e) {
-                currentNotes = textarea ? textarea.value : '';
+// Open Notes overlay with a new unsaved note containing the selected text
+export async function appendSelectionToNotes(selectionData) {
+    try {
+        let resolved = selectionData;
+        if (!resolved || typeof resolved.text !== 'string' || !resolved.text.trim()) {
+            resolved = await captureActiveWebviewSelection();
+        }
+        if (!resolved || typeof resolved.text !== 'string' || !resolved.text.trim()) {
+            if (typeof showNotificationToast === 'function') {
+                showNotificationToast('Select text on the page first to save to a new note', 'fa-regular fa-note-sticky');
             }
-        } else if (textarea) {
-            currentNotes = textarea.value;
+            notifyStatus('No text selected on page', 2500);
+            return false;
         }
 
-        const newContent = currentNotes.trim()
-            ? `${currentNotes.trim()}${snippet}`
-            : snippet.trim();
+        const formatted = formatSelectionToMarkdown(resolved).replace(/^\s*\*{3,}\s*/, '').trim();
+        if (!formatted) return false;
 
-        if (textarea) {
-            textarea.value = newContent;
-            renderNotesView();
+        const overlay = await ensureOverlayMountedAsync();
+        if (!overlay) return false;
+
+        if (!state.notesActive) {
+            state.notesActive = true;
+            showNotesOverlayInternal();
+            overlay.style.display = 'flex';
         }
 
-        if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.saveNotes === 'function') {
-            await window.miseAPI.saveNotes(newContent);
-        }
+        closeNoteTitleModal();
+        closeReminderModal();
+        closeDeleteConfirmModal();
 
-        const preview = selectionData.text.trim();
-        const shortPreview = preview.length > 35 ? `${preview.slice(0, 32)}...` : preview;
-        if (typeof window !== 'undefined' && typeof window.setTargetUrl === 'function') {
-            window.setTargetUrl(`Saved "${shortPreview}" to Quick Notes (~/.config/mise-browser/notes.md)`, 3500);
-        }
+        openNewNoteEditor(formatted);
+        renderActiveNotesScreen();
+        refreshNotesAndRemindersData();
+
+        notifyStatus('Opened selected text in a new note (Ctrl+S to save)', 3000);
+        return true;
     } catch (err) {
-        console.error('Failed to append selection to notes:', err);
+        console.error('Failed to open selected text in new note:', err);
+        return false;
     }
 }
 
-export function handleNotesGlobalKeyDown(e) {
-    if (!state.notesActive) return;
-
-    if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        toggleNotesOverlay();
-        return;
+function getFocusableElementsInActiveLayer() {
+    if (typeof document === 'undefined') return [];
+    if (state.notesSubModal === 'note-title') {
+        return ['NoteTitleInput', 'NoteTitleCancelBtn', 'NoteTitleConfirmBtn']
+            .map((id) => document.getElementById(id))
+            .filter(Boolean);
+    }
+    if (state.notesSubModal === 'reminder') {
+        return ['ReminderNameInput', 'ReminderMessageInput', 'ReminderDateTimeInput', 'ReminderCancelBtn', 'ReminderSaveBtn']
+            .map((id) => document.getElementById(id))
+            .filter(Boolean);
+    }
+    if (state.notesSubModal === 'delete') {
+        return ['NotesDeleteCancelBtn', 'NotesDeleteConfirmBtn']
+            .map((id) => document.getElementById(id))
+            .filter(Boolean);
     }
 
-    // Cyclic focus trap between interactive controls in notes overlay
-    if (e.key === 'Tab' && typeof document !== 'undefined') {
-        const editBtn = document.getElementById('ToggleEditNotesBtn');
-        const expandBtn = document.getElementById('ToggleExpandNotesBtn');
-        const externalBtn = document.getElementById('OpenExternalNotesBtn');
-        const closeBtn = document.getElementById('CloseNotesBtn');
+    if (state.notesViewMode === 'editor') {
         const contentEl = state.isEditingNotes
             ? document.getElementById('NotesTextArea')
             : document.getElementById('NotesMarkdownView');
-
         const links = (!state.isEditingNotes && contentEl)
             ? Array.from(contentEl.querySelectorAll('a'))
             : [];
-        const focusable = [contentEl, ...links, editBtn, expandBtn, externalBtn, closeBtn].filter(Boolean);
+        const ids = [
+            'BackToNotesListBtn',
+            'ToggleEditNotesBtn',
+            'SaveNoteBtn',
+            state.activeNoteFilename ? 'RenameActiveNoteBtn' : null,
+            state.activeNoteFilename ? 'OpenExternalNotesBtn' : null,
+            state.activeNoteFilename ? 'DeleteActiveNoteBtn' : null,
+            'ToggleExpandNotesBtn',
+            'CloseNotesBtn'
+        ].filter(Boolean);
+        return [contentEl, ...links, ...ids.map((id) => document.getElementById(id))].filter(Boolean);
+    }
 
-        if (focusable.length > 0) {
+    const listEl = document.getElementById(state.notesActiveTab === 'reminders' ? 'RemindersFileList' : 'NotesFileList');
+    const managerIds = [
+        'NotesTabBtn',
+        'RemindersTabBtn',
+        'NotesSearchInput',
+        'CreateNoteBtn',
+        'CreateReminderBtn',
+        'OpenNotesFolderBtn',
+        'ToggleExpandNotesBtn',
+        'CloseNotesBtn'
+    ];
+    return [listEl, ...managerIds.map((id) => document.getElementById(id))].filter(Boolean);
+}
+
+function handleManagerKeyDown(e) {
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    const isInputFocused = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
+    const isButtonFocused = activeEl && activeEl.tagName === 'BUTTON';
+
+    if (isInputFocused) {
+        if (e.key === 'ArrowDown' || e.key === 'Enter') {
             e.preventDefault();
-            e.stopPropagation();
-            const activeEl = document.activeElement;
-            const currentIdx = focusable.indexOf(activeEl);
-
-            if (e.shiftKey) {
-                const prevIdx = (currentIdx <= 0) ? focusable.length - 1 : currentIdx - 1;
-                focusable[prevIdx].focus();
-            } else {
-                const nextIdx = (currentIdx === -1 || currentIdx >= focusable.length - 1) ? 0 : currentIdx + 1;
-                focusable[nextIdx].focus();
-            }
+            const listEl = document.getElementById(state.notesActiveTab === 'reminders' ? 'RemindersFileList' : 'NotesFileList');
+            if (listEl) listEl.focus();
         }
         return;
     }
 
+    if (e.key === '/') {
+        e.preventDefault();
+        document.getElementById('NotesSearchInput')?.focus();
+        return;
+    }
+    if (e.key === '1') {
+        e.preventDefault();
+        switchNotesTab('notes');
+        return;
+    }
+    if (e.key === '2') {
+        e.preventDefault();
+        switchNotesTab('reminders');
+        return;
+    }
+    if (e.key === 'f' && !isButtonFocused) {
+        e.preventDefault();
+        toggleExpandNotesOverlay();
+        return;
+    }
+    if (e.key === 'n' && !isButtonFocused) {
+        e.preventDefault();
+        if (state.notesActiveTab === 'reminders') {
+            openCreateReminderModal();
+        } else {
+            openNewNoteEditor();
+            renderActiveNotesScreen();
+        }
+        return;
+    }
+
+    const isReminders = state.notesActiveTab === 'reminders';
+    const items = isReminders ? getFilteredReminders() : getFilteredNotes();
+    if (items.length === 0) return;
+
+    const currentIdx = isReminders ? state.remindersSelectionIdx : state.notesSelectionIdx;
+    if (e.key === 'j' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const nextIdx = (currentIdx + 1) % items.length;
+        if (isReminders) state.remindersSelectionIdx = nextIdx;
+        else state.notesSelectionIdx = nextIdx;
+        renderActiveNotesScreen();
+        return;
+    }
+    if (e.key === 'k' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const prevIdx = (currentIdx - 1 + items.length) % items.length;
+        if (isReminders) state.remindersSelectionIdx = prevIdx;
+        else state.notesSelectionIdx = prevIdx;
+        renderActiveNotesScreen();
+        return;
+    }
+    if (e.key === 'Enter' && !isButtonFocused) {
+        e.preventDefault();
+        const item = items[currentIdx];
+        if (!item) return;
+        if (isReminders) openEditReminderModal(item);
+        else openNoteFromManager(item.filename);
+        return;
+    }
+    if (e.key === 'r' && !isReminders && !isButtonFocused) {
+        e.preventDefault();
+        const note = items[currentIdx];
+        if (note) openNoteTitleModal('rename', note.title, note.filename);
+        return;
+    }
+    if ((e.key === 'x' || e.key === 'Delete') && !isButtonFocused) {
+        e.preventDefault();
+        const item = items[currentIdx];
+        if (item) openDeleteConfirmModal(isReminders ? 'reminder' : 'note', item);
+    }
+}
+
+function handleEditorKeyDown(e) {
     if (!state.isEditingNotes) {
         const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
         const isInteractiveControl = activeEl && (
@@ -337,15 +663,13 @@ export function handleNotesGlobalKeyDown(e) {
             activeEl.id === 'CloseNotesBtn'
         );
 
-        // Preview mode shortcuts
         if (!isInteractiveControl && (e.key === 'e' || e.key === 'i' || e.key === 'Enter')) {
             e.preventDefault();
             e.stopPropagation();
             state.isEditingNotes = true;
-            renderNotesView();
+            renderNotesEditorView();
             return;
         }
-
         if (e.key === 'f' && !isInteractiveControl) {
             e.preventDefault();
             e.stopPropagation();
@@ -358,56 +682,147 @@ export function handleNotesGlobalKeyDown(e) {
             if (e.key === 'j' || e.key === 'ArrowDown') {
                 e.preventDefault();
                 mdView.scrollBy({ top: 60, behavior: 'smooth' });
-                return;
-            }
-            if (e.key === 'k' || e.key === 'ArrowUp') {
+            } else if (e.key === 'k' || e.key === 'ArrowUp') {
                 e.preventDefault();
                 mdView.scrollBy({ top: -60, behavior: 'smooth' });
-                return;
-            }
-            if (e.key === 'PageDown' || e.key === ' ') {
+            } else if (e.key === 'PageDown' || e.key === ' ') {
                 e.preventDefault();
                 mdView.scrollBy({ top: 320, behavior: 'smooth' });
-                return;
-            }
-            if (e.key === 'PageUp') {
+            } else if (e.key === 'PageUp') {
                 e.preventDefault();
                 mdView.scrollBy({ top: -320, behavior: 'smooth' });
-                return;
-            }
-            if (e.key === 'Home') {
+            } else if (e.key === 'Home') {
                 e.preventDefault();
                 mdView.scrollTo({ top: 0, behavior: 'smooth' });
-                return;
-            }
-            if (e.key === 'End') {
+            } else if (e.key === 'End') {
                 e.preventDefault();
                 mdView.scrollTo({ top: mdView.scrollHeight, behavior: 'smooth' });
-                return;
             }
         }
-    } else {
-        // Editing mode shortcuts
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
-            e.preventDefault();
-            e.stopPropagation();
-            state.isEditingNotes = false;
-            renderNotesView();
-            return;
-        }
+        return;
+    }
 
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-            e.preventDefault();
-            e.stopPropagation();
-            const textarea = typeof document !== 'undefined' ? document.getElementById('NotesTextArea') : null;
-            if (textarea && typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.saveNotes === 'function') {
-                window.miseAPI.saveNotes(textarea.value);
-                if (typeof window.setTargetUrl === 'function') {
-                    window.setTargetUrl('Quick Notes saved', 2000);
-                }
-            }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        e.stopPropagation();
+        state.isEditingNotes = false;
+        renderNotesEditorView();
+        return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        e.stopPropagation();
+        saveActiveNote({ promptIfUntitled: true, onSaved: () => refreshNotesAndRemindersData() });
+    }
+}
+
+export function handleNotesGlobalKeyDown(e) {
+    if (!state.notesActive) return;
+
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+
+        if (state.notesSubModal === 'note-title') {
+            closeNoteTitleModal();
             return;
         }
+        if (state.notesSubModal === 'reminder') {
+            closeReminderModal();
+            return;
+        }
+        if (state.notesSubModal === 'delete') {
+            closeDeleteConfirmModal();
+            return;
+        }
+        if (state.notesViewMode === 'editor') {
+            returnToNotesManager();
+            return;
+        }
+        toggleNotesOverlay();
+        return;
+    }
+
+    if (e.key === 'Tab' && typeof document !== 'undefined') {
+        const focusable = getFocusableElementsInActiveLayer();
+        if (focusable.length > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            const currentIdx = focusable.indexOf(document.activeElement);
+            if (e.shiftKey) {
+                const prevIdx = (currentIdx <= 0) ? focusable.length - 1 : currentIdx - 1;
+                focusable[prevIdx].focus();
+            } else {
+                const nextIdx = (currentIdx === -1 || currentIdx >= focusable.length - 1) ? 0 : currentIdx + 1;
+                focusable[nextIdx].focus();
+            }
+        }
+        return;
+    }
+
+    if (state.notesSubModal) {
+        if (e.key === 'Enter' && e.target && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') {
+            if (state.notesSubModal === 'note-title') {
+                e.preventDefault();
+                submitNoteTitleModal(() => {
+                    renderNotesEditorView();
+                    refreshNotesAndRemindersData();
+                });
+            } else if (state.notesSubModal === 'reminder') {
+                e.preventDefault();
+                submitReminderModal(() => refreshNotesAndRemindersData());
+            }
+        }
+        return;
+    }
+
+    if (state.notesViewMode === 'editor') {
+        handleEditorKeyDown(e);
+    } else {
+        handleManagerKeyDown(e);
+    }
+}
+
+function ensureOverlayMountedAndReady() {
+    if (typeof document === 'undefined') return null;
+    let overlay = document.getElementById('NotesOverlay');
+    if (!overlay && typeof mountOverlaySync === 'function') {
+        overlay = mountOverlaySync('NotesOverlay', 'notes', 'body');
+        if (overlay) setupNotesListeners();
+    }
+    return overlay;
+}
+
+async function ensureOverlayMountedAsync() {
+    let overlay = ensureOverlayMountedAndReady();
+    if (!overlay && typeof ensureOverlayMounted === 'function') {
+        overlay = await ensureOverlayMounted('NotesOverlay', 'notes', 'body', setupNotesListeners);
+    }
+    return overlay;
+}
+
+function showNotesOverlayInternal() {
+    if (state.paletteActive && typeof window.toggleCommandPaletteView === 'function') {
+        window.toggleCommandPaletteView();
+    }
+    if (state.helpActive && typeof window.toggleHelpMenuWindow === 'function') {
+        window.toggleHelpMenuWindow();
+    }
+    if (state.dashboardActive && typeof window.toggleDashboardView === 'function') {
+        window.toggleDashboardView();
+    }
+    if (state.historyActive && typeof window.toggleHistoryOverlay === 'function') {
+        window.toggleHistoryOverlay();
+    }
+    if (state.bookmarksActive && typeof window.toggleBookmarksOverlay === 'function') {
+        window.toggleBookmarksOverlay();
+    }
+
+    const container = document.getElementById('webview-container');
+    if (container) {
+        container.querySelectorAll('webview').forEach((wv) => { wv.style.display = 'none'; });
     }
 }
 
@@ -416,73 +831,37 @@ export function toggleNotesOverlay() {
         state.notesActive = !state.notesActive;
         return;
     }
-    let overlay = document.getElementById('NotesOverlay');
-    if (!overlay && typeof mountOverlaySync === 'function') {
-        overlay = mountOverlaySync('NotesOverlay', 'notes', 'body');
-        if (overlay) setupNotesListeners();
+    const overlay = ensureOverlayMountedAndReady();
+    if (!overlay) {
+        ensureOverlayMountedAsync().then((mounted) => {
+            if (mounted && !state.notesActive) toggleNotesOverlay();
+        }).catch(() => {});
+        return;
     }
-    const textarea = document.getElementById('NotesTextArea');
-    const mdView = document.getElementById('NotesMarkdownView');
-
-    if (!overlay || !textarea) return;
 
     state.notesActive = !state.notesActive;
 
     if (state.notesActive) {
-        if (state.paletteActive && typeof window.toggleCommandPaletteView === 'function') {
-            window.toggleCommandPaletteView();
-        }
-        if (state.helpActive && typeof window.toggleHelpMenuWindow === 'function') {
-            window.toggleHelpMenuWindow();
-        }
-        if (state.dashboardActive && typeof window.toggleDashboardView === 'function') {
-            window.toggleDashboardView();
-        }
-        if (state.historyActive && typeof window.toggleHistoryOverlay === 'function') {
-            window.toggleHistoryOverlay();
-        }
-        if (state.bookmarksActive && typeof window.toggleBookmarksOverlay === 'function') {
-            window.toggleBookmarksOverlay();
-        }
-
-        // Hide webviews to ensure guest process releases keyboard focus cleanly
-        const container = document.getElementById('webview-container');
-        if (container) {
-            const allWebviews = container.querySelectorAll('webview');
-            allWebviews.forEach((wv) => wv.style.display = 'none');
-        }
-
-        // Show overlay and render content immediately to prevent keypress lag
+        showNotesOverlayInternal();
+        state.notesViewMode = 'manager';
+        state.notesSubModal = null;
         overlay.style.display = 'flex';
-        renderNotesView();
+        renderActiveNotesScreen();
 
-        if (state.isEditingNotes) {
-            textarea.focus();
-        } else if (mdView) {
-            mdView.focus();
-        }
+        const listEl = document.getElementById(state.notesActiveTab === 'reminders' ? 'RemindersFileList' : 'NotesFileList');
+        if (listEl) listEl.focus();
 
-        if (window.miseAPI && typeof window.miseAPI.readNotes === 'function') {
-            window.miseAPI.readNotes().then((content) => {
-                if (state.notesActive && content !== undefined && content !== null) {
-                    const changed = textarea.value !== content;
-                    textarea.value = content;
-                    if (changed) {
-                        updateWordCountBadge(content);
-                        if (!state.isEditingNotes && mdView) {
-                            mdView.innerHTML = parseMarkdownToHtml(content);
-                        }
-                    }
-                }
-            }).catch((err) => {
-                console.error("Failed to load notes:", err);
-            });
-        }
+        refreshNotesAndRemindersData();
     } else {
-        if (window.miseAPI && typeof window.miseAPI.saveNotes === 'function') {
-            window.miseAPI.saveNotes(textarea.value);
+        clearNoteAutosave();
+        if (state.notesViewMode === 'editor' && state.activeNoteFilename) {
+            saveActiveNote({ promptIfUntitled: false });
         }
+        closeNoteTitleModal();
+        closeReminderModal();
+        closeDeleteConfirmModal();
         overlay.style.display = 'none';
+
         if (!state.dashboardActive && !state.bookmarksActive && !state.historyActive && !state.paletteActive) {
             const activeListItem = document.querySelector('#TabList li.selected');
             const currentIdx = activeListItem ? Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem) : 0;
@@ -495,40 +874,118 @@ export function toggleNotesOverlay() {
     }
 }
 
+export function openNotesOverlayToTab(tab = 'notes') {
+    state.notesActiveTab = tab === 'reminders' ? 'reminders' : 'notes';
+    state.notesViewMode = 'manager';
+    if (!state.notesActive) {
+        toggleNotesOverlay();
+    } else {
+        renderActiveNotesScreen();
+        refreshNotesAndRemindersData();
+    }
+}
+
+export function openCreateNoteFromOutside() {
+    if (!state.notesActive) {
+        toggleNotesOverlay();
+    }
+    openNewNoteEditor();
+    renderActiveNotesScreen();
+}
+
+export function openCreateReminderFromOutside() {
+    state.notesActiveTab = 'reminders';
+    if (!state.notesActive) {
+        toggleNotesOverlay();
+    } else {
+        renderActiveNotesScreen();
+    }
+    openCreateReminderModal();
+}
+
 export function setupNotesListeners() {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const overlay = document.getElementById('NotesOverlay');
     const textarea = document.getElementById('NotesTextArea');
     const mdView = document.getElementById('NotesMarkdownView');
-    const closeBtn = document.getElementById('CloseNotesBtn');
-    const editBtn = document.getElementById('ToggleEditNotesBtn');
-    const expandBtn = document.getElementById('ToggleExpandNotesBtn');
-    const externalBtn = document.getElementById('OpenExternalNotesBtn');
 
-    window.addEventListener('keydown', handleNotesGlobalKeyDown, true);
+    if (!globalKeyListenerRegistered) {
+        window.addEventListener('keydown', handleNotesGlobalKeyDown, true);
+        globalKeyListenerRegistered = true;
+    }
 
     if (overlay) {
         overlay.addEventListener('click', (e) => {
-            if (e.target === overlay) {
-                toggleNotesOverlay();
-            }
+            if (e.target === overlay) toggleNotesOverlay();
         });
     }
 
-    if (editBtn) {
-        editBtn.addEventListener('click', () => {
-            state.isEditingNotes = !state.isEditingNotes;
-            renderNotesView();
+    document.getElementById('CloseNotesBtn')?.addEventListener('click', toggleNotesOverlay);
+    document.getElementById('ToggleExpandNotesBtn')?.addEventListener('click', toggleExpandNotesOverlay);
+    document.getElementById('OpenNotesFolderBtn')?.addEventListener('click', () => {
+        window.miseAPI?.openNotesFolderExternal?.();
+    });
+
+    document.getElementById('NotesOverduePill')?.addEventListener('click', () => {
+        switchNotesTab('reminders');
+    });
+
+    document.getElementById('NotesTabBtn')?.addEventListener('click', () => switchNotesTab('notes'));
+    document.getElementById('RemindersTabBtn')?.addEventListener('click', () => switchNotesTab('reminders'));
+
+    document.getElementById('NotesSearchInput')?.addEventListener('input', (e) => {
+        state.notesSearchQuery = e.target.value || '';
+        state.notesSelectionIdx = 0;
+        state.remindersSelectionIdx = 0;
+        renderActiveNotesScreen();
+    });
+
+    document.getElementById('CreateNoteBtn')?.addEventListener('click', () => {
+        openNewNoteEditor();
+        renderActiveNotesScreen();
+    });
+
+    document.getElementById('CreateReminderBtn')?.addEventListener('click', () => {
+        state.notesActiveTab = 'reminders';
+        renderActiveNotesScreen();
+        openCreateReminderModal();
+    });
+
+    document.getElementById('BackToNotesListBtn')?.addEventListener('click', returnToNotesManager);
+    document.getElementById('ToggleEditNotesBtn')?.addEventListener('click', () => {
+        state.isEditingNotes = !state.isEditingNotes;
+        renderNotesEditorView();
+    });
+    document.getElementById('SaveNoteBtn')?.addEventListener('click', () => {
+        saveActiveNote({ promptIfUntitled: true, onSaved: () => refreshNotesAndRemindersData() });
+    });
+    document.getElementById('RenameActiveNoteBtn')?.addEventListener('click', () => {
+        if (state.activeNoteFilename) {
+            openNoteTitleModal('rename', state.activeNoteFilename, state.activeNoteFilename);
+        }
+    });
+    document.getElementById('OpenExternalNotesBtn')?.addEventListener('click', () => openNotesInExternalApp());
+    document.getElementById('DeleteActiveNoteBtn')?.addEventListener('click', () => {
+        if (state.activeNoteFilename) {
+            openDeleteConfirmModal('note', { filename: state.activeNoteFilename });
+        }
+    });
+
+    document.getElementById('NoteTitleCancelBtn')?.addEventListener('click', closeNoteTitleModal);
+    document.getElementById('NoteTitleConfirmBtn')?.addEventListener('click', () => {
+        submitNoteTitleModal(() => {
+            renderNotesEditorView();
+            refreshNotesAndRemindersData();
         });
-    }
+    });
 
-    if (expandBtn) {
-        expandBtn.addEventListener('click', toggleExpandNotesOverlay);
-    }
+    document.getElementById('ReminderCancelBtn')?.addEventListener('click', closeReminderModal);
+    document.getElementById('ReminderSaveBtn')?.addEventListener('click', () => {
+        submitReminderModal(() => refreshNotesAndRemindersData());
+    });
 
-    if (externalBtn) {
-        externalBtn.addEventListener('click', openNotesInExternalApp);
-    }
+    document.getElementById('NotesDeleteCancelBtn')?.addEventListener('click', closeDeleteConfirmModal);
+    document.getElementById('NotesDeleteConfirmBtn')?.addEventListener('click', confirmDeleteModal);
 
     if (mdView) {
         mdView.addEventListener('click', (e) => {
@@ -548,16 +1005,7 @@ export function setupNotesListeners() {
     if (textarea) {
         textarea.addEventListener('input', (e) => {
             updateWordCountBadge(e.target.value);
-            clearTimeout(notesSaveTimeout);
-            notesSaveTimeout = setTimeout(() => {
-                if (window.miseAPI && typeof window.miseAPI.saveNotes === 'function') {
-                    window.miseAPI.saveNotes(e.target.value);
-                }
-            }, 300);
+            scheduleNoteAutosave(() => refreshNotesAndRemindersData());
         });
-    }
-
-    if (closeBtn) {
-        closeBtn.addEventListener('click', toggleNotesOverlay);
     }
 }

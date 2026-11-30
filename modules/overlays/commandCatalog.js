@@ -476,54 +476,55 @@ export const COMMAND_DEFINITIONS = [
 
     // Tools & Notes
     {
-        id: 'toggle-notes',
-        title: 'Toggle Quick Notes',
-        desc: 'Open Markdown notes scratchpad saved to ~/.config/mise-browser/notes.md',
-        details: 'Opens an integrated Markdown scratchpad backed by an auto-saving plain text file in your user configuration directory.',
-        tip: 'Press Ctrl+N to jot thoughts or snippets without opening external text editors.',
-        category: 'Tools & Notes',
-        icon: 'fa-solid fa-note-sticky',
-        actionId: 'toggle-notes',
-        shortcut: 'Ctrl+N',
-        keywords: ['notes', 'scratchpad', 'markdown', 'memo', 'write'],
-        action: () => window.toggleNotesOverlay && window.toggleNotesOverlay()
+        id: 'toggle-notes', title: 'Toggle Notes & Reminders', category: 'Tools & Notes',
+        icon: 'fa-solid fa-note-sticky', actionId: 'toggle-notes', shortcut: 'Ctrl+N',
+        desc: 'Open local-first Notes and Reminders manager (~/.config/mise-browser/notes/)',
+        details: 'Opens an integrated local file manager for Markdown notes and scheduled reminders stored strictly on your device.',
+        tip: 'Press Ctrl+N to browse notes, write Markdown, or schedule local reminders.',
+        keywords: ['notes', 'reminders', 'scratchpad', 'markdown', 'memo', 'write', 'schedule'], action: () => window.toggleNotesOverlay && window.toggleNotesOverlay()
     },
     {
-        id: 'export-reader-to-notes',
-        title: 'Export Article to Quick Notes',
-        desc: 'Append active Reader View article or page clipping to ~/.config/mise-browser/notes.md',
-        details: 'Distills the active article into clean Markdown and appends it to your persistent quick notes file with citation details.',
+        id: 'create-new-note', title: 'Create New Note', category: 'Tools & Notes', icon: 'fa-solid fa-file-circle-plus',
+        desc: 'Open an empty Markdown note in Notes and Reminders',
+        details: 'Opens the integrated Markdown editor with a blank document and prompts for a file name on save.',
+        tip: 'Ideal for starting a standalone .md note inside ~/.config/mise-browser/notes/.',
+        keywords: ['note', 'create', 'new', 'markdown', 'write'], action: () => window.openCreateNoteFromOutside && window.openCreateNoteFromOutside()
+    },
+    {
+        id: 'create-new-reminder', title: 'Create New Reminder', category: 'Tools & Notes', icon: 'fa-regular fa-bell',
+        desc: 'Schedule a local-first reminder with desktop notification',
+        details: 'Opens the Create Reminder modal to set a reminder name, message, and local date and time.',
+        tip: 'Reminders stay 100% local and fire native notifications plus Notifications Overlay entries.',
+        keywords: ['reminder', 'create', 'new', 'schedule', 'notification', 'alarm'], action: () => window.openCreateReminderFromOutside && window.openCreateReminderFromOutside()
+    },
+    {
+        id: 'save-selection-to-notes', title: 'Save Selected Text to New Note', category: 'Tools & Notes', icon: 'fa-solid fa-highlighter', actionId: 'save-selection-to-notes', shortcut: 'Ctrl+Shift+C',
+        desc: 'Open Notes and Reminders with selected page text in a new note', details: 'Captures highlighted text on the active tab and opens it inside a new Markdown note ready for editing and saving.', tip: 'Select any text and press Ctrl+Shift+C or right-click Save to Notes.',
+        keywords: ['save', 'selection', 'clipping', 'quote', 'note', 'highlight'], action: () => window.appendSelectionToNotes && window.appendSelectionToNotes()
+    },
+    {
+        id: 'export-reader-to-notes', title: 'Export Article to Quick Notes', category: 'Tools & Notes',
+        icon: 'fa-solid fa-file-export', actionId: 'export-reader-to-notes', shortcut: 'Ctrl+Shift+E',
+        desc: 'Append active Reader View article or page clipping to notes/Quick Notes.md',
+        details: 'Distills the active article into clean Markdown and appends it to your local notes/Quick Notes.md file with citation details.',
         tip: 'Press Ctrl+Shift+E while reading an article to save it to your notes without leaving the page.',
-        category: 'Tools & Notes',
-        icon: 'fa-solid fa-file-export',
-        actionId: 'export-reader-to-notes',
-        shortcut: 'Ctrl+Shift+E',
-        keywords: ['notes', 'export', 'reader', 'article', 'save', 'markdown', 'clipping'],
-        action: () => window.exportActiveTabToNotes && window.exportActiveTabToNotes()
+        keywords: ['notes', 'export', 'reader', 'article', 'save', 'markdown', 'clipping'], action: () => window.exportActiveTabToNotes && window.exportActiveTabToNotes()
     },
     {
-        id: 'export-reader-to-external',
-        title: 'Export Article to External Note App',
+        id: 'export-reader-to-external', title: 'Export Article to External Note App', category: 'Tools & Notes',
+        icon: 'fa-solid fa-arrow-up-right-from-square', actionId: 'export-reader-to-external',
         desc: 'Save active article as standalone Markdown file and open in your preferred notes tool',
         details: 'Exports the active article into ~/.config/mise-browser/clippings/ and launches your configured external note application (Obsidian, Logseq, Neovim, etc.).',
         tip: 'Configure your external note command in Preferences to open clippings directly in your favourite editor.',
-        category: 'Tools & Notes',
-        icon: 'fa-solid fa-arrow-up-right-from-square',
-        actionId: 'export-reader-to-external',
-        keywords: ['export', 'external', 'obsidian', 'logseq', 'nvim', 'notes', 'clipping'],
-        action: () => window.exportActiveTabToExternal && window.exportActiveTabToExternal()
+        keywords: ['export', 'external', 'obsidian', 'logseq', 'nvim', 'notes', 'clipping'], action: () => window.exportActiveTabToExternal && window.exportActiveTabToExternal()
     },
     {
-        id: 'open-notes-external',
-        title: 'Open Quick Notes in External Application',
-        desc: 'Open ~/.config/mise-browser/notes.md in your preferred notes app or system editor',
-        details: 'Launches your configured external note command or system default Markdown editor with notes.md.',
+        id: 'open-notes-external', title: 'Open Quick Notes in External Application', category: 'Tools & Notes',
+        icon: 'fa-solid fa-arrow-up-right-from-square', actionId: 'open-notes-external',
+        desc: 'Open notes/Quick Notes.md in your preferred notes app or system editor',
+        details: 'Launches your configured external note command or system default Markdown editor with notes/Quick Notes.md.',
         tip: 'Allows editing your notes in Obsidian, Neovim, VS Code, or your desktop Markdown editor.',
-        category: 'Tools & Notes',
-        icon: 'fa-solid fa-arrow-up-right-from-square',
-        actionId: 'open-notes-external',
-        keywords: ['notes', 'external', 'obsidian', 'open', 'editor', 'markdown'],
-        action: () => window.openNotesInExternalApp && window.openNotesInExternalApp()
+        keywords: ['notes', 'external', 'obsidian', 'open', 'editor', 'markdown'], action: () => window.openNotesInExternalApp && window.openNotesInExternalApp()
     },
     {
         id: 'toggle-bookmarks',

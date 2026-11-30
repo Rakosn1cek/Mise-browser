@@ -32,7 +32,7 @@ export { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, focusSideba
 
 export const overlayIds = [
     'PaletteInput', 'PaletteList', 'PreferencesOverlay', 'BookmarksOverlay', 'BookmarkSearchInput', 'HistoryOverlay', 'HistorySearchInput',
-    'NotesOverlay', 'NotesTextArea', 'DashboardOverlay', 'ShareModalOverlay', 'PeekModalOverlay', 'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'CertificateModalOverlay', 'TaskManagerOverlay'
+    'NotesOverlay', 'NotesTextArea', 'DashboardOverlay', 'ShareModalOverlay', 'PeekModalOverlay', 'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'CertificateModalOverlay', 'TaskManagerOverlay', 'ReminderAlertOverlay'
 ];
 
 function dispatchHintMode(opts) {

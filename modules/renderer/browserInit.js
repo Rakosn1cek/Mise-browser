@@ -19,7 +19,16 @@ import {
     setupBookmarkOverlayListeners 
 } from '../overlays/bookmarks.js';
 import { toggleCommandPaletteView } from '../overlays/commandPalette.js';
-import { setupNotesListeners, toggleNotesOverlay } from '../overlays/notes.js';
+import {
+    setupNotesListeners,
+    toggleNotesOverlay,
+    openNotesOverlayToTab,
+    openCreateNoteFromOutside,
+    openCreateReminderFromOutside,
+    refreshNotesAndRemindersData,
+    appendSelectionToNotes
+} from '../overlays/notes.js';
+import { handleReminderTriggeredEvent } from '../overlays/remindersView.js';
 import { setupHistoryOverlayListeners } from '../overlays/history.js';
 import { setupDiagnosticsListeners } from '../overlays/diagnostics.js';
 import { 
@@ -213,6 +222,19 @@ export async function initializeBrowser() {
 
     await loadPersistedNotifications();
 
+    if (window.miseAPI && typeof window.miseAPI.onReminderTriggered === 'function') {
+        window.miseAPI.onReminderTriggered((payload) => {
+            handleReminderTriggeredEvent(payload, {
+                addNotificationItem,
+                openNotesOverlayToTab,
+                onRefresh: refreshNotesAndRemindersData
+            });
+        });
+    }
+    if (window.miseAPI && typeof window.miseAPI.checkOverdueReminders === 'function') {
+        window.miseAPI.checkOverdueReminders().catch(() => {});
+    }
+
     renderWorkspaceUI();
     initializeTabSleepManager();
     setupNotesListeners();
@@ -364,6 +386,10 @@ export async function initializeBrowser() {
     window.toggleNotificationsOverlay = toggleNotificationsOverlay;
     window.openNotificationsOverlay = openNotificationsOverlay;
     window.closeNotificationsOverlay = closeNotificationsOverlay;
+    window.openNotesOverlayToTab = openNotesOverlayToTab;
+    window.openCreateNoteFromOutside = openCreateNoteFromOutside;
+    window.openCreateReminderFromOutside = openCreateReminderFromOutside;
+    window.appendSelectionToNotes = appendSelectionToNotes;
     Object.assign(window, { openQrModal, closeQrModal, toggleQrModal, isQrModalActive, openCertificateModal, closeCertificateModal, toggleCertificateModal, isCertificateModalActive, toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay });
 
     preloadTemplates();

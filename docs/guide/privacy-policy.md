@@ -30,7 +30,8 @@ All data created during your browsing sessions is stored strictly on your local 
 | `history.json` | Browsing history with page titles and visit timestamps | Plaintext JSON |
 | `bookmarks.json` | Saved bookmarks and custom folder trees | Plaintext JSON |
 | `quickmarks.json` | Single-key speed-dial navigation mappings | Plaintext JSON |
-| `notes.md` | Built-in Markdown scratchpad notes | Plaintext Markdown |
+| `notes/` | Local Markdown notes (`notes/*.md`, migrated from `notes.md` to `Quick Notes.md`) | Plaintext Markdown |
+| `reminders/` | Local scheduled reminders (`rem_*.json`, `0700`) | Plaintext JSON |
 | `keybinds.json` | Customised keyboard shortcut mappings | Plaintext JSON |
 | `permissions.json` | Granular per-domain hardware sensor permissions (`0600`) | Plaintext JSON |
 | `notifications.json` | Persisted notification feed for non-private workspaces (max 50, `0600`) | Plaintext JSON |
