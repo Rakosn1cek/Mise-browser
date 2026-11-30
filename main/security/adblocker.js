@@ -11,6 +11,7 @@ const { atomicWriteFile } = require('../atomicFile');
 const { getTrustedDomains, isUserTrustedDomain, onTrustedDomainsChange } = require('./trustedDomains');
 const { GOOGLE_GLIF_URL_RE, extractWrappedMediaUrl, isTrustedPageRequest } = require('./requestHeaders');
 const { PDF_VIEWER_PREFIX, mintPdfViewerUrl } = require('./pdfBridge');
+const { maybeCleanNavigationUrl } = require('./urlTracking');
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const ERROR_PAGE_PATH = path.join(ROOT_DIR, 'assets', 'error.html');
@@ -203,6 +204,10 @@ function attachNetworkHandlers(targetSession) {
             }
         }
         if (isTrustedPageRequest(details)) return callback({});
+        const cleanedUrl = maybeCleanNavigationUrl(details);
+        if (cleanedUrl && cleanedUrl !== url) {
+            return callback({ redirectURL: cleanedUrl });
+        }
         if (blockingEnabled()) return blockerInstance.onBeforeRequest(details, callback);
         callback({});
     });

@@ -177,7 +177,7 @@ export async function syncPreferencesUI(customConfig = null) {
 
             setCheckboxState('setting-threat-protection', cfg.threat_protection === true);
             await updateThreatProtectionNote(cfg.threat_protection === true);
-
+            setCheckboxState('setting-url-tracking-protection', cfg.url_tracking_protection === true);
             setCheckboxState('setting-keep-history-toggle', cfg.keep_history !== false);
             state.keepHistory = cfg.keep_history !== false;
             setCheckboxState('setting-clear-cache-on-close', cfg.clear_cache_on_close === true);
@@ -748,6 +748,7 @@ export function setupPreferencesListeners() {
     }
 
     bindPartialSetting('setting-allow-local-certificates', 'allow_local_certificates', el => el.checked);
+    bindPartialSetting('setting-url-tracking-protection', 'url_tracking_protection', el => el.checked);
     bindPartialSetting('setting-clear-cache-on-close', 'clear_cache_on_close', el => el.checked);
 
     const allowLocalDocsToggle = document.getElementById('setting-allow-local-documents');
@@ -765,9 +766,7 @@ export function setupPreferencesListeners() {
     if (threatToggle) {
         threatToggle.onchange = async () => {
             if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
-                await window.miseAPI.updateBrowserSettings({
-                    threat_protection: threatToggle.checked
-                });
+                await window.miseAPI.updateBrowserSettings({ threat_protection: threatToggle.checked });
             }
             await updateThreatProtectionNote(threatToggle.checked);
         };

@@ -62,6 +62,7 @@ const DEFAULT_CONFIG = {
     filter_lists: { ...DEFAULT_FILTER_LISTS },
     allow_local_documents: false,
     threat_protection: false,
+    url_tracking_protection: false,
     keep_history: true,
     media_offload_enabled: true,
     media_offload_quality: '1080p',
@@ -138,6 +139,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             allow_local_certificates: typeof parsed.allow_local_certificates === 'boolean' ? parsed.allow_local_certificates : true,
             allow_local_documents: typeof parsed.allow_local_documents === 'boolean' ? parsed.allow_local_documents : false,
             threat_protection: typeof parsed.threat_protection === 'boolean' ? parsed.threat_protection : false,
+            url_tracking_protection: typeof parsed.url_tracking_protection === 'boolean' ? parsed.url_tracking_protection : false,
             keep_history: typeof parsed.keep_history === 'boolean' ? parsed.keep_history : true,
             smooth_scrolling: typeof parsed.smooth_scrolling === 'boolean' ? parsed.smooth_scrolling : false,
             trusted_certificates: Array.isArray(parsed.trusted_certificates) ? parsed.trusted_certificates : [],
@@ -392,6 +394,7 @@ function validateConfigPatch(patch) {
             case 'show_window_controls':
             case 'allow_local_documents':
             case 'threat_protection':
+            case 'url_tracking_protection':
             case 'keep_history':
             case 'global_notifications_enabled':
             case 'clear_cache_on_close': {
@@ -670,6 +673,11 @@ function registerConfigIpc(ipcMain, hooks = {}) {
                 before.threat_protection !== merged.threat_protection &&
                 typeof hooks.onThreatProtectionChange === 'function') {
                 hooks.onThreatProtectionChange(merged.threat_protection);
+            }
+            if (Object.hasOwn(payload, 'url_tracking_protection') &&
+                before.url_tracking_protection !== merged.url_tracking_protection &&
+                typeof hooks.onUrlTrackingProtectionChange === 'function') {
+                hooks.onUrlTrackingProtectionChange(merged.url_tracking_protection);
             }
             if (Object.hasOwn(payload, 'keep_history') &&
                 before.keep_history !== merged.keep_history &&

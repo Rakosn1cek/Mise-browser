@@ -10,6 +10,7 @@ const certificatePolicy = require('./main/security/certificatePolicy');
 const requestHeaders = require('./main/security/requestHeaders');
 const adblocker = require('./main/security/adblocker');
 const sessionHardening = require('./main/security/sessionHardening');
+const urlTracking = require('./main/security/urlTracking');
 
 module.exports = {
     isValidPartitionName: sessionHardening.isValidPartitionName,
@@ -57,5 +58,9 @@ module.exports = {
     ALLOWED_LOCAL_DOCUMENT_EXTENSIONS: localDocuments.ALLOWED_LOCAL_DOCUMENT_EXTENSIONS,
     isCandidateImageUrl: requestHeaders.isCandidateImageUrl,
     extractWrappedMediaUrl: requestHeaders.extractWrappedMediaUrl,
-    buildErrorPageUrl: adblocker.buildErrorPageUrl
+    buildErrorPageUrl: adblocker.buildErrorPageUrl,
+    setUrlTrackingProtection: urlTracking.setUrlTrackingProtection,
+    getUrlTrackingProtection: urlTracking.getUrlTrackingProtection,
+    stripTrackingParams: urlTracking.stripTrackingParams,
+    cleanTrackingUrl: urlTracking.cleanTrackingUrl
 };

@@ -214,10 +214,15 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
         }
     };
 
+    const cleanUrl = (rawUrl) => (
+        typeof security.cleanTrackingUrl === 'function' ? security.cleanTrackingUrl(rawUrl) : rawUrl
+    );
+
     const targetUrl = params.linkURL || params.srcURL || params.pageURL || webContents.getURL();
+    const shareUrl = cleanUrl(targetUrl);
     const targetText = params.selectionText ? params.selectionText.trim() : webContents.getTitle();
     
-    const encodedUrl = encodeURIComponent(targetUrl || '');
+    const encodedUrl = encodeURIComponent(shareUrl || '');
     const encodedText = encodeURIComponent(targetText || '');
 
     if (params.dictionarySuggestions && params.dictionarySuggestions.length > 0) {
@@ -267,7 +272,7 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
         menu.append(new MenuItem({
             label: 'Copy Link Address',
             click: () => {
-                clipboard.writeText(params.linkURL);
+                clipboard.writeText(cleanUrl(params.linkURL));
             }
         }));
     }
@@ -379,13 +384,13 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
     }
 
     const shareSubmenu = new Menu();
-    if (security.isSafeTabUrl(targetUrl)) {
+    if (security.isSafeTabUrl(shareUrl)) {
         shareSubmenu.append(new MenuItem({
             label: 'Send to Mobile (QR Code)',
             click: () => {
                 const win = resolveWindowLocal();
                 if (win && win.webContents) {
-                    win.webContents.send('master-shortcut', 'send-to-mobile', targetUrl, targetText);
+                    win.webContents.send('master-shortcut', 'send-to-mobile', shareUrl, targetText);
                 }
             }
         }));
@@ -415,7 +420,7 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
             const handler = cfg.email_handler || 'system';
 
             const pageTitle = webContents.getTitle() || 'Shared link';
-            const currentUrl = params.pageURL || webContents.getURL() || '';
+            const currentUrl = cleanUrl(params.pageURL || webContents.getURL() || '');
             const selectedSnippet = params.selectionText ? params.selectionText.trim() : '';
             const imageSrc = params.srcURL || '';
 
@@ -463,7 +468,7 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
     shareSubmenu.append(new MenuItem({
         label: 'Copy Markdown Link',
         click: () => {
-            const md = `[${targetText || targetUrl}](${targetUrl})`;
+            const md = `[${targetText || shareUrl}](${shareUrl})`;
             clipboard.writeText(md);
         }
     }));

@@ -20,7 +20,8 @@ const expectedSubmodules = [
     'certificatePolicy.js',
     'requestHeaders.js',
     'adblocker.js',
-    'sessionHardening.js'
+    'sessionHardening.js',
+    'urlTracking.js'
 ];
 
 const expectedFunctionExports = [
@@ -68,10 +69,14 @@ const expectedFunctionExports = [
     'isAllowedLocalDocumentUrl',
     'isCandidateImageUrl',
     'extractWrappedMediaUrl',
-    'buildErrorPageUrl'
+    'buildErrorPageUrl',
+    'setUrlTrackingProtection',
+    'getUrlTrackingProtection',
+    'stripTrackingParams',
+    'cleanTrackingUrl'
 ];
 
-// 1. Verify existence and non-empty status of all 7 security submodules
+// 1. Verify existence and non-empty status of all 8 security submodules
 {
     for (const file of expectedSubmodules) {
         const filePath = path.join(securityDir, file);
@@ -80,10 +85,10 @@ const expectedFunctionExports = [
         assert(stats.size > 200, `main/security/${file} must contain implementation logic`);
     }
 
-    console.log('✓ All 7 security submodules exist and are populated on disk');
+    console.log('✓ All 8 security submodules exist and are populated on disk');
 }
 
-// 2. Verify lean facade contract on security.js (< 100 lines, zero local functions, delegates to all 7 submodules)
+// 2. Verify lean facade contract on security.js (< 100 lines, zero local functions, delegates to all 8 submodules)
 {
     const content = fs.readFileSync(securityFacadeFile, 'utf8');
     const lineCount = content.trimEnd().split('\n').length;
@@ -109,7 +114,7 @@ const expectedFunctionExports = [
         assert(!content.includes('../../security'), `main/security/${file} must not import ../../security`);
     }
 
-    console.log('✓ Zero circular facade imports verified across all 7 security submodules');
+    console.log('✓ Zero circular facade imports verified across all 8 security submodules');
 }
 
 // 4. Verify style rules (node: built-in imports, zero double dashes) and project line budgets
@@ -179,7 +184,7 @@ const expectedFunctionExports = [
     }
 
     const actualKeys = Object.keys(securityApi);
-    assert.equal(actualKeys.length, 46, `Expected 46 public exports from security.js, found ${actualKeys.length}`);
+    assert.equal(actualKeys.length, 50, `Expected 50 public exports from security.js, found ${actualKeys.length}`);
 
     for (const name of expectedFunctionExports) {
         assert.equal(typeof securityApi[name], 'function', `security.js must export function ${name}`);
@@ -195,7 +200,7 @@ const expectedFunctionExports = [
         'Deprecated isPermissionTrustedRequest must remain undefined'
     );
 
-    console.log('✓ Runtime CommonJS export parity verified for all 46 exports');
+    console.log('✓ Runtime CommonJS export parity verified for all 50 exports');
 }
 
 console.log('All Mise security subsystem modularisation tests passed successfully!');

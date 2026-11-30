@@ -134,6 +134,7 @@ if (gotSingleInstanceLock) {
     // Queue initial command line URLs received on cold start
     const coldBootCfg = loadBrowserConfig();
     security.setAllowLocalDocuments(coldBootCfg.allow_local_documents === true);
+    security.setUrlTrackingProtection(coldBootCfg.url_tracking_protection === true);
     storage.setKeepHistoryEnabled(coldBootCfg.keep_history !== false);
     extractUrlsFromArgs(process.argv).forEach(url => {
         if (security.isSafeTabUrl(url) || security.isAllowedLocalDocumentUrl(url)) dispatchTabUrl(url);
@@ -363,6 +364,7 @@ if (gotSingleInstanceLock) {
         onAllowLocalCertificatesChange: security.setAllowLocalCertificates,
         onAllowLocalDocumentsChange: security.setAllowLocalDocuments,
         onThreatProtectionChange: (on) => threatShield.setEnabled(on),
+        onUrlTrackingProtectionChange: security.setUrlTrackingProtection,
         onKeepHistoryChange: storage.setKeepHistoryEnabled,
         onTrustedCertificatesChange: security.setTrustedCertificates,
         onSpellcheckerChange: applySpellcheckerToAllSessions,
@@ -508,6 +510,7 @@ if (gotSingleInstanceLock) {
         const cfg = loadBrowserConfig();
         security.setAllowLocalCertificates(cfg.allow_local_certificates !== false);
         security.setAllowLocalDocuments(cfg.allow_local_documents === true);
+        security.setUrlTrackingProtection(cfg.url_tracking_protection === true);
         security.setTrustedCertificates(cfg.trusted_certificates || []);
         threatShield.init({ userDataDir: app.getPath('userData'), enabled: cfg.threat_protection === true }).catch(() => {});
         applyDoHConfiguration(app, cfg.doh_provider, cfg.doh_custom_url);

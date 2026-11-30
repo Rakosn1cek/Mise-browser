@@ -39,6 +39,17 @@ Mise includes an opt-in **Malware & Phishing Protection** toggle in Preferences 
 
 ---
 
+## URL Tracking Protection
+
+Mise includes an opt-in **URL Tracking Protection** toggle in Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**:
+
+- **Off by Default**: Disabled out of the box (`url_tracking_protection: false`) so all links, analytics parameters, and query strings remain untouched unless enabled. Applies immediately without restarting.
+- **100% Local Stripping**: Strips known marketing and click-tracking query parameters (such as `utm_*`, `fbclid`, `gclid`, `gbraid`, `wbraid`, `msclkid`, `mc_eid`, `igshid`, `ttclid`, and HubSpot/Marketo/Matomo tags) locally before outbound `GET` main-frame navigations are sent, alongside domain-scoped tracking keys (`si`, `pp`, and `feature` on YouTube while keeping `v` and `t`, `si` on Spotify, and `s`/`t` on X/Twitter).
+- **Clean Copies & Shares**: When enabled, right-clicking links or pages to use **Copy Link Address**, **Copy Markdown Link**, **Send to Mobile (QR Code)**, **Share via Email**, or social share actions removes tracking parameters automatically.
+- **Authentication & Compatibility Safeguards**: `POST` requests, subresource requests, Google sign-in hosts, user-configured **Trusted Sites**, and URLs carrying OAuth, SSO, or presigned signature parameters (`X-Amz-Signature`, `redirect_uri`, `code_challenge`, `SAMLRequest`) are exempt. A per-tab redirect loop guard stops repeated redirects if a destination server re-appends parameters.
+
+---
+
 ## Permanent Private Workspace (`Ctrl + Shift + P`)
 
 For volatile browsing sessions where no trace should remain:
