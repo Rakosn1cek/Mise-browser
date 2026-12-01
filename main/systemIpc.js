@@ -9,6 +9,7 @@ const mediaOffload = require('./mediaOffload');
 const updater = require('./updater');
 const { threatShield } = require('./threatShield');
 const certificateInspector = require('./certificateInspector');
+const translation = require('./translation');
 const { isPrivateSession } = require('./sessionUtils');
 
 const appDir = path.resolve(__dirname, '..');
@@ -897,6 +898,29 @@ function registerSystemIpc(ipcMain, options = {}) {
             return { success: false, workspace: '', reclaimedBytes: 0, error: 'Invalid payload' };
         }
         return purgeWorkspaceCache(payload.workspace, options.getSessionForContext);
+    });
+
+    ipcMain.handle('mise:get-translation-config', async () => {
+        const cfg = config.loadBrowserConfig();
+        return {
+            enabled: cfg.translation_enabled === true,
+            provider: cfg.translation_provider || 'libretranslate',
+            endpoint: cfg.translation_endpoint || '',
+            targetLanguage: cfg.translation_target_language || 'en',
+            warningAcknowledged: cfg.translation_warning_acknowledged === true
+        };
+    });
+
+    ipcMain.handle('mise:translate-text', async (event, payload) => {
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+            return { ok: false, error: 'Invalid translation payload.' };
+        }
+        const cfg = config.loadBrowserConfig();
+        if (cfg.translation_enabled !== true) {
+            return { ok: false, disabled: true, error: 'Translation is disabled in Preferences.' };
+        }
+        const targetLang = typeof payload.targetLang === 'string' ? payload.targetLang : undefined;
+        return translation.translateText(payload.text, { targetLang, config: cfg });
     });
 }
 

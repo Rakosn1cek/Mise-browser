@@ -19,7 +19,8 @@ export const REGISTERED_TEMPLATES = Object.freeze({
     'notifications': 'templates/notifications.html',
     'qr-modal': 'templates/qr-modal.html',
     'task-manager': 'templates/task-manager.html',
-    'certificate-modal': 'templates/certificate-modal.html'
+    'certificate-modal': 'templates/certificate-modal.html',
+    'translation-card': 'templates/translation-card.html'
 });
 
 /**

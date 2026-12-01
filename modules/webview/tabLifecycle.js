@@ -36,10 +36,86 @@ export const READER_EXTRACT_SCRIPT = `(function() {
     };
 })()`;
 
+export const READER_TRANSLATE_EXTRACT_SCRIPT = `(function() {
+    var overlay = document.getElementById('mise-reader-overlay');
+    if (!overlay || !overlay.shadowRoot) return null;
+    var root = overlay.shadowRoot;
+    var titleEl = root.querySelector('.article-title');
+    var bodyEl = root.querySelector('.article-body');
+    if (!bodyEl) return null;
+    var selector = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, figcaption';
+    var candidates = Array.from(bodyEl.querySelectorAll(selector));
+    var blocks = [];
+    for (var i = 0; i < candidates.length; i++) {
+        var el = candidates[i];
+        if (el.querySelector(selector)) continue;
+        if ((el.textContent || '').trim()) {
+            blocks.push(el.textContent);
+        }
+    }
+    return {
+        title: titleEl ? (titleEl.textContent || '') : '',
+        blocks: blocks
+    };
+})()`;
+
+function buildReaderApplyScript(title, blocks, btnLabel, btnActive, btnDisabled) {
+    return `(function() {
+        var overlay = document.getElementById('mise-reader-overlay');
+        if (!overlay || !overlay.shadowRoot) return false;
+        var root = overlay.shadowRoot;
+        var titleEl = root.querySelector('.article-title');
+        if (titleEl && ${JSON.stringify(typeof title === 'string')}) {
+            titleEl.textContent = ${JSON.stringify(title || '')};
+        }
+        var blocksData = ${JSON.stringify(Array.isArray(blocks) ? blocks : null)};
+        if (blocksData) {
+            var bodyEl = root.querySelector('.article-body');
+            if (bodyEl) {
+                var selector = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, figcaption';
+                var candidates = Array.from(bodyEl.querySelectorAll(selector));
+                var targets = [];
+                for (var i = 0; i < candidates.length; i++) {
+                    var el = candidates[i];
+                    if (!el.querySelector(selector) && (el.textContent || '').trim()) {
+                        targets.push(el);
+                    }
+                }
+                for (var j = 0; j < targets.length && j < blocksData.length; j++) {
+                    targets[j].textContent = blocksData[j];
+                }
+            }
+        }
+        var btn = root.querySelector('.translate-reader-btn');
+        if (btn) {
+            btn.textContent = ${JSON.stringify(btnLabel)};
+            btn.classList.toggle('active', ${JSON.stringify(Boolean(btnActive))});
+            btn.disabled = ${JSON.stringify(Boolean(btnDisabled))};
+        }
+        return true;
+    })()`;
+}
+
+function buildReaderToastScript(message) {
+    return `(function() {
+        var overlay = document.getElementById('mise-reader-overlay');
+        if (!overlay || !overlay.shadowRoot) return false;
+        var toast = overlay.shadowRoot.querySelector('.reader-toast');
+        if (!toast) return false;
+        toast.textContent = ${JSON.stringify(String(message || ''))};
+        toast.style.display = 'block';
+        clearTimeout(toast.__miseTimer);
+        toast.__miseTimer = setTimeout(function() { toast.style.display = 'none'; }, 3000);
+        return true;
+    })()`;
+}
+
 export async function toggleReaderViewOnActiveTab() {
     const activeWv = getActiveWebview();
     if (!activeWv || typeof activeWv.executeJavaScript !== 'function') return;
     try {
+        activeWv.__miseReaderTranslationCache = null;
+        activeWv.__miseReaderTranslating = false;
         const readerCode = await window.miseAPI.readReaderCode();
         if (!readerCode) return;
         const res = await activeWv.executeJavaScript(readerCode, false);
@@ -57,6 +133,91 @@ export async function toggleReaderViewOnActiveTab() {
         }
     } catch (err) {
         console.error('Failed to execute reader view:', err);
+    }
+}
+
+export async function handleReaderTranslateRequest(webview) {
+    if (!webview || !webview.__miseReaderActive || webview.__miseReaderTranslating) return;
+    if (typeof webview.executeJavaScript !== 'function') return;
+
+    const cache = webview.__miseReaderTranslationCache;
+    if (cache) {
+        cache.showingTranslated = !cache.showingTranslated;
+        const title = cache.showingTranslated ? cache.translatedTitle : cache.originalTitle;
+        const blocks = cache.showingTranslated ? cache.translatedBlocks : cache.originalBlocks;
+        const label = cache.showingTranslated ? '✓ Original' : '🌐 Translate';
+        await webview.executeJavaScript(buildReaderApplyScript(title, blocks, label, cache.showingTranslated, false), false).catch(() => {});
+        return;
+    }
+
+    const cfg = (window.miseAPI && typeof window.miseAPI.getTranslationConfig === 'function')
+        ? await window.miseAPI.getTranslationConfig().catch(() => null)
+        : null;
+    if (!cfg || cfg.enabled !== true) {
+        await webview.executeJavaScript(buildReaderToastScript('Translation is disabled in Preferences.'), false).catch(() => {});
+        if (typeof setTargetUrl === 'function') setTargetUrl('Translation is disabled in Preferences.', 3000);
+        return;
+    }
+
+    if (!window.miseAPI || typeof window.miseAPI.translateText !== 'function') return;
+    webview.__miseReaderTranslating = true;
+
+    try {
+        await webview.executeJavaScript(buildReaderApplyScript(null, null, 'Translating...', false, true), false).catch(() => {});
+        const extracted = await webview.executeJavaScript(READER_TRANSLATE_EXTRACT_SCRIPT, false);
+        if (!extracted || typeof extracted.title !== 'string' || !Array.isArray(extracted.blocks)) {
+            await webview.executeJavaScript(buildReaderApplyScript(null, null, '🌐 Translate', false, false), false).catch(() => {});
+            return;
+        }
+
+        const allItems = [extracted.title, ...extracted.blocks];
+        const translatedAll = [];
+        const chunks = [];
+        let curChunk = [];
+        let curChars = 0;
+        for (const item of allItems) {
+            if (curChunk.length >= 100 || (curChunk.length > 0 && curChars + item.length > 40000)) {
+                chunks.push(curChunk);
+                curChunk = [];
+                curChars = 0;
+            }
+            curChunk.push(item);
+            curChars += item.length;
+        }
+        if (curChunk.length > 0) chunks.push(curChunk);
+
+        for (const chunk of chunks) {
+            const res = await window.miseAPI.translateText(chunk);
+            if (!res || res.disabled) {
+                const msg = (res && res.error) || 'Translation is disabled in Preferences.';
+                await webview.executeJavaScript(buildReaderApplyScript(null, null, '🌐 Translate', false, false), false).catch(() => {});
+                await webview.executeJavaScript(buildReaderToastScript(msg), false).catch(() => {});
+                return;
+            }
+            if (!res.ok || !Array.isArray(res.translatedTexts) || res.translatedTexts.length !== chunk.length) {
+                const msg = (res && res.error) || 'Reader translation failed.';
+                await webview.executeJavaScript(buildReaderApplyScript(null, null, '🌐 Translate', false, false), false).catch(() => {});
+                await webview.executeJavaScript(buildReaderToastScript(msg), false).catch(() => {});
+                return;
+            }
+            translatedAll.push(...res.translatedTexts);
+        }
+
+        const translatedTitle = translatedAll[0] ?? extracted.title;
+        const translatedBlocks = translatedAll.slice(1);
+        webview.__miseReaderTranslationCache = {
+            originalTitle: extracted.title,
+            originalBlocks: extracted.blocks,
+            translatedTitle,
+            translatedBlocks,
+            showingTranslated: true
+        };
+        await webview.executeJavaScript(buildReaderApplyScript(translatedTitle, translatedBlocks, '✓ Original', true, false), false).catch(() => {});
+    } catch (err) {
+        await webview.executeJavaScript(buildReaderApplyScript(null, null, '🌐 Translate', false, false), false).catch(() => {});
+        await webview.executeJavaScript(buildReaderToastScript('Reader translation failed.'), false).catch(() => {});
+    } finally {
+        webview.__miseReaderTranslating = false;
     }
 }
 

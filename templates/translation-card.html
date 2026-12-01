@@ -1,0 +1,25 @@
+<!-- templates/translation-card.html -->
+<div id="TranslationCardOverlay" class="translation-card" role="dialog" aria-label="Selection Translation" tabindex="-1" style="display: none;">
+    <div class="translation-card-header">
+        <div class="translation-card-badges">
+            <span id="TranslationCardLangPill" class="translation-lang-pill">AUTO -&gt; EN</span>
+            <span id="TranslationCardProvider" class="translation-provider-pill">LibreTranslate</span>
+        </div>
+        <button type="button" id="TranslationCardCloseBtn" class="translation-card-close" title="Close (Esc)">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+    </div>
+    <div class="translation-card-body">
+        <div id="TranslationCardStatus" class="translation-card-status" style="display: none;">Translating...</div>
+        <div id="TranslationCardText" class="translation-card-text"></div>
+        <div id="TranslationCardError" class="translation-card-error" style="display: none;"></div>
+    </div>
+    <div class="translation-card-footer">
+        <button type="button" id="TranslationCardCopyBtn" class="translation-card-btn">
+            <i class="fa-regular fa-copy"></i> <span id="TranslationCardCopyLabel">Copy</span>
+        </button>
+        <button type="button" id="TranslationCardSaveNotesBtn" class="translation-card-btn primary">
+            <i class="fa-regular fa-note-sticky"></i> <span>Save to Notes</span>
+        </button>
+    </div>
+</div>

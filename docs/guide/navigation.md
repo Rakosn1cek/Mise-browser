@@ -367,6 +367,15 @@ Review recent download events, browser system alerts, and foreground website not
 * **Persisted Global Mute**: Right-click the sidebar bell button to mute or unmute notifications across restarts. While muted, desktop alerts and site notification prompts are suppressed.
 * **Foreground Web Alerts & Platform Limits**: Websites granted notification permission in standard workspaces populate the **Web** tab when they raise foreground `Notification` alerts on awake tabs. Background W3C Web Push (Google FCM, used by services such as Reddit and X.com) is unsupported by upstream Electron, and hibernated tabs suspend background web polling until reactivated.
 
+***
+
+## Opt-In Selection & Reader View Translation
+
+When enabled in Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**, Mise provides lightweight translation across two isolated surfaces:
+
+* **Selection Translation**: Highlight text on any webpage, right-click, and select **Translate Selection** to open a Tokyo Night translation card anchored directly adjacent to your selected text (automatically flipping above or below and clamping inside the viewport) with one-click **Copy** and **Save to Notes** actions. Press **Escape** or click outside to dismiss.
+* **Native Reader View (`F9`)**: Click the **🌐 Translate** button in the Reader View toolbar to translate article headings and paragraphs inside the isolated Shadow DOM container. Once translated, clicking **✓ Original** toggles instantaneously back to the original text from memory without repeat network requests.
+
 
 
 

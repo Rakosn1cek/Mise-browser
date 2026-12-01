@@ -46,6 +46,7 @@ export const state = {
     notificationsActive: false,
     qrModalActive: false,
     taskManagerActive: false,
+    translationCardActive: false,
     taskManagerSelectionIdx: 0,
     notificationsFilter: 'all',
     notificationsSelectionIdx: 0,

@@ -557,6 +557,93 @@
                                     </div>
                                 </div>
 
+                                <!-- Language Translation (Zero-Trust Opt-In) -->
+                                <div style="margin-top: 20px; padding-top: 15px; border-top: 1px dashed var(--border);">
+                                    <h3 style="margin: 0 0 12px 0; font-size: 15px; color: var(--accent); display: flex; align-items: center; gap: 8px;">
+                                        <i class="fa-solid fa-language"></i>
+                                        <span>Language Translation (Zero-Trust Opt-In)</span>
+                                    </h3>
+                                </div>
+
+                                <div class="setting-item setting-item-stacked">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                                        <div class="setting-info">
+                                            <span class="setting-label">Enable Language Translation (Experimental)</span>
+                                            <span class="setting-desc">Disabled by default. Allows translating highlighted text via the right-click context menu and articles inside Native Reader View (<code>F9</code>). Zero background language sniffing or full-page DOM scraping occurs.</span>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="setting-translation-enabled">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="doh-warning-callout" style="margin-top: 6px; padding: 8px 12px; background: rgba(0, 0, 0, 0.2); border-left: 3px solid var(--accent); border-radius: 4px; font-size: 12px; line-height: 1.4; color: var(--text); opacity: 0.85;">
+                                        <i class="fa-solid fa-shield-halved" style="margin-right: 6px; color: var(--accent);"></i>
+                                        <strong>Operational Security Notice:</strong> When activated, only the specific text you select or Reader View paragraphs are sent to your configured endpoint via the main process with cookies, <code>Referer</code>, and browser identity scrubbed. Never translate passwords, tokens, or confidential records.
+                                    </div>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Translation Provider</span>
+                                        <span class="setting-desc">Choose local/self-hosted LibreTranslate, a custom LibreTranslate API, a user-supplied Lingva/Mozhi proxy, or cookie-less Scrubbed Google Translate.</span>
+                                    </div>
+                                    <select id="setting-translation-provider" class="settings-select">
+                                        <option value="libretranslate">Local / Self-Hosted LibreTranslate (Default)</option>
+                                        <option value="google_scrubbed">Scrubbed Google Translate (No Local Server)</option>
+                                        <option value="mozhi">Privacy Proxy (Mozhi Instance)</option>
+                                        <option value="lingva">Privacy Proxy (Lingva Instance)</option>
+                                        <option value="custom">Custom Endpoint (LibreTranslate API)</option>
+                                    </select>
+                                </div>
+
+                                <div class="setting-item setting-item-stacked" id="setting-translation-endpoint-row">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px;">
+                                        <div class="setting-info">
+                                            <span class="setting-label">Translation Endpoint URL</span>
+                                            <span class="setting-desc">HTTP or HTTPS base URL for your translation server (e.g. <code>http://localhost:5000</code>).</span>
+                                        </div>
+                                        <input type="text" id="setting-translation-endpoint" class="settings-input" placeholder="http://localhost:5000" style="width: 280px; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                    </div>
+                                    <span id="setting-translation-note" class="settings-save-note"></span>
+                                </div>
+
+                                <div class="setting-item" id="setting-translation-apikey-row">
+                                    <div class="setting-info">
+                                        <span class="setting-label">API Key (Optional)</span>
+                                        <span class="setting-desc">Optional key passed in the JSON payload for protected LibreTranslate instances. Leave blank for local servers.</span>
+                                    </div>
+                                    <input type="password" id="setting-translation-api-key" class="settings-input" placeholder="Optional API key" style="width: 240px; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Target Language</span>
+                                        <span class="setting-desc">Destination language used for selection and Reader View translations.</span>
+                                    </div>
+                                    <select id="setting-translation-target-language" class="settings-select">
+                                        <option value="en">English (en)</option>
+                                        <option value="cs">Czech (cs)</option>
+                                        <option value="de">German (de)</option>
+                                        <option value="es">Spanish (es)</option>
+                                        <option value="fr">French (fr)</option>
+                                        <option value="it">Italian (it)</option>
+                                        <option value="pt">Portuguese (pt)</option>
+                                        <option value="nl">Dutch (nl)</option>
+                                        <option value="pl">Polish (pl)</option>
+                                        <option value="uk">Ukrainian (uk)</option>
+                                        <option value="ru">Russian (ru)</option>
+                                        <option value="ja">Japanese (ja)</option>
+                                        <option value="zh">Chinese (zh)</option>
+                                        <option value="ko">Korean (ko)</option>
+                                        <option value="ar">Arabic (ar)</option>
+                                        <option value="sv">Swedish (sv)</option>
+                                        <option value="tr">Turkish (tr)</option>
+                                        <option value="el">Greek (el)</option>
+                                        <option value="hi">Hindi (hi)</option>
+                                        <option value="vi">Vietnamese (vi)</option>
+                                    </select>
+                                </div>
+
                                 <!-- Community Filter List Subscriptions -->
                                 <div style="margin-top: 20px; padding-top: 15px; border-top: 1px dashed var(--border);">
                                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -925,6 +1012,20 @@
                                     </div>
                                 </div>
                             </section>
+                        </div>
+                    </div>
+                    <div id="TranslationWarningModal" class="translation-warning-modal" role="alertdialog" aria-modal="true" aria-labelledby="TranslationWarningTitle" style="display: none;">
+                        <div class="translation-warning-dialog">
+                            <div class="translation-warning-header">
+                                <i class="fa-solid fa-shield-halved"></i>
+                                <h3 id="TranslationWarningTitle">Enable Language Translation?</h3>
+                            </div>
+                            <p class="translation-warning-body">I understand that selected text and Reader View paragraphs will be sent to the configured translation endpoint (<code id="TranslationWarningEndpoint">http://localhost:5000</code>).</p>
+                            <p class="translation-warning-sub">Requests are dispatched via the main process with cookies, <code>Referer</code>, and browser identity scrubbed. Avoid translating passwords, authentication tokens, or confidential documents.</p>
+                            <div class="translation-warning-actions">
+                                <button type="button" id="TranslationWarningCancelBtn" class="settings-action-btn">Cancel</button>
+                                <button type="button" id="TranslationWarningConfirmBtn" class="settings-action-btn translation-warning-confirm">I Understand &amp; Enable</button>
+                            </div>
                         </div>
                     </div>
                 </div>

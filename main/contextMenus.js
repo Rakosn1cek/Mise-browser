@@ -239,8 +239,26 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
         const selectedText = params.selectionText.trim();
         const pageTitle = webContents.getTitle() || 'Web clipping';
         const currentUrl = params.pageURL || webContents.getURL() || '';
+        const cfg = (typeof options.loadConfig === 'function' ? options.loadConfig() : loadBrowserConfig()) || {};
 
         menu.append(new MenuItem({ label: 'Copy', role: 'copy' }));
+        if (cfg.translation_enabled === true) {
+            menu.append(new MenuItem({
+                label: 'Translate Selection',
+                click: () => {
+                    const win = resolveWindowLocal();
+                    if (win && win.webContents) {
+                        win.webContents.send('master-shortcut', 'translate-selection', {
+                            text: selectedText,
+                            x: params.x,
+                            y: params.y,
+                            url: currentUrl,
+                            title: pageTitle
+                        });
+                    }
+                }
+            }));
+        }
         menu.append(new MenuItem({
             label: 'Save to Notes',
             click: () => {

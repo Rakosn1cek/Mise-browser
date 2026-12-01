@@ -67,6 +67,12 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "media_offload_pause_tab": true,
     "global_notifications_enabled": true,
     "clear_cache_on_close": false,
+    "translation_enabled": false,
+    "translation_provider": "libretranslate",
+    "translation_endpoint": "http://localhost:5000",
+    "translation_target_language": "en",
+    "translation_api_key": "",
+    "translation_warning_acknowledged": false,
     "trusted_certificates": [],
     "filter_lists": {
         "easylist": true,
@@ -114,6 +120,12 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`media_offload_pause_tab`**: When `true` (default), automatically pauses HTML5 video in the active tab when offloading to `mpv` to avoid dual audio/video playback and free decoder resources.
 - **`global_notifications_enabled`**: When `true` (default), allows OS desktop alerts and permitted website notifications. Right-clicking the sidebar bell toggles and persists this setting; when `false`, desktop alerts are silenced and site `notifications` permission checks and prompts fail closed.
 - **`clear_cache_on_close`**: Opt-in cache hygiene toggle (`false` by default). When `true`, automatically purges HTTP disk cache, V8 bytecode cache, Cache API storage, and GPU shader caches across persistent workspace partitions when Mise Browser exits whilst keeping cookies, logins, bookmarks, and history intact. Enabling this trades off startup latency and efficiency: subsequent launches experience slower initial page loads, increased network bandwidth usage, and brief CPU spikes whilst scripts and shaders are re-compiled.
+- **`translation_enabled`**: Opt-in Zero-Trust language translation toggle (`false` by default). Enables **Translate Selection** in the webview context menu and in-place paragraph translation inside Native Reader View (`F9`). Enabling in Preferences requires acknowledging the operational security warning modal.
+- **`translation_provider`**: Translation backend mode (`libretranslate`, `google_scrubbed`, `mozhi`, `lingva`, or `custom`). Defaults to `libretranslate`.
+- **`translation_endpoint`**: HTTP or HTTPS base URL for the configured translation service (defaults to `http://localhost:5000`; must be user-supplied when using `lingva` or `mozhi`; ignored when using `google_scrubbed`). Rejects non-HTTP/HTTPS schemes and URLs containing embedded credentials.
+- **`translation_target_language`**: Target ISO language code for translations (defaults to `en`).
+- **`translation_api_key`**: Optional API key string (maximum 256 characters) sent in the JSON payload to protected LibreTranslate or custom compatible servers.
+- **`translation_warning_acknowledged`**: Boolean recording whether the user has acknowledged the translation operational security notice (`false` by default).
 - **`trusted_certificates`**: Array of host and port endpoints explicitly permitted to bypass TLS certificate verification (e.g. `["192.168.1.61:9090"]`).
 - **`filter_lists`**: Object configuring active adblocking and tracker filter list subscriptions:
   - **`easylist`**: Enables core EasyList ad and banner blocking rules (default: `true`).

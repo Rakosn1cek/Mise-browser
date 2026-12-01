@@ -50,6 +50,17 @@ Mise includes an opt-in **URL Tracking Protection** toggle in Preferences (**F1*
 
 ---
 
+## Opt-In Language Translation (Zero-Trust)
+
+Mise includes an opt-in language translation subsystem designed to eliminate background telemetry, full-page DOM scraping, and heavy client-side neural runtime overhead:
+
+- **Strictly Disabled by Default**: `translation_enabled` defaults to `false`. Until you explicitly enable it and confirm the operational security warning modal in Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**, context menus omit translation items, Reader View translation shows an inactive notice, and zero network requests are dispatched.
+- **Targeted Scope Only**: Translation operates solely on highlighted text via **Translate Selection** in the right-click context menu or distilled article paragraphs inside Native Reader View (**F9**). Live webpage DOM elements are never rewritten and third-party translation scripts are never injected.
+- **Main-Process Header Scrubbing**: All translation requests execute exclusively inside the Electron main process (`main/translation.js`) via host-only IPC channels, stripping `Cookie`, `Referer`, and `Origin` headers whilst applying a uniform scrubbed `User-Agent` profile (without Electron, Mise, or machine tokens) and bounding redirects.
+- **User-Controlled Providers**: Defaults to local or self-hosted **LibreTranslate** (`http://localhost:5000`, with an optional API key), with support for **Scrubbed Google Translate** (cookie-less `translate.googleapis.com` endpoint requiring no local server), user-supplied **Lingva** or **Mozhi** proxy instances (no third-party proxy URLs are hardcoded), or custom LibreTranslate-compatible endpoints.
+
+---
+
 ## Permanent Private Workspace (`Ctrl + Shift + P`)
 
 For volatile browsing sessions where no trace should remain:

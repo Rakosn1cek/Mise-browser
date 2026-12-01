@@ -3039,6 +3039,35 @@ if (typeof module === "object") {
             border-color: var(--border-color);
         }
 
+        .toolbar-btn.active {
+            background: var(--accent-color);
+            color: var(--bg-color);
+            border-color: var(--accent-color);
+        }
+
+        .toolbar-btn:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        .reader-toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 10001;
+            padding: 10px 16px;
+            border-radius: 8px;
+            background: var(--toolbar-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            max-width: 340px;
+        }
+
         .toolbar-divider {
             width: 1px;
             height: 16px;
@@ -3291,6 +3320,8 @@ if (typeof module === "object") {
                 '<span class="width-label">' + (prefs.contentWidth.charAt(0).toUpperCase() + prefs.contentWidth.slice(1)) + '</span>' +
             '</button>' +
             '<div class="toolbar-divider"></div>' +
+            '<button class="toolbar-btn translate-reader-btn" title="Translate Article">🌐 Translate</button>' +
+            '<div class="toolbar-divider"></div>' +
             '<button class="toolbar-btn export-notes-btn" title="Export Article to Quick Notes (Ctrl+Shift+E)">📝 Notes</button>' +
             '<button class="toolbar-btn export-external-btn" title="Export Article to External Note App">↗ External</button>' +
             '<div class="toolbar-divider"></div>' +
@@ -3331,11 +3362,18 @@ if (typeof module === "object") {
         }
         bodyContent.innerHTML = sanitizeArticleContent(rootNode, baseUri);
 
+        var readerToast = document.createElement('div');
+        readerToast.className = 'reader-toast';
+        readerToast.setAttribute('role', 'status');
+        readerToast.setAttribute('aria-live', 'polite');
+        readerToast.style.display = 'none';
+
         container.appendChild(header);
         container.appendChild(bodyContent);
 
         wrapper.appendChild(toolbar);
         wrapper.appendChild(container);
+        wrapper.appendChild(readerToast);
         shadow.appendChild(wrapper);
 
         document.documentElement.style.overflow = 'hidden';

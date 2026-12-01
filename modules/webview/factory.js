@@ -27,7 +27,7 @@ import {
 import { reapplyWebviewDarkReader } from '../darkReader.js';
 import { openPeekModal } from '../overlays/peekModal.js';
 import { updateTabMediaIndicator } from './audioManager.js';
-import { handleReaderExportRequest, updateTabShieldStatus, injectMatchingUserContent } from './tabLifecycle.js';
+import { handleReaderExportRequest, handleReaderTranslateRequest, updateTabShieldStatus, injectMatchingUserContent } from './tabLifecycle.js';
 import { zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, applyWebviewZoom } from './zoomManager.js';
 import { handleNormalModeAction } from './guestActions.js';
 import { renderWorkspaceUI } from './tabStrip.js';
@@ -205,6 +205,8 @@ export function createWebView(url, currentWS, idx) {
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
         webview.__miseDarkKey = null;
+        webview.__miseReaderTranslationCache = null;
+        webview.__miseReaderTranslating = false;
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (liveIdx < 0) return;
 
@@ -471,6 +473,10 @@ export function createWebView(url, currentWS, idx) {
         } else if (e.channel === 'reader-view-toggled') {
             const data = e.args[0] || {};
             webview.__miseReaderActive = !!data.active;
+            if (!data.active) {
+                webview.__miseReaderTranslationCache = null;
+                webview.__miseReaderTranslating = false;
+            }
             updateReaderViewButtonUI(!!data.active);
             if (data.error) {
                 setTargetUrl(`Reader View: ${data.error}`, 3000);
@@ -482,6 +488,8 @@ export function createWebView(url, currentWS, idx) {
             }
         } else if (e.channel === 'reader-export-request') {
             handleReaderExportRequest(webview, e.args[0]);
+        } else if (e.channel === 'reader-translate-request') {
+            handleReaderTranslateRequest(webview);
         } else if (e.channel === 'open-peek-preview') {
             const previewUrl = e.args[0];
             if (previewUrl && isSafeTabUrl(previewUrl)) {

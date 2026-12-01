@@ -20,9 +20,14 @@ window.addEventListener('click', (e) => {
     if (!isInsideOverlay) return;
 
     let targetType = null;
+    let isTranslateClick = false;
     for (const el of path) {
         if (el === overlay) break;
         if (!el || !el.classList) continue;
+        if (el.classList.contains('translate-reader-btn')) {
+            isTranslateClick = true;
+            break;
+        }
         if (el.classList.contains('export-notes-btn')) {
             targetType = 'notes';
             break;
@@ -33,15 +38,20 @@ window.addEventListener('click', (e) => {
         }
     }
 
-    if (!targetType && e.target && typeof e.target.closest === 'function') {
-        const btn = e.target.closest('.export-notes-btn, .export-external-btn');
+    if (!isTranslateClick && !targetType && e.target && typeof e.target.closest === 'function') {
+        const btn = e.target.closest('.translate-reader-btn, .export-notes-btn, .export-external-btn');
         if (btn && (overlay.contains(btn) || (overlay.shadowRoot && overlay.shadowRoot.contains(btn)))) {
-            if (btn.classList.contains('export-notes-btn')) targetType = 'notes';
+            if (btn.classList.contains('translate-reader-btn')) isTranslateClick = true;
+            else if (btn.classList.contains('export-notes-btn')) targetType = 'notes';
             else if (btn.classList.contains('export-external-btn')) targetType = 'external';
         }
     }
 
-    if (targetType) {
+    if (isTranslateClick) {
+        try {
+            ipcRenderer.sendToHost('reader-translate-request');
+        } catch (err) {}
+    } else if (targetType) {
         try {
             ipcRenderer.sendToHost('reader-export-request', targetType);
         } catch (err) {}

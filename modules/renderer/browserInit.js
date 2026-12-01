@@ -41,6 +41,7 @@ import {
 import { openQrModal, closeQrModal, toggleQrModal, isQrModalActive } from '../overlays/qrModal.js';
 import { openCertificateModal, closeCertificateModal, toggleCertificateModal, isCertificateModalActive } from '../overlays/certificateModal.js';
 import { toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay } from '../overlays/taskManager.js';
+import { openSelectionTranslation, closeTranslationCard, isTranslationCardActive } from '../overlays/translationCard.js';
 import { initSearchEnginePreference } from '../overlays/searchEngine.js';
 import { initDownloadShelf } from '../downloads.js';
 import { initStatusBar, toggleStatusBar, setTargetUrl } from '../statusBar.js';
@@ -390,7 +391,7 @@ export async function initializeBrowser() {
     window.openCreateNoteFromOutside = openCreateNoteFromOutside;
     window.openCreateReminderFromOutside = openCreateReminderFromOutside;
     window.appendSelectionToNotes = appendSelectionToNotes;
-    Object.assign(window, { openQrModal, closeQrModal, toggleQrModal, isQrModalActive, openCertificateModal, closeCertificateModal, toggleCertificateModal, isCertificateModalActive, toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay });
+    Object.assign(window, { openQrModal, closeQrModal, toggleQrModal, isQrModalActive, openCertificateModal, closeCertificateModal, toggleCertificateModal, isCertificateModalActive, toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay, openSelectionTranslation, closeTranslationCard, isTranslationCardActive });
 
     preloadTemplates();
 

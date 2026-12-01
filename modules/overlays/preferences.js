@@ -9,7 +9,7 @@ import { renderSearchAliasesUI } from './searchEngine.js';
 import { ensureOverlayMounted } from '../templateLoader.js';
 import { normalizeEmailHandler, launchEmailComposer } from '../emailHandler.js';
 import { initKeybindEditor } from './keybindEditor.js';
-
+import { syncTranslationPreferencesUI, setupTranslationPreferencesListeners } from './translationPrefs.js';
 export { syncVisualSettingsInputs };
 
 let preferencesActive = false;
@@ -181,6 +181,7 @@ export async function syncPreferencesUI(customConfig = null) {
             setCheckboxState('setting-keep-history-toggle', cfg.keep_history !== false);
             state.keepHistory = cfg.keep_history !== false;
             setCheckboxState('setting-clear-cache-on-close', cfg.clear_cache_on_close === true);
+            syncTranslationPreferencesUI(cfg);
 
             setFieldValue('setting-trusted-certificates', Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates.join('\n') : '');
             setFieldValue('setting-notes-command', cfg.external_notes_command || '');
@@ -376,6 +377,8 @@ export function setupPreferencesListeners() {
                 return;
             }
             if (e.key === 'Escape') {
+                const transModal = document.getElementById('TranslationWarningModal');
+                if (transModal && transModal.style.display === 'flex') return;
                 e.preventDefault();
                 togglePreferencesView();
                 return;
@@ -509,6 +512,7 @@ export function setupPreferencesListeners() {
     setupVisualSettingsListeners();
     if (typeof window !== 'undefined') window.syncShortcutReferenceBadges = syncShortcutReferenceBadges;
     initKeybindEditor();
+    setupTranslationPreferencesListeners();
 
     const bindMergedSetting = (id, key, getVal) => {
         const el = document.getElementById(id);
@@ -608,7 +612,6 @@ export function setupPreferencesListeners() {
             }
         };
     }
-
     const clockToggle = document.getElementById('setting-clock-toggle');
     if (clockToggle) {
         clockToggle.onchange = () => {
@@ -617,7 +620,6 @@ export function setupPreferencesListeners() {
             }
         };
     }
-
     const windowControlsToggle = document.getElementById('setting-window-controls-toggle');
     if (windowControlsToggle) {
         windowControlsToggle.onchange = () => {
@@ -626,7 +628,6 @@ export function setupPreferencesListeners() {
             }
         };
     }
-
     const privateToggle = document.getElementById('setting-private-toggle');
     if (privateToggle) {
         privateToggle.onchange = () => {

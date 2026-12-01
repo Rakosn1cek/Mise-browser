@@ -68,7 +68,13 @@ const DEFAULT_CONFIG = {
     media_offload_quality: '1080p',
     media_offload_pause_tab: true,
     global_notifications_enabled: true,
-    clear_cache_on_close: false
+    clear_cache_on_close: false,
+    translation_enabled: false,
+    translation_provider: 'libretranslate',
+    translation_endpoint: 'http://localhost:5000',
+    translation_target_language: 'en',
+    translation_api_key: '',
+    translation_warning_acknowledged: false
 };
 
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
@@ -81,6 +87,8 @@ const VALID_WEBRTC_POLICIES = new Set([
 ]);
 const VALID_DOH_PROVIDERS = new Set(['off', 'quad9', 'mullvad', 'cloudflare', 'custom']);
 const VALID_MEDIA_QUALITIES = new Set(['best', '1080p', '720p', '480p']);
+const VALID_TRANSLATION_PROVIDERS = new Set(['libretranslate', 'custom', 'lingva', 'mozhi', 'google_scrubbed']);
+const TRANSLATION_LANG_REGEX = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 const ALLOWED_THEME_MODES = new Set(['dark', 'light']);
 const THEME_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 const THEME_COLOR_KEYS = new Set(['accent', 'bg_main', 'bg_sidebar', 'text']);
@@ -155,6 +163,17 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             media_offload_pause_tab: typeof parsed.media_offload_pause_tab === 'boolean' ? parsed.media_offload_pause_tab : true,
             global_notifications_enabled: typeof parsed.global_notifications_enabled === 'boolean' ? parsed.global_notifications_enabled : true,
             clear_cache_on_close: typeof parsed.clear_cache_on_close === 'boolean' ? parsed.clear_cache_on_close : false,
+            translation_enabled: typeof parsed.translation_enabled === 'boolean' ? parsed.translation_enabled : false,
+            translation_provider: VALID_TRANSLATION_PROVIDERS.has(parsed.translation_provider) ? parsed.translation_provider : 'libretranslate',
+            translation_endpoint: (() => {
+                const validEndpoint = validateTranslationEndpoint(parsed.translation_endpoint);
+                return validEndpoint !== null ? validEndpoint : DEFAULT_CONFIG.translation_endpoint;
+            })(),
+            translation_target_language: (typeof parsed.translation_target_language === 'string' && TRANSLATION_LANG_REGEX.test(parsed.translation_target_language))
+                ? parsed.translation_target_language
+                : DEFAULT_CONFIG.translation_target_language,
+            translation_api_key: typeof parsed.translation_api_key === 'string' ? parsed.translation_api_key.trim().slice(0, 256) : '',
+            translation_warning_acknowledged: typeof parsed.translation_warning_acknowledged === 'boolean' ? parsed.translation_warning_acknowledged : false,
             theme_colors: {
                 dark: { ...DEFAULT_THEME_COLORS.dark, ...(parsed.theme_colors?.dark || {}) },
                 light: { ...DEFAULT_THEME_COLORS.light, ...(parsed.theme_colors?.light || {}) }
@@ -220,6 +239,22 @@ function isValidHttpUrlTemplate(val) {
         return parsed.protocol === 'http:' || parsed.protocol === 'https:';
     } catch (e) {
         return false;
+    }
+}
+
+function validateTranslationEndpoint(val) {
+    if (typeof val !== 'string') return null;
+    const trimmed = val.trim();
+    if (trimmed === '') return '';
+    if (trimmed.length > 512) return null;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+        if (!parsed.hostname) return null;
+        if (parsed.username || parsed.password) return null;
+        return trimmed.replace(/\/+$/, '');
+    } catch (_) {
+        return null;
     }
 }
 
@@ -397,7 +432,9 @@ function validateConfigPatch(patch) {
             case 'url_tracking_protection':
             case 'keep_history':
             case 'global_notifications_enabled':
-            case 'clear_cache_on_close': {
+            case 'clear_cache_on_close':
+            case 'translation_enabled':
+            case 'translation_warning_acknowledged': {
                 if (typeof val === 'boolean') {
                     clean[key] = val;
                 } else {
@@ -597,6 +634,43 @@ function validateConfigPatch(patch) {
                 break;
             }
 
+            case 'translation_provider': {
+                if (typeof val === 'string' && VALID_TRANSLATION_PROVIDERS.has(val)) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'translation_endpoint': {
+                const validEndpoint = validateTranslationEndpoint(val);
+                if (validEndpoint !== null) {
+                    clean[key] = validEndpoint;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'translation_target_language': {
+                if (typeof val === 'string' && TRANSLATION_LANG_REGEX.test(val)) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'translation_api_key': {
+                if (typeof val === 'string' && val.length <= 256) {
+                    clean[key] = val.trim();
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
             default:
                 rejected.push(key);
                 break;
@@ -747,6 +821,7 @@ module.exports = {
     restartApp,
     validateConfigPatch,
     validateFilterLists,
+    validateTranslationEndpoint,
     normalizeEmailHandler,
     buildEmailComposeUrl
 };
