@@ -89,7 +89,10 @@ console.log('Running Mise Notifications & Activity Overlay regression tests...')
             });
         });
 
-        const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
+        const paletteSource = [
+            fs.readFileSync(path.join(__dirname, '../modules/overlays/commands/navigationCommands.js'), 'utf8'),
+            fs.readFileSync(path.join(__dirname, '../modules/overlays/commands/toolsCommands.js'), 'utf8')
+        ].join('\n');
         assert(paletteSource.includes("id: 'toggle-notifications'"), 'Command Palette must define toggle-notifications');
         assert(paletteSource.includes("shortcut: 'Ctrl+Shift+N'"), 'Command Palette must show Ctrl+Shift+N shortcut');
         assert(!paletteSource.includes("shortcut: ['Ctrl+Shift+N', 'Ctrl+Tab']"), 'focus-nav-buttons in Command Palette must not retain Ctrl+Shift+N chord');

@@ -223,7 +223,7 @@ const security = require('../security');
                 'ACTION_METADATA must register toggle-webrtc-protection'
             );
 
-            const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commandCatalog.js'), 'utf8');
+            const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commands', 'systemCommands.js'), 'utf8');
             assert.strictEqual(
                 catalogJs.includes("id: 'cycle-webrtc-policy'"),
                 true,
@@ -281,7 +281,7 @@ const security = require('../security');
                 'buildSettingsSubmenu must include default'
             );
 
-            const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commandCatalog.js'), 'utf8');
+            const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commands', 'systemCommands.js'), 'utf8');
             assert.strictEqual(
                 catalogJs.includes("id: 'webrtc-policy-balanced'"),
                 true,

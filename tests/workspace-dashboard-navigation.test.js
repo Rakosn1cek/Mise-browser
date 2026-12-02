@@ -32,8 +32,8 @@ assert.ok(
 
 console.log('✓ keybinds.js metadata contains all 4 actions in Workspaces & Dashboard group');
 
-// 2. Verify Command Palette definitions in commandCatalog.js
-const cpSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
+// 2. Verify Command Palette definitions in navigationCommands.js
+const cpSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commands/navigationCommands.js'), 'utf8');
 
 assert.ok(
     cpSource.includes("id: 'create-workspace'") && cpSource.includes("category: 'Workspaces & Dashboard'"),

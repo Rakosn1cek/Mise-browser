@@ -113,7 +113,7 @@ console.log('Running Mise Task Manager Overlay regression tests...');
             }
         }
 
-        const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
+        const paletteSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commands/navigationCommands.js'), 'utf8');
         assert(paletteSource.includes("id: 'toggle-task-manager'"), 'Command Palette must include toggle-task-manager entry');
         assert(paletteSource.includes("shortcut: 'Ctrl+Shift+T'"), 'Command Palette must document Ctrl+Shift+T shortcut');
 

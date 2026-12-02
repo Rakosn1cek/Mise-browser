@@ -32,7 +32,8 @@ The Command Centre gives you rapid, searchable access to all Mise operations, in
 The Command Palette and Preferences subsystems are decoupled into focused vanilla ES modules paired with on-demand HTML templates (`templates/command-palette.html` and `templates/preferences.html`):
 
 * **`modules/overlays/commandPalette.js`**: Dedicated overlay controller (<400 lines) managing palette visibility, search filtering, category chip cycling, inspector rendering, keyboard navigation, and facade re-exports for backward compatibility.
-* **`modules/overlays/commandCatalog.js`**: Static `COMMAND_DEFINITIONS` registry, dynamic keybind resolution, shortcut badge formatting, and recent command history.
+* **`modules/overlays/commandCatalog.js`**: Lean facade (<100 lines) assembling `COMMAND_DEFINITIONS` in contiguous category order, compiling `commandRegistry`, and providing dynamic keybind resolution, shortcut badge formatting, and recent command history.
+* **`modules/overlays/commands/`**: Three domain command modules (`navigationCommands.js`, `toolsCommands.js`, `systemCommands.js`, each <550 lines) grouping static command entries by functional area.
 * **`modules/overlays/preferences.js`**: Dedicated 6-tab Preferences modal controller (`#PreferencesOverlay`) handling focus trapping, settings hydration, and live IPC updates.
 * **`modules/emailHandler.js`**: Webmail URL normalisation, parameter composition, and system `mailto:` dispatch.
 * **`modules/webrtcController.js`**: WebRTC IP leak protection policy state, labels, cycling, and runtime IPC synchronisation.

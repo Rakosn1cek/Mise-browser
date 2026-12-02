@@ -12,7 +12,10 @@ const rootDir = path.resolve(__dirname, '..');
 const moduleBudgets = [
     ['modules/emailHandler.js', 200],
     ['modules/webrtcController.js', 120],
-    ['modules/overlays/commandCatalog.js', 1100],
+    ['modules/overlays/commandCatalog.js', 100],
+    ['modules/overlays/commands/navigationCommands.js', 550],
+    ['modules/overlays/commands/toolsCommands.js', 550],
+    ['modules/overlays/commands/systemCommands.js', 550],
     ['modules/overlays/preferences.js', 950],
     ['modules/overlays/commandPalette.js', 400]
 ];
@@ -26,22 +29,32 @@ const moduleBudgets = [
         const lineCount = content.trimEnd().split('\n').length;
         assert(lineCount < limit, `${relPath} must stay strictly under ${limit} lines (currently ${lineCount})`);
     }
-    console.log('✓ All 5 modularised Command Palette & Preferences files exist within strict line budgets');
+    console.log('✓ All 8 modularised Command Palette & Preferences files exist within strict line budgets');
 }
 
 // 2. Verify zero circular imports back into commandPalette.js
 {
+    const commandModules = [
+        'modules/overlays/commands/navigationCommands.js',
+        'modules/overlays/commands/toolsCommands.js',
+        'modules/overlays/commands/systemCommands.js'
+    ];
     const extractedModules = [
         'modules/emailHandler.js',
         'modules/webrtcController.js',
         'modules/overlays/commandCatalog.js',
-        'modules/overlays/preferences.js'
+        'modules/overlays/preferences.js',
+        ...commandModules
     ];
     for (const relPath of extractedModules) {
         const content = fs.readFileSync(path.join(rootDir, relPath), 'utf8');
         assert(!content.includes('commandPalette.js'), `${relPath} must not import commandPalette.js`);
     }
-    console.log('✓ Zero circular imports verified across all 4 extracted modules');
+    for (const relPath of commandModules) {
+        const content = fs.readFileSync(path.join(rootDir, relPath), 'utf8');
+        assert(!content.includes('commandCatalog.js'), `${relPath} must not import commandCatalog.js`);
+    }
+    console.log('✓ Zero circular imports verified across all extracted modules');
 }
 
 // 3. Verify project line budgets and comment style rules (no em dashes or double dashes)
@@ -84,7 +97,35 @@ async function run() {
     }
 
     const catalogApi = await import('../modules/overlays/commandCatalog.js');
+    const navMod = await import('../modules/overlays/commands/navigationCommands.js');
+    const toolsMod = await import('../modules/overlays/commands/toolsCommands.js');
+    const systemMod = await import('../modules/overlays/commands/systemCommands.js');
+    assert(Array.isArray(navMod.NAVIGATION_COMMANDS), 'navigationCommands.js must export NAVIGATION_COMMANDS');
+    assert(Array.isArray(toolsMod.TOOLS_COMMANDS), 'toolsCommands.js must export TOOLS_COMMANDS');
+    assert(Array.isArray(systemMod.SYSTEM_COMMANDS), 'systemCommands.js must export SYSTEM_COMMANDS');
+
     assert(Array.isArray(catalogApi.COMMAND_DEFINITIONS) && catalogApi.COMMAND_DEFINITIONS.length >= 60, 'COMMAND_DEFINITIONS must be a populated array');
+    assert.equal(
+        catalogApi.COMMAND_DEFINITIONS.length,
+        navMod.NAVIGATION_COMMANDS.length + toolsMod.TOOLS_COMMANDS.length + systemMod.SYSTEM_COMMANDS.length,
+        'COMMAND_DEFINITIONS must equal the sum of NAVIGATION_COMMANDS, TOOLS_COMMANDS, and SYSTEM_COMMANDS'
+    );
+
+    const seenIds = new Set();
+    const categoryOrder = [];
+    for (const cmd of catalogApi.COMMAND_DEFINITIONS) {
+        assert(!seenIds.has(cmd.id), `Duplicate command id detected: ${cmd.id}`);
+        seenIds.add(cmd.id);
+        if (categoryOrder.length === 0 || categoryOrder[categoryOrder.length - 1] !== cmd.category) {
+            categoryOrder.push(cmd.category);
+        }
+    }
+    assert.equal(categoryOrder.length, new Set(categoryOrder).size, `Categories must remain contiguous without duplicates: ${categoryOrder.join(', ')}`);
+    assert(!seenIds.has('reset-zoom'), 'Legacy duplicate reset-zoom must be removed');
+    assert(!seenIds.has('mute-tab'), 'Legacy duplicate mute-tab must be removed');
+    assert(seenIds.has('zoom-reset'), 'Canonical zoom-reset command must remain registered');
+    assert(seenIds.has('toggle-tab-audio-mute'), 'Canonical toggle-tab-audio-mute command must remain registered');
+
     assert.equal(typeof catalogApi.commandRegistry, 'object', 'commandCatalog.js must export commandRegistry');
     for (const fn of ['loadDynamicKeybinds', 'getCommandShortcut', 'formatShortcutBadges', 'recordRecentCommand', 'getRecentCommands']) {
         assert.equal(typeof catalogApi[fn], 'function', `modules/overlays/commandCatalog.js must export function ${fn}`);

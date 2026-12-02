@@ -360,7 +360,11 @@ assert.equal(closedPaletteCalled, true, 'Escape key must close command palette')
 console.log('✓ Enter execution and Escape dismissal verified');
 
 // 10. Verify command categories are cleanly grouped without duplicate or fragmented headers
-const catalogSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commandCatalog.js'), 'utf8');
+const catalogSource = [
+    fs.readFileSync(path.join(__dirname, '../modules/overlays/commands/navigationCommands.js'), 'utf8'),
+    fs.readFileSync(path.join(__dirname, '../modules/overlays/commands/toolsCommands.js'), 'utf8'),
+    fs.readFileSync(path.join(__dirname, '../modules/overlays/commands/systemCommands.js'), 'utf8')
+].join('\n');
 const commandDefMatches = catalogSource.matchAll(/id:\s*['"]([^'"]+)['"].*?category:\s*['"]([^'"]+)['"]/gs);
 const validCategories = new Set([
     'Tabs & Navigation',

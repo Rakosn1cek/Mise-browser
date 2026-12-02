@@ -67,7 +67,7 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 
 // 3. Verify Command Palette registration for welcome guide and community feedback
 {
-    const commandCatalogPath = path.join(rootDir, 'modules', 'overlays', 'commandCatalog.js');
+    const commandCatalogPath = path.join(rootDir, 'modules', 'overlays', 'commands', 'systemCommands.js');
     const cpContent = fs.readFileSync(commandCatalogPath, 'utf8');
 
     assert(cpContent.includes("id: 'show-welcome'"), 'Command Palette must register show-welcome command');
