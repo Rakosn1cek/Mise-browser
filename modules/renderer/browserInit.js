@@ -205,6 +205,7 @@ export async function initializeBrowser() {
             if (cfg) {
                 initialCfg = cfg;
                 state.keepHistory = cfg.keep_history !== false;
+                state.switchToLinkTab = cfg.switch_to_link_tab !== false;
                 if (cfg.theme) savedTheme = cfg.theme;
                 if (typeof cfg.sidebar_auto_collapse === 'boolean') {
                     sidebarAutoCollapse = cfg.sidebar_auto_collapse;

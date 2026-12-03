@@ -31,7 +31,7 @@ import { handleReaderExportRequest, handleReaderTranslateRequest, updateTabShiel
 import { zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, applyWebviewZoom } from './zoomManager.js';
 import { handleNormalModeAction } from './guestActions.js';
 import { renderWorkspaceUI } from './tabStrip.js';
-import { spawnTabWithUrl } from './tabOperations.js';
+import { spawnTabWithUrl, spawnBackgroundTabWithUrl } from './tabOperations.js';
 import { resolveWorkspaceVisual } from '../workspaceVisuals.js';
 import { handleNavigation, displayAddressOverlay } from '../navigation.js';
 
@@ -303,6 +303,10 @@ export function createWebView(url, currentWS, idx) {
         window.miseAPI.saveSession(state.sessionState);
         
         const newTargetIdx = state.sessionState.workspaces[currentWS].length - 1;
+        if (!state.tabSleepStates[currentWS]) state.tabSleepStates[currentWS] = [];
+        state.tabSleepStates[currentWS][newTargetIdx] = null;
+        if (!state.tabActivityTimestamps[currentWS]) state.tabActivityTimestamps[currentWS] = [];
+        state.tabActivityTimestamps[currentWS][newTargetIdx] = Date.now();
         if (!state.tabPinned[currentWS]) state.tabPinned[currentWS] = [];
         state.tabPinned[currentWS][newTargetIdx] = false;
         if (inheritsDarkReader) {
@@ -310,7 +314,19 @@ export function createWebView(url, currentWS, idx) {
             if (!state.tabDarkReaderStates[currentWS]) state.tabDarkReaderStates[currentWS] = [];
             state.tabDarkReaderStates[currentWS][newTargetIdx] = true;
         }
-        renderWorkspaceUI(newTargetIdx);
+        if (state.switchToLinkTab === false) {
+            const tabItems = Array.from(document.querySelectorAll('#TabList li'));
+            const activeItem = document.querySelector('#TabList li.selected');
+            let currentActiveIdx = activeItem ? tabItems.indexOf(activeItem) : -1;
+            if (currentActiveIdx < 0) {
+                const savedActive = state.sessionState.active_tabs?.[currentWS];
+                currentActiveIdx = typeof savedActive === 'number' ? savedActive : 0;
+            }
+            renderWorkspaceUI(Math.max(0, currentActiveIdx));
+            setTargetUrl('Opened in background tab', 2000);
+        } else {
+            renderWorkspaceUI(newTargetIdx);
+        }
     }, listenerOptions);
 
     webview.addEventListener('render-process-gone', (e) => {
@@ -503,7 +519,11 @@ export function createWebView(url, currentWS, idx) {
         } else if (e.channel === 'open-preview-url') {
             const previewUrl = e.args[0];
             if (previewUrl && isSafeTabUrl(previewUrl)) {
-                spawnTabWithUrl(previewUrl);
+                if (state.switchToLinkTab === false) {
+                    spawnBackgroundTabWithUrl(previewUrl);
+                } else {
+                    spawnTabWithUrl(previewUrl);
+                }
             }
         } else if (e.channel === 'normal-mode-action') {
             const action = e.args[0];

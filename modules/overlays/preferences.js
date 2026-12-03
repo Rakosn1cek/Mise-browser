@@ -152,6 +152,9 @@ export async function syncPreferencesUI(customConfig = null) {
             setFieldValue('setting-sleep-timeout', String(cfg.tab_sleep_timeout_minutes ?? 15));
             setCheckboxState('setting-sidebar-collapse-toggle', cfg.sidebar_auto_collapse !== false);
             setFieldValue('setting-startup-behavior', cfg.startup_behavior || 'restore');
+            const switchLinkTab = cfg.switch_to_link_tab !== false;
+            setCheckboxState('setting-switch-to-link-tab-toggle', switchLinkTab);
+            state.switchToLinkTab = switchLinkTab;
             setFieldValue('setting-spellchecker-language', cfg.spellchecker_language || 'en-GB');
 
             const webrtcSelect = document.getElementById('setting-webrtc-policy');
@@ -526,12 +529,14 @@ export function setupPreferencesListeners() {
         };
     };
 
-    const bindPartialSetting = (id, key, getVal) => {
+    const bindPartialSetting = (id, key, getVal, onUpdate = null) => {
         const el = document.getElementById(id);
         if (!el) return;
         el.onchange = async () => {
+            const val = getVal(el);
+            if (typeof onUpdate === 'function') onUpdate(val);
             if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
-                await window.miseAPI.updateBrowserSettings({ [key]: getVal(el) });
+                await window.miseAPI.updateBrowserSettings({ [key]: val });
             }
         };
     };
@@ -566,6 +571,7 @@ export function setupPreferencesListeners() {
                 tab_sleep_timeout_minutes: sleepSelect ? parseInt(sleepSelect.value, 10) : 15,
                 sidebar_auto_collapse: sidebarToggle ? sidebarToggle.checked : true,
                 startup_behavior: startupSelect ? startupSelect.value : 'restore',
+                switch_to_link_tab: document.getElementById('setting-switch-to-link-tab-toggle')?.checked ?? true,
                 email_handler: emailSelect ? emailSelect.value : 'system',
                 spellchecker_language: spellSelect ? spellSelect.value : 'en-GB',
                 webrtc_policy: webrtcSelect ? webrtcSelect.value : 'default_public_interface_only',
@@ -590,6 +596,7 @@ export function setupPreferencesListeners() {
     bindPartialSetting('setting-media-offload-enable', 'media_offload_enabled', el => el.checked);
     bindPartialSetting('setting-media-offload-quality', 'media_offload_quality', el => el.value);
     bindPartialSetting('setting-media-offload-pause', 'media_offload_pause_tab', el => el.checked);
+    bindPartialSetting('setting-switch-to-link-tab-toggle', 'switch_to_link_tab', el => el.checked, val => { state.switchToLinkTab = val; });
 
     const sidebarToggle = document.getElementById('setting-sidebar-collapse-toggle');
     if (sidebarToggle) {
@@ -691,18 +698,9 @@ export function setupPreferencesListeners() {
     }
 
     const clearCookiesBtn = document.getElementById('setting-clear-cookies-btn');
-    if (clearCookiesBtn) {
-        clearCookiesBtn.onclick = () => {
-            if (window.executeSurgicalCookieWipe) window.executeSurgicalCookieWipe();
-        };
-    }
-
+    if (clearCookiesBtn) clearCookiesBtn.onclick = () => { if (window.executeSurgicalCookieWipe) window.executeSurgicalCookieWipe(); };
     const clearCacheBtn = document.getElementById('setting-clear-cache-btn');
-    if (clearCacheBtn) {
-        clearCacheBtn.onclick = () => {
-            if (window.executeGlobalCacheWipe) window.executeGlobalCacheWipe();
-        };
-    }
+    if (clearCacheBtn) clearCacheBtn.onclick = () => { if (window.executeGlobalCacheWipe) window.executeGlobalCacheWipe(); };
 
     const saveTrustedDomainsBtn = document.getElementById('setting-save-trusted-domains-btn');
     if (saveTrustedDomainsBtn) {
@@ -878,24 +876,9 @@ export function setupPreferencesListeners() {
     }
 
     const diagToggle = document.getElementById('setting-diagnostics-toggle');
-    if (diagToggle) {
-        diagToggle.onchange = async () => {
-            const isEnabled = diagToggle.checked;
-            if (window.toggleDiagnosticsRecording) {
-                await window.toggleDiagnosticsRecording(isEnabled);
-            }
-        };
-    }
-
+    if (diagToggle) diagToggle.onchange = async () => { if (window.toggleDiagnosticsRecording) await window.toggleDiagnosticsRecording(diagToggle.checked); };
     const openDiagBtn = document.getElementById('setting-open-diagnostics-btn');
-    if (openDiagBtn) {
-        openDiagBtn.onclick = () => {
-            togglePreferencesView();
-            if (window.toggleDiagnosticsView) {
-                window.toggleDiagnosticsView();
-            }
-        };
-    }
+    if (openDiagBtn) openDiagBtn.onclick = () => { togglePreferencesView(); if (window.toggleDiagnosticsView) window.toggleDiagnosticsView(); };
 }
 
 export async function togglePreferencesView() {

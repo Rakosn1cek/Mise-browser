@@ -26,6 +26,7 @@ export const state = {
     preferencesActive: false,
     historyActive: false,
     keepHistory: true,
+    switchToLinkTab: true,
     globalNotificationsEnabled: true,
     globalPrivateModeActive: false,
     notesActive: false,

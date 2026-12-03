@@ -462,7 +462,8 @@ if (gotSingleInstanceLock) {
         getMainWindow,
         configureAndHardenSession,
         handleAppAction,
-        isKeybindCaptureActive
+        isKeybindCaptureActive,
+        shouldSwitchToLinkTab: () => loadBrowserConfig().switch_to_link_tab !== false
     });
 
     app.on('second-instance', (event, commandLine) => {

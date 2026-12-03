@@ -200,6 +200,49 @@ export function spawnTabWithUrl(url, targetPartition = null) {
     renderWorkspaceUI(newTargetIdx);
 }
 
+export function spawnBackgroundTabWithUrl(url, targetPartition = null) {
+    let targetWS = state.sessionState.current_workspace;
+    if (targetPartition && typeof targetPartition === 'string') {
+        if (targetPartition === 'MisePrivateProfile') {
+            targetWS = Object.keys(state.sessionState.workspaces || {}).find(ws => getWorkspacePartition(ws) === 'MisePrivateProfile') || 'Private';
+        } else {
+            const matchedWs = Object.keys(state.sessionState.workspaces || {}).find(ws => getWorkspacePartition(ws) === targetPartition);
+            if (matchedWs) targetWS = matchedWs;
+        }
+    }
+    if (!state.sessionState.workspaces[targetWS]) state.sessionState.workspaces[targetWS] = [];
+    state.sessionState.workspaces[targetWS].push(url || 'https://duckduckgo.com');
+    window.miseAPI.saveSession(state.sessionState);
+
+    const newTargetIdx = state.sessionState.workspaces[targetWS].length - 1;
+    if (!state.tabSleepStates[targetWS]) state.tabSleepStates[targetWS] = [];
+    state.tabSleepStates[targetWS][newTargetIdx] = null;
+    if (!state.tabActivityTimestamps[targetWS]) state.tabActivityTimestamps[targetWS] = [];
+    state.tabActivityTimestamps[targetWS][newTargetIdx] = Date.now();
+    if (!state.tabMediaAudible[targetWS]) state.tabMediaAudible[targetWS] = [];
+    state.tabMediaAudible[targetWS][newTargetIdx] = false;
+    if (!state.tabPinned[targetWS]) state.tabPinned[targetWS] = [];
+    state.tabPinned[targetWS][newTargetIdx] = false;
+
+    if (targetWS === state.sessionState.current_workspace) {
+        let currentActiveIdx = -1;
+        if (typeof document !== 'undefined') {
+            const tabItems = Array.from(document.querySelectorAll('#TabList li'));
+            const activeItem = document.querySelector('#TabList li.selected');
+            if (activeItem) currentActiveIdx = tabItems.indexOf(activeItem);
+        }
+        if (currentActiveIdx < 0) {
+            const savedActive = state.sessionState.active_tabs?.[targetWS];
+            currentActiveIdx = typeof savedActive === 'number' ? savedActive : 0;
+        }
+        const total = state.sessionState.workspaces[targetWS].length;
+        const clampedIdx = Math.max(0, Math.min(currentActiveIdx, total - 1));
+        renderWorkspaceUI(clampedIdx);
+    }
+
+    setTargetUrl('Opened in background tab', 2000);
+}
+
 export function removeTabMetadata(workspace, index) {
     const arrays = new Set([
         state.activeTitlesCache, state.tabSleepStates, state.tabActivityTimestamps,

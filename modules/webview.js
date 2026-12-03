@@ -56,6 +56,7 @@ export {
     jumpToTabByIndex,
     spawnNewBlankTab,
     spawnTabWithUrl,
+    spawnBackgroundTabWithUrl,
     handleTabRemoval,
     moveTabState,
     togglePinTab,

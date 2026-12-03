@@ -58,6 +58,7 @@ const DEFAULT_CONFIG = {
     doh_provider: 'off',
     doh_custom_url: '',
     startup_behavior: 'restore',
+    switch_to_link_tab: true,
     last_seen_version: null,
     filter_lists: { ...DEFAULT_FILTER_LISTS },
     allow_local_documents: false,
@@ -154,6 +155,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             doh_provider: parsed.doh_provider || 'off',
             doh_custom_url: typeof parsed.doh_custom_url === 'string' ? parsed.doh_custom_url : '',
             startup_behavior: VALID_STARTUP_BEHAVIORS.has(parsed.startup_behavior) ? parsed.startup_behavior : 'restore',
+            switch_to_link_tab: typeof parsed.switch_to_link_tab === 'boolean' ? parsed.switch_to_link_tab : true,
             filter_lists: {
                 ...DEFAULT_FILTER_LISTS,
                 ...(parsed.filter_lists && typeof parsed.filter_lists === 'object' && !Array.isArray(parsed.filter_lists) ? parsed.filter_lists : {})
@@ -423,6 +425,7 @@ function validateConfigPatch(patch) {
             case 'background_throttling':
             case 'smooth_scrolling':
             case 'sidebar_auto_collapse':
+            case 'switch_to_link_tab':
             case 'show_status_bar':
             case 'show_clock':
             case 'enable_diagnostics':

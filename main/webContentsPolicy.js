@@ -249,13 +249,17 @@ function setupWebContentsPolicy(app, options = {}) {
                         }
                         const win = resolveMainWindow();
                         if (win && win.webContents) {
+                            const shouldSwitch = typeof options.shouldSwitchToLinkTab === 'function'
+                                ? options.shouldSwitchToLinkTab()
+                                : true;
+                            const shortcutAction = shouldSwitch ? 'spawn-tab-with-url' : 'spawn-tab-with-url-bg';
                             const openerPartition = isPrivateSession(webContents.session, session)
                                 ? PRIVATE_PARTITION
                                 : (sessionPartitionMap.get(webContents.session) || null);
                             if (openerPartition) {
-                                win.webContents.send('master-shortcut', 'spawn-tab-with-url', details.url, openerPartition);
+                                win.webContents.send('master-shortcut', shortcutAction, details.url, openerPartition);
                             } else {
-                                win.webContents.send('master-shortcut', 'spawn-tab-with-url', details.url);
+                                win.webContents.send('master-shortcut', shortcutAction, details.url);
                             }
                         }
                     } else {

@@ -192,7 +192,9 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
     const openLinkTab = (url) => {
         const win = resolveWindowLocal();
         if (security.isSafeTabUrl(url) && win && win.webContents) {
-            win.webContents.send('master-shortcut', 'spawn-tab-with-url', url);
+            const cfg = (typeof options.loadConfig === 'function' ? options.loadConfig() : loadBrowserConfig()) || {};
+            const action = cfg.switch_to_link_tab === false ? 'spawn-tab-with-url-bg' : 'spawn-tab-with-url';
+            win.webContents.send('master-shortcut', action, url);
         }
     };
 
