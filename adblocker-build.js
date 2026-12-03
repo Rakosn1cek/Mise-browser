@@ -1,17 +1,9 @@
 const path = require('node:path');
-const { URL } = require('node:url');
-const { Buffer } = require('node:buffer');
 const { Worker } = require('node:worker_threads');
-const { isLocalOrPrivateHost } = require('./main/urlUtils');
-
-const MAX_FILTER_LIST_BYTES = 20 * 1024 * 1024;
-const MAX_FILTER_REDIRECTS = 3;
 const {
     ElectronBlocker,
     adsLists,
-    adsAndTrackingLists,
-    fetchLists,
-    fetchResources
+    adsAndTrackingLists
 } = require('@ghostery/adblocker-electron');
 
 const TRACKING_LIST_URLS = [
@@ -117,90 +109,17 @@ function partitionListUrls(filterLists) {
     };
 }
 
-async function fetchOptionalList(url, fetchFn = fetch) {
-    let currentUrl = url;
-    for (let hop = 0; hop <= MAX_FILTER_REDIRECTS; hop++) {
-        let parsed;
-        try {
-            parsed = new URL(currentUrl);
-        } catch (_) {
-            throw new Error(`Invalid filter list URL: ${currentUrl}`);
-        }
-        if (parsed.protocol !== 'https:' || isLocalOrPrivateHost(parsed.hostname)) {
-            throw new Error(`Blocked insecure or private filter list URL: ${currentUrl}`);
-        }
-
-        const opts = {
-            redirect: 'manual',
-            ...((typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function')
-                ? { signal: AbortSignal.timeout(30000) }
-                : {})
-        };
-        const res = await fetchFn(currentUrl, opts);
-        if (!res) {
-            throw new Error(`No response fetching ${currentUrl}`);
-        }
-        if (res.status >= 300 && res.status < 400) {
-            const loc = res.headers?.get?.('location');
-            if (!loc || hop >= MAX_FILTER_REDIRECTS) {
-                throw new Error(`Too many redirects fetching ${url}`);
-            }
-            currentUrl = new URL(loc, currentUrl).href;
-            continue;
-        }
-        if (!res.ok) {
-            throw new Error(`HTTP ${res.status || 'unknown'} fetching ${currentUrl}`);
-        }
-        const contentLength = Number(res.headers?.get?.('content-length'));
-        if (Number.isFinite(contentLength) && contentLength > MAX_FILTER_LIST_BYTES) {
-            throw new Error(`Filter list exceeds maximum size (${contentLength} bytes)`);
-        }
-        if (res.body && typeof res.body.getReader === 'function') {
-            const reader = res.body.getReader();
-            const chunks = [];
-            let total = 0;
-            try {
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
-                    total += chunk.byteLength;
-                    if (total > MAX_FILTER_LIST_BYTES) {
-                        await reader.cancel().catch(() => {});
-                        throw new Error('Filter list exceeded maximum allowed size');
-                    }
-                    chunks.push(chunk);
-                }
-            } finally {
-                if (typeof reader.releaseLock === 'function') {
-                    try { reader.releaseLock(); } catch (_) {}
-                }
-            }
-            return Buffer.concat(chunks, total).toString('utf8');
-        }
-        const text = await res.text();
-        if (Buffer.byteLength(text, 'utf8') > MAX_FILTER_LIST_BYTES) {
-            throw new Error('Filter list exceeded maximum allowed size');
-        }
-        return text;
-    }
-    throw new Error(`Too many redirects fetching ${url}`);
+function resolveEngineModulePath() {
+    return require.resolve('@ghostery/adblocker', {
+        paths: [path.dirname(require.resolve('@ghostery/adblocker-electron'))]
+    });
 }
 
-// Compile adblock rule lists inside a worker thread and return serialised engine bytes.
-function compileEngine(lists, resources) {
+function runAdblockerWorker(workerData) {
     return new Promise((resolve, reject) => {
         let result;
         let failure;
-        const worker = new Worker(path.join(__dirname, 'adblocker-worker.js'), {
-            workerData: {
-                lists,
-                resources,
-                engineModulePath: require.resolve('@ghostery/adblocker', {
-                    paths: [path.dirname(require.resolve('@ghostery/adblocker-electron'))]
-                })
-            }
-        });
+        const worker = new Worker(path.join(__dirname, 'adblocker-worker.js'), { workerData });
         worker.once('message', value => { result = value; });
         worker.once('error', error => { failure = error; });
         worker.once('exit', code => {
@@ -215,45 +134,27 @@ function compileEngine(lists, resources) {
     });
 }
 
-// Offload CPU-heavy adblock filter compilation to a worker thread.
-// Optional and custom lists settle independently so one dead subscription cannot disable blocking.
+// Compile adblock rule lists inside a worker thread and return serialised engine bytes.
+function compileEngine(lists, resources, parseOptions = null) {
+    return runAdblockerWorker({
+        lists,
+        resources,
+        parseOptions,
+        engineModulePath: resolveEngineModulePath()
+    });
+}
+
+// Offload both filter list fetching and CPU-heavy compilation to a worker thread.
 async function buildAdblocker(filterLists) {
     const { coreUrls, optionalUrls } = partitionListUrls(filterLists);
     const urls = optionalUrls.length === 0 ? coreUrls : coreUrls.concat(optionalUrls);
 
-    if (optionalUrls.length === 0) {
-        const [lists, resources] = await Promise.all([
-            fetchLists(fetch, coreUrls),
-            fetchResources(fetch)
-        ]);
-        const bytes = await compileEngine(lists, resources);
-        return { blocker: ElectronBlocker.deserialize(bytes), cacheBytes: bytes, urls };
-    }
-
-    const [coreResult, resources, optionalSettled] = await Promise.all([
-        coreUrls.length > 0 ? fetchLists(fetch, coreUrls).catch(err => {
-            console.warn('Core adblocker list fetch failed:', err && err.message ? err.message : err);
-            return [];
-        }) : Promise.resolve([]),
-        fetchResources(fetch),
-        Promise.allSettled(optionalUrls.map(u => fetchOptionalList(u)))
-    ]);
-
-    const lists = Array.isArray(coreResult) ? [...coreResult] : [];
-    optionalSettled.forEach((outcome, idx) => {
-        if (outcome.status === 'fulfilled' && typeof outcome.value === 'string') {
-            lists.push(outcome.value);
-        } else if (outcome.status === 'rejected') {
-            const reason = outcome.reason && outcome.reason.message ? outcome.reason.message : String(outcome.reason || 'fetch failed');
-            console.warn(`Failed to fetch optional filter list (${optionalUrls[idx]}): ${reason}`);
-        }
+    const bytes = await runAdblockerWorker({
+        coreUrls,
+        optionalUrls,
+        engineModulePath: resolveEngineModulePath(),
+        urlUtilsPath: path.join(__dirname, 'main', 'urlUtils.js')
     });
-
-    if (lists.length === 0) {
-        throw new Error('Failed to fetch any adblocker filter lists');
-    }
-
-    const bytes = await compileEngine(lists, resources);
     return { blocker: ElectronBlocker.deserialize(bytes), cacheBytes: bytes, urls };
 }
 

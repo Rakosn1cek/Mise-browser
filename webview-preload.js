@@ -305,12 +305,66 @@ try {
     }
 } catch (err) {}
 
+// Built-in Google infrastructure hosts are always trusted (matching security.js).
+const BUILTIN_TRUSTED_HOSTS = [
+    'accounts.google.com',
+    'myaccount.google.com',
+    'google.com',
+    'google.co.uk',
+    'gstatic.com',
+    'gvt1.com',
+    'recaptcha.net',
+    'youtube.com'
+];
+const trustedDomainCache = new Map();
+let cachedWebrtcPolicy = null;
+
+function isBuiltinTrustedHost(rawHost) {
+    const host = String(rawHost || '').toLowerCase().trim().replace(/\.$/, '');
+    if (!host || host === 'sites.google.com' || host.endsWith('.sites.google.com')) {
+        return false;
+    }
+    return BUILTIN_TRUSTED_HOSTS.some(d => host === d || host.endsWith('.' + d));
+}
+
+const currentProtocol = window.location.protocol;
+const currentHostname = String(window.location.hostname || '').toLowerCase().trim().replace(/\.$/, '');
+const isFileProtocol = currentProtocol === 'file:';
+const isBuiltinTrusted = isBuiltinTrustedHost(currentHostname);
+const needsSignInUa = currentHostname === 'accounts.google.com';
+
+let guestBootstrap = null;
+if (isFileProtocol || !isBuiltinTrusted || needsSignInUa) {
+    try {
+        guestBootstrap = ipcRenderer.sendSync('get-guest-bootstrap-config', {
+            protocol: currentProtocol,
+            hostname: currentHostname
+        });
+    } catch (_) {
+        guestBootstrap = null;
+    }
+}
+
+if (isFileProtocol && guestBootstrap && typeof guestBootstrap === 'object') {
+    const seedAssetCache = (channelName, urlStr) => {
+        if (!urlStr || typeof urlStr !== 'string') return;
+        try {
+            canonicalAssetPathCache[channelName] = decodeURIComponent(new URL(urlStr).pathname);
+        } catch (_) {}
+    };
+    seedAssetCache('get-pdf-viewer-path', guestBootstrap.pdfViewerPath);
+    seedAssetCache('get-error-page-path', guestBootstrap.errorPagePath);
+    seedAssetCache('get-new-tab-url', guestBootstrap.newTabUrl);
+}
+
 // Expose minimal, secure PDF bridge exclusively to the vendored viewer
 try {
     const isViewerPage = (function() {
         try {
             if (window.location.protocol !== 'file:') return false;
-            const canonicalViewerUrl = ipcRenderer.sendSync('get-pdf-viewer-path');
+            const canonicalViewerUrl = (guestBootstrap && typeof guestBootstrap.pdfViewerPath === 'string' && guestBootstrap.pdfViewerPath)
+                ? guestBootstrap.pdfViewerPath
+                : ipcRenderer.sendSync('get-pdf-viewer-path');
             if (!canonicalViewerUrl || typeof canonicalViewerUrl !== 'string') return false;
 
             const currentUrl = new URL(window.location.href);
@@ -330,29 +384,17 @@ try {
 } catch (err) {}
 
 // Fast-path and cache trusted-domain checks to avoid blocking frame initialisation.
-// Built-in Google infrastructure hosts are always trusted (matching security.js).
-const BUILTIN_TRUSTED_HOSTS = [
-    'accounts.google.com',
-    'myaccount.google.com',
-    'google.com',
-    'google.co.uk',
-    'gstatic.com',
-    'gvt1.com',
-    'recaptcha.net',
-    'youtube.com'
-];
-const trustedDomainCache = new Map();
-let cachedWebrtcPolicy = null;
-
 function resolveIsTrustedSite(rawHost) {
     const host = String(rawHost || '').toLowerCase().trim().replace(/\.$/, '');
     if (!host) return false;
     if (trustedDomainCache.has(host)) return trustedDomainCache.get(host);
-    if (host !== 'sites.google.com' && !host.endsWith('.sites.google.com')) {
-        if (BUILTIN_TRUSTED_HOSTS.some(d => host === d || host.endsWith('.' + d))) {
-            trustedDomainCache.set(host, true);
-            return true;
-        }
+    if (isBuiltinTrustedHost(host)) {
+        trustedDomainCache.set(host, true);
+        return true;
+    }
+    if (host === currentHostname && guestBootstrap && typeof guestBootstrap.isTrusted === 'boolean') {
+        trustedDomainCache.set(host, guestBootstrap.isTrusted);
+        return guestBootstrap.isTrusted;
     }
     let trusted = false;
     try {
@@ -364,11 +406,15 @@ function resolveIsTrustedSite(rawHost) {
     return trusted;
 }
 
-const isTrustedSite = window.location.protocol === 'file:' || resolveIsTrustedSite(window.location.hostname);
+const isTrustedSite = isFileProtocol || resolveIsTrustedSite(currentHostname);
 
 if (!isTrustedSite) {
     // Only query WebRTC policy on untrusted sites where fingerprint spoofing runs
     let webrtcPolicy = cachedWebrtcPolicy;
+    if (!webrtcPolicy && guestBootstrap && typeof guestBootstrap.webrtcPolicy === 'string' && guestBootstrap.webrtcPolicy) {
+        webrtcPolicy = guestBootstrap.webrtcPolicy;
+        cachedWebrtcPolicy = webrtcPolicy;
+    }
     if (!webrtcPolicy) {
         try {
             webrtcPolicy = ipcRenderer.sendSync('get-webrtc-policy') || 'default_public_interface_only';
@@ -689,8 +735,10 @@ if (!isTrustedSite) {
 
 // Match the Electron identity sent in headers on Google's sign-in pages
 try {
-    if (window.location.hostname === 'accounts.google.com') {
-        const signInUserAgent = ipcRenderer.sendSync('get-google-signin-user-agent', window.location.hostname);
+    if (needsSignInUa) {
+        const signInUserAgent = (guestBootstrap && typeof guestBootstrap.googleSignInUserAgent === 'string')
+            ? guestBootstrap.googleSignInUserAgent
+            : ipcRenderer.sendSync('get-google-signin-user-agent', currentHostname);
         if (signInUserAgent) {
             webFrame.executeJavaScript(`(function() {
                 const ua = ${JSON.stringify(signInUserAgent)};

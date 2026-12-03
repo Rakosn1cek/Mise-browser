@@ -221,7 +221,7 @@ async function runTests() {
                 responseHeaders: { 'x-test': ['1'] },
                 webContents: { getURL: () => 'https://shop.example/checkout' }
             }, (res) => {
-                assert.ok(res && res.responseHeaders);
+                assert.deepStrictEqual(res, {});
                 resolve();
             });
         });

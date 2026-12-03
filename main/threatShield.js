@@ -56,7 +56,7 @@ async function unlinkIfExists(targetPath) {
 
 function createThreatShield({
     fetchImpl = globalThis.fetch,
-    compile = (lists) => require('../adblocker-build').compileEngine(lists),
+    compile = (lists) => require('../adblocker-build').compileEngine(lists, undefined, { loadCosmeticFilters: false }),
     now = Date.now,
     log = defaultLog
 } = {}) {
@@ -218,7 +218,7 @@ function createThreatShield({
         await setEnabled(initialEnabled);
     }
 
-    function shouldBlock(details, { isTrustedHost } = {}) {
+    function shouldBlock(details, { isTrustedHost, request, getRequest } = {}) {
         if (!enabled || !engine || !details || typeof details.url !== 'string') {
             return false;
         }
@@ -226,12 +226,18 @@ function createThreatShield({
             return false;
         }
         try {
-            const hostname = new URL(details.url).hostname.toLowerCase();
+            let req = request || (typeof getRequest === 'function' ? getRequest() : null);
+            if (!req) {
+                const toRequest = cachedFromElectronDetails || ensureAdblockerLoaded().fromElectronDetails;
+                req = toRequest(details);
+            }
+            const hostname = (req && typeof req.hostname === 'string' && req.hostname)
+                ? req.hostname.toLowerCase()
+                : new URL(details.url).hostname.toLowerCase();
             if (!hostname || bypassHosts.has(hostname) || isTrustedHost?.(hostname)) {
                 return false;
             }
-            const toRequest = cachedFromElectronDetails || ensureAdblockerLoaded().fromElectronDetails;
-            return engine.match(toRequest(details)).match === true;
+            return engine.match(req).match === true;
         } catch (_) {
             return false;
         }

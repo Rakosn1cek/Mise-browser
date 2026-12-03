@@ -1,7 +1,7 @@
 // main/security/adblocker.js
 // Network adblocker lifecycle, disk caching, Threat Shield gating, and webRequest multiplexing
 
-const { ElectronBlocker } = require('@ghostery/adblocker-electron');
+const { ElectronBlocker, fromElectronDetails } = require('@ghostery/adblocker-electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -41,6 +41,9 @@ const GHOSTERY_IPC_CHANNELS = [
     '@ghostery/adblocker/is-mutation-observer-enabled',
     '@ghostery/adblocker/cosmetic-filters'
 ];
+
+const HTTP_URL_FILTER = { urls: ['http://*/*', 'https://*/*'] };
+const HEADERS_FRAME_FILTER = { urls: ['http://*/*', 'https://*/*'], types: ['mainFrame', 'subFrame'] };
 
 function getFilterCachePath(recipeUrls) {
     if (!recipeUrls) return CACHE_PATH;
@@ -173,11 +176,23 @@ function attachNetworkHandlers(targetSession) {
 
     const blockingEnabled = () => blockerInstance && blockerInstance.isBlockingEnabled(targetSession);
 
-    targetSession.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
+    targetSession.webRequest.onBeforeRequest(HTTP_URL_FILTER, (details, callback) => {
         const url = details.url || '';
+        let parsedRequest = null;
+        const getParsedRequest = () => {
+            if (parsedRequest === null && typeof fromElectronDetails === 'function') {
+                try {
+                    parsedRequest = fromElectronDetails(details);
+                } catch (_) {
+                    parsedRequest = undefined;
+                }
+            }
+            return parsedRequest || null;
+        };
+
         // Threat shield runs before Google rewrites and trusted-page bypass
         // (handlers attach once adblocker initialisation resolves).
-        if (getThreatShield().shouldBlock(details, { isTrustedHost: isUserTrustedDomain })) {
+        if (getThreatShield().shouldBlock(details, { isTrustedHost: isUserTrustedDomain, getRequest: getParsedRequest })) {
             callback({ cancel: true });
             if (details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') {
                 const targetWc = resolveRequestWebContents(details);
@@ -208,11 +223,30 @@ function attachNetworkHandlers(targetSession) {
         if (cleanedUrl && cleanedUrl !== url) {
             return callback({ redirectURL: cleanedUrl });
         }
-        if (blockingEnabled()) return blockerInstance.onBeforeRequest(details, callback);
+        if (blockingEnabled()) {
+            const req = getParsedRequest();
+            if (req && typeof blockerInstance.match === 'function') {
+                if (blockerInstance.config?.guessRequestTypeFromUrl === true && req.type === 'other' && typeof req.guessTypeOfRequest === 'function') {
+                    req.guessTypeOfRequest();
+                }
+                if (typeof req.isMainFrame === 'function' && req.isMainFrame()) {
+                    return callback({});
+                }
+                const { redirect, match } = blockerInstance.match(req);
+                if (redirect) {
+                    return callback({ redirectURL: redirect.dataUrl });
+                }
+                if (match) {
+                    return callback({ cancel: true });
+                }
+                return callback({});
+            }
+            return blockerInstance.onBeforeRequest(details, callback);
+        }
         callback({});
     });
 
-    targetSession.webRequest.onHeadersReceived({ urls: ['<all_urls>'] }, (details, callback) => {
+    targetSession.webRequest.onHeadersReceived(HEADERS_FRAME_FILTER, (details, callback) => {
         // Intercept main frame navigation to PDF documents and route to built-in viewer
         if ((details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') && details.url) {
             if (!details.url.startsWith(PDF_VIEWER_PREFIX)) {
@@ -235,9 +269,9 @@ function attachNetworkHandlers(targetSession) {
                 }
             }
         }
-        if (isTrustedPageRequest(details)) return callback({ responseHeaders: details.responseHeaders });
+        if (isTrustedPageRequest(details)) return callback({});
         if (blockingEnabled()) return blockerInstance.onHeadersReceived(details, callback);
-        callback({ responseHeaders: details.responseHeaders });
+        callback({});
     });
 }
 
@@ -294,6 +328,24 @@ function getAdblocker(filterLists) {
     return blockerInitialisation;
 }
 
+function clearGhosteryIpcHandlers() {
+    GHOSTERY_IPC_CHANNELS.forEach(channel => {
+        try { ipcMain.removeHandler(channel); } catch (e) {}
+    });
+}
+
+function enableBlockerForSession(blocker, targetSession) {
+    const alreadyEnabled = typeof blocker.isBlockingEnabled === 'function' && blocker.isBlockingEnabled(targetSession);
+    if (!alreadyEnabled) {
+        if (ipcInitialized) {
+            clearGhosteryIpcHandlers();
+        }
+        blocker.enableBlockingInSession(targetSession);
+        ipcInitialized = true;
+    }
+    attachNetworkHandlers(targetSession);
+}
+
 async function initialiseAdblocker(targetSession, filterLists = null) {
     if (targetSession) {
         attachedSessions.add(targetSession);
@@ -301,14 +353,7 @@ async function initialiseAdblocker(targetSession, filterLists = null) {
     if (!await getAdblocker(filterLists)) return;
 
     try {
-        if (ipcInitialized) {
-            GHOSTERY_IPC_CHANNELS.forEach(channel => {
-                try { ipcMain.removeHandler(channel); } catch (e) {}
-            });
-        }
-        blockerInstance.enableBlockingInSession(targetSession);
-        attachNetworkHandlers(targetSession);
-        ipcInitialized = true;
+        enableBlockerForSession(blockerInstance, targetSession);
     } catch (err) {
         console.error('Failed to attach network filters to session:', err);
     }
@@ -351,32 +396,44 @@ async function reloadAdblocker(filterLists, extraSessions = [], { forceRefresh =
         applyDefaultExceptions(newBlocker);
         await applyTrustedDomainExceptions(newBlocker);
 
+        const previousBlocker = blockerInstance;
         const sessionsToUpdate = new Set(attachedSessions);
         if (Array.isArray(extraSessions)) {
             extraSessions.forEach(s => s && sessionsToUpdate.add(s));
         }
 
-        GHOSTERY_IPC_CHANNELS.forEach(channel => {
-            try { ipcMain.removeHandler(channel); } catch (e) {}
-        });
-
-        blockerInstance = newBlocker;
-        blockerInitialisation = Promise.resolve(newBlocker);
-
+        const liveSessions = [];
         for (const targetSession of sessionsToUpdate) {
             if (!targetSession || (typeof targetSession.isDestroyed === 'function' && targetSession.isDestroyed())) {
                 attachedSessions.delete(targetSession);
                 continue;
             }
+            if (previousBlocker && typeof previousBlocker.disableBlockingInSession === 'function') {
+                const wasEnabled = typeof previousBlocker.isBlockingEnabled !== 'function' || previousBlocker.isBlockingEnabled(targetSession);
+                if (wasEnabled) {
+                    try {
+                        previousBlocker.disableBlockingInSession(targetSession);
+                    } catch (_) {}
+                }
+            }
+            liveSessions.push(targetSession);
+        }
+
+        clearGhosteryIpcHandlers();
+        ipcInitialized = false;
+
+        blockerInstance = newBlocker;
+        blockerInitialisation = Promise.resolve(newBlocker);
+
+        for (const targetSession of liveSessions) {
             try {
-                blockerInstance.enableBlockingInSession(targetSession);
-                attachNetworkHandlers(targetSession);
+                enableBlockerForSession(blockerInstance, targetSession);
+                attachedSessions.add(targetSession);
             } catch (sessErr) {
                 console.error('Failed to attach recompiled filter list to session:', sessErr);
             }
         }
 
-        ipcInitialized = true;
         return {
             success: true,
             ruleCount: getFilterRuleCount(blockerInstance)

@@ -113,8 +113,11 @@ const ACTION_METADATA = {
     'inspect-site-certificate': { label: 'Verify Site Certificate / Inspect TLS', category: 'System' }
 };
 
+const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
+const FUNCTION_KEY_RE = /^f\d{1,2}$/i;
+
 let activeKeybinds = { ...DEFAULT_KEYBINDS };
-let compiledKeymap = compileKeymap(activeKeybinds);
+let compiledState = compileKeymapState(activeKeybinds);
 
 function normalizeKeyCombination(str) {
     if (!str || typeof str !== 'string') return '';
@@ -161,7 +164,7 @@ function normalizeKeyCombination(str) {
 function inputEventToKeyCombination(input) {
     if (!input || input.type !== 'keyDown') return '';
     const key = input.key;
-    if (['Control', 'Shift', 'Alt', 'Meta'].includes(key)) return '';
+    if (typeof key !== 'string' || !key || MODIFIER_KEYS.has(key)) return '';
 
     const parts = [];
     if (input.control) parts.push('Ctrl');
@@ -200,19 +203,30 @@ function inputEventToKeyCombination(input) {
     return parts.join('+');
 }
 
-function compileKeymap(binds) {
+function compileKeymapState(binds) {
     const map = new Map();
+    const unmodifiedMap = new Map();
+    let hasUnmodifiedNonFunctionKey = false;
+    let hasShiftOnlyBinding = false;
+
     for (const [action, binding] of Object.entries(binds)) {
         if (!binding) continue;
         const list = Array.isArray(binding) ? binding : [binding];
         for (const item of list) {
             const normalized = normalizeKeyCombination(item);
-            if (normalized) {
-                map.set(normalized, action);
+            if (!normalized) continue;
+            map.set(normalized, action);
+            if (!normalized.includes('+')) {
+                unmodifiedMap.set(normalized, action);
+                if (!FUNCTION_KEY_RE.test(normalized)) {
+                    hasUnmodifiedNonFunctionKey = true;
+                }
+            } else if (normalized.startsWith('Shift+')) {
+                hasShiftOnlyBinding = true;
             }
         }
     }
-    return map;
+    return { map, unmodifiedMap, hasUnmodifiedNonFunctionKey, hasShiftOnlyBinding };
 }
 
 function cloneKeybindsMap(map) {
@@ -329,7 +343,7 @@ function initializeKeybinds(configDir) {
         console.error('Failed to initialise keybinds configuration, using defaults:', err);
         activeKeybinds = cloneKeybindsMap(DEFAULT_KEYBINDS);
     }
-    compiledKeymap = compileKeymap(activeKeybinds);
+    compiledState = compileKeymapState(activeKeybinds);
     return cloneKeybindsMap(activeKeybinds);
 }
 
@@ -342,7 +356,7 @@ function saveKeybinds(configDir, newBinds) {
         if (!fs.existsSync(configDir)) fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
         activeKeybinds = mergeKeybinds(DEFAULT_KEYBINDS, sanitised);
         atomicWriteFileSync(keybindsPath, JSON.stringify(activeKeybinds, null, 4), { mode: 0o600 });
-        compiledKeymap = compileKeymap(activeKeybinds);
+        compiledState = compileKeymapState(activeKeybinds);
         return true;
     } catch (err) {
         console.error('Failed to save keybinds configuration:', err);
@@ -351,9 +365,28 @@ function saveKeybinds(configDir, newBinds) {
 }
 
 function getActionForInput(input) {
+    if (!input || input.type !== 'keyDown') return null;
+
+    if (!input.control && !input.alt && !input.meta) {
+        if (input.shift) {
+            if (!compiledState.hasShiftOnlyBinding) return null;
+        } else {
+            if (compiledState.unmodifiedMap.size === 0) return null;
+            if (!compiledState.hasUnmodifiedNonFunctionKey) {
+                const key = input.key;
+                if (typeof key !== 'string' || key.length < 2) return null;
+                const firstCode = key.charCodeAt(0);
+                if (firstCode !== 70 && firstCode !== 102) return null;
+                return compiledState.unmodifiedMap.get(key)
+                    ?? compiledState.unmodifiedMap.get(key.toUpperCase())
+                    ?? null;
+            }
+        }
+    }
+
     const combo = inputEventToKeyCombination(input);
     if (!combo) return null;
-    return compiledKeymap.get(combo) || null;
+    return compiledState.map.get(combo) || null;
 }
 
 function getKeybinds() {

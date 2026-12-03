@@ -560,6 +560,40 @@ function registerSystemIpc(ipcMain, options = {}) {
         event.returnValue = 'file://' + path.join(appDir, 'assets', 'error.html');
     });
 
+    ipcMain.on('get-guest-bootstrap-config', (event, payload) => {
+        const protocol = payload && typeof payload.protocol === 'string' ? payload.protocol : '';
+        const rawHost = payload && typeof payload.hostname === 'string' ? payload.hostname : '';
+        const cleanHost = rawHost.toLowerCase().trim().replace(/\.$/, '');
+        if (protocol === 'file:') {
+            event.returnValue = {
+                isTrusted: true,
+                webrtcPolicy: 'default_public_interface_only',
+                googleSignInUserAgent: '',
+                pdfViewerPath: 'file://' + path.join(appDir, 'assets', 'pdfjs', 'viewer.html'),
+                errorPagePath: 'file://' + path.join(appDir, 'assets', 'error.html'),
+                newTabUrl: 'file://' + path.join(appDir, 'assets', 'newtab.html')
+            };
+            return;
+        }
+        const isTrusted = security.isTrustedDomain(cleanHost);
+        let webrtcPolicy = 'default_public_interface_only';
+        if (!isTrusted) {
+            const cfg = config.loadBrowserConfig();
+            webrtcPolicy = cfg.webrtc_policy || 'default_public_interface_only';
+        }
+        const googleSignInUserAgent = cleanHost === 'accounts.google.com'
+            ? security.getGoogleSignInUserAgent(cleanHost)
+            : '';
+        event.returnValue = {
+            isTrusted,
+            webrtcPolicy,
+            googleSignInUserAgent,
+            pdfViewerPath: '',
+            errorPagePath: '',
+            newTabUrl: ''
+        };
+    });
+
     ipcMain.handle('read-pdf-data', async (event, payload) => {
         const { token, url: sourceUrl } = payload || {};
         if (!sourceUrl || typeof sourceUrl !== 'string') {

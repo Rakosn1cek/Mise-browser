@@ -170,11 +170,11 @@ async function testTranslation() {
     console.log('✓ translation.js redirect SSRF, downgrade, targetLang, and streaming byte cap verified');
 }
 
-// 4. adblocker-build.js blocks private/insecure custom filter redirects & Threat Shield caps bypassHosts
+// 4. adblocker-worker.js blocks private/insecure custom filter redirects & Threat Shield caps bypassHosts
 async function testAdblockerAndThreatShield() {
-    const buildSrc = fs.readFileSync(path.join(__dirname, '..', 'adblocker-build.js'), 'utf8');
-    assert(buildSrc.includes("redirect: 'manual'"), 'adblocker-build.js must use manual redirect validation');
-    assert(buildSrc.includes('isLocalOrPrivateHost(parsed.hostname)'), 'adblocker-build.js must block private hosts on redirect');
+    const workerSrc = fs.readFileSync(path.join(__dirname, '..', 'adblocker-worker.js'), 'utf8');
+    assert(workerSrc.includes("redirect: 'manual'"), 'adblocker-worker.js must use manual redirect validation');
+    assert(workerSrc.includes('isLocalOrPrivateHost(parsed.hostname)'), 'adblocker-worker.js must block private hosts on redirect');
 
     const shield = createThreatShield({
         fetchImpl: async () => ({ ok: false, status: 500 }),

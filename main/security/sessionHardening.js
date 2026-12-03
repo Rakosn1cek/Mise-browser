@@ -8,6 +8,7 @@ const { isTrustedDomain } = require('./trustedDomains');
 const { isAllowedLocalDocumentUrl } = require('./localDocuments');
 
 const ALLOWED_ASSETS_DIR = path.resolve(__dirname, '..', '..', 'assets');
+const HTTP_URL_FILTER = { urls: ['http://*/*', 'https://*/*'] };
 const {
     ACCEPT_LANGUAGE_HEADER,
     IMAGE_ACCEPT_HEADER,
@@ -71,7 +72,7 @@ function hardenSession(targetSession, spellLang = 'en-GB', webrtcPolicy = 'defau
     attachNetworkHandlers(targetSession);
 
     if (targetSession.webRequest && typeof targetSession.webRequest.onBeforeSendHeaders === 'function') {
-        targetSession.webRequest.onBeforeSendHeaders((details, callback) => {
+        targetSession.webRequest.onBeforeSendHeaders(HTTP_URL_FILTER, (details, callback) => {
             let parsedUrl = null;
             let hostname = '';
             try {

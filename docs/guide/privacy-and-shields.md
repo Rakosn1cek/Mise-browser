@@ -22,7 +22,7 @@ In Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**, you can 
 * **Fanboy's Social Media Protection**: Optional toggle. Neutralises third-party social share buttons, like widgets, and embedded platform tracking scripts.
 * **Custom Filter Subscriptions**: Subscribe to additional community filter lists (such as regional lists like EasyList Germany or specialised blocklists). Custom subscriptions must strictly use the `https://` protocol and are guarded against SSRF and private IP disclosures.
 
-All filter list compilation executes asynchronously off-thread in worker threads without freezing the browser interface. Serialised rule sets are cached locally on disk with deterministic SHA-256 keys, and updated rules are dynamically hot-swapped across all active container sessions without requiring a browser restart.
+All filter list fetching and compilation execute asynchronously off-thread in worker threads without blocking or freezing the browser interface. Serialised rule sets are cached locally on disk with deterministic SHA-256 keys, and updated rules are dynamically hot-swapped across all active container sessions without requiring a browser restart.
 
 ---
 
@@ -31,7 +31,7 @@ All filter list compilation executes asynchronously off-thread in worker threads
 Mise includes an opt-in **Malware & Phishing Protection** toggle in Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**:
 
 - **Off by Default**: Disabled out of the box (`threat_protection: false`), consuming zero memory and making zero background requests until enabled.
-- **100% Local Matching**: Unlike cloud lookup APIs, Mise evaluates both top-level page navigations and subresource requests locally on your device. No visited URLs, prefixes, or browsing timestamps are ever transmitted to external servers.
+- **100% Local Matching**: Unlike cloud lookup APIs, Mise evaluates both top-level page navigations and subresource requests locally on your device using network-only filter matching (without cosmetic DOM parsing overhead). No visited URLs, prefixes, or browsing timestamps are ever transmitted to external servers.
 - **Automatic Background Updates**: When enabled, the threat feed (~5 MB download, ~9 MB memory footprint) refreshes every 12 hours in the background using atomic disk caching (`0o600`), retaining the last working ruleset if a network refresh fails.
 - **Warning Interstitial & Bypasses**: Blocked pages display a clear **Dangerous site blocked** warning screen (`assets/error.html`). Clicking **Advanced** reveals **Proceed (unsafe)**, which permits that hostname for your current session only. To grant a permanent exception, add the domain to **Trusted Sites**.
 - **Defence in Depth**: Pairs seamlessly with **Quad9** in the DNS-over-HTTPS (DoH) selector to combine DNS-layer domain filtering with full URL and subresource inspection.

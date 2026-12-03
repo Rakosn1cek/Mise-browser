@@ -14,6 +14,7 @@ const GUEST_CHANNELS = Object.freeze([
     'is-trusted-domain',
     'get-webrtc-policy',
     'get-google-signin-user-agent',
+    'get-guest-bootstrap-config',
     '@ghostery/adblocker/inject-cosmetic-filters',
     '@ghostery/adblocker/is-mutation-observer-enabled',
     '@ghostery/adblocker/cosmetic-filters'

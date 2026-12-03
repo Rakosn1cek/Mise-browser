@@ -125,7 +125,9 @@ console.log('Running Mise authentication & network security tests...');
         webRequest: {
             onBeforeRequest: () => {},
             onHeadersReceived: () => {},
-            onBeforeSendHeaders: (fn) => { beforeSendListener = fn; }
+            onBeforeSendHeaders: (filterOrFn, fn) => {
+                beforeSendListener = typeof filterOrFn === 'function' ? filterOrFn : fn;
+            }
         }
     };
     security.hardenSession(mockSession, 'disabled', 'default_public_interface_only', null);

@@ -287,51 +287,47 @@ console.log('Running Mise filter list subscriptions regression tests...');
         assert.equal(r2.success, true);
         assert.equal(builds, buildsBeforeConcurrent, 'Reloads with fresh disk cache must not rebuild unnecessarily');
 
-        // Verify resilient Promise.allSettled custom list fetching in adblocker-build.js
-        const buildSource = fs.readFileSync(path.join(__dirname, '../adblocker-build.js'), 'utf8');
-        const buildCtx = {
-            __dirname: path.resolve(__dirname, '..'),
-            Uint8Array,
-            AbortSignal,
-            console: { warn() {} },
-            fetch: async (url) => {
-                if (url.includes('dead.invalid')) {
-                    return { ok: false, status: 404, text: async () => '' };
-                }
-                if (url.includes('good.example')) {
-                    return { ok: true, status: 200, text: async () => '||good-custom.example^\n' };
-                }
-                return { ok: false, status: 500, text: async () => '' };
-            },
-            module: { exports: {} },
-            require: Object.assign(id => {
-                if (id === '@ghostery/adblocker-electron') {
-                    return {
-                        ElectronBlocker,
-                        adsLists: ['https://core.example/easylist.txt'],
-                        adsAndTrackingLists,
-                        fetchLists: async () => ['||core-ad.example^\n'],
-                        fetchResources: async () => JSON.stringify({ redirects: [], scriptlets: [] })
-                    };
-                }
-                if (id === './main/urlUtils') {
-                    return require('../main/urlUtils');
-                }
-                return require(id);
-            }, { resolve: require.resolve })
-        };
-        vm.runInNewContext(buildSource, buildCtx);
-        const resilientBuild = await buildCtx.module.exports({
+        // Verify resilient Promise.allSettled custom list fetching in adblocker-worker.js
+        const { fetchWorkerLists, compileSerializedEngine } = require('../adblocker-worker');
+        const { FiltersEngine } = require('@ghostery/adblocker-electron');
+        const { isLocalOrPrivateHost } = require('../main/urlUtils');
+        const { coreUrls, optionalUrls } = require('../adblocker-build').partitionListUrls({
             easylist: true,
             easyprivacy: false,
             custom_urls: ['https://dead.invalid/404.txt', 'https://good.example/rules.txt']
         });
+
+        const origWarn = console.warn;
+        console.warn = () => {};
+        let fetched;
+        try {
+            fetched = await fetchWorkerLists({
+                coreUrls,
+                optionalUrls,
+                fetchFn: async (url) => {
+                    if (url.includes('dead.invalid')) {
+                        return { ok: false, status: 404, text: async () => '' };
+                    }
+                    if (url.includes('good.example')) {
+                        return { ok: true, status: 200, text: async () => '||good-custom.example^\n' };
+                    }
+                    return { ok: false, status: 500, text: async () => '' };
+                },
+                fetchLists: async () => ['||core-ad.example^\n'],
+                fetchResources: async () => JSON.stringify({ redirects: [], scriptlets: [] }),
+                isLocalOrPrivateHost
+            });
+        } finally {
+            console.warn = origWarn;
+        }
+        const resilientBytes = compileSerializedEngine(FiltersEngine, fetched.lists, fetched.resources);
+        const resilientBlocker = ElectronBlocker.deserialize(resilientBytes);
         assert(
-            resilientBuild.blocker.match(Request.fromRawDetails({ url: 'https://core-ad.example/ad.js', type: 'script' })).match,
+            resilientBlocker.match(Request.fromRawDetails({ url: 'https://core-ad.example/ad.js', type: 'script' })).match,
             'Core rules must remain active when a custom URL fails'
         );
         assert(
-            resilientBuild.blocker.match(Request.fromRawDetails({ url: 'https://good-custom.example/track.js', type: 'script' })).match,
+            resilientBlocker.match(Request.fromRawDetails({ url: 'https://good-custom.example/track.js', type: 'script' })).match,
             'Working custom URL rules must still apply when another custom URL fails'
         );
 

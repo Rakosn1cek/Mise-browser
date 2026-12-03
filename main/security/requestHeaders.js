@@ -28,6 +28,12 @@ const webContentsNavCache = new Map();
 const MAX_WEBCONTENTS_NAV_CACHE = 512;
 const trackedWebContents = new WeakSet();
 
+const MAX_REFERER_CACHE = 256;
+const refererParseCache = new Map();
+const MAX_INITIATOR_CACHE = 256;
+const initiatorTrustCache = new Map();
+let initiatorTrustVersion = -1;
+
 // Google's sign-in serves Electron a lighter flow that it accepts, but sends the
 // standardised Chrome identity into full Chrome checks that an embedded runtime
 // fails ("This browser or app may not be secure"). Sign-in pages therefore get
@@ -174,6 +180,30 @@ function isGoogleSignInRequest(details, parsedUrl = null) {
     return Boolean(navState && navState.isGoogleSignIn);
 }
 
+function getParsedReferer(rawRef) {
+    if (typeof rawRef !== 'string' || !rawRef || rawRef.length > 4096) return null;
+    if (refererParseCache.has(rawRef)) {
+        return refererParseCache.get(rawRef);
+    }
+    let entry = null;
+    try {
+        const refUrl = new URL(rawRef);
+        entry = {
+            protocol: refUrl.protocol,
+            origin: refUrl.origin,
+            truncated: `${refUrl.origin}/`
+        };
+    } catch (_) {
+        entry = null;
+    }
+    if (refererParseCache.size >= MAX_REFERER_CACHE) {
+        const oldestKey = refererParseCache.keys().next().value;
+        if (oldestKey !== undefined) refererParseCache.delete(oldestKey);
+    }
+    refererParseCache.set(rawRef, entry);
+    return entry;
+}
+
 function sanitiseOutgoingReferer(headers, targetUrl) {
     if (!headers || typeof headers !== 'object' || !targetUrl) return;
     let refKey = null;
@@ -190,15 +220,16 @@ function sanitiseOutgoingReferer(headers, targetUrl) {
         }
     }
     if (!refKey || typeof headers[refKey] !== 'string' || !headers[refKey]) return;
+    const refInfo = getParsedReferer(headers[refKey]);
+    if (!refInfo) return;
     try {
-        const refUrl = new URL(headers[refKey]);
         const dstUrl = (typeof targetUrl === 'object' && typeof targetUrl.protocol === 'string' && typeof targetUrl.origin === 'string')
             ? targetUrl
             : new URL(targetUrl);
-        if (refUrl.protocol === 'https:' && dstUrl.protocol === 'http:') {
+        if (refInfo.protocol === 'https:' && dstUrl.protocol === 'http:') {
             delete headers[refKey];
-        } else if (refUrl.origin !== dstUrl.origin && (refUrl.protocol === 'http:' || refUrl.protocol === 'https:')) {
-            headers[refKey] = `${refUrl.origin}/`;
+        } else if (refInfo.origin !== dstUrl.origin && (refInfo.protocol === 'http:' || refInfo.protocol === 'https:')) {
+            headers[refKey] = refInfo.truncated;
         }
     } catch (_) {}
 }
@@ -256,20 +287,39 @@ function extractWrappedMediaUrl(urlString) {
 
 function isTrustedPageRequest(details) {
     if (!details || !hasUserTrustedDomains()) return false;
-    const checkHost = (rawUrl) => {
-        if (!rawUrl || typeof rawUrl !== 'string') return false;
+    if (details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') {
+        if (!details.url || typeof details.url !== 'string') return false;
         try {
-            return isUserTrustedDomain(new URL(rawUrl).hostname);
+            return isUserTrustedDomain(new URL(details.url).hostname);
         } catch (_) {
             return false;
         }
-    };
-    if (details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') {
-        return checkHost(details.url);
     }
     const navState = getWebContentsNavState(details);
     if (navState && navState.isUserTrusted) return true;
-    return checkHost(details.initiator);
+    const initiator = details.initiator;
+    if (!initiator || typeof initiator !== 'string' || initiator === 'null') return false;
+
+    const currentVersion = getTrustedDomainsVersion();
+    if (initiatorTrustVersion !== currentVersion) {
+        initiatorTrustCache.clear();
+        initiatorTrustVersion = currentVersion;
+    }
+    const cached = initiatorTrustCache.get(initiator);
+    if (cached !== undefined) return cached;
+
+    let trusted = false;
+    try {
+        trusted = isUserTrustedDomain(new URL(initiator).hostname);
+    } catch (_) {
+        trusted = false;
+    }
+    if (initiatorTrustCache.size >= MAX_INITIATOR_CACHE) {
+        const oldestKey = initiatorTrustCache.keys().next().value;
+        if (oldestKey !== undefined) initiatorTrustCache.delete(oldestKey);
+    }
+    initiatorTrustCache.set(initiator, trusted);
+    return trusted;
 }
 
 module.exports = {

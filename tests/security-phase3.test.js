@@ -195,7 +195,9 @@ async function runTests() {
 
             const mockSess = {
                 webRequest: {
-                    onBeforeSendHeaders(cb) { beforeSendCb = cb; },
+                    onBeforeSendHeaders(filterOrCb, cb) {
+                        beforeSendCb = typeof filterOrCb === 'function' ? filterOrCb : cb;
+                    },
                     onBeforeRequest() {},
                     onHeadersReceived() {}
                 }

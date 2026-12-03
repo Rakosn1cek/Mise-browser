@@ -58,12 +58,25 @@ let trustedDomains = [];
 let trustedDomainsVersion = 0;
 const changeListeners = new Set();
 
+const MAX_HOST_CACHE = 512;
+const googleInfraCache = new Map();
+const userTrustedCache = new Map();
+const trustedDomainCache = new Map();
+
+function setBoundedCache(cache, key, value) {
+    if (cache.size >= MAX_HOST_CACHE) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey !== undefined) cache.delete(oldestKey);
+    }
+    cache.set(key, value);
+}
+
 function normalizeHostname(hostname) {
     if (!hostname && hostname !== 0) return '';
     let host = String(hostname).toLowerCase().trim();
-    const colonCount = (host.match(/:/g) || []).length;
-    if (colonCount === 1) {
-        host = host.split(':')[0];
+    const firstColon = host.indexOf(':');
+    if (firstColon !== -1 && host.indexOf(':', firstColon + 1) === -1) {
+        host = host.slice(0, firstColon);
     }
     if (host.endsWith('.')) {
         host = host.slice(0, -1);
@@ -71,26 +84,81 @@ function normalizeHostname(hostname) {
     return host;
 }
 
+function matchesHostList(host, list) {
+    const hostLen = host.length;
+    for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        const entryLen = entry.length;
+        if (hostLen === entryLen) {
+            if (host === entry) return true;
+        } else if (hostLen > entryLen && host.endsWith(entry) && host.charCodeAt(hostLen - entryLen - 1) === 46) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function isGoogleInfraNormalized(host) {
+    if (!host) return false;
+    const cached = googleInfraCache.get(host);
+    if (cached !== undefined) return cached;
+    const result = !matchesHostList(host, GOOGLE_UGC_HOSTS) && matchesHostList(host, GOOGLE_AUTH_DOMAINS);
+    setBoundedCache(googleInfraCache, host, result);
+    return result;
+}
+
+function isUserTrustedNormalized(host) {
+    if (!host || trustedDomains.length === 0) return false;
+    const cached = userTrustedCache.get(host);
+    if (cached !== undefined) return cached;
+    const result = matchesHostList(host, trustedDomains);
+    setBoundedCache(userTrustedCache, host, result);
+    return result;
+}
+
 function isUserTrustedDomain(hostname) {
     if (trustedDomains.length === 0) return false;
+    if (typeof hostname === 'string') {
+        const cached = userTrustedCache.get(hostname);
+        if (cached !== undefined) return cached;
+        const host = normalizeHostname(hostname);
+        if (!host) return false;
+        const result = isUserTrustedNormalized(host);
+        if (host !== hostname) setBoundedCache(userTrustedCache, hostname, result);
+        return result;
+    }
     const host = normalizeHostname(hostname);
-    if (!host) return false;
-    return trustedDomains.some(entry => host === entry || host.endsWith('.' + entry));
+    return isUserTrustedNormalized(host);
 }
 
 function isGoogleInfraHost(hostname) {
-    const host = normalizeHostname(hostname);
-    if (!host) return false;
-    if (GOOGLE_UGC_HOSTS.some(ugc => host === ugc || host.endsWith('.' + ugc))) {
-        return false;
+    if (typeof hostname === 'string') {
+        const cached = googleInfraCache.get(hostname);
+        if (cached !== undefined) return cached;
+        const host = normalizeHostname(hostname);
+        if (!host) return false;
+        const result = isGoogleInfraNormalized(host);
+        if (host !== hostname) setBoundedCache(googleInfraCache, hostname, result);
+        return result;
     }
-    return GOOGLE_AUTH_DOMAINS.some(gd => host === gd || host.endsWith('.' + gd));
+    const host = normalizeHostname(hostname);
+    return isGoogleInfraNormalized(host);
 }
 
 function isTrustedDomain(hostname) {
+    if (typeof hostname === 'string') {
+        const cached = trustedDomainCache.get(hostname);
+        if (cached !== undefined) return cached;
+        const host = normalizeHostname(hostname);
+        if (!host) return false;
+        const result = isGoogleInfraNormalized(host) || isUserTrustedNormalized(host);
+        setBoundedCache(trustedDomainCache, hostname, result);
+        if (host !== hostname) setBoundedCache(trustedDomainCache, host, result);
+        return result;
+    }
     const host = normalizeHostname(hostname);
     if (!host) return false;
-    return isGoogleInfraHost(host) || isUserTrustedDomain(host);
+    return isGoogleInfraNormalized(host) || isUserTrustedNormalized(host);
 }
 
 function normalizeTrustedDomains(list) {
@@ -156,6 +224,8 @@ function setTrustedDomains(domains) {
     }
     trustedDomains = clean;
     trustedDomainsVersion += 1;
+    userTrustedCache.clear();
+    trustedDomainCache.clear();
     for (const listener of changeListeners) {
         try {
             listener(trustedDomains);
