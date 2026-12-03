@@ -5,7 +5,7 @@ import {
     handleTabRemoval, navigateFrameBack, navigateFrameForward, toggleGlobalMediaPlayback, 
     toggleActiveTabAudioMute, toggleGlobalAudioMute, togglePinActiveTab, hibernateInactiveTabs, 
     toggleReaderViewOnActiveTab, exportActiveTabToNotes, exportActiveTabToExternal, pauseActiveTabMedia,
-    zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab
+    zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, dispatchHintMode
 } from './modules/webview.js';
 import { toggleBookmarksOverlay, promptQuickmark, addCurrentPageToBookmarks, deleteBookmark, deleteQuickmark } from './modules/overlays/bookmarks.js';
 import { toggleCommandPaletteView, togglePreferencesView, cycleWebRTCPolicy, toggleWebRTCProtection, setWebRTCPolicy, inspectWebRTCStatus, getWebRTCReadableLabel } from './modules/overlays/commandPalette.js';
@@ -35,17 +35,6 @@ export const overlayIds = [
     'NotesOverlay', 'NotesTextArea', 'DashboardOverlay', 'ShareModalOverlay', 'PeekModalOverlay', 'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'CertificateModalOverlay', 'TaskManagerOverlay', 'ReminderAlertOverlay', 'TranslationCardOverlay'
 ];
 
-function dispatchHintMode(opts) {
-    const currentWS = state.sessionState.current_workspace;
-    const activeListItem = document.querySelector('#TabList li.selected');
-    if (!activeListItem) return;
-    const currentIdx = Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem);
-    const activeWv = state.activeViewsCache[currentWS]?.[currentIdx];
-    if (activeWv && typeof activeWv.executeJavaScript === 'function') {
-        const arg = opts ? JSON.stringify(opts) : '';
-        activeWv.executeJavaScript(`if (typeof window.toggleHints === 'function') { window.toggleHints(${arg}); }`).catch(() => {});
-    }
-}
 export function triggerLinkHints() { dispatchHintMode(); }
 export function triggerGlanceHints() { dispatchHintMode({ mode: 'glance' }); }
 

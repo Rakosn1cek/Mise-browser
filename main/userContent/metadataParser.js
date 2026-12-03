@@ -2,6 +2,9 @@
 // Parsing and URL pattern matching for UserScript and UserStyle headers
 
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const BUNDLED_ASSETS_PREFIX = pathToFileURL(path.resolve(__dirname, '..', '..', 'assets') + path.sep).href.toLowerCase();
 
 function escapeRegex(str) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -36,7 +39,7 @@ function patternToRegex(pattern) {
             hostRegex = '[^\\/]+';
         } else if (host.startsWith('*.')) {
             const rootDomain = escapeRegex(host.slice(2));
-            hostRegex = `(?:[^\\/]+\\.)?${rootDomain}`;
+            hostRegex = `(?:[^\\/@]+\\.)?${rootDomain}`;
         } else {
             hostRegex = escapeRegex(host);
         }
@@ -193,9 +196,34 @@ function parseUserStyleMetadata(content, filename) {
     return meta;
 }
 
+function buildNormalizedUrlCandidates(rawUrl) {
+    const candidates = [rawUrl];
+    try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            parsed.username = '';
+            parsed.password = '';
+            const stripped = parsed.href;
+            if (!candidates.includes(stripped)) candidates.push(stripped);
+
+            let decodedPath = parsed.pathname;
+            try {
+                decodedPath = decodeURIComponent(parsed.pathname);
+            } catch (_) {}
+            const collapsedPath = decodedPath.replace(/\/{2,}/g, '/');
+            const canonical = `${parsed.origin}${collapsedPath}${parsed.search}${parsed.hash}`;
+            if (!candidates.includes(canonical)) candidates.push(canonical);
+        }
+    } catch (_) {}
+    return candidates;
+}
+
 function urlMatchesRule(url, meta) {
     if (!url || typeof url !== 'string' || !meta || typeof meta !== 'object') return false;
     if (url.startsWith('about:') || url.startsWith('chrome:') || url.startsWith('devtools:')) {
+        return false;
+    }
+    if (url.toLowerCase().startsWith(BUNDLED_ASSETS_PREFIX)) {
         return false;
     }
 
@@ -209,8 +237,13 @@ function urlMatchesRule(url, meta) {
         ? meta.excludeRegexes
         : (Array.isArray(meta.excludes) ? meta.excludes.map(patternToRegex).filter(Boolean) : []);
 
+    const urlCandidates = buildNormalizedUrlCandidates(url);
+
     for (const regex of excludeRegexes) {
-        if (regex && regex.test(url)) return false;
+        if (!regex) continue;
+        for (const candidate of urlCandidates) {
+            if (regex.test(candidate)) return false;
+        }
     }
 
     if (matchRegexes.length === 0 && includeRegexes.length === 0) {

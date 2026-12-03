@@ -1024,15 +1024,17 @@ console.log('Running Mise Task Manager Overlay regression tests...');
             'styles/overlays/taskManager.css',
             'docs/reference/keybinds.md',
             'docs/guide/navigation.md',
-            'plans/TASK_MANAGER_AND_RESOURCES_CPU_OPTIMISATION_PLAN-done.md',
+            'plans/TASK_MANAGER_AND_RESOURCES_CPU_OPTIMISATION_PLAN.md',
             'plans/NEED_ATTENTION.md',
             'tests/task-manager-overlay.test.js'
         ];
         for (const rel of touchedFiles) {
             let fullPath = path.join(__dirname, '..', rel);
             if (!fs.existsSync(fullPath) && rel.startsWith('plans/') && rel.endsWith('.md')) {
-                const doneVariant = fullPath.replace(/\.md$/, '-done.md');
-                if (fs.existsSync(doneVariant)) fullPath = doneVariant;
+                const altVariant = rel.endsWith('-done.md')
+                    ? fullPath.replace(/-done\.md$/, '.md')
+                    : fullPath.replace(/\.md$/, '-done.md');
+                if (fs.existsSync(altVariant)) fullPath = altVariant;
             }
             const text = fs.readFileSync(fullPath, 'utf8');
             assert(!text.includes('\u2014'), `${rel} must not contain em-dashes`);

@@ -504,6 +504,10 @@ function registerSystemIpc(ipcMain, options = {}) {
         event.returnValue = 'file://' + path.join(appDir, 'assets', 'newtab.html');
     });
 
+    ipcMain.on('get-error-page-path', (event) => {
+        event.returnValue = 'file://' + path.join(appDir, 'assets', 'error.html');
+    });
+
     ipcMain.handle('read-pdf-data', async (event, payload) => {
         const { token, url: sourceUrl } = payload || {};
         if (!sourceUrl || typeof sourceUrl !== 'string') {

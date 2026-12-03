@@ -270,8 +270,8 @@ function buildSyntheticFeed() {
         'main/security/adblocker.js must invoke Threat Shield shouldBlock before isTrustedPageRequest'
     );
 
-    const errorHtml = fs.readFileSync(path.join(rootDir, 'assets', 'error.html'), 'utf8');
-    assert(errorHtml.includes('BLOCKED_BY_CLIENT'), 'assets/error.html must handle BLOCKED_BY_CLIENT');
+    const errorJs = fs.readFileSync(path.join(rootDir, 'assets', 'error.js'), 'utf8');
+    assert(errorJs.includes('BLOCKED_BY_CLIENT'), 'assets/error.js must handle BLOCKED_BY_CLIENT');
 
     const prefsHtml = fs.readFileSync(path.join(rootDir, 'templates', 'preferences.html'), 'utf8');
     assert(prefsHtml.includes('setting-threat-protection'), 'templates/preferences.html must contain setting-threat-protection');

@@ -226,14 +226,15 @@ console.log('Running Mise userscript token lifecycle and bridge hardening tests.
     const output = buildUserScriptWrapper(item, '1.2.0');
 
     assert(output.includes('var __gm_bridge = window.__miseGMBridge;'), 'Wrapper must capture window.__miseGMBridge once');
-    assert(output.includes('var __gm_request = __gm_bridge && __gm_bridge.request;'), 'Wrapper must capture request once');
-    assert(output.includes('var __gm_setStorageValue = __gm_bridge && __gm_bridge.setStorageValue;'), 'Wrapper must capture setStorageValue once');
-    assert(output.includes('var __gm_deleteStorageValue = __gm_bridge && __gm_bridge.deleteStorageValue;'), 'Wrapper must capture deleteStorageValue once');
+    assert(output.includes('var __gm_request = __gm_bridge && (__gm_hasSafeReq ? __gm_bridge.requestSafe : __gm_bridge.request);'), 'Wrapper must capture request once');
+    assert(output.includes('var __gm_setStorageValue = __gm_bridge && (__gm_bridge.setStorageValueSafe || __gm_bridge.setStorageValue);'), 'Wrapper must capture setStorageValue once');
+    assert(output.includes('var __gm_deleteStorageValue = __gm_bridge && (__gm_bridge.deleteStorageValueSafe || __gm_bridge.deleteStorageValue);'), 'Wrapper must capture deleteStorageValue once');
 
-    // Verify bridge methods are invoked via .call(__gm_bridge, ...)
-    assert(output.includes('__gm_setStorageValue.call(__gm_bridge,'), 'setStorageValue must use .call');
-    assert(output.includes('__gm_deleteStorageValue.call(__gm_bridge,'), 'deleteStorageValue must use .call');
-    assert(output.includes('__gm_request.call(__gm_bridge,'), 'request must use .call');
+    // Verify bridge methods are invoked directly without Function.prototype.call
+    assert(output.includes('__gm_setStorageValue(__gm_token__,'), 'setStorageValue must invoke captured function directly');
+    assert(output.includes('__gm_deleteStorageValue(__gm_token__,'), 'deleteStorageValue must invoke captured function directly');
+    assert(output.includes('__gm_request(__gm_token__,'), 'request must invoke captured function directly');
+    assert(!output.includes('.call(__gm_bridge,'), 'Bridge calls must not route through Function.prototype.call');
 
     // Verify no direct lookup outside the initial variable declarations
     assert(!output.includes('window.__miseGMBridge.request('), 'No dynamic window lookup for request');

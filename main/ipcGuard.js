@@ -7,6 +7,8 @@ const GUEST_CHANNELS = Object.freeze([
     'gm-storage-delete',
     'gm-storage-get',
     'get-pdf-viewer-path',
+    'get-error-page-path',
+    'get-new-tab-url',
     'read-pdf-data',
     'save-pdf-file',
     'is-trusted-domain',

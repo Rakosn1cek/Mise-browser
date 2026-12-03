@@ -13,15 +13,20 @@ console.log('Running Mise Zen Bento New Tab page regression tests...');
 
 const rootDir = path.resolve(__dirname, '..');
 const newtabHtmlPath = path.join(rootDir, 'assets', 'newtab.html');
+const newtabJsPath = path.join(rootDir, 'assets', 'newtab.js');
 const allowedAssetsDir = path.join(rootDir, 'assets');
 
 // 1. Verify assets/newtab.html exists, compiles cleanly, and contains zero double dashes outside CSS custom properties
 {
     assert(fs.existsSync(newtabHtmlPath), 'assets/newtab.html must exist');
+    assert(fs.existsSync(newtabJsPath), 'assets/newtab.js must exist');
     const html = fs.readFileSync(newtabHtmlPath, 'utf8');
+    const scriptContent = fs.readFileSync(newtabJsPath, 'utf8');
 
     assert(html.includes('<!DOCTYPE html>'), 'Must contain valid HTML doctype');
     assert(html.includes('<title>New Tab</title>'), 'Must have New Tab title');
+    assert(html.includes('http-equiv="Content-Security-Policy"'), 'Must enforce strict Content-Security-Policy');
+    assert(html.includes('<script src="newtab.js"></script>'), 'Must load external newtab.js script');
     assert(!html.includes('https://') && !html.includes('http://'), 'Must not reference external network URLs');
 
     // Verify zero HTML comments
@@ -30,11 +35,10 @@ const allowedAssetsDir = path.join(rootDir, 'assets');
     // Check style block comments and non-style HTML/JS for double dashes
     const styleStart = html.indexOf('<style>');
     const styleEnd = html.indexOf('</style>');
-    const scriptStart = html.indexOf('<script>');
-    const scriptEnd = html.indexOf('</script>');
+    const scriptTagIdx = html.indexOf('<script src="newtab.js">');
 
     assert(styleStart !== -1 && styleEnd !== -1, 'Must contain embedded style block');
-    assert(scriptStart !== -1 && scriptEnd !== -1, 'Must contain embedded script block');
+    assert(scriptTagIdx !== -1, 'Must contain script tag referencing newtab.js');
 
     const styleContent = html.slice(styleStart + '<style>'.length, styleEnd);
     const styleComments = styleContent.match(/\/\*[\s\S]*?\*\//g) || [];
@@ -42,24 +46,21 @@ const allowedAssetsDir = path.join(rootDir, 'assets');
         assert(!comment.includes('--'), `CSS comment must not contain double dashes: ${comment}`);
     }
 
-    const htmlBodyContent = html.slice(styleEnd + '</style>'.length, scriptStart);
+    const htmlBodyContent = html.slice(styleEnd + '</style>'.length, scriptTagIdx);
     assert(!htmlBodyContent.includes('--'), 'HTML markup must not contain double dashes');
 
-    const scriptContent = html.slice(scriptStart + '<script>'.length, scriptEnd);
-    assert(!scriptContent.includes('--'), 'Embedded JavaScript and comments must not contain double dashes');
+    assert(!scriptContent.includes('--'), 'External newtab.js and comments must not contain double dashes');
 
-    // Verify embedded script compiles without syntax errors
-    assert.doesNotThrow(() => new vm.Script(scriptContent), 'Embedded script in newtab.html must be syntactically valid');
+    // Verify external script compiles without syntax errors
+    assert.doesNotThrow(() => new vm.Script(scriptContent), 'assets/newtab.js must be syntactically valid');
 
-    console.log('✓ assets/newtab.html existence, offline isolation, syntax, and zero-double-dash policy verified');
+    console.log('✓ assets/newtab.html & assets/newtab.js existence, offline isolation, CSP, syntax, and zero-double-dash policy verified');
 }
 
 // 2. Verify keybinding parity against keybinds.js and platform keycap switching (macOS vs Linux/Windows)
 {
     const html = fs.readFileSync(newtabHtmlPath, 'utf8');
-    const scriptStart = html.indexOf('<script>');
-    const scriptEnd = html.indexOf('</script>');
-    const scriptContent = html.slice(scriptStart + '<script>'.length, scriptEnd);
+    const scriptContent = fs.readFileSync(newtabJsPath, 'utf8');
 
     // Extract all data-key badges from newtab.html
     const badgeMatches = [...html.matchAll(/<kbd[^>]*data-key="([^"]+)"[^>]*>([^<]+)<\/kbd>/g)];
@@ -190,7 +191,7 @@ const allowedAssetsDir = path.join(rootDir, 'assets');
     assert(preloadSource.includes("getNewTabUrl: () => ipcRenderer.sendSync('get-new-tab-url')"), 'preload.js must expose getNewTabUrl');
 
     assert(webviewPreloadSource.includes("window.addEventListener('mise-newtab-action'"), 'webview-preload.js must bridge mise-newtab-action');
-    assert(webviewPreloadSource.includes("endsWith('newtab.html')"), 'webview-preload.js must restrict newtab bridge to newtab.html');
+    assert(webviewPreloadSource.includes("isCanonicalAssetPage('get-new-tab-url')"), 'webview-preload.js must restrict newtab bridge to canonical newtab.html');
 
     assert(utilsSource.includes('export function isNewTabUrl('), 'utils.js must export isNewTabUrl');
     assert(tabOpsSource.includes('window.miseAPI.getNewTabUrl()'), 'spawnNewBlankTab must resolve getNewTabUrl');

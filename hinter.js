@@ -165,6 +165,7 @@
         }
 
         window.hintKeyListener = function(e) {
+            if (!e || !e.isTrusted) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
@@ -207,7 +208,8 @@
                             linkUrl = target.getAttribute('data-href') || target.getAttribute('data-url') || '';
                         }
                         if (linkUrl) {
-                            window.dispatchEvent(new CustomEvent('mise-glance-request', { detail: { url: linkUrl } }));
+                            const glanceToken = (options && typeof options.token === 'string') ? options.token : '';
+                            window.dispatchEvent(new CustomEvent('mise-glance-request', { detail: { url: linkUrl, token: glanceToken } }));
                             return;
                         }
                     }

@@ -148,8 +148,12 @@ console.log('Running Mise transient share modal lifecycle regression tests...');
         .replace(/import\s+[^;]+;\s*/g, '')
         .replace('export function openTransientShareModal', 'function openTransientShareModal');
 
+    function mockIsSafeTabUrl(u) {
+        return typeof u === 'string' && (u.startsWith('http://') || u.startsWith('https://'));
+    }
+
     const factory = new Function(
-        'document', 'window', 'state', 'getWorkspacePartition', 'destroyGuestWebview',
+        'document', 'window', 'state', 'getWorkspacePartition', 'destroyGuestWebview', 'isSafeTabUrl',
         `${strippedSource}\nreturn { openTransientShareModal };`
     );
 
@@ -158,7 +162,8 @@ console.log('Running Mise transient share modal lifecycle regression tests...');
         mockWindow,
         mockState,
         mockGetWorkspacePartition,
-        mockDestroyGuestWebview
+        mockDestroyGuestWebview,
+        mockIsSafeTabUrl
     );
 
     // Test A: Opening modal mounts webview and sets attributes

@@ -2820,58 +2820,96 @@ if (typeof module === "object") {
         contentWidth: 'medium'
     };
 
+    var ALLOWED_THEMES = { dark: true, sepia: true, light: true };
+    var ALLOWED_FONTS = { sans: true, serif: true, mono: true };
+    var ALLOWED_WIDTHS = { narrow: true, medium: true, wide: true };
+
+    function sanitizeReaderPreferences(raw) {
+        var out = {
+            theme: DEFAULT_PREFS.theme,
+            fontFamily: DEFAULT_PREFS.fontFamily,
+            fontSize: DEFAULT_PREFS.fontSize,
+            contentWidth: DEFAULT_PREFS.contentWidth
+        };
+        if (!raw || typeof raw !== 'object') return out;
+        if (typeof raw.theme === 'string' && Object.prototype.hasOwnProperty.call(ALLOWED_THEMES, raw.theme)) {
+            out.theme = raw.theme;
+        }
+        if (typeof raw.fontFamily === 'string' && Object.prototype.hasOwnProperty.call(ALLOWED_FONTS, raw.fontFamily)) {
+            out.fontFamily = raw.fontFamily;
+        }
+        if (typeof raw.contentWidth === 'string' && Object.prototype.hasOwnProperty.call(ALLOWED_WIDTHS, raw.contentWidth)) {
+            out.contentWidth = raw.contentWidth;
+        }
+        if (typeof raw.fontSize === 'number' && Number.isFinite(raw.fontSize)) {
+            out.fontSize = Math.max(12, Math.min(32, Math.round(raw.fontSize)));
+        }
+        return out;
+    }
+
     function loadReaderPreferences() {
         try {
             var stored = localStorage.getItem(PREFS_STORAGE_KEY);
             if (stored) {
-                var parsed = JSON.parse(stored);
-                return Object.assign({}, DEFAULT_PREFS, parsed);
+                return sanitizeReaderPreferences(JSON.parse(stored));
             }
         } catch (e) {}
-        return Object.assign({}, DEFAULT_PREFS);
+        return sanitizeReaderPreferences(null);
     }
 
     function saveReaderPreferences(prefs) {
         try {
-            localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+            localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(sanitizeReaderPreferences(prefs)));
         } catch (e) {}
+    }
+
+    function getSafeBaseUri(candidate) {
+        var raw = typeof candidate === 'string' && candidate ? candidate : (typeof window !== 'undefined' && window.location ? window.location.href : '');
+        try {
+            var parsed = new URL(raw);
+            if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                return parsed.href;
+            }
+        } catch (e) {}
+        return '';
     }
 
     function sanitizeArticleContent(rootNode, baseUri) {
         if (!rootNode) return '';
+        var safeBase = getSafeBaseUri(baseUri);
 
         // Strip executable, vector-smuggling, and layout-breaking elements
-        var dangerous = rootNode.querySelectorAll('script, style, iframe, frame, object, embed, form, button, input, textarea, select, meta, base, link, applet, svg, math, canvas');
+        var dangerous = rootNode.querySelectorAll('script, style, iframe, frame, object, embed, form, button, input, textarea, select, meta, base, link, applet, svg, math, canvas, template, source, video, audio, area');
         dangerous.forEach(function(el) { el.remove(); });
 
-        // Strip inline event attributes and inline styles (closing CSS tracking beacons and XSS vectors)
+        // Strip inline event attributes, inline styles, and form/vector action attributes
         var allElements = rootNode.querySelectorAll('*');
         allElements.forEach(function(el) {
             for (var i = el.attributes.length - 1; i >= 0; i--) {
                 var attrName = el.attributes[i].name.toLowerCase();
-                if (attrName.startsWith('on') || attrName === 'style' || attrName === 'srcdoc') {
+                if (attrName.startsWith('on') || attrName === 'style' || attrName === 'srcdoc' || attrName === 'formaction' || attrName === 'xlink:href') {
                     el.removeAttribute(attrName);
                 }
             }
         });
 
-        // Rewrite and sanitize images
+        // Rewrite and sanitize images (resolve URL before protocol allowlist)
         var images = rootNode.querySelectorAll('img');
         images.forEach(function(img) {
             try {
                 var src = img.getAttribute('src');
                 if (src) {
-                    var lowerSrc = src.trim().toLowerCase();
-                    if (lowerSrc.startsWith('javascript:') || lowerSrc.startsWith('data:') || lowerSrc.startsWith('vbscript:')) {
-                        // Only permit safe base64 raster image data URIs
-                        if (lowerSrc.startsWith('data:') && /^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,/i.test(lowerSrc)) {
-                            // Safe raster image data URI, preserve as is
+                    var trimmedSrc = src.trim();
+                    if (/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,/i.test(trimmedSrc)) {
+                        img.setAttribute('src', trimmedSrc);
+                    } else {
+                        var parsedImg = safeBase ? new URL(trimmedSrc, safeBase) : new URL(trimmedSrc);
+                        if (parsedImg.protocol === 'http:' || parsedImg.protocol === 'https:') {
+                            img.src = parsedImg.href;
                         } else {
                             img.remove();
                             return;
                         }
-                    } else if (!lowerSrc.startsWith('blob:')) {
-                        img.src = new URL(src, baseUri).href;
                     }
                 }
             } catch (e) {
@@ -2883,17 +2921,22 @@ if (typeof module === "object") {
             img.loading = 'lazy';
         });
 
-        // Rewrite and sanitize links
+        // Rewrite and sanitize links (resolve URL before protocol allowlist)
         var links = rootNode.querySelectorAll('a');
         links.forEach(function(a) {
             try {
                 var href = a.getAttribute('href');
                 if (href) {
-                    var lowerHref = href.trim().toLowerCase();
-                    if (lowerHref.startsWith('javascript:') || lowerHref.startsWith('data:') || lowerHref.startsWith('vbscript:')) {
-                        a.removeAttribute('href');
-                    } else if (!href.startsWith('#')) {
-                        a.href = new URL(href, baseUri).href;
+                    var trimmedHref = href.trim();
+                    if (trimmedHref.startsWith('#')) {
+                        a.setAttribute('href', trimmedHref);
+                    } else {
+                        var parsedLink = safeBase ? new URL(trimmedHref, safeBase) : new URL(trimmedHref);
+                        if (parsedLink.protocol === 'http:' || parsedLink.protocol === 'https:' || parsedLink.protocol === 'mailto:') {
+                            a.href = parsedLink.href;
+                        } else {
+                            a.removeAttribute('href');
+                        }
                     }
                 }
             } catch (e) {
@@ -3280,7 +3323,7 @@ if (typeof module === "object") {
 
         var prefs = loadReaderPreferences();
         var stats = calculateReadingStats(article.textContent);
-        var baseUri = document.baseURI || window.location.href;
+        var baseUri = getSafeBaseUri(window.location.href);
 
         var siteHostname = '';
         try {
@@ -3305,27 +3348,41 @@ if (typeof module === "object") {
         var toolbar = document.createElement('nav');
         toolbar.className = 'mise-reader-toolbar';
         toolbar.setAttribute('aria-label', 'Reader View Controls');
-        toolbar.innerHTML = 
-            '<button class="toolbar-btn theme-toggle-btn" title="Cycle Theme (Dark, Sepia, Light)">' +
-                '<span class="theme-icon">' + (prefs.theme === 'dark' ? '🌙 Dark' : (prefs.theme === 'sepia' ? '📜 Sepia' : '☀️ Light')) + '</span>' +
-            '</button>' +
-            '<button class="toolbar-btn font-toggle-btn" title="Cycle Font (Sans, Serif, Mono)">' +
-                '<span class="font-icon">' + (prefs.fontFamily === 'serif' ? 'Serif' : (prefs.fontFamily === 'mono' ? 'Mono' : 'Sans')) + '</span>' +
-            '</button>' +
-            '<div class="toolbar-divider"></div>' +
-            '<button class="toolbar-btn font-minus-btn" title="Decrease Font Size (A-)">A-</button>' +
-            '<button class="toolbar-btn font-plus-btn" title="Increase Font Size (A+)">A+</button>' +
-            '<div class="toolbar-divider"></div>' +
-            '<button class="toolbar-btn width-toggle-btn" title="Cycle Width (Medium, Wide, Narrow)">' +
-                '<span class="width-label">' + (prefs.contentWidth.charAt(0).toUpperCase() + prefs.contentWidth.slice(1)) + '</span>' +
-            '</button>' +
-            '<div class="toolbar-divider"></div>' +
-            '<button class="toolbar-btn translate-reader-btn" title="Translate Article">🌐 Translate</button>' +
-            '<div class="toolbar-divider"></div>' +
-            '<button class="toolbar-btn export-notes-btn" title="Export Article to Quick Notes (Ctrl+Shift+E)">📝 Notes</button>' +
-            '<button class="toolbar-btn export-external-btn" title="Export Article to External Note App">↗ External</button>' +
-            '<div class="toolbar-divider"></div>' +
-            '<button class="toolbar-btn toolbar-close close-btn" title="Close Reader View (Esc / F9)">✕</button>';
+
+        function createToolbarButton(className, title, text, childSpanClass, childSpanText) {
+            var btn = document.createElement('button');
+            btn.className = className;
+            btn.title = title;
+            if (childSpanClass) {
+                var span = document.createElement('span');
+                span.className = childSpanClass;
+                span.textContent = childSpanText;
+                btn.appendChild(span);
+            } else {
+                btn.textContent = text;
+            }
+            return btn;
+        }
+        function createToolbarDivider() {
+            var div = document.createElement('div');
+            div.className = 'toolbar-divider';
+            return div;
+        }
+
+        toolbar.appendChild(createToolbarButton('toolbar-btn theme-toggle-btn', 'Cycle Theme (Dark, Sepia, Light)', '', 'theme-icon', prefs.theme === 'dark' ? '🌙 Dark' : (prefs.theme === 'sepia' ? '📜 Sepia' : '☀️ Light')));
+        toolbar.appendChild(createToolbarButton('toolbar-btn font-toggle-btn', 'Cycle Font (Sans, Serif, Mono)', '', 'font-icon', prefs.fontFamily === 'serif' ? 'Serif' : (prefs.fontFamily === 'mono' ? 'Mono' : 'Sans')));
+        toolbar.appendChild(createToolbarDivider());
+        toolbar.appendChild(createToolbarButton('toolbar-btn font-minus-btn', 'Decrease Font Size (A-)', 'A-'));
+        toolbar.appendChild(createToolbarButton('toolbar-btn font-plus-btn', 'Increase Font Size (A+)', 'A+'));
+        toolbar.appendChild(createToolbarDivider());
+        toolbar.appendChild(createToolbarButton('toolbar-btn width-toggle-btn', 'Cycle Width (Medium, Wide, Narrow)', '', 'width-label', prefs.contentWidth.charAt(0).toUpperCase() + prefs.contentWidth.slice(1)));
+        toolbar.appendChild(createToolbarDivider());
+        toolbar.appendChild(createToolbarButton('toolbar-btn translate-reader-btn', 'Translate Article', '🌐 Translate'));
+        toolbar.appendChild(createToolbarDivider());
+        toolbar.appendChild(createToolbarButton('toolbar-btn export-notes-btn', 'Export Article to Quick Notes (Ctrl+Shift+E)', '📝 Notes'));
+        toolbar.appendChild(createToolbarButton('toolbar-btn export-external-btn', 'Export Article to External Note App', '↗ External'));
+        toolbar.appendChild(createToolbarDivider());
+        toolbar.appendChild(createToolbarButton('toolbar-btn toolbar-close close-btn', 'Close Reader View (Esc / F9)', '✕'));
 
         var container = document.createElement('article');
         container.className = 'mise-reader-container width-' + prefs.contentWidth;
@@ -3336,7 +3393,9 @@ if (typeof module === "object") {
 
         var bylineHtml = article.byline ? '<span class="article-byline">By ' + escapeHtml(article.byline) + '</span> · ' : '';
         var statsHtml = '<span>' + stats.minutes + ' min read · ' + stats.words.toLocaleString() + ' words</span>';
-        var originalLinkHtml = '<a href="' + escapeHtml(baseUri) + '" class="article-link" target="_blank" rel="noopener noreferrer">Original Webpage</a>';
+        var originalLinkHtml = baseUri
+            ? '<span>·</span><a href="' + escapeHtml(baseUri) + '" class="article-link" target="_blank" rel="noopener noreferrer">Original Webpage</a>'
+            : '';
 
         header.innerHTML = 
             (siteHostname ? '<div class="article-domain-pill">' + escapeHtml(siteHostname) + '</div>' : '') +
@@ -3344,7 +3403,6 @@ if (typeof module === "object") {
             '<div class="article-meta-row">' +
                 bylineHtml +
                 statsHtml +
-                '<span>·</span>' +
                 originalLinkHtml +
             '</div>';
 

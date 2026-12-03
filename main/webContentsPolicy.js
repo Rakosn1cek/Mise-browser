@@ -152,6 +152,14 @@ function setupWebContentsPolicy(app, options = {}) {
                     if (parsed.protocol === 'file:') {
                         const targetFilePath = path.resolve(decodeURIComponent(parsed.pathname));
                         if (targetFilePath.startsWith(allowedAssetsDir + path.sep)) {
+                            const currentPath = currentUrl && currentUrl.startsWith('file:')
+                                ? path.resolve(decodeURIComponent(new URL(currentUrl).pathname))
+                                : '';
+                            if (!currentUrl || currentUrl === 'about:blank' || currentPath.startsWith(allowedAssetsDir + path.sep)) {
+                                return;
+                            }
+                            navEvent.preventDefault();
+                            diagnostics.logEvent('warn', 'navigation', 'Blocked untrusted file navigation into bundled assets', { from: currentUrl, to: navigationUrl });
                             return;
                         }
                         if (security.isAllowedLocalDocumentUrl(navigationUrl)) {
@@ -172,11 +180,27 @@ function setupWebContentsPolicy(app, options = {}) {
                 }
                 if (targetUrl === 'about:blank') return;
                 if (security.isSafeTabUrl(targetUrl)) return;
+                const currentUrl = webContents.getURL();
+                if (currentUrl && (currentUrl.startsWith('http://') || currentUrl.startsWith('https://'))) {
+                    if (targetUrl.startsWith('file:') || targetUrl.startsWith('/')) {
+                        event.preventDefault();
+                        diagnostics.logEvent('warn', 'navigation', 'Blocked cross-scheme subframe navigation from remote origin to local file', { from: currentUrl, to: targetUrl });
+                        return;
+                    }
+                }
                 try {
                     const parsed = new URL(targetUrl);
                     if (parsed.protocol === 'file:') {
                         const targetFilePath = path.resolve(decodeURIComponent(parsed.pathname));
                         if (targetFilePath.startsWith(allowedAssetsDir + path.sep)) {
+                            const currentPath = currentUrl && currentUrl.startsWith('file:')
+                                ? path.resolve(decodeURIComponent(new URL(currentUrl).pathname))
+                                : '';
+                            if (!currentUrl || currentUrl === 'about:blank' || currentPath.startsWith(allowedAssetsDir + path.sep)) {
+                                return;
+                            }
+                            event.preventDefault();
+                            diagnostics.logEvent('warn', 'navigation', 'Blocked untrusted subframe navigation into bundled assets', { from: currentUrl, to: targetUrl });
                             return;
                         }
                         if (security.isAllowedLocalDocumentUrl(targetUrl)) {

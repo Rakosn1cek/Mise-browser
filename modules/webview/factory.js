@@ -36,6 +36,42 @@ import { resolveWorkspaceVisual } from '../workspaceVisuals.js';
 import { handleNavigation, displayAddressOverlay } from '../navigation.js';
 
 let cachedHinterCode = null;
+let cachedErrorPathname = null;
+let cachedNewTabPathname = null;
+
+function isCanonicalInternalPageUrl(rawUrl, kind) {
+    if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.startsWith('file:')) return false;
+    try {
+        const parsedPathname = decodeURIComponent(new URL(rawUrl).pathname);
+        if (kind === 'error') {
+            if (!cachedErrorPathname && window.miseAPI && typeof window.miseAPI.getErrorPageUrl === 'function') {
+                const sample = window.miseAPI.getErrorPageUrl('', 0, '');
+                if (sample) cachedErrorPathname = decodeURIComponent(new URL(sample).pathname);
+            }
+            return Boolean(cachedErrorPathname) && parsedPathname === cachedErrorPathname;
+        }
+        if (kind === 'newtab') {
+            if (!cachedNewTabPathname && window.miseAPI && typeof window.miseAPI.getNewTabUrl === 'function') {
+                const sample = window.miseAPI.getNewTabUrl();
+                if (sample) cachedNewTabPathname = decodeURIComponent(new URL(sample).pathname);
+            }
+            return Boolean(cachedNewTabPathname) && parsedPathname === cachedNewTabPathname;
+        }
+    } catch (_) {}
+    return false;
+}
+
+function isActiveWebviewContext(webview, currentWS, liveIdx) {
+    if (state.sessionState.current_workspace !== currentWS) return false;
+    const activeListItem = document.querySelector('#TabList li.selected');
+    const selectedIdx = activeListItem ? Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem) : -1;
+    if (liveIdx === selectedIdx) return true;
+    const split = state.splitStates?.[currentWS];
+    if (split && split.enabled && Array.isArray(split.paneIndices) && split.paneIndices.includes(liveIdx)) {
+        return true;
+    }
+    return false;
+}
 
 function getLiveTabIndex(webview, wsName) {
     const views = state.activeViewsCache[wsName];
@@ -503,20 +539,25 @@ export function createWebView(url, currentWS, idx) {
                 setTargetUrl('Reader View Closed', 2000);
             }
         } else if (e.channel === 'reader-export-request') {
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
             handleReaderExportRequest(webview, e.args[0]);
         } else if (e.channel === 'reader-translate-request') {
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
             handleReaderTranslateRequest(webview);
         } else if (e.channel === 'open-peek-preview') {
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
             const previewUrl = e.args[0];
             if (previewUrl && isSafeTabUrl(previewUrl)) {
                 openPeekModal(previewUrl);
             }
         } else if (e.channel === 'guest-zoom-action') {
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
             const zoomAction = e.args[0];
             if (zoomAction === 'zoom-in') zoomInActiveTab();
             else if (zoomAction === 'zoom-out') zoomOutActiveTab();
             else if (zoomAction === 'zoom-reset') zoomResetActiveTab();
         } else if (e.channel === 'open-preview-url') {
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
             const previewUrl = e.args[0];
             if (previewUrl && isSafeTabUrl(previewUrl)) {
                 if (state.switchToLinkTab === false) {
@@ -526,12 +567,13 @@ export function createWebView(url, currentWS, idx) {
                 }
             }
         } else if (e.channel === 'normal-mode-action') {
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
             const action = e.args[0];
             const extra = e.args[1];
             handleNormalModeAction(action, extra, webview, currentWS, liveIdx);
         } else if (e.channel === 'trust-certificate-and-reload') {
             const currentUrl = webview.getURL() || '';
-            if (!currentUrl.startsWith('file:') || !currentUrl.includes('error.html')) {
+            if (!isCanonicalInternalPageUrl(currentUrl, 'error')) {
                 return;
             }
             const targetUrl = e.args[0];
@@ -546,7 +588,7 @@ export function createWebView(url, currentWS, idx) {
             }
         } else if (e.channel === 'bypass-threat-and-reload') {
             const currentUrl = webview.getURL() || '';
-            if (!currentUrl.startsWith('file:') || !currentUrl.includes('error.html')) {
+            if (!isCanonicalInternalPageUrl(currentUrl, 'error')) {
                 return;
             }
             const targetUrl = e.args[0];
@@ -561,7 +603,7 @@ export function createWebView(url, currentWS, idx) {
             }
         } else if (e.channel === 'reload-failed-page') {
             const currentUrl = webview.getURL() || '';
-            if (!currentUrl.startsWith('file:') || !currentUrl.includes('error.html')) {
+            if (!isCanonicalInternalPageUrl(currentUrl, 'error')) {
                 return;
             }
             const targetUrl = e.args[0];
@@ -569,8 +611,9 @@ export function createWebView(url, currentWS, idx) {
                 webview.loadURL(targetUrl).catch(() => {});
             }
         } else if (e.channel === 'newtab-action') {
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
             const currentUrl = typeof webview.getURL === 'function' ? (webview.getURL() || '') : '';
-            if (!currentUrl.startsWith('file:') || !currentUrl.includes('newtab.html')) {
+            if (!isCanonicalInternalPageUrl(currentUrl, 'newtab')) {
                 return;
             }
             const action = typeof e.args[0] === 'string' ? e.args[0] : '';
@@ -678,7 +721,7 @@ export function syncNewTabTelemetry(webview, wsName) {
     } catch (_) {
         return;
     }
-    if (!currentUrl.startsWith('file:') || !currentUrl.includes('newtab.html')) return;
+    if (!isCanonicalInternalPageUrl(currentUrl, 'newtab')) return;
 
     const workspaceName = wsName || state.sessionState.current_workspace || 'Workspace 1';
     const partition = getWorkspacePartition(workspaceName);

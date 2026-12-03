@@ -6,6 +6,24 @@ import { toggleTabAudioMute, toggleGlobalAudioMute } from './audioManager.js';
 import { toggleReaderViewOnActiveTab, exportActiveTabToNotes, exportActiveTabToExternal } from './tabLifecycle.js';
 import { spawnNewBlankTab, handleTabRemoval, togglePinActiveTab } from './tabOperations.js';
 
+export function dispatchHintMode(opts) {
+    const currentWS = state.sessionState.current_workspace;
+    const activeListItem = document.querySelector('#TabList li.selected');
+    if (!activeListItem) return;
+    const currentIdx = Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem);
+    const activeWv = state.activeViewsCache[currentWS]?.[currentIdx];
+    if (activeWv && typeof activeWv.executeJavaScript === 'function') {
+        const nextOpts = opts?.mode === 'glance'
+            ? { ...opts, token: crypto.randomUUID() }
+            : opts;
+        if (nextOpts?.token && typeof activeWv.send === 'function') {
+            try { activeWv.send('arm-glance-hint', nextOpts.token); } catch (_) {}
+        }
+        const arg = nextOpts ? JSON.stringify(nextOpts) : '';
+        activeWv.executeJavaScript(`if (typeof window.toggleHints === 'function') { window.toggleHints(${arg}); }`).catch(() => {});
+    }
+}
+
 export function handleNormalModeAction(action, extra, webview, currentWS, idx) {
     switch (action) {
         case 'spawn-tab':

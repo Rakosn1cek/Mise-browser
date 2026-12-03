@@ -40,6 +40,7 @@ export {
 } from './webview/zoomManager.js';
 
 export {
+    dispatchHintMode,
     handleNormalModeAction,
     navigateFrameBack,
     navigateFrameForward

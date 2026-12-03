@@ -317,7 +317,12 @@ console.log('Running Mise switch-to-link-tab regression tests...');
         assert(lineCount < maxLines, `${rel} must remain under ${maxLines} lines (currently ${lineCount})`);
     }
 
-    const planDoc = fs.readFileSync(path.join(REPO_ROOT, 'plans/SWITCH_TO_LINK_TAB_PREFERENCE_PLAN.md'), 'utf8');
+    let planPath = path.join(REPO_ROOT, 'plans/SWITCH_TO_LINK_TAB_PREFERENCE_PLAN.md');
+    if (!fs.existsSync(planPath)) {
+        const donePlanPath = planPath.replace(/\.md$/, '-done.md');
+        if (fs.existsSync(donePlanPath)) planPath = donePlanPath;
+    }
+    const planDoc = fs.readFileSync(planPath, 'utf8');
     assert(!planDoc.includes('—') && !planDoc.includes(' -- '), 'Plan doc must not contain double dashes or em-dashes');
     assert(!configDoc.includes('—'), 'configuration.md must not contain em-dashes');
 

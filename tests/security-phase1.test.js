@@ -318,7 +318,8 @@ async function runTests() {
         assert.ok(preloadSrc.includes("Object.defineProperty(window, '__miseGMBridge'"), 'Expected webview-preload.js to lock __miseGMBridge descriptor');
 
         const shimSrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/userScriptShim.js'), 'utf8');
-        assert.ok(shimSrc.includes('Object.assign(Object.create(null), __gm_initial_storage__ || {})'), 'Expected null-prototype GM storage dictionary');
+        assert.ok(shimSrc.includes('var __gm_store = { __proto__: null };'), 'Expected null-prototype GM storage dictionary');
+        assert.ok(!shimSrc.includes('Object.assign(Object.create(null)'), 'Expected GM storage dictionary not to invoke modifiable Object.assign');
 
         const lifecycleSrc = fs.readFileSync(path.join(REPO_ROOT, 'modules/webview/tabLifecycle.js'), 'utf8');
         assert.ok(lifecycleSrc.includes("=== 'MisePrivateProfile'"), 'Expected tabLifecycle to gate scripts in Private profile');

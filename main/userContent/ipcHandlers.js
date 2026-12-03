@@ -13,7 +13,7 @@ const {
     setScriptValue,
     deleteScriptValue,
     flushScriptStorage,
-    hasStorageGrant
+    hasSpecificStorageGrant
 } = require('./scriptStorage');
 const { activeTokens, validateTokenSender } = require('./tokens');
 const { executeGmXmlHttpRequest } = require('./gmXhr');
@@ -124,8 +124,8 @@ function initializeUserContent(configDir, mainWindow) {
         if (!tokenData || tokenData.scriptId !== sanitizeScriptId(scriptId)) {
             throw new Error('Unauthorized: Script ID mismatch');
         }
-        if (!hasStorageGrant(tokenData)) {
-            throw new Error('Permission denied: userscript does not declare storage @grant');
+        if (!hasSpecificStorageGrant(tokenData, 'gm_setvalue')) {
+            throw new Error('Permission denied: userscript does not declare GM_setValue @grant');
         }
         if (!isValidStorageKey(key)) {
             throw new Error('Permission denied: invalid or forbidden storage key');
@@ -144,8 +144,8 @@ function initializeUserContent(configDir, mainWindow) {
         if (!tokenData || tokenData.scriptId !== sanitizeScriptId(scriptId)) {
             throw new Error('Unauthorized: Script ID mismatch');
         }
-        if (!hasStorageGrant(tokenData)) {
-            throw new Error('Permission denied: userscript does not declare storage @grant');
+        if (!hasSpecificStorageGrant(tokenData, 'gm_deletevalue')) {
+            throw new Error('Permission denied: userscript does not declare GM_deleteValue @grant');
         }
         if (!isValidStorageKey(key)) {
             return true;
@@ -164,8 +164,8 @@ function initializeUserContent(configDir, mainWindow) {
         if (!tokenData || tokenData.scriptId !== sanitizeScriptId(scriptId)) {
             throw new Error('Unauthorized: Script ID mismatch');
         }
-        if (!hasStorageGrant(tokenData)) {
-            throw new Error('Permission denied: userscript does not declare storage @grant');
+        if (!hasSpecificStorageGrant(tokenData, ['gm_getvalue', 'gm_listvalues'])) {
+            throw new Error('Permission denied: userscript does not declare GM_getValue @grant');
         }
         return loadScriptStorage(scriptId);
     });

@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const crypto = require('node:crypto');
 const atomicFile = require('../atomicFile');
 
 const defaultBaseDir = path.join(os.homedir(), '.config', 'mise-browser');
@@ -15,6 +16,7 @@ const storageDebounceTimers = new Map();
 const MAX_STORAGE_VALUE_CHARS = 1048576;
 const MAX_STORAGE_KEYS = 1000;
 const MAX_STORAGE_TOTAL_CHARS = 5 * 1024 * 1024;
+const MAX_JSON_DEPTH = 32;
 const DEFERRED_STORAGE_FAST_LIMIT = Math.floor(MAX_STORAGE_TOTAL_CHARS * 0.85);
 const STORAGE_DEBOUNCE_MS = 500;
 
@@ -27,7 +29,36 @@ function getStorageDir() {
 }
 
 function sanitizeScriptId(scriptId) {
-    return String(scriptId || 'default').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const raw = String(scriptId || 'default');
+    const clean = raw.replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (clean === raw) return clean;
+    const suffix = crypto.createHash('sha256').update(raw).digest('hex').slice(0, 8);
+    return `${clean}_${suffix}`;
+}
+
+function exceedsMaxDepth(val, maxDepth = MAX_JSON_DEPTH) {
+    if (val === null || typeof val !== 'object') return false;
+    const stack = [{ node: val, depth: 1 }];
+    while (stack.length > 0) {
+        const { node, depth } = stack.pop();
+        if (depth > maxDepth) return true;
+        if (Array.isArray(node)) {
+            for (let i = 0; i < node.length; i++) {
+                const item = node[i];
+                if (item !== null && typeof item === 'object') {
+                    stack.push({ node: item, depth: depth + 1 });
+                }
+            }
+        } else {
+            for (const k of Object.keys(node)) {
+                const child = node[k];
+                if (child !== null && typeof child === 'object') {
+                    stack.push({ node: child, depth: depth + 1 });
+                }
+            }
+        }
+    }
+    return false;
 }
 
 function getScriptStoragePath(scriptId) {
@@ -82,10 +113,15 @@ function saveScriptStorage(scriptId, store) {
     scriptStorageSizeCache.delete(cleanId);
     try {
         if (!fs.existsSync(storageDir)) {
-            fs.mkdirSync(storageDir, { recursive: true });
+            fs.mkdirSync(storageDir, { recursive: true, mode: 0o700 });
+        }
+        const serialized = JSON.stringify(cleanStore);
+        if (typeof serialized !== 'string' || serialized.length > MAX_STORAGE_TOTAL_CHARS) {
+            console.error(`Refusing oversized script storage write for ${cleanId}`);
+            return;
         }
         const filePath = getScriptStoragePath(cleanId);
-        atomicFile.atomicWriteFileSync(filePath, JSON.stringify(cleanStore, null, 2), { mode: 0o600 });
+        atomicFile.atomicWriteFileSync(filePath, serialized, { mode: 0o600 });
     } catch (err) {
         console.error(`Failed to save script storage for ${cleanId}:`, err);
     }
@@ -161,6 +197,10 @@ function setScriptValue(scriptId, key, value, { defer = false } = {}) {
         throw new Error('Unsupported storage value');
     }
 
+    if (exceedsMaxDepth(value, MAX_JSON_DEPTH)) {
+        throw new Error('Storage value exceeds maximum nesting depth');
+    }
+
     if (serializedValue.length > MAX_STORAGE_VALUE_CHARS) {
         throw new Error('Storage quota exceeded');
     }
@@ -185,7 +225,7 @@ function setScriptValue(scriptId, key, value, { defer = false } = {}) {
     if (!defer || projectedTotal > DEFERRED_STORAGE_FAST_LIMIT) {
         let serializedStore;
         try {
-            serializedStore = JSON.stringify(store, null, 2);
+            serializedStore = JSON.stringify(store);
         } catch (_) {
             if (hadKey) {
                 store[strKey] = prevValue;
@@ -239,15 +279,25 @@ function deleteScriptValue(scriptId, key, { defer = false } = {}) {
     }
 }
 
-function hasStorageGrant(tokenData) {
+function hasSpecificStorageGrant(tokenData, requiredGrants) {
     if (!tokenData || !Array.isArray(tokenData.grants) || tokenData.grants.length === 0) {
         return false;
     }
+    const wanted = Array.isArray(requiredGrants) ? requiredGrants : [requiredGrants];
     return tokenData.grants.some(g => {
         const lower = String(g).trim().toLowerCase();
-        return lower === 'gm_setvalue' || lower === 'gm_getvalue' || lower === 'gm_deletevalue' ||
-               lower === 'gm_listvalues' || lower === 'gm.*' || lower === '*' || lower === 'gm_*';
+        if (lower === 'gm.*' || lower === '*' || lower === 'gm_*') return true;
+        return wanted.includes(lower);
     });
+}
+
+function hasStorageGrant(tokenData) {
+    return hasSpecificStorageGrant(tokenData, [
+        'gm_setvalue',
+        'gm_getvalue',
+        'gm_deletevalue',
+        'gm_listvalues'
+    ]);
 }
 
 module.exports = {
@@ -262,6 +312,7 @@ module.exports = {
     deleteScriptValue,
     flushScriptStorage,
     hasStorageGrant,
+    hasSpecificStorageGrant,
     scriptStorageCache,
     storageDebounceTimers
 };

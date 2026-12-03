@@ -1,5 +1,5 @@
 import { state } from '../state.js';
-import { escapeHtml, focusActiveWebview } from '../utils.js';
+import { escapeHtml, focusActiveWebview, isSafeTabUrl } from '../utils.js';
 import { renderWorkspaceUI, switchTabFocus, spawnTabWithUrl, spawnNewBlankTab, handleTabRemoval } from '../webview.js';
 import { ensureOverlayMounted, mountOverlaySync } from '../templateLoader.js';
 
@@ -135,6 +135,7 @@ export function renderHistoryResultsList() {
             if (e.target && typeof e.target.closest === 'function' && e.target.closest('.history-item-delete-btn')) {
                 return;
             }
+            if (!isSafeTabUrl(item.url)) return;
             spawnTabWithUrl(item.url);
             toggleHistoryOverlay();
         });
@@ -270,7 +271,7 @@ export function handleHistoryKeyDown(e) {
         e.preventDefault();
         e.stopPropagation();
         const selected = state.historyResults[state.historySelectionIdx];
-        if (selected && selected.url) {
+        if (selected && selected.url && isSafeTabUrl(selected.url)) {
             spawnTabWithUrl(selected.url);
             toggleHistoryOverlay();
         }

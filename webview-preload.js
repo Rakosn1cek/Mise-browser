@@ -87,9 +87,36 @@ window.addEventListener('click', (e) => {
     }
 }, true);
 
+let activeGlanceToken = null;
+const canonicalAssetPathCache = Object.create(null);
+
+function isCanonicalAssetPage(channelName) {
+    if (window.location.protocol !== 'file:') return false;
+    try {
+        let canonicalPathname = canonicalAssetPathCache[channelName];
+        if (!canonicalPathname) {
+            const canonicalUrl = ipcRenderer.sendSync(channelName);
+            if (!canonicalUrl || typeof canonicalUrl !== 'string') return false;
+            canonicalPathname = decodeURIComponent(new URL(canonicalUrl).pathname);
+            canonicalAssetPathCache[channelName] = canonicalPathname;
+        }
+        return decodeURIComponent(window.location.pathname) === canonicalPathname;
+    } catch (_) {
+        return false;
+    }
+}
+
+ipcRenderer.on('arm-glance-hint', (_event, token) => {
+    activeGlanceToken = (typeof token === 'string' && token.length >= 16) ? token : null;
+});
+
 // Glance link preview event listener for hint selection
 window.addEventListener('mise-glance-request', (e) => {
-    const targetUrl = e?.detail?.url;
+    if (!activeGlanceToken || !e?.detail || e.detail.token !== activeGlanceToken) {
+        return;
+    }
+    activeGlanceToken = null;
+    const targetUrl = e.detail.url;
     if (targetUrl && (targetUrl.startsWith('http://') || targetUrl.startsWith('https://'))) {
         try {
             ipcRenderer.sendToHost('open-peek-preview', targetUrl);
@@ -99,7 +126,7 @@ window.addEventListener('mise-glance-request', (e) => {
 
 // Guest Ctrl + MouseWheel zoom handler
 window.addEventListener('wheel', (e) => {
-    if (!e || !e.ctrlKey) return;
+    if (!e || !e.isTrusted || !e.ctrlKey) return;
     e.preventDefault();
     try {
         if (e.deltaY < 0) {
@@ -188,9 +215,9 @@ window.addEventListener('auxclick', (e) => {
     }
 }, true);
 
-// Error page action bridge (restricted strictly to offline error page)
+// Error page action bridge (restricted strictly to canonical offline error page)
 window.addEventListener('mise-error-action', (e) => {
-    if (window.location.protocol !== 'file:' || !window.location.pathname.endsWith('error.html')) {
+    if (!isCanonicalAssetPage('get-error-page-path')) {
         return;
     }
     const action = e && e.detail ? e.detail.action : '';
@@ -214,9 +241,9 @@ window.addEventListener('mise-error-action', (e) => {
     }
 });
 
-// New tab page action bridge (restricted strictly to local newtab page)
+// New tab page action bridge (restricted strictly to canonical local newtab page)
 window.addEventListener('mise-newtab-action', (e) => {
-    if (window.location.protocol !== 'file:' || !window.location.pathname.endsWith('newtab.html')) {
+    if (!isCanonicalAssetPage('get-new-tab-url')) {
         return;
     }
     const detail = (e && e.detail) ? e.detail : {};
@@ -234,8 +261,29 @@ try {
     if (contextBridge && typeof contextBridge.exposeInMainWorld === 'function') {
         contextBridge.exposeInMainWorld('__miseGMBridge', {
             request: (token, details) => ipcRenderer.invoke('gm-xmlhttprequest', { token, details }),
+            requestSafe: (token, details, onSuccess, onError) => {
+                ipcRenderer.invoke('gm-xmlhttprequest', { token, details }).then(
+                    (res) => { if (typeof onSuccess === 'function') onSuccess(res); },
+                    (err) => {
+                        if (typeof onError === 'function') {
+                            onError({
+                                isTimeout: Boolean(err && err.isTimeout),
+                                status: (err && err.status) || 0,
+                                statusText: (err && err.statusText) || 'Error',
+                                message: (err && err.message) || 'Request failed'
+                            });
+                        }
+                    }
+                );
+            },
             setStorageValue: (token, scriptId, key, value) => ipcRenderer.invoke('gm-storage-set', { token, scriptId, key, value }),
+            setStorageValueSafe: (token, scriptId, key, value) => {
+                ipcRenderer.invoke('gm-storage-set', { token, scriptId, key, value }).catch(() => {});
+            },
             deleteStorageValue: (token, scriptId, key) => ipcRenderer.invoke('gm-storage-delete', { token, scriptId, key }),
+            deleteStorageValueSafe: (token, scriptId, key) => {
+                ipcRenderer.invoke('gm-storage-delete', { token, scriptId, key }).catch(() => {});
+            },
             getStorage: (token, scriptId) => ipcRenderer.invoke('gm-storage-get', { token, scriptId })
         });
         if (window.location.protocol === 'http:' || window.location.protocol === 'https:' || window.location.protocol === 'file:') {
@@ -887,6 +935,7 @@ function scrollPageTo(x, y) {
 
 // Modal navigation engine keydown listener
 window.addEventListener('keydown', (e) => {
+    if (!e || !e.isTrusted) return;
     // Passthrough toggle chord: Shift + Escape
     if (e.shiftKey && e.key === 'Escape') {
         e.preventDefault();
@@ -1120,7 +1169,7 @@ window.addEventListener('keydown', (e) => {
             consumeEvent(e);
             try {
                 let currentUrl = window.location.href;
-                if (currentUrl.includes('/assets/pdfjs/viewer.html') && currentUrl.includes('file=')) {
+                if (isCanonicalAssetPage('get-pdf-viewer-path')) {
                     try {
                         const parsed = new URL(currentUrl);
                         const fileParam = parsed.searchParams.get('file');

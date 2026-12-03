@@ -9,18 +9,21 @@ export function buildUserScriptWrapper(item, appVersion = '') {
 
     const tokenJson = JSON.stringify(token);
     const scriptIdJson = JSON.stringify(scriptId);
-    const storageJson = JSON.stringify(initialStorage);
+    const storageEntriesJson = JSON.stringify(
+        initialStorage && typeof initialStorage === 'object' ? Object.entries(initialStorage) : []
+    );
     const metaJson = JSON.stringify(meta);
     const appVersionJson = JSON.stringify(appVersion || '1.0.0');
     const sourceUrlName = encodeURIComponent((item.name || scriptId).replace(/\s+/g, '_'));
 
-    return `(function(__gm_token__, __gm_script_id__, __gm_initial_storage__, __gm_meta__, __gm_version__) {
+    return `(function(__gm_token__, __gm_script_id__, __gm_initial_entries__, __gm_meta__, __gm_version__) {
     'use strict';
 
     var __gm_bridge = window.__miseGMBridge;
-    var __gm_request = __gm_bridge && __gm_bridge.request;
-    var __gm_setStorageValue = __gm_bridge && __gm_bridge.setStorageValue;
-    var __gm_deleteStorageValue = __gm_bridge && __gm_bridge.deleteStorageValue;
+    var __gm_hasSafeReq = Boolean(__gm_bridge && typeof __gm_bridge.requestSafe === 'function');
+    var __gm_request = __gm_bridge && (__gm_hasSafeReq ? __gm_bridge.requestSafe : __gm_bridge.request);
+    var __gm_setStorageValue = __gm_bridge && (__gm_bridge.setStorageValueSafe || __gm_bridge.setStorageValue);
+    var __gm_deleteStorageValue = __gm_bridge && (__gm_bridge.deleteStorageValueSafe || __gm_bridge.deleteStorageValue);
 
     var __gm_registry_key = Symbol.for('__miseInjectedScripts__');
     var __gm_injected = null;
@@ -59,19 +62,44 @@ export function buildUserScriptWrapper(item, appVersion = '') {
         }
     } catch (_) {}
 
-    if (Set.prototype.has.call(__gm_injected, __gm_script_id__)) {
+    var __gm_injected_map = __gm_injected.__mise_map__;
+    if (!__gm_injected_map) {
+        __gm_injected_map = { __proto__: null };
+        try {
+            Object.defineProperty(__gm_injected, '__mise_map__', {
+                value: __gm_injected_map,
+                writable: false,
+                configurable: false,
+                enumerable: false
+            });
+        } catch (_) {}
+    }
+
+    if ((__gm_script_id__ in __gm_injected_map) || __gm_injected.has(__gm_script_id__)) {
         return;
     }
-    Set.prototype.add.call(__gm_injected, __gm_script_id__);
+    __gm_injected_map[__gm_script_id__] = true;
+    __gm_injected.add(__gm_script_id__);
 
-    var __gm_store = Object.assign(Object.create(null), __gm_initial_storage__ || {});
+    var __gm_store = { __proto__: null };
+    if (Array.isArray(__gm_initial_entries__)) {
+        for (var __gm_i = 0; __gm_i < __gm_initial_entries__.length; __gm_i++) {
+            var __gm_pair = __gm_initial_entries__[__gm_i];
+            if (Array.isArray(__gm_pair) && __gm_pair.length >= 2) {
+                var __gm_k = String(__gm_pair[0]);
+                if (__gm_k !== '__proto__' && __gm_k !== 'constructor' && __gm_k !== 'prototype') {
+                    __gm_store[__gm_k] = __gm_pair[1];
+                }
+            }
+        }
+    }
     var __gm_listeners = new Map();
     var __gm_listener_id = 1;
 
     var GM_getValue = function(key, defaultValue) {
         if (key === undefined || key === null) return defaultValue;
         var k = String(key);
-        return Object.prototype.hasOwnProperty.call(__gm_store, k) ? __gm_store[k] : defaultValue;
+        return (k in __gm_store) ? __gm_store[k] : defaultValue;
     };
 
     var GM_setValue = function(key, value) {
@@ -86,7 +114,10 @@ export function buildUserScriptWrapper(item, appVersion = '') {
             }
         }
         if (__gm_setStorageValue && typeof __gm_setStorageValue === 'function') {
-            __gm_setStorageValue.call(__gm_bridge, __gm_token__, __gm_script_id__, k, value).catch(function() {});
+            var __setRes = __gm_setStorageValue(__gm_token__, __gm_script_id__, k, value);
+            if (__setRes && typeof __setRes.catch === 'function') {
+                __setRes.catch(function() {});
+            }
         }
     };
 
@@ -102,7 +133,10 @@ export function buildUserScriptWrapper(item, appVersion = '') {
             }
         }
         if (__gm_deleteStorageValue && typeof __gm_deleteStorageValue === 'function') {
-            __gm_deleteStorageValue.call(__gm_bridge, __gm_token__, __gm_script_id__, k).catch(function() {});
+            var __delRes = __gm_deleteStorageValue(__gm_token__, __gm_script_id__, k);
+            if (__delRes && typeof __delRes.catch === 'function') {
+                __delRes.catch(function() {});
+            }
         }
     };
 
@@ -148,83 +182,89 @@ export function buildUserScriptWrapper(item, appVersion = '') {
             timeout: Number(details.timeout) || 30000
         };
 
-        __gm_request.call(__gm_bridge, __gm_token__, payload)
-            .then(function(res) {
-                if (isAborted) return;
+        var handleResponse = function(res) {
+            if (isAborted) return;
 
-                var parsedResponse = res.responseText;
-                if (details.responseType === 'json') {
-                    try {
-                        parsedResponse = JSON.parse(res.responseText);
-                    } catch (e) {
-                        parsedResponse = null;
-                    }
+            var parsedResponse = res.responseText;
+            if (details.responseType === 'json') {
+                try {
+                    parsedResponse = JSON.parse(res.responseText);
+                } catch (e) {
+                    parsedResponse = null;
                 }
+            }
 
-                var responseXML = null;
-                if (details.responseType === 'document' || !details.responseType) {
-                    try {
-                        responseXML = new DOMParser().parseFromString(res.responseText, 'text/html');
-                    } catch (e) {}
-                }
+            var responseXML = null;
+            if (details.responseType === 'document' || !details.responseType) {
+                try {
+                    responseXML = new DOMParser().parseFromString(res.responseText, 'text/html');
+                } catch (e) {}
+            }
 
-                var fullResponse = {
-                    status: res.status,
-                    statusText: res.statusText,
-                    readyState: 4,
-                    responseText: res.responseText,
-                    response: parsedResponse,
-                    responseXML: responseXML,
-                    responseHeaders: res.responseHeaders || '',
-                    finalUrl: res.finalUrl || details.url,
-                    context: details.context,
-                    getResponseHeader: function(headerName) {
-                        if (!headerName || !this.responseHeaders) return null;
-                        var escaped = headerName.replace(/[-/\\\\^$*+?.()|[\\]{}]/g, '\\\\$&');
-                        var re = new RegExp('^' + escaped + ':\\\\s*(.*)$', 'im');
-                        var match = this.responseHeaders.match(re);
-                        return match ? match[1].trim() : null;
-                    },
-                    getAllResponseHeaders: function() {
-                        return this.responseHeaders || '';
-                    }
-                };
+            var fullResponse = {
+                status: res.status,
+                statusText: res.statusText,
+                readyState: 4,
+                responseText: res.responseText,
+                response: parsedResponse,
+                responseXML: responseXML,
+                responseHeaders: res.responseHeaders || '',
+                finalUrl: res.finalUrl || details.url,
+                context: details.context,
+                getResponseHeader: function(headerName) {
+                    if (!headerName || !this.responseHeaders) return null;
+                    var escaped = headerName.replace(/[-/\\\\^$*+?.()|[\\]{}]/g, '\\\\$&');
+                    var re = new RegExp('^' + escaped + ':\\\\s*(.*)$', 'im');
+                    var match = this.responseHeaders.match(re);
+                    return match ? match[1].trim() : null;
+                },
+                getAllResponseHeaders: function() {
+                    return this.responseHeaders || '';
+                }
+            };
 
-                if (typeof details.onreadystatechange === 'function') {
-                    try { details.onreadystatechange(fullResponse); } catch (e) {}
-                }
-                if (typeof details.onload === 'function') {
-                    try { details.onload(fullResponse); } catch (e) {}
-                }
-                if (typeof details.onloadend === 'function') {
-                    try { details.onloadend(fullResponse); } catch (e) {}
-                }
-            })
-            .catch(function(err) {
-                if (isAborted) return;
-                var errObj = {
-                    status: (err && err.status) || 0,
-                    statusText: (err && err.statusText) || 'Error',
-                    readyState: 4,
-                    responseText: '',
-                    response: null,
-                    context: details.context,
-                    error: (err && err.message) || 'Request failed'
-                };
+            if (typeof details.onreadystatechange === 'function') {
+                try { details.onreadystatechange(fullResponse); } catch (e) {}
+            }
+            if (typeof details.onload === 'function') {
+                try { details.onload(fullResponse); } catch (e) {}
+            }
+            if (typeof details.onloadend === 'function') {
+                try { details.onloadend(fullResponse); } catch (e) {}
+            }
+        };
 
-                if (err && err.isTimeout) {
-                    if (typeof details.ontimeout === 'function') {
-                        try { details.ontimeout(errObj); } catch (e) {}
-                    }
-                } else {
-                    if (typeof details.onerror === 'function') {
-                        try { details.onerror(errObj); } catch (e) {}
-                    }
+        var handleError = function(err) {
+            if (isAborted) return;
+            var errObj = {
+                status: (err && err.status) || 0,
+                statusText: (err && err.statusText) || 'Error',
+                readyState: 4,
+                responseText: '',
+                response: null,
+                context: details.context,
+                error: (err && err.message) || 'Request failed'
+            };
+
+            if (err && err.isTimeout) {
+                if (typeof details.ontimeout === 'function') {
+                    try { details.ontimeout(errObj); } catch (e) {}
                 }
-                if (typeof details.onloadend === 'function') {
-                    try { details.onloadend(errObj); } catch (e) {}
+            } else {
+                if (typeof details.onerror === 'function') {
+                    try { details.onerror(errObj); } catch (e) {}
                 }
-            });
+            }
+            if (typeof details.onloadend === 'function') {
+                try { details.onloadend(errObj); } catch (e) {}
+            }
+        };
+
+        if (__gm_hasSafeReq) {
+            __gm_request(__gm_token__, payload, handleResponse, handleError);
+        } else {
+            __gm_request(__gm_token__, payload).then(handleResponse, handleError);
+        }
 
         return {
             abort: function() {
@@ -358,6 +398,6 @@ ${item.code}
     } catch (err) {
         console.error('[Mise UserScript: ' + (__gm_meta__.name || __gm_script_id__) + ']', err);
     }
-})(${tokenJson}, ${scriptIdJson}, ${storageJson}, ${metaJson}, ${appVersionJson});
+})(${tokenJson}, ${scriptIdJson}, ${storageEntriesJson}, ${metaJson}, ${appVersionJson});
 //# sourceURL=mise-userscript://${sourceUrlName}.user.js`;
 }

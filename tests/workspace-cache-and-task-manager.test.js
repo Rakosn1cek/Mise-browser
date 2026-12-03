@@ -514,7 +514,14 @@ try {
         ];
         const doubleDash = '-'.repeat(2);
         for (const rel of filesToCheck) {
-            const content = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+            let targetPath = path.join(rootDir, rel);
+            if (!fs.existsSync(targetPath) && rel.startsWith('plans/') && rel.endsWith('.md')) {
+                const altPath = rel.endsWith('-done.md')
+                    ? targetPath.replace(/-done\.md$/, '.md')
+                    : targetPath.replace(/\.md$/, '-done.md');
+                if (fs.existsSync(altPath)) targetPath = altPath;
+            }
+            const content = fs.readFileSync(targetPath, 'utf8');
             assert(!content.includes('\u2014'), `${rel} must not contain em-dashes`);
             const lines = content.split('\n');
             for (let i = 0; i < lines.length; i++) {
