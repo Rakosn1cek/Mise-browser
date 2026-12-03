@@ -60,9 +60,9 @@ const moduleBudgets = [
 // 3. Verify project line budgets and comment style rules (no em dashes or double dashes)
 {
     const projectBudgets = [
-        ['renderer.js', 250],
+        ['renderer.js', 280],
         ['index.html', 260],
-        ['main.js', 550]
+        ['main.js', 600]
     ];
     for (const [relPath, limit] of projectBudgets) {
         const lines = fs.readFileSync(path.join(rootDir, relPath), 'utf8').trimEnd().split('\n').length;

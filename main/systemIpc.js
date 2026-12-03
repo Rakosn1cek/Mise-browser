@@ -17,6 +17,43 @@ const appDir = path.resolve(__dirname, '..');
 const PROC_CLK_TCK = 100;
 const SMAPS_CACHE_TTL_MS = 12000;
 const SMAPS_RSS_DELTA_KB = 8192;
+const PDF_MAX_BYTES = 100 * 1024 * 1024;
+const PDF_FETCH_TIMEOUT_MS = 30000;
+
+async function readResponseBufferWithLimit(response, maxBytes = PDF_MAX_BYTES) {
+    const contentLength = Number(response.headers?.get?.('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+        throw new Error(`PDF payload exceeded maximum allowed size (${contentLength} bytes).`);
+    }
+    if (response.body && typeof response.body.getReader === 'function') {
+        const reader = response.body.getReader();
+        const chunks = [];
+        let total = 0;
+        try {
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
+                total += chunk.byteLength;
+                if (total > maxBytes) {
+                    await reader.cancel().catch(() => {});
+                    throw new Error('PDF payload exceeded maximum allowed size.');
+                }
+                chunks.push(chunk);
+            }
+        } finally {
+            if (typeof reader.releaseLock === 'function') {
+                try { reader.releaseLock(); } catch (_) {}
+            }
+        }
+        return Buffer.concat(chunks, total);
+    }
+    const arrayBuffer = await response.arrayBuffer();
+    if (arrayBuffer.byteLength > maxBytes) {
+        throw new Error('PDF payload exceeded maximum allowed size.');
+    }
+    return Buffer.from(arrayBuffer);
+}
 
 const procCpuSamples = new Map();
 const procSmapsCache = new Map();
@@ -514,7 +551,8 @@ function registerSystemIpc(ipcMain, options = {}) {
             throw new Error('Invalid PDF URL specified.');
         }
 
-        const resolvedPdfPath = security.validatePdfAccess(token, sourceUrl, event.sender ? event.sender.getURL() : '');
+        const senderId = event.sender ? event.sender.id : null;
+        const resolvedPdfPath = security.validatePdfAccess(token, sourceUrl, event.sender ? event.sender.getURL() : '', senderId);
 
         if (sourceUrl.startsWith('file://') || sourceUrl.startsWith('/')) {
             let filePath = sourceUrl;
@@ -540,12 +578,14 @@ function registerSystemIpc(ipcMain, options = {}) {
                 ? callerSession.net.fetch.bind(callerSession.net)
                 : net.fetch;
 
-            const response = await netFetch(sourceUrl);
+            const fetchOpts = (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function')
+                ? { signal: AbortSignal.timeout(PDF_FETCH_TIMEOUT_MS) }
+                : {};
+            const response = await netFetch(sourceUrl, fetchOpts);
             if (!response.ok) {
                 throw new Error(`Failed to fetch PDF: HTTP ${response.status} ${response.statusText}`);
             }
-            const arrayBuffer = await response.arrayBuffer();
-            return Buffer.from(arrayBuffer);
+            return readResponseBufferWithLimit(response, PDF_MAX_BYTES);
         }
 
         if (sourceUrl.startsWith('data:application/pdf;base64,')) {
@@ -561,9 +601,13 @@ function registerSystemIpc(ipcMain, options = {}) {
             const { token, options: saveOptions } = payload || {};
             const { url, suggestedName, data } = saveOptions || {};
 
-            const resolvedPdfPath = security.validatePdfAccess(token, url, event.sender ? event.sender.getURL() : '');
+            const senderId = event.sender ? event.sender.id : null;
+            const resolvedPdfPath = security.validatePdfAccess(token, url, event.sender ? event.sender.getURL() : '', senderId);
+            const callerSession = event.sender ? event.sender.session : session.defaultSession;
+            const isPrivate = isPrivateSession(callerSession, session);
 
-            let cleanName = suggestedName || 'document.pdf';
+            let cleanName = path.basename(String(suggestedName || 'document.pdf')).replace(/[\0\/\\]/g, '_');
+            if (!cleanName || cleanName === '.' || cleanName === '..') cleanName = 'document.pdf';
             if (!cleanName.toLowerCase().endsWith('.pdf')) cleanName += '.pdf';
 
             const defaultSavePath = path.join(app.getPath('downloads'), cleanName);
@@ -583,19 +627,28 @@ function registerSystemIpc(ipcMain, options = {}) {
             }
 
             if (data && (Buffer.isBuffer(data) || data instanceof Uint8Array || ArrayBuffer.isView(data))) {
-                await fs.promises.writeFile(filePath, Buffer.from(data));
+                const buf = Buffer.from(data);
+                if (buf.byteLength > PDF_MAX_BYTES) {
+                    throw new Error('PDF payload exceeded maximum allowed size.');
+                }
+                await fs.promises.writeFile(filePath, buf);
             } else if (url && (url.startsWith('file://') || url.startsWith('/'))) {
                 let srcPath = url.startsWith('file://') ? new URL(url).pathname : url;
                 srcPath = decodeURIComponent(srcPath);
                 await fs.promises.copyFile(resolvedPdfPath || srcPath, filePath);
             } else if (url && (url.startsWith('http://') || url.startsWith('https://'))) {
-                const callerSession = event.sender ? event.sender.session : session.defaultSession;
                 const netFetch = (callerSession && callerSession.net && typeof callerSession.net.fetch === 'function')
                     ? callerSession.net.fetch.bind(callerSession.net)
                     : net.fetch;
-                const resp = await netFetch(url);
-                const arrayBuf = await resp.arrayBuffer();
-                await fs.promises.writeFile(filePath, Buffer.from(arrayBuf));
+                const fetchOpts = (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function')
+                    ? { signal: AbortSignal.timeout(PDF_FETCH_TIMEOUT_MS) }
+                    : {};
+                const resp = await netFetch(url, fetchOpts);
+                if (!resp.ok) {
+                    throw new Error(`Failed to fetch PDF: HTTP ${resp.status} ${resp.statusText}`);
+                }
+                const pdfBuf = await readResponseBufferWithLimit(resp, PDF_MAX_BYTES);
+                await fs.promises.writeFile(filePath, pdfBuf);
             } else {
                 throw new Error('No PDF payload or valid source URL provided.');
             }
@@ -608,7 +661,8 @@ function registerSystemIpc(ipcMain, options = {}) {
                 receivedBytes: stats.size,
                 state: 'completed',
                 savePath: filePath,
-                url: url || ''
+                url: isPrivate ? '' : (url || ''),
+                isPrivate
             };
 
             if (win && !win.isDestroyed()) {
@@ -616,7 +670,10 @@ function registerSystemIpc(ipcMain, options = {}) {
             }
 
             if (areNotificationsEnabled()) {
-                sendNotification('PDF Saved', `${path.basename(filePath)} saved successfully.`);
+                sendNotification(
+                    'PDF Saved',
+                    isPrivate ? 'A PDF document was saved in Private mode.' : `${path.basename(filePath)} saved successfully.`
+                );
             }
 
             return { success: true, filePath };
@@ -706,15 +763,17 @@ function registerSystemIpc(ipcMain, options = {}) {
         event.returnValue = security.buildErrorPageUrl(targetUrl, errorCode, errorDesc);
     });
 
-    ipcMain.handle('trust-certificate-host', async (event, host) => {
-        if (!host || typeof host !== 'string' || host.length > 255) return false;
-        const cleanHost = host.trim().toLowerCase();
+    ipcMain.handle('trust-certificate-host', async (event, payload) => {
+        const rawHost = (payload && typeof payload === 'object') ? payload.host : payload;
+        const isPrivate = Boolean(payload && typeof payload === 'object' && payload.isPrivate);
+        if (!rawHost || typeof rawHost !== 'string' || rawHost.length > 255) return false;
+        const cleanHost = rawHost.trim().toLowerCase();
         security.addTrustedCertificate(cleanHost);
         let hostOnly = cleanHost;
         try {
             hostOnly = new URL('https://' + cleanHost).hostname.toLowerCase();
         } catch (_) {}
-        if (security.isLocalOrPrivateHost(hostOnly)) {
+        if (!isPrivate && security.isLocalOrPrivateHost(hostOnly)) {
             try {
                 const cfg = config.loadBrowserConfig();
                 const existing = Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates : [];
@@ -774,7 +833,7 @@ function registerSystemIpc(ipcMain, options = {}) {
 
         return certificateInspector.inspectSiteCertificate({
             url: typeof url === 'string' ? url : '',
-            isPrivate: Boolean(isPrivate) || partition === 'MisePrivateProfile',
+            isPrivate: Boolean(isPrivate) || partition === 'MisePrivateProfile' || isPrivateSession(targetSession, session),
             forceLive: Boolean(forceLive),
             session: targetSession
         }, {

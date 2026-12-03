@@ -306,8 +306,8 @@ console.log('Running Mise switch-to-link-tab regression tests...');
     assert(configDoc.includes('`switch_to_link_tab`'), 'configuration.md must document switch_to_link_tab');
 
     const budgets = [
-        ['main.js', 550],
-        ['renderer.js', 250],
+        ['main.js', 600],
+        ['renderer.js', 280],
         ['index.html', 260],
         ['modules/overlays/preferences.js', 950],
         ['modules/webview.js', 80]

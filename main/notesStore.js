@@ -245,6 +245,10 @@ function renameNoteFile(oldFilename, newRawName, configDir = config.CONFIG_DIR) 
         if (!oldResolved || !fs.existsSync(oldResolved.targetPath)) {
             return { success: false, error: 'Source note could not be found.' };
         }
+        const oldStat = fs.lstatSync(oldResolved.targetPath);
+        if (!oldStat.isFile() || oldStat.isSymbolicLink()) {
+            return { success: false, error: 'Cannot rename non-regular file.' };
+        }
 
         const newCheck = sanitiseNoteFilename(newRawName);
         if (!newCheck.valid) {
@@ -300,6 +304,13 @@ function appendToDefaultNote(markdownSnippet, configDir = config.CONFIG_DIR) {
 
         let current = '';
         if (fs.existsSync(resolved.targetPath)) {
+            const st = fs.lstatSync(resolved.targetPath);
+            if (!st.isFile() || st.isSymbolicLink()) {
+                return { success: false, error: 'Cannot read non-regular note file.' };
+            }
+            if (st.size > MAX_NOTE_SIZE) {
+                return { success: false, error: 'Quick Notes.md exceeds 1 MB limit.' };
+            }
             current = fs.readFileSync(resolved.targetPath, 'utf8');
         }
         const newContent = current.trim()
@@ -336,6 +347,11 @@ async function openNoteFileExternal(filename, configDir = config.CONFIG_DIR, hoo
                 atomicWriteFileSync(resolved.targetPath, '');
             } else {
                 return { success: false, error: 'Note file not found.' };
+            }
+        } else {
+            const st = fs.lstatSync(resolved.targetPath);
+            if (!st.isFile() || st.isSymbolicLink()) {
+                return { success: false, error: 'Cannot open non-regular note file.' };
             }
         }
 

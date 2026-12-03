@@ -33,6 +33,7 @@ if (gotSingleInstanceLock) {
     const downloads = require('./main/downloads');
     const { installIpcGuard, GUEST_CHANNELS } = require('./main/ipcGuard');
     const { threatShield } = require('./main/threatShield');
+    const { clearSessionCertificateCache } = require('./main/certificateInspector');
     const { PRIVATE_PARTITION, isPrivateSession, registerPrivateSession } = require('./main/sessionUtils');
 
     installIpcGuard(ipcMain, {
@@ -293,6 +294,9 @@ if (gotSingleInstanceLock) {
             await targetSession.clearStorageData({
                 storages: ['cachestorage', 'serviceworkers', 'shadercache']
             });
+            if (isPrivateSession(targetSession, session)) {
+                clearSessionCertificateCache(targetSession);
+            }
             sendSystemNotification('Mise Browser', 'Cache and storage cleared successfully.');
             return true;
         } catch (err) {
@@ -305,8 +309,9 @@ if (gotSingleInstanceLock) {
         try {
             if (!data || typeof data !== 'object') return false;
             const targetSession = getSessionForContext(data);
+            const isPriv = isPrivateSession(targetSession, session);
             const hostname = await security.clearDomainSiteData(targetSession, data.urlStr);
-            sendSystemNotification('Mise Browser', `Cookies cleared for ${hostname}`);
+            sendSystemNotification('Mise Browser', isPriv ? 'Cookies cleared for Private domain' : `Cookies cleared for ${hostname}`);
             return true;
         } catch (err) {
             sendSystemNotification('Mise Error', `Cookie wipe failed: ${err.message}`);
@@ -341,6 +346,9 @@ if (gotSingleInstanceLock) {
             const targetSession = getSessionForContext({ workspace });
             await targetSession.clearStorageData({ storages: ['cookies'] });
             await security.clearWorkspaceSiteData(targetSession);
+            if (isPrivateSession(targetSession, session)) {
+                clearSessionCertificateCache(targetSession);
+            }
             sendSystemNotification('Mise Browser', `Cookies cleared for workspace: ${workspace}`);
             return true;
         } catch (err) {

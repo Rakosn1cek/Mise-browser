@@ -47,6 +47,9 @@ const source = fs.readFileSync(path.join(__dirname, '../adblocker-build.js'), 'u
                     fetchResources: async () => resources
                 };
             }
+            if (id === './main/urlUtils') {
+                return require('../main/urlUtils');
+            }
             return require(id);
         }, { resolve: require.resolve })
     };

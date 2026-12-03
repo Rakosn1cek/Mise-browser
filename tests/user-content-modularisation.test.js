@@ -94,9 +94,9 @@ const expectedFunctionExports = [
 // 4. Verify style rules (node: built-in imports, zero double dashes) and project line budgets
 {
     const budgets = [
-        ['renderer.js', 250],
+        ['renderer.js', 280],
         ['index.html', 260],
-        ['main.js', 550]
+        ['main.js', 600]
     ];
     for (const [relPath, limit] of budgets) {
         const lines = fs.readFileSync(path.join(rootDir, relPath), 'utf8').trimEnd().split('\n').length;

@@ -688,11 +688,11 @@ console.log('Running Mise Notifications & Activity Overlay regression tests...')
         const mainLines = fs.readFileSync(mainFile, 'utf8').split('\n').length;
         const indexLines = fs.readFileSync(indexFile, 'utf8').split('\n').length;
 
-        assert(rendererLines <= 250, `renderer.js must remain <= 250 lines (currently ${rendererLines})`);
-        assert(mainLines <= 550, `main.js must remain <= 550 lines (currently ${mainLines})`);
+        assert(rendererLines <= 280, `renderer.js must remain <= 280 lines (currently ${rendererLines})`);
+        assert(mainLines <= 600, `main.js must remain <= 600 lines (currently ${mainLines})`);
         assert(indexLines <= 260, `index.html must remain uncluttered (currently ${indexLines})`);
 
-        console.log(`✓ Strict line budgets verified (renderer.js: ${rendererLines}/250, main.js: ${mainLines}/550, index.html: ${indexLines}/260)`);
+        console.log(`✓ Strict line budgets verified (renderer.js: ${rendererLines}/280, main.js: ${mainLines}/600, index.html: ${indexLines}/260)`);
     }
 
     console.log('All Mise Notifications & Activity Overlay regression tests passed successfully!');

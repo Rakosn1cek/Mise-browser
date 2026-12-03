@@ -50,10 +50,13 @@ function isCertificateAllowed(urlString, context = {}) {
         const hostname = parsed.hostname.toLowerCase();
 
         if (trustedCertificates.has(host) || trustedCertificates.has(hostname)) {
-            const isMainFrame = !!context.isMainFrame;
+            const isMainFrame = context.isMainFrame !== false;
             const topLevelUrl = context.topLevelUrl || '';
-            if (isMainFrame || !topLevelUrl) {
+            if (isMainFrame) {
                 return true;
+            }
+            if (!topLevelUrl) {
+                return false;
             }
             try {
                 const topParsed = new URL(topLevelUrl);
@@ -68,7 +71,7 @@ function isCertificateAllowed(urlString, context = {}) {
             // Guard against public websites attempting to scan or interact with private network endpoints.
             // A local certificate error is only bypassed for top-level user tab navigations (isMainFrame),
             // or when the calling webContents is already running on a local or private origin.
-            const isMainFrame = !!context.isMainFrame;
+            const isMainFrame = context.isMainFrame !== false;
             const topLevelUrl = context.topLevelUrl || '';
             let isTopLevelLocal = false;
             if (topLevelUrl) {
@@ -78,11 +81,11 @@ function isCertificateAllowed(urlString, context = {}) {
                 } catch (_) {}
             }
 
-            if (isMainFrame || isTopLevelLocal || !topLevelUrl) {
+            if (isMainFrame || isTopLevelLocal) {
                 return true;
             }
 
-            // Cross-origin request from an untrusted public web page into local network: block certificate bypass
+            // Cross-origin or detached subframe request into local network: fail closed
             return false;
         }
     } catch (_) {

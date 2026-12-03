@@ -92,6 +92,18 @@ function sanitiseReminderRecord(raw, existing = null, nowMs = Date.now()) {
     }
 
     const nowIso = new Date(nowMs).toISOString();
+    const parseIsoOrFallback = (val, fallback) => {
+        if (typeof val !== 'string' || val.length > 64) return fallback;
+        const ms = Date.parse(val);
+        return Number.isFinite(ms) ? new Date(ms).toISOString() : fallback;
+    };
+    const createdAt = existing
+        ? existing.createdAt
+        : parseIsoOrFallback(raw.createdAt, nowIso);
+    const nextTriggeredAt = status === 'pending'
+        ? null
+        : parseIsoOrFallback(triggeredAt || raw.triggeredAt, nowIso);
+
     return {
         valid: true,
         record: {
@@ -100,9 +112,9 @@ function sanitiseReminderRecord(raw, existing = null, nowMs = Date.now()) {
             message,
             triggerAt,
             status,
-            createdAt: existing ? existing.createdAt : (raw.createdAt || nowIso),
+            createdAt,
             updatedAt: nowIso,
-            triggeredAt: status === 'pending' ? null : (triggeredAt || raw.triggeredAt || null)
+            triggeredAt: nextTriggeredAt
         }
     };
 }
@@ -194,6 +206,10 @@ function updateReminder(id, patch, configDir = config.CONFIG_DIR, nowMs = Date.n
         const resolved = resolveContainedReminderPath(id, configDir);
         if (!resolved || !fs.existsSync(resolved.targetPath)) {
             return { success: false, error: 'Reminder not found.' };
+        }
+        const st = fs.lstatSync(resolved.targetPath);
+        if (!st.isFile() || st.isSymbolicLink() || st.size > 65536) {
+            return { success: false, error: 'Reminder record is invalid or oversized.' };
         }
 
         const existing = readJsonFileOrBackup(resolved.targetPath, isValidStoredReminder, () => null);

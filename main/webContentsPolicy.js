@@ -141,7 +141,7 @@ function setupWebContentsPolicy(app, options = {}) {
                 if (currentUrl && (currentUrl.startsWith('http://') || currentUrl.startsWith('https://'))) {
                     if (navigationUrl.startsWith('file:') || navigationUrl.startsWith('/')) {
                         navEvent.preventDefault();
-                        diagnostics.logEvent('warn', 'navigation', 'Blocked cross-scheme navigation from remote origin to local file', { from: currentUrl, to: navigationUrl });
+                        diagnostics.logEvent('warn', 'navigation', 'Blocked cross-scheme navigation from remote origin to local file', isPrivate ? undefined : { from: currentUrl, to: navigationUrl });
                         return;
                     }
                 }
@@ -169,7 +169,7 @@ function setupWebContentsPolicy(app, options = {}) {
                 } catch (e) {}
 
                 navEvent.preventDefault();
-                diagnostics.logEvent('warn', 'navigation', 'Blocked unsafe webview navigation', { url: navigationUrl });
+                diagnostics.logEvent('warn', 'navigation', 'Blocked unsafe webview navigation', isPrivate ? undefined : { url: navigationUrl });
             });
 
             webContents.on('will-frame-navigate', (event) => {
@@ -209,7 +209,7 @@ function setupWebContentsPolicy(app, options = {}) {
                     }
                 } catch (_) {}
                 event.preventDefault();
-                diagnostics.logEvent('warn', 'navigation', 'Blocked unsafe subframe navigation', { url: targetUrl });
+                diagnostics.logEvent('warn', 'navigation', 'Blocked unsafe subframe navigation', isPrivate ? undefined : { url: targetUrl });
             });
 
             let lastCommittedUrl = '';
@@ -330,7 +330,7 @@ function setupWebContentsPolicy(app, options = {}) {
 
             webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
                 if (errorCode === -3) return;
-                diagnostics.logEvent('warn', 'network', `Navigation failed: code=${errorCode} description=${errorDescription}`, { url: validatedURL });
+                diagnostics.logEvent('warn', 'network', `Navigation failed: code=${errorCode} description=${errorDescription}`, isPrivate ? undefined : { url: validatedURL });
             });
         }
     });

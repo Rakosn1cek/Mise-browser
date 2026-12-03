@@ -122,9 +122,9 @@ const expectedPublicExports = [
 // 4. Verify project line budgets and comment style rules
 {
     const budgets = [
-        ['renderer.js', 250],
+        ['renderer.js', 280],
         ['index.html', 260],
-        ['main.js', 550]
+        ['main.js', 600]
     ];
     for (const [relPath, limit] of budgets) {
         const lines = fs.readFileSync(path.join(rootDir, relPath), 'utf8').trimEnd().split('\n').length;

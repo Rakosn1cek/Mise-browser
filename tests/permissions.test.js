@@ -78,9 +78,9 @@ try {
             'fullscreen',
             'clipboard-sanitized-write',
             'pointerLock',
-            'persistent-storage',
-            'background-sync',
-            'screen-wake-lock'
+            'speaker-selection',
+            'screen-wake-lock',
+            'system-wake-lock'
         ];
         for (const perm of safeSamples) {
             assert.strictEqual(SAFE_BENIGN_PERMISSIONS.has(perm), true);

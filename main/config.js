@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const { app, dialog } = require('electron');
 const { atomicWriteFileSync, backupCorruptFile } = require('./atomicFile');
 const { isLocalOrPrivateHost } = require('./urlUtils');
+const { isValidDoHUrl } = require('./dohResolver');
 
 const DEFAULT_THEME_COLORS = {
     dark: {
@@ -356,6 +357,7 @@ function validateCustomSearchAliases(aliases) {
     const entries = Object.entries(aliases);
     if (entries.length > 100) return false;
     for (const [key, val] of entries) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') return false;
         if (!SEARCH_ALIAS_KEY_REGEX.test(key)) return false;
         if (!isValidHttpUrlTemplate(val)) return false;
     }
@@ -511,7 +513,7 @@ function validateConfigPatch(patch) {
             }
 
             case 'spellchecker_language': {
-                if (typeof val === 'string' && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(val)) {
+                if (typeof val === 'string' && val.length <= 32 && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(val)) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
@@ -538,7 +540,7 @@ function validateConfigPatch(patch) {
             }
 
             case 'trusted_domains': {
-                if (Array.isArray(val) && val.length <= 200 && val.every(d => typeof d === 'string' && d.length <= 253)) {
+                if (Array.isArray(val) && val.length <= 200 && val.every(d => typeof d === 'string' && d.length <= 253 && !/[\s\u0000-\u001f\u007f*$#@^|/\\]/.test(d))) {
                     clean[key] = [...val];
                 } else {
                     rejected.push(key);
@@ -592,7 +594,7 @@ function validateConfigPatch(patch) {
             }
 
             case 'doh_custom_url': {
-                if (typeof val === 'string' && val.length <= 512) {
+                if (val === '' || isValidDoHUrl(val)) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
@@ -687,14 +689,18 @@ async function handleExternalNotesPrompt(patch, clean, dialogRef) {
     if (patch && typeof patch === 'object' && Object.hasOwn(patch, 'external_notes_command')) {
         const rawCmd = patch.external_notes_command;
         if (typeof rawCmd === 'string' && rawCmd.trim().length > 0) {
+            const safeCmd = rawCmd.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 512);
+            if (!safeCmd) return;
             if (dialogRef && typeof dialogRef.showMessageBox === 'function') {
                 const result = await dialogRef.showMessageBox({
                     type: 'warning',
                     buttons: ['Cancel', 'Allow'],
-                    message: `Allow external application command: ${rawCmd}`
+                    defaultId: 0,
+                    cancelId: 0,
+                    message: `Allow external application command: ${safeCmd}`
                 });
                 if (result && (result.response === 1 || result === 1)) {
-                    clean.external_notes_command = rawCmd;
+                    clean.external_notes_command = safeCmd;
                 }
             }
         } else if (rawCmd === '') {

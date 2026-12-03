@@ -2,6 +2,7 @@
 // User-Agent standardisation, Referer sanitisation, image preview detection, and webContents nav cache
 
 const { isUserTrustedDomain, getTrustedDomainsVersion, hasUserTrustedDomains } = require('./trustedDomains');
+const { isLocalOrPrivateHost } = require('../urlUtils');
 
 const REAL_CHROME_MAJOR = (process.versions && process.versions.chrome)
     ? process.versions.chrome.split('.')[0]
@@ -218,17 +219,19 @@ function isCandidateImageUrl(urlOrParsed) {
     }
 }
 
-function isSafeRasterImageUrl(urlString) {
+function isSafeRasterImageUrl(urlString, sourceProtocol = '') {
     if (!urlString || typeof urlString !== 'string') return false;
     try {
         const u = new URL(urlString);
         if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+        if (sourceProtocol === 'https:' && u.protocol === 'http:') return false;
+        if (u.username || u.password) return false;
+        if (isLocalOrPrivateHost(u.hostname)) return false;
         const format = (u.searchParams.get('format') || u.searchParams.get('f') || u.searchParams.get('ext') || '').toLowerCase();
         if (format === 'svg') return false;
         const pathname = u.pathname.toLowerCase();
         if (/\.svg$/i.test(pathname)) return false;
         if (/\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(pathname)) return true;
-        if (format && /^(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(format)) return true;
         return false;
     } catch (_) {
         return false;
@@ -244,7 +247,7 @@ function extractWrappedMediaUrl(urlString) {
             return null;
         }
         const val = u.searchParams.get('url');
-        if (val && isSafeRasterImageUrl(val)) {
+        if (val && isSafeRasterImageUrl(val, u.protocol)) {
             return val;
         }
     } catch (_) {}

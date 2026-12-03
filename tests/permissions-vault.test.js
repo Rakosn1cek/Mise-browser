@@ -154,7 +154,9 @@ console.log('Running Mise Granular Permission Vault regression tests...');
     // Synchronous check handler in Private Profile
     assert.strictEqual(mockPrivateSession.checkHandler({}, 'fullscreen', 'https://private-site.com'), true);
     assert.strictEqual(mockPrivateSession.checkHandler({}, 'clipboard-sanitized-write', 'https://private-site.com'), true);
-    assert.strictEqual(mockPrivateSession.checkHandler({}, 'persistent-storage', 'https://private-site.com'), true);
+    assert.strictEqual(mockPrivateSession.checkHandler({}, 'screen-wake-lock', 'https://private-site.com'), true);
+    assert.strictEqual(mockPrivateSession.checkHandler({}, 'persistent-storage', 'https://private-site.com'), false);
+    assert.strictEqual(mockPrivateSession.checkHandler({}, 'storage-access', 'https://private-site.com'), false);
     assert.strictEqual(mockPrivateSession.checkHandler({}, 'media', 'https://private-site.com'), false);
     assert.strictEqual(mockPrivateSession.checkHandler({}, 'geolocation', 'https://private-site.com'), false);
     assert.strictEqual(mockPrivateSession.checkHandler({}, 'clipboard-read', 'https://private-site.com'), false);
@@ -253,7 +255,7 @@ console.log('Running Mise Granular Permission Vault regression tests...');
 
     assert(mockWebContents.lastSent !== null, 'Interactive prompt must be dispatched to host UI');
     assert.strictEqual(mockWebContents.lastSent.channel, 'permission-prompt-requested');
-    assert.strictEqual(mockWebContents.lastSent.data.domain, 'new-service.com');
+    assert.strictEqual(mockWebContents.lastSent.data.domain, 'https://new-service.com');
     assert.strictEqual(mockWebContents.lastSent.data.permission, 'geolocation');
 
     const requestId = mockWebContents.lastSent.data.requestId;
@@ -266,27 +268,27 @@ console.log('Running Mise Granular Permission Vault regression tests...');
     // Verify remembered state persisted in vault
     assert.strictEqual(getDomainPermissions('new-service.com').geolocation, 'allow');
 
-    // 4e. Benign persistent-storage and background-sync requests allowed immediately without prompt
+    // 4e. Benign screen-wake-lock and speaker-selection requests allowed immediately without prompt
     mockWebContents.lastSent = null;
-    let storageAllowed = null;
+    let wakeAllowed = null;
     mockPersistentSession.requestHandler(
         { getURL: () => 'https://app.element.io' },
-        'persistent-storage',
-        (res) => { storageAllowed = res; },
+        'screen-wake-lock',
+        (res) => { wakeAllowed = res; },
         { requestingUrl: 'https://app.element.io', isMainFrame: true }
     );
-    assert.strictEqual(storageAllowed, true, 'Benign persistent-storage must be granted immediately');
-    assert.strictEqual(mockWebContents.lastSent, null, 'Benign persistent-storage must not trigger prompt banner');
+    assert.strictEqual(wakeAllowed, true, 'Benign screen-wake-lock must be granted immediately');
+    assert.strictEqual(mockWebContents.lastSent, null, 'Benign screen-wake-lock must not trigger prompt banner');
 
-    let syncAllowed = null;
+    let speakerAllowed = null;
     mockPersistentSession.requestHandler(
         { getURL: () => 'https://web.whatsapp.com' },
-        'background-sync',
-        (res) => { syncAllowed = res; },
+        'speaker-selection',
+        (res) => { speakerAllowed = res; },
         { requestingUrl: 'https://web.whatsapp.com', isMainFrame: true }
     );
-    assert.strictEqual(syncAllowed, true, 'Benign background-sync must be granted immediately');
-    assert.strictEqual(mockWebContents.lastSent, null, 'Benign background-sync must not trigger prompt banner');
+    assert.strictEqual(speakerAllowed, true, 'Benign speaker-selection must be granted immediately');
+    assert.strictEqual(mockWebContents.lastSent, null, 'Benign speaker-selection must not trigger prompt banner');
 
     // 4f. Unsupported capabilities fail closed without dispatching prompt banner
     mockWebContents.lastSent = null;

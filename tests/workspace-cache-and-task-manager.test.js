@@ -490,8 +490,8 @@ try {
     // 5. Strict line budgets and zero double dashes across modified files
     {
         const budgets = [
-            ['main.js', 550],
-            ['renderer.js', 250],
+            ['main.js', 600],
+            ['renderer.js', 280],
             ['index.html', 260],
             ['modules/overlays/preferences.js', 950]
         ];

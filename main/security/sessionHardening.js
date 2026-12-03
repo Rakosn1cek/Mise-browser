@@ -1,9 +1,13 @@
 // main/security/sessionHardening.js
 // Session hardening, webview attachment guards, cookie/site wiping, and input sanitisation
 
+const path = require('node:path');
 const { session } = require('electron');
 const { isPrivateSession } = require('../sessionUtils');
 const { isTrustedDomain } = require('./trustedDomains');
+const { isAllowedLocalDocumentUrl } = require('./localDocuments');
+
+const ALLOWED_ASSETS_DIR = path.resolve(__dirname, '..', '..', 'assets');
 const {
     ACCEPT_LANGUAGE_HEADER,
     IMAGE_ACCEPT_HEADER,
@@ -158,7 +162,15 @@ function prepareWebviewAttach(webPreferences, params, options) {
         if (src !== 'about:blank') {
             try {
                 const parsed = new URL(src);
-                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:' && parsed.protocol !== 'file:') {
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    // Permitted remote web origin
+                } else if (parsed.protocol === 'file:') {
+                    const targetFilePath = path.resolve(decodeURIComponent(parsed.pathname));
+                    const isBundledAsset = targetFilePath.startsWith(ALLOWED_ASSETS_DIR + path.sep);
+                    if (!isBundledAsset && !isAllowedLocalDocumentUrl(src)) {
+                        return { allowed: false, reason: 'src' };
+                    }
+                } else {
                     return { allowed: false, reason: 'src' };
                 }
             } catch (e) {

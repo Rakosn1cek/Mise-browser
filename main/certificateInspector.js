@@ -24,11 +24,21 @@ function getSessionCacheMap(targetSession) {
     return map;
 }
 
-function setCachedRecord(targetSession, hostname, record) {
+function normalizeCertCacheKey(hostname, port) {
+    if (!hostname || typeof hostname !== 'string') return '';
+    const cleanHost = hostname.trim().toLowerCase();
+    if (!cleanHost) return '';
+    const numericPort = Number(port);
+    if (Number.isInteger(numericPort) && numericPort > 0 && numericPort <= 65535) {
+        return `${cleanHost}:${numericPort}`;
+    }
+    return cleanHost.includes(':') && !cleanHost.startsWith('[') ? cleanHost : `${cleanHost}:443`;
+}
+
+function setCachedRecord(targetSession, hostname, record, port) {
     const map = getSessionCacheMap(targetSession);
-    if (!map || !hostname || typeof hostname !== 'string') return;
-    const key = hostname.trim().toLowerCase();
-    if (!key) return;
+    const key = normalizeCertCacheKey(hostname, port);
+    if (!map || !key) return;
 
     if (map.has(key)) {
         map.delete(key);
@@ -41,16 +51,21 @@ function setCachedRecord(targetSession, hostname, record) {
     map.set(key, record);
 }
 
-function getCachedCertificateForSession(targetSession, hostname) {
+function getCachedCertificateForSession(targetSession, hostname, port) {
     if (!targetSession || !hostname || typeof hostname !== 'string') return null;
     const map = sessionCertCache.get(targetSession);
     if (!map) return null;
-    const key = hostname.trim().toLowerCase();
-    if (!map.has(key)) return null;
-    const rec = map.get(key);
+    const key = normalizeCertCacheKey(hostname, port);
+    let resolvedKey = key;
+    if (!map.has(resolvedKey) && !port) {
+        const fallback = hostname.trim().toLowerCase();
+        if (map.has(fallback)) resolvedKey = fallback;
+    }
+    if (!map.has(resolvedKey)) return null;
+    const rec = map.get(resolvedKey);
     // Refresh LRU recency on read
-    map.delete(key);
-    map.set(key, rec);
+    map.delete(resolvedKey);
+    map.set(resolvedKey, rec);
     return rec;
 }
 
@@ -73,6 +88,7 @@ function attachSessionCertificateObserver(targetSession) {
             if (request && typeof request.hostname === 'string' && request.hostname.trim()) {
                 setCachedRecord(targetSession, request.hostname, {
                     hostname: request.hostname.trim().toLowerCase(),
+                    port: Number(request.port) || 443,
                     certificate: request.certificate || null,
                     validatedCertificate: request.validatedCertificate || null,
                     isIssuedByKnownRoot: typeof request.isIssuedByKnownRoot === 'boolean' ? request.isIssuedByKnownRoot : undefined,
@@ -82,7 +98,7 @@ function attachSessionCertificateObserver(targetSession) {
                     allowedByPolicy: null,
                     capturedAt: Date.now(),
                     source: 'chromium-session'
-                });
+                }, request.port);
             }
         } catch (_) {
             // Never obstruct Chromium certificate verification on cache errors
@@ -624,7 +640,7 @@ async function inspectSiteCertificate(options = {}, deps = {}) {
     const trustedList = getTrustedCerts() || [];
     const isTrustedException = trustedList.includes(host) || trustedList.includes(hostname);
 
-    const cached = getCachedCertificateForSession(targetSession, hostname);
+    const cached = getCachedCertificateForSession(targetSession, hostname, port);
     if (cached && cached.certificate && !forceLive) {
         const parsedReport = parseCertificateDetails(cached.certificate, {
             host,

@@ -11,9 +11,12 @@ function isValidDoHUrl(urlString) {
     if (typeof urlString !== 'string' || urlString.length === 0 || urlString.length > 512) {
         return false;
     }
+    if (/[\s\u0000-\u001f\u007f]/.test(urlString)) {
+        return false;
+    }
     try {
         const parsed = new URL(urlString);
-        return parsed.protocol === 'https:';
+        return parsed.protocol === 'https:' && !parsed.username && !parsed.password && Boolean(parsed.hostname);
     } catch (_) {
         return false;
     }

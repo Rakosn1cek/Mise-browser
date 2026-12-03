@@ -498,20 +498,22 @@ function configureDownloads(targetSession, options = {}) {
                 isPrivate
             };
 
-            recentDownloads.unshift(finalRecord);
-            const evictedRecent = recentDownloads.length > MAX_RECENT_DOWNLOADS;
-            if (evictedRecent) {
-                recentDownloads.pop();
-            }
-            if (state === 'completed' && !isPrivate && finalSavePath) {
-                recordPersistedDownloadPath(finalSavePath, trackedDownloadsPath || activeTrackedDownloadsPath);
+            if (!isPrivate) {
+                recentDownloads.unshift(finalRecord);
+                const evictedRecent = recentDownloads.length > MAX_RECENT_DOWNLOADS;
                 if (evictedRecent) {
-                    getTrackedRealpaths();
+                    recentDownloads.pop();
                 }
-            } else if (evictedRecent) {
-                getTrackedRealpaths();
-            } else if (finalSavePath) {
-                addTrackedRealpath(finalSavePath);
+                if (state === 'completed' && finalSavePath) {
+                    recordPersistedDownloadPath(finalSavePath, trackedDownloadsPath || activeTrackedDownloadsPath);
+                    if (evictedRecent) {
+                        getTrackedRealpaths();
+                    }
+                } else if (evictedRecent) {
+                    getTrackedRealpaths();
+                } else if (finalSavePath) {
+                    addTrackedRealpath(finalSavePath);
+                }
             }
 
             const win = typeof getMainWindow === 'function' ? getMainWindow() : null;
@@ -521,7 +523,10 @@ function configureDownloads(targetSession, options = {}) {
 
             const notifyAllowed = typeof areNotificationsEnabled === 'function' ? areNotificationsEnabled() : true;
             if (state === 'completed' && notifyAllowed && typeof sendNotification === 'function') {
-                sendNotification('Download Complete', `${finalFilename} has finished downloading.`);
+                sendNotification(
+                    'Download Complete',
+                    isPrivate ? 'A Private Mode download has finished.' : `${finalFilename} has finished downloading.`
+                );
             }
         });
     });

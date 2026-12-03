@@ -45,10 +45,10 @@ function scrubSensitiveUrl(rawUrl) {
  */
 function isLocalOrPrivateHost(hostname) {
     if (!hostname || typeof hostname !== 'string') return false;
-    const cleanHost = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+    const cleanHost = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
     if (!cleanHost) return false;
 
-    if (cleanHost === 'localhost' || cleanHost === '127.0.0.1' || cleanHost === '::1' || cleanHost === '0.0.0.0') {
+    if (cleanHost === 'localhost' || cleanHost === '127.0.0.1' || cleanHost === '::1' || cleanHost === '0.0.0.0' || cleanHost === '::') {
         return true;
     }
 
@@ -64,8 +64,12 @@ function isLocalOrPrivateHost(hostname) {
             return false;
         }
 
+        // Unspecified 0.0.0.0/8
+        if (parts[0] === 0) return true;
         // Loopback 127.0.0.0/8
         if (parts[0] === 127) return true;
+        // Carrier-grade NAT 100.64.0.0/10
+        if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
         // RFC 1918 10.0.0.0/8
         if (parts[0] === 10) return true;
         // RFC 1918 172.16.0.0/12 (172.16.0.0 to 172.31.255.255)
@@ -86,6 +90,13 @@ function isLocalOrPrivateHost(hostname) {
             const mapped = cleanHost.slice(7);
             if (net.isIPv4(mapped)) {
                 return isLocalOrPrivateHost(mapped);
+            }
+            const hexMatch = mapped.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+            if (hexMatch) {
+                const hi = parseInt(hexMatch[1], 16);
+                const lo = parseInt(hexMatch[2], 16);
+                const ipv4 = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+                return isLocalOrPrivateHost(ipv4);
             }
         }
 

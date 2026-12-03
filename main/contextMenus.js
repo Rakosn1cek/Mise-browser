@@ -1,6 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs');
-const { Menu, MenuItem, shell, clipboard } = require('electron');
+const { Menu, MenuItem, shell, clipboard, session } = require('electron');
 const config = require('./config');
 const {
     CONFIG_DIR,
@@ -12,6 +12,7 @@ const {
 } = config;
 const security = require('../security');
 const mediaOffload = require('./mediaOffload');
+const { isPrivateSession, PRIVATE_PARTITION } = require('./sessionUtils');
 
 let getMainWindowFn = () => null;
 
@@ -189,19 +190,29 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
         }
     };
 
+    const isPrivate = Boolean(webContents && webContents.session && isPrivateSession(webContents.session, session));
+
     const openLinkTab = (url) => {
         const win = resolveWindowLocal();
         if (security.isSafeTabUrl(url) && win && win.webContents) {
             const cfg = (typeof options.loadConfig === 'function' ? options.loadConfig() : loadBrowserConfig()) || {};
             const action = cfg.switch_to_link_tab === false ? 'spawn-tab-with-url-bg' : 'spawn-tab-with-url';
-            win.webContents.send('master-shortcut', action, url);
+            if (isPrivate) {
+                win.webContents.send('master-shortcut', action, url, PRIVATE_PARTITION);
+            } else {
+                win.webContents.send('master-shortcut', action, url);
+            }
         }
     };
 
     const openLinkInSplit = (url) => {
         const win = resolveWindowLocal();
         if (security.isSafeTabUrl(url) && win && win.webContents) {
-            win.webContents.send('master-shortcut', 'open-link-in-split', url);
+            if (isPrivate) {
+                win.webContents.send('master-shortcut', 'open-link-in-split', url, PRIVATE_PARTITION);
+            } else {
+                win.webContents.send('master-shortcut', 'open-link-in-split', url);
+            }
         }
     };
 
@@ -244,7 +255,7 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
         const cfg = (typeof options.loadConfig === 'function' ? options.loadConfig() : loadBrowserConfig()) || {};
 
         menu.append(new MenuItem({ label: 'Copy', role: 'copy' }));
-        if (cfg.translation_enabled === true) {
+        if (!isPrivate && cfg.translation_enabled === true) {
             menu.append(new MenuItem({
                 label: 'Translate Selection',
                 click: () => {
@@ -261,12 +272,14 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
                 }
             }));
         }
-        menu.append(new MenuItem({
-            label: 'Save to Notes',
-            click: () => {
-                saveSelectionToNotes(selectedText, currentUrl, pageTitle);
-            }
-        }));
+        if (!isPrivate) {
+            menu.append(new MenuItem({
+                label: 'Save to Notes',
+                click: () => {
+                    saveSelectionToNotes(selectedText, currentUrl, pageTitle);
+                }
+            }));
+        }
     }
     
     if (params.linkURL && params.linkURL.trim() !== '') {
@@ -278,7 +291,7 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
             label: 'Open Link in Split View',
             click: () => openLinkInSplit(params.linkURL)
         }));
-        if (mediaOffload.isCandidateMediaUrl(params.linkURL)) {
+        if (!isPrivate && mediaOffload.isCandidateMediaUrl(params.linkURL)) {
             menu.append(new MenuItem({
                 label: 'Play Link in mpv',
                 click: () => {
@@ -381,7 +394,7 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
     }
 
     const activePageUrl = params.pageURL || (typeof webContents.getURL === 'function' ? webContents.getURL() : '');
-    if (activePageUrl && mediaOffload.isCandidateMediaUrl(activePageUrl)) {
+    if (!isPrivate && activePageUrl && mediaOffload.isCandidateMediaUrl(activePageUrl)) {
         menu.append(new MenuItem({
             label: 'Play Page in mpv',
             click: () => {

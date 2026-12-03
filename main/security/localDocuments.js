@@ -124,6 +124,11 @@ function validateLocalDocumentPath(inputPath) {
             return { allowed: false, reason: 'unresolvable_path' };
         }
 
+        const resolvedExt = path.extname(resolvedPath).toLowerCase();
+        if (!ALLOWED_LOCAL_DOCUMENT_EXTENSIONS.has(resolvedExt)) {
+            return { allowed: false, reason: 'unsupported_extension' };
+        }
+
         try {
             const stats = fs.statSync(resolvedPath);
             if (!stats.isFile()) {
@@ -219,7 +224,7 @@ function isAllowedLocalDocumentUrl(url) {
     // PDFs are permissible local documents via built-in PDF viewer
     if (isPdfExtension(url)) {
         const val = validateLocalDocumentPath(url);
-        return val.allowed;
+        return val.allowed && isPdfExtension(val.resolvedPath);
     }
 
     if (!allowLocalDocuments) return false;

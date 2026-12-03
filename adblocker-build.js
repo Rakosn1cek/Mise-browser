@@ -1,5 +1,11 @@
 const path = require('node:path');
+const { URL } = require('node:url');
+const { Buffer } = require('node:buffer');
 const { Worker } = require('node:worker_threads');
+const { isLocalOrPrivateHost } = require('./main/urlUtils');
+
+const MAX_FILTER_LIST_BYTES = 20 * 1024 * 1024;
+const MAX_FILTER_REDIRECTS = 3;
 const {
     ElectronBlocker,
     adsLists,
@@ -112,14 +118,73 @@ function partitionListUrls(filterLists) {
 }
 
 async function fetchOptionalList(url, fetchFn = fetch) {
-    const opts = (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function')
-        ? { signal: AbortSignal.timeout(30000) }
-        : {};
-    const res = await fetchFn(url, opts);
-    if (!res || !res.ok) {
-        throw new Error(`HTTP ${res ? res.status : 'unknown'} fetching ${url}`);
+    let currentUrl = url;
+    for (let hop = 0; hop <= MAX_FILTER_REDIRECTS; hop++) {
+        let parsed;
+        try {
+            parsed = new URL(currentUrl);
+        } catch (_) {
+            throw new Error(`Invalid filter list URL: ${currentUrl}`);
+        }
+        if (parsed.protocol !== 'https:' || isLocalOrPrivateHost(parsed.hostname)) {
+            throw new Error(`Blocked insecure or private filter list URL: ${currentUrl}`);
+        }
+
+        const opts = {
+            redirect: 'manual',
+            ...((typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function')
+                ? { signal: AbortSignal.timeout(30000) }
+                : {})
+        };
+        const res = await fetchFn(currentUrl, opts);
+        if (!res) {
+            throw new Error(`No response fetching ${currentUrl}`);
+        }
+        if (res.status >= 300 && res.status < 400) {
+            const loc = res.headers?.get?.('location');
+            if (!loc || hop >= MAX_FILTER_REDIRECTS) {
+                throw new Error(`Too many redirects fetching ${url}`);
+            }
+            currentUrl = new URL(loc, currentUrl).href;
+            continue;
+        }
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status || 'unknown'} fetching ${currentUrl}`);
+        }
+        const contentLength = Number(res.headers?.get?.('content-length'));
+        if (Number.isFinite(contentLength) && contentLength > MAX_FILTER_LIST_BYTES) {
+            throw new Error(`Filter list exceeds maximum size (${contentLength} bytes)`);
+        }
+        if (res.body && typeof res.body.getReader === 'function') {
+            const reader = res.body.getReader();
+            const chunks = [];
+            let total = 0;
+            try {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
+                    total += chunk.byteLength;
+                    if (total > MAX_FILTER_LIST_BYTES) {
+                        await reader.cancel().catch(() => {});
+                        throw new Error('Filter list exceeded maximum allowed size');
+                    }
+                    chunks.push(chunk);
+                }
+            } finally {
+                if (typeof reader.releaseLock === 'function') {
+                    try { reader.releaseLock(); } catch (_) {}
+                }
+            }
+            return Buffer.concat(chunks, total).toString('utf8');
+        }
+        const text = await res.text();
+        if (Buffer.byteLength(text, 'utf8') > MAX_FILTER_LIST_BYTES) {
+            throw new Error('Filter list exceeded maximum allowed size');
+        }
+        return text;
     }
-    return res.text();
+    throw new Error(`Too many redirects fetching ${url}`);
 }
 
 // Compile adblock rule lists inside a worker thread and return serialised engine bytes.

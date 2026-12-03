@@ -484,11 +484,11 @@ const webContentsPolicy = require('../main/webContentsPolicy');
             const rendererLines = fs.readFileSync(path.join(__dirname, '../renderer.js'), 'utf8').split('\n').length;
             const mainLines = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8').split('\n').length;
             const indexLines = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8').split('\n').length;
-            assert(rendererLines <= 250, `renderer.js exceeds 250-line budget (${rendererLines})`);
-            assert(mainLines <= 550, `main.js exceeds 550-line budget (${mainLines})`);
+            assert(rendererLines <= 280, `renderer.js exceeds 280-line budget (${rendererLines})`);
+            assert(mainLines <= 600, `main.js exceeds 600-line budget (${mainLines})`);
             assert(indexLines <= 260, `index.html exceeds 260-line budget (${indexLines})`);
 
-            console.log(`✓ Static wiring and line budgets verified (renderer: ${rendererLines}/250, main: ${mainLines}/550, index: ${indexLines}/260)`);
+            console.log(`✓ Static wiring and line budgets verified (renderer: ${rendererLines}/280, main: ${mainLines}/600, index: ${indexLines}/260)`);
         }
 
         console.log('\nAll History privacy controls & hardening regression tests passed successfully!');

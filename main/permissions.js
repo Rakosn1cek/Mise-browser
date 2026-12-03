@@ -2,6 +2,7 @@
 // Granular Per-Domain Permission Vault and session permission controller
 
 const path = require('node:path');
+const net = require('node:net');
 const crypto = require('node:crypto');
 const { session } = require('electron');
 const { atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
@@ -16,16 +17,12 @@ const SAFE_BENIGN_PERMISSIONS = new Set([
     'fullscreen',
     'clipboard-sanitized-write',
     'pointerLock',
-    'keyboardLock',
-    'storage-access',
-    'top-level-storage-access',
     'speaker-selection',
-    'persistent-storage',
-    'background-sync',
-    'periodic-background-sync',
     'screen-wake-lock',
     'system-wake-lock'
 ]);
+
+const MAX_PENDING_PROMPTS = 20;
 
 const VALID_CAPABILITIES = new Set([
     'media:audio',
@@ -66,19 +63,42 @@ function normalizeDomain(raw) {
     let host = raw.toLowerCase().trim();
     if (host.includes('://')) {
         try {
-            host = new URL(host).hostname;
+            host = new URL(host).hostname.toLowerCase();
         } catch (_) {
             return '';
         }
     }
-    const colonIndex = host.indexOf(':');
-    if (colonIndex !== -1) {
-        host = host.slice(0, colonIndex);
+    if (host.startsWith('[')) {
+        const closeIdx = host.indexOf(']');
+        if (closeIdx === -1) return '';
+        host = host.slice(1, closeIdx);
+    } else if (!net.isIPv6(host)) {
+        const colonIndex = host.lastIndexOf(':');
+        if (colonIndex !== -1) {
+            host = host.slice(0, colonIndex);
+        }
     }
-    if (host.endsWith('.')) {
-        host = host.slice(0, -1);
-    }
+    host = host.replace(/\.+$/, '');
+    if (!host || host.length > 253) return '';
     return host;
+}
+
+function normalizePermissionOrigin(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (trimmed.includes('://')) {
+        try {
+            const parsed = new URL(trimmed);
+            if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.hostname) {
+                return parsed.origin.toLowerCase();
+            }
+            return '';
+        } catch (_) {
+            return '';
+        }
+    }
+    return normalizeDomain(trimmed);
 }
 
 function getPermissionsCache(targetPath = PERMISSIONS_PATH) {
@@ -91,7 +111,7 @@ function getPermissionsCache(targetPath = PERMISSIONS_PATH) {
             };
             if (loaded && loaded.domains && typeof loaded.domains === 'object') {
                 for (const [dom, perms] of Object.entries(loaded.domains)) {
-                    const norm = normalizeDomain(dom);
+                    const norm = normalizePermissionOrigin(dom);
                     if (norm && perms && typeof perms === 'object') {
                         permissionsCache.domains[norm] = sanitizeDomainPermissions(perms);
                     }
@@ -161,15 +181,12 @@ function configureSessionPermissions(targetSession, options = {}) {
     if (!targetSession) return;
 
     targetSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
-        let hostname = '';
-        try {
-            const rawUrl = (details && details.requestingUrl) || (webContents && webContents.getURL()) || '';
-            hostname = new URL(rawUrl).hostname;
-        } catch (_) {}
-        const domain = normalizeDomain(hostname);
         const requestingUrl = (details && details.requestingUrl) || (webContents && webContents.getURL()) || '';
         const topLevelUrl = (webContents && webContents.getURL()) || requestingUrl;
         const isMainFrame = !details || details.isMainFrame !== false;
+        const requestOrigin = normalizePermissionOrigin(requestingUrl);
+        const legacyDomain = normalizeDomain(requestingUrl);
+        const domain = requestOrigin || legacyDomain;
 
         // 1. Safe non-identifying UI capabilities permitted in all profiles
         if (SAFE_BENIGN_PERMISSIONS.has(permission)) {
@@ -180,8 +197,7 @@ function configureSessionPermissions(targetSession, options = {}) {
         // 2. Strict Zero-Trust Sensor Lockdown for MisePrivateProfile
         if (isPrivateProfileSession(targetSession)) {
             diagnostics.logEvent('info', 'permissions', 'Blocked sensor request in Private Profile', {
-                permission,
-                hostname: domain
+                permission
             });
             callback(false);
             return;
@@ -198,13 +214,12 @@ function configureSessionPermissions(targetSession, options = {}) {
 
         // 3. Subframe validation: cross-origin embedded frames fail closed
         if (!isMainFrame) {
-            let topHost = '';
-            try { topHost = new URL(topLevelUrl).hostname; } catch (_) {}
-            if (normalizeDomain(topHost) !== domain) {
+            const topOrigin = normalizePermissionOrigin(topLevelUrl);
+            if (!requestOrigin || !topOrigin || topOrigin !== requestOrigin) {
                 diagnostics.logEvent('warn', 'permissions', 'Blocked cross-origin iframe permission', {
                     permission,
-                    requestingHost: domain,
-                    topLevelHost: topHost
+                    requestingOrigin: requestOrigin,
+                    topLevelOrigin: topOrigin
                 });
                 callback(false);
                 return;
@@ -213,7 +228,9 @@ function configureSessionPermissions(targetSession, options = {}) {
 
         const requiredCaps = resolveRequiredCapabilities(permission, details);
         const vault = getPermissionsCache();
-        const domainRecord = vault.domains[domain] || {};
+        const domainRecord = vault.domains[requestOrigin]
+            || (requestOrigin.startsWith('https://') && legacyDomain ? vault.domains[legacyDomain] : null)
+            || {};
 
         let allAllowed = true;
         let anyDenied = false;
@@ -258,6 +275,11 @@ function configureSessionPermissions(targetSession, options = {}) {
         }
 
         // 5. Broker interactive prompt for unset or prompt states
+        if (pendingPrompts.size >= MAX_PENDING_PROMPTS) {
+            callback(false);
+            return;
+        }
+
         const win = (typeof options.getMainWindow === 'function') ? options.getMainWindow() : null;
         if (!win || (typeof win.isDestroyed === 'function' && win.isDestroyed())) {
             callback(false);
@@ -313,15 +335,21 @@ function configureSessionPermissions(targetSession, options = {}) {
             return false;
         }
 
-        let hostname = '';
-        try {
-            hostname = new URL(requestingOrigin).hostname;
-        } catch (_) {}
-        const domain = normalizeDomain(hostname);
-        if (!domain) return false;
+        const reqOrigin = normalizePermissionOrigin(requestingOrigin);
+        const legacyDomain = normalizeDomain(requestingOrigin);
+        if (!reqOrigin && !legacyDomain) return false;
+
+        const topLevelUrl = (webContents && typeof webContents.getURL === 'function') ? webContents.getURL() : '';
+        if (topLevelUrl) {
+            const topOrigin = normalizePermissionOrigin(topLevelUrl);
+            if (topOrigin && reqOrigin && topOrigin !== reqOrigin) {
+                return false;
+            }
+        }
 
         const vault = getPermissionsCache();
-        const domainRecord = vault.domains[domain];
+        const domainRecord = vault.domains[reqOrigin]
+            || (reqOrigin.startsWith('https://') && legacyDomain ? vault.domains[legacyDomain] : null);
         if (!domainRecord) {
             return false;
         }
@@ -378,14 +406,18 @@ function getPermissionsVault() {
 }
 
 function getDomainPermissions(domain) {
-    const norm = normalizeDomain(domain);
+    const norm = normalizePermissionOrigin(domain);
     if (!norm) return {};
     const cache = getPermissionsCache();
-    return cache.domains[norm] ? { ...cache.domains[norm] } : {};
+    if (cache.domains[norm]) return { ...cache.domains[norm] };
+    if (!norm.includes('://') && cache.domains[`https://${norm}`]) {
+        return { ...cache.domains[`https://${norm}`] };
+    }
+    return {};
 }
 
 function setDomainPermission(domain, capability, state) {
-    const norm = normalizeDomain(domain);
+    const norm = normalizePermissionOrigin(domain);
     if (!norm) return { success: false, reason: 'Invalid domain' };
     if (!VALID_CAPABILITIES.has(capability)) {
         return { success: false, reason: 'Invalid capability' };
@@ -405,11 +437,19 @@ function setDomainPermission(domain, capability, state) {
 }
 
 function revokeDomainPermissions(domain) {
-    const norm = normalizeDomain(domain);
+    const norm = normalizePermissionOrigin(domain);
     if (!norm) return { success: false, reason: 'Invalid domain' };
     const cache = getPermissionsCache();
+    let changed = false;
     if (cache.domains[norm]) {
         delete cache.domains[norm];
+        changed = true;
+    }
+    if (!norm.includes('://') && cache.domains[`https://${norm}`]) {
+        delete cache.domains[`https://${norm}`];
+        changed = true;
+    }
+    if (changed) {
         const ok = persistVault();
         return { success: ok };
     }
@@ -465,6 +505,7 @@ module.exports = {
     VALID_CAPABILITIES,
     VALID_STATES,
     normalizeDomain,
+    normalizePermissionOrigin,
     getPermissionsCache,
     getPermissionsVault,
     getDomainPermissions,

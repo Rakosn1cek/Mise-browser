@@ -114,9 +114,34 @@ function createThreatShield({
             if (Number.isFinite(contentLength) && contentLength > MAX_FEED_BYTES) {
                 throw new Error(`Threat feed content-length exceeds limit (${contentLength} bytes)`);
             }
-            const text = await res.text();
-            if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > MAX_FEED_BYTES) {
-                throw new Error('Threat feed payload exceeds maximum allowed size');
+            let text = '';
+            if (res.body && typeof res.body.getReader === 'function') {
+                const reader = res.body.getReader();
+                const chunks = [];
+                let total = 0;
+                try {
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
+                        total += chunk.byteLength;
+                        if (total > MAX_FEED_BYTES) {
+                            await reader.cancel().catch(() => {});
+                            throw new Error('Threat feed payload exceeds maximum allowed size');
+                        }
+                        chunks.push(chunk);
+                    }
+                } finally {
+                    if (typeof reader.releaseLock === 'function') {
+                        try { reader.releaseLock(); } catch (_) {}
+                    }
+                }
+                text = Buffer.concat(chunks, total).toString('utf8');
+            } else {
+                text = await res.text();
+                if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > MAX_FEED_BYTES) {
+                    throw new Error('Threat feed payload exceeds maximum allowed size');
+                }
             }
 
             const ruleCount = countBlockingRules(text);
@@ -212,11 +237,16 @@ function createThreatShield({
         }
     }
 
+    const MAX_BYPASS_HOSTS = 500;
     function allowHostForSession(host) {
         if (typeof host !== 'string') return false;
         const clean = host.trim().toLowerCase();
         if (!clean || clean.length > 253 || /[\s/\\]/.test(clean)) {
             return false;
+        }
+        if (!bypassHosts.has(clean) && bypassHosts.size >= MAX_BYPASS_HOSTS) {
+            const oldest = bypassHosts.values().next().value;
+            if (oldest !== undefined) bypassHosts.delete(oldest);
         }
         bypassHosts.add(clean);
         return true;

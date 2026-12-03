@@ -28,6 +28,7 @@ blockedIPList.addSubnet('::', 128, 'ipv6');
 blockedIPList.addSubnet('fc00::', 7, 'ipv6');
 blockedIPList.addSubnet('fe80::', 10, 'ipv6');
 blockedIPList.addSubnet('64:ff9b::', 96, 'ipv6');
+blockedIPList.addSubnet('64:ff9b:1::', 48, 'ipv6');
 blockedIPList.addSubnet('2002::', 16, 'ipv6');
 for (const [a, p] of [['ff00::', 8], ['2001:db8::', 32], ['100::', 64], ['fec0::', 10], ['2001::', 32], ['::ffff:0:0:0', 96]]) {
     blockedIPList.addSubnet(a, p, 'ipv6');
@@ -176,7 +177,7 @@ async function validateRequestDestination(targetUrl, tokenData) {
     }
 
     const targetHostname = parsedUrl.hostname.toLowerCase();
-    const cleanHost = targetHostname.replace(/^\[|\]$/g, '');
+    const cleanHost = targetHostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
 
     // Validate declared @connect host permissions
     const pageHostname = (tokenData && tokenData.pageHostname) || '';
@@ -382,7 +383,20 @@ async function executeGmXmlHttpRequest(details, tokenData = null, deps = {}) {
         throw new Error('No fetch implementation available in runtime');
     }
 
-    const headers = Object.assign({}, details.headers || {});
+    const FORBIDDEN_GM_HEADERS = new Set([
+        'host', 'origin', 'referer',
+        'connection', 'content-length', 'transfer-encoding', 'upgrade', 'te', 'keep-alive'
+    ]);
+    const headers = {};
+    if (details.headers && typeof details.headers === 'object') {
+        for (const [k, v] of Object.entries(details.headers)) {
+            const lower = String(k).toLowerCase();
+            if (FORBIDDEN_GM_HEADERS.has(lower) || lower.startsWith('sec-fetch-') || lower.startsWith('sec-ch-') || (lower.startsWith('proxy-') && lower !== 'proxy-authorization')) {
+                continue;
+            }
+            headers[k] = v;
+        }
+    }
     const hasUserAgent = Object.keys(headers).some(k => k.toLowerCase() === 'user-agent');
     if (!hasUserAgent) {
         headers['User-Agent'] = actualDeps.userAgent

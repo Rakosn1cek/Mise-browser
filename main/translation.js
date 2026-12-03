@@ -1,4 +1,5 @@
 const config = require('./config');
+const { isLocalOrPrivateHost } = require('./urlUtils');
 const {
     GOOGLE_GTX_ENDPOINT,
     translateLibreTranslate,
@@ -18,6 +19,7 @@ const MAX_TEXT_CHARS = 50000;
 const MAX_BATCH_ITEMS = 120;
 const MAX_RESPONSE_BYTES = 512 * 1024;
 const MAX_REDIRECTS = 3;
+const TRANSLATION_LANG_REGEX = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/;
 const SCRUBBED_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36';
 
 /** Validates that a translation endpoint is a non-empty HTTP or HTTPS URL without credentials. */
@@ -33,10 +35,46 @@ function validateEndpointUrl(rawUrl) {
     } catch (_) { return null; }
 }
 
+async function readResponseTextWithLimit(response, maxBytes) {
+    const contentLength = Number(response.headers?.get?.('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+        throw new Error('Translation response exceeded maximum allowed size.');
+    }
+    if (response.body && typeof response.body.getReader === 'function') {
+        const reader = response.body.getReader();
+        const chunks = [];
+        let total = 0;
+        try {
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
+                total += chunk.byteLength;
+                if (total > maxBytes) {
+                    await reader.cancel().catch(() => {});
+                    throw new Error('Translation response exceeded maximum allowed size.');
+                }
+                chunks.push(chunk);
+            }
+        } finally {
+            if (typeof reader.releaseLock === 'function') {
+                try { reader.releaseLock(); } catch (_) {}
+            }
+        }
+        return Buffer.concat(chunks, total).toString('utf8');
+    }
+    const text = await response.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+        throw new Error('Translation response exceeded maximum allowed size.');
+    }
+    return text;
+}
+
 /** Executes a cookie-less, header-scrubbed JSON fetch with bounded manual redirects. */
 async function scrubbedFetch(url, options = {}) {
     let currentUrl = validateEndpointUrl(url);
     if (!currentUrl) throw new Error('Invalid translation request URL.');
+    const initialIsPrivate = isLocalOrPrivateHost(new URL(currentUrl).hostname);
     const fetchImpl = options.fetchFn || (electronNet ? electronNet.fetch.bind(electronNet) : globalThis.fetch);
     if (typeof fetchImpl !== 'function') throw new Error('Fetch implementation unavailable.');
     const timeoutMs = Number.isInteger(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : DEFAULT_TIMEOUT_MS;
@@ -59,6 +97,17 @@ async function scrubbedFetch(url, options = {}) {
                 if (loc && hop < MAX_REDIRECTS) {
                     const nextUrl = validateEndpointUrl(new URL(loc, currentUrl).href);
                     if (!nextUrl) throw new Error('Translation redirect targeted an invalid URL.');
+                    const curParsed = new URL(currentUrl);
+                    const nextParsed = new URL(nextUrl);
+                    if (curParsed.protocol === 'https:' && nextParsed.protocol === 'http:') {
+                        throw new Error('Translation redirect blocked due to insecure HTTPS downgrade.');
+                    }
+                    if (!initialIsPrivate && isLocalOrPrivateHost(nextParsed.hostname)) {
+                        throw new Error('Translation redirect blocked: target host is private or local.');
+                    }
+                    if ((response.status === 307 || response.status === 308) && nextParsed.origin !== curParsed.origin) {
+                        throw new Error('Translation redirect blocked: cross-origin POST redirect is not permitted.');
+                    }
                     currentUrl = nextUrl;
                     if (response.status === 301 || response.status === 302 || response.status === 303) {
                         method = 'GET';
@@ -68,8 +117,7 @@ async function scrubbedFetch(url, options = {}) {
                 }
                 throw new Error('Translation endpoint returned too many redirects.');
             }
-            const text = await response.text();
-            if (Buffer.byteLength(text, 'utf8') > MAX_RESPONSE_BYTES) throw new Error('Translation response exceeded maximum allowed size.');
+            const text = await readResponseTextWithLimit(response, MAX_RESPONSE_BYTES);
             let data = null;
             try { data = text ? JSON.parse(text) : null; } catch (_) {}
             return { ok: response.ok, status: response.status, data };
@@ -98,6 +146,9 @@ async function translateText(textOrArray, options = {}) {
     }
     const provider = cfg.translation_provider || 'libretranslate';
     const target = (typeof options.targetLang === 'string' && options.targetLang.trim()) ? options.targetLang.trim() : (cfg.translation_target_language || 'en');
+    if (!TRANSLATION_LANG_REGEX.test(target)) {
+        return { ok: false, error: 'Invalid target language code.' };
+    }
     const apiKey = typeof cfg.translation_api_key === 'string' ? cfg.translation_api_key.trim() : '';
     const fetchOpts = { fetchFn: options.fetchFn, timeoutMs: options.timeoutMs };
     const endpoint = provider === 'google_scrubbed' ? GOOGLE_GTX_ENDPOINT : validateEndpointUrl(cfg.translation_endpoint);

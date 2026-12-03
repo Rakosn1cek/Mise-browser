@@ -205,6 +205,9 @@ console.log('Running Mise filter list subscriptions regression tests...');
                     }
                     return require(target);
                 }
+                if (id === './main/urlUtils') {
+                    return require('../main/urlUtils');
+                }
                 return require(id);
             };
             fn(mod.exports, localRequire, mod, resolved, dir, mockConsole);
@@ -310,6 +313,9 @@ console.log('Running Mise filter list subscriptions regression tests...');
                         fetchLists: async () => ['||core-ad.example^\n'],
                         fetchResources: async () => JSON.stringify({ redirects: [], scriptlets: [] })
                     };
+                }
+                if (id === './main/urlUtils') {
+                    return require('../main/urlUtils');
                 }
                 return require(id);
             }, { resolve: require.resolve })
