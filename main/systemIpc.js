@@ -430,6 +430,8 @@ function initializeMemoryWatcher(options = {}) {
     const targetWebContents = (options && options.webContents) || webContents;
     const targetConfig = (options && options.config) || config;
     const intervalMs = (options && typeof options.intervalMs === 'number' && options.intervalMs > 0) ? options.intervalMs : 60000;
+    const pidCooldownMs = (options && typeof options.pidCooldownMs === 'number' && options.pidCooldownMs >= 0) ? options.pidCooldownMs : 10 * 60 * 1000;
+    const alertedPids = new Map();
 
     const watcherTimer = setInterval(() => {
         const win = (options && typeof options.getMainWindow === 'function') ? options.getMainWindow() : null;
@@ -451,7 +453,10 @@ function initializeMemoryWatcher(options = {}) {
             typeof wc.getType === 'function' &&
             wc.getType() === 'webview'
         ));
-        if (awakeWebviews.length <= 1) return;
+        if (awakeWebviews.length <= 1) {
+            alertedPids.clear();
+            return;
+        }
 
         const nonFocusedWebviewPids = new Set();
         for (const wc of awakeWebviews) {
@@ -465,8 +470,14 @@ function initializeMemoryWatcher(options = {}) {
                 }
             } catch (_) {}
         }
+        for (const pid of alertedPids.keys()) {
+            if (!nonFocusedWebviewPids.has(pid)) {
+                alertedPids.delete(pid);
+            }
+        }
         if (nonFocusedWebviewPids.size === 0) return;
 
+        const now = Date.now();
         const metrics = (targetApp && typeof targetApp.getAppMetrics === 'function')
             ? (targetApp.getAppMetrics() || [])
             : [];
@@ -477,7 +488,11 @@ function initializeMemoryWatcher(options = {}) {
                 metric.memory &&
                 metric.memory.residentSet > 200 * 1024 &&
                 nonFocusedWebviewPids.has(metric.pid)) {
-                shouldHibernate = true;
+                const lastAlert = alertedPids.get(metric.pid) || 0;
+                if (now - lastAlert >= pidCooldownMs) {
+                    shouldHibernate = true;
+                    alertedPids.set(metric.pid, now);
+                }
             }
         });
         if (shouldHibernate) {

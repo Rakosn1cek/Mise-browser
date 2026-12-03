@@ -334,10 +334,16 @@
 
 @keyframes keybindPulse {
     0%, 100% {
-        box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent);
+        opacity: 1;
     }
     50% {
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 0%, transparent);
+        opacity: 0.65;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .keybinds-capture-pill {
+        animation: none;
     }
 }
 

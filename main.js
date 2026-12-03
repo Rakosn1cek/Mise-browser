@@ -8,6 +8,7 @@ if (!gotSingleInstanceLock) {
 
 if (gotSingleInstanceLock) {
     const path = require('node:path');
+    const os = require('node:os');
     const v8 = require('node:v8');
     const vm = require('node:vm');
 
@@ -16,7 +17,7 @@ if (gotSingleInstanceLock) {
     const diagnostics = require('./diagnostics');
     const widevine = require('./main/widevine');
     const config = require('./main/config');
-    const { CONFIG_DIR, loadBrowserConfig, updateBrowserConfig } = config;
+    const { CONFIG_DIR, loadBrowserConfig, updateBrowserConfig, computeAdaptiveEngineProfile } = config;
     const sessionStore = require('./main/sessionStore');
     const { checkAndInitializeSentinel, markSentinelState, isCrashRecoveryState, flushSessionToDisk, readCurrentSession } = sessionStore;
     const storage = require('./main/storage');
@@ -84,7 +85,9 @@ if (gotSingleInstanceLock) {
             app.commandLine.appendSwitch('disable-gpu-compositing');
         } else {
             if (process.platform === 'linux') {
-                app.commandLine.appendSwitch('ignore-gpu-blocklist');
+                if (cfg.ignore_gpu_blocklist === true) {
+                    app.commandLine.appendSwitch('ignore-gpu-blocklist');
+                }
                 app.commandLine.appendSwitch('enable-gpu-rasterization');
                 app.commandLine.appendSwitch('enable-zero-copy');
                 app.commandLine.appendSwitch('enable-native-gpu-memory-buffers');
@@ -92,30 +95,35 @@ if (gotSingleInstanceLock) {
                 // Kept VA-API hardware decode/encode and CanvasOopRasterization for parallel GPU tile rasterization
                 app.commandLine.appendSwitch('enable-features', 'VaapiVideoDecoder,VaapiVideoEncoder,CanvasOopRasterization,TLSExtensionGrease');
             } else {
+                app.commandLine.appendSwitch('enable-gpu-rasterization');
                 app.commandLine.appendSwitch('enable-features', 'TLSExtensionGrease');
             }
         }
 
         if (cfg.background_throttling) {
             app.commandLine.appendSwitch('enable-background-timer-throttling');
-            app.commandLine.appendSwitch('add-delay-to-background-timer-tasks');
         }
 
-        // Compositor texture boundary allocation
-        app.commandLine.appendSwitch('force-gpu-mem-available-mb', '1024');
+        const engineProfile = computeAdaptiveEngineProfile({
+            totalMemBytes: os.totalmem(),
+            cpuCount: (os.cpus() || []).length,
+            platform: process.platform,
+            cfg
+        });
 
-        app.commandLine.appendSwitch('renderer-process-limit', String(cfg.process_limit || 4));
+        // Hardware-adaptive compositor texture and renderer process limits
+        app.commandLine.appendSwitch('force-gpu-mem-available-mb', String(engineProfile.gpuMemMb));
+        app.commandLine.appendSwitch('renderer-process-limit', String(engineProfile.processLimit));
         if (!cfg.smooth_scrolling) {
             app.commandLine.appendSwitch('disable-smooth-scrolling');
         }
         app.commandLine.appendSwitch('enable-strict-mixed-content-checking');
-        app.commandLine.appendSwitch('disable-battery-saver');
         app.commandLine.appendSwitch('log-level', '3');
         app.commandLine.appendSwitch('disable-speech-api');
 
-        // Explicit disk and media cache caps (1024MB and 256MB) to prevent cache eviction thrashing
-        app.commandLine.appendSwitch('disk-cache-size', '1073741824');
-        app.commandLine.appendSwitch('media-cache-size', '268435456');
+        // Hardware-adaptive per-partition disk and media cache caps
+        app.commandLine.appendSwitch('disk-cache-size', String(engineProfile.diskCacheBytes));
+        app.commandLine.appendSwitch('media-cache-size', String(engineProfile.mediaCacheBytes));
 
         // Google sign-in needs Electron's own identity, see security.js
         security.setGoogleSignInUserAgent(app.userAgentFallback);

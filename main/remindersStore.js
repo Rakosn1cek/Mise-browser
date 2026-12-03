@@ -145,8 +145,27 @@ function sortRemindersList(reminders) {
     });
 }
 
+const reminderCacheByDir = new Map();
+const activeSchedulersByDir = new Map();
+
+function notifySchedulersForDir(configDir) {
+    const dirKey = path.resolve(configDir || config.CONFIG_DIR);
+    reminderCacheByDir.delete(dirKey);
+    const set = activeSchedulersByDir.get(dirKey);
+    if (set) {
+        for (const fn of set) {
+            try { fn(); } catch (_) {}
+        }
+    }
+}
+
 function listReminders(configDir = config.CONFIG_DIR) {
     try {
+        const dirKey = path.resolve(configDir);
+        const cached = reminderCacheByDir.get(dirKey);
+        if (cached) {
+            return { success: true, reminders: cached.reminders.map((r) => ({ ...r })), directory: cached.directory };
+        }
         const remindersDir = ensureRemindersDirectory(configDir);
         const files = fs.readdirSync(remindersDir);
         const reminders = [];
@@ -159,7 +178,7 @@ function listReminders(configDir = config.CONFIG_DIR) {
 
             try {
                 const st = fs.lstatSync(resolved.targetPath);
-                if (!st.isFile() || st.isSymbolicLink()) continue;
+                if (!st.isFile() || st.isSymbolicLink() || st.size > 65536) continue;
                 const parsed = readJsonFileOrBackup(resolved.targetPath, isValidStoredReminder, () => null);
                 if (parsed) {
                     reminders.push(parsed);
@@ -168,7 +187,8 @@ function listReminders(configDir = config.CONFIG_DIR) {
         }
 
         sortRemindersList(reminders);
-        return { success: true, reminders, directory: remindersDir };
+        reminderCacheByDir.set(dirKey, { reminders, directory: remindersDir });
+        return { success: true, reminders: reminders.map((r) => ({ ...r })), directory: remindersDir };
     } catch (err) {
         return { success: false, reminders: [], error: err.message };
     }
@@ -194,6 +214,7 @@ function saveReminder(payload, configDir = config.CONFIG_DIR, nowMs = Date.now()
         }
 
         atomicWriteFileSync(resolved.targetPath, JSON.stringify(sanitised.record, null, 2));
+        notifySchedulersForDir(configDir);
         return { success: true, reminder: sanitised.record };
     } catch (err) {
         return { success: false, error: err.message };
@@ -223,6 +244,7 @@ function updateReminder(id, patch, configDir = config.CONFIG_DIR, nowMs = Date.n
         }
 
         atomicWriteFileSync(resolved.targetPath, JSON.stringify(sanitised.record, null, 2));
+        notifySchedulersForDir(configDir);
         return { success: true, reminder: sanitised.record };
     } catch (err) {
         return { success: false, error: err.message };
@@ -245,6 +267,7 @@ function deleteReminder(id, configDir = config.CONFIG_DIR) {
             return { success: false, error: 'Invalid reminder file type.' };
         }
         fs.unlinkSync(resolved.targetPath);
+        notifySchedulersForDir(configDir);
         return { success: true, id };
     } catch (err) {
         return { success: false, error: err.message };
@@ -304,9 +327,12 @@ function checkDueReminders({
 function startReminderScheduler({
     configDir = config.CONFIG_DIR,
     getMainWindow,
-    sendNotification,
-    intervalMs = 30000
+    sendNotification
 } = {}) {
+    const dirKey = path.resolve(configDir);
+    let timer = null;
+    let stopped = false;
+
     const dispatchTriggered = (payload) => {
         if (typeof getMainWindow !== 'function') return;
         try {
@@ -317,26 +343,70 @@ function startReminderScheduler({
         } catch (_) {}
     };
 
+    const clearScheduledTimer = () => {
+        if (timer) {
+            clearTimeout(timer);
+            timer = null;
+        }
+    };
+
+    const scheduleNext = () => {
+        clearScheduledTimer();
+        if (stopped) return;
+        const listed = listReminders(configDir);
+        if (!listed.success || !Array.isArray(listed.reminders)) return;
+        let nextMs = Infinity;
+        for (const r of listed.reminders) {
+            if (r.status !== 'pending') continue;
+            const ms = Date.parse(r.triggerAt);
+            if (Number.isFinite(ms) && ms < nextMs) {
+                nextMs = ms;
+            }
+        }
+        if (!Number.isFinite(nextMs)) {
+            return;
+        }
+        const delayMs = Math.max(1000, Math.min(nextMs - Date.now(), 24 * 60 * 60 * 1000));
+        timer = setTimeout(() => {
+            timer = null;
+            runCheck(false);
+        }, delayMs);
+        if (typeof timer.unref === 'function') {
+            timer.unref();
+        }
+    };
+
     const runCheck = (isStartupSweep = false) => {
-        return checkDueReminders({
+        const res = checkDueReminders({
             configDir,
             isStartupSweep,
             sendNotification,
             onTriggered: dispatchTriggered
         });
+        scheduleNext();
+        return res;
     };
 
-    const timer = setInterval(() => {
-        runCheck(false);
-    }, intervalMs);
-    if (typeof timer.unref === 'function') {
-        timer.unref();
+    if (!activeSchedulersByDir.has(dirKey)) {
+        activeSchedulersByDir.set(dirKey, new Set());
     }
+    activeSchedulersByDir.get(dirKey).add(scheduleNext);
+    scheduleNext();
 
     return {
         runStartupSweep: () => runCheck(true),
         checkNow: () => runCheck(false),
-        stop: () => clearInterval(timer)
+        reschedule: () => scheduleNext(),
+        hasActiveTimer: () => timer !== null,
+        stop: () => {
+            stopped = true;
+            clearScheduledTimer();
+            const set = activeSchedulersByDir.get(dirKey);
+            if (set) {
+                set.delete(scheduleNext);
+                if (set.size === 0) activeSchedulersByDir.delete(dirKey);
+            }
+        }
     };
 }
 

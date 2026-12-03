@@ -18,14 +18,18 @@
 .history-card {
     width: 600px;
     background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border: 1px solid var(--border);
     border-radius: 8px;
     display: flex;
     flex-direction: column;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     max-height: 450px;
+}
+
+body.overlay-translucent:not(.no-gpu) .history-card {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
     overflow: hidden;
 }
 

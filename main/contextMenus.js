@@ -1,5 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const { Menu, MenuItem, shell, clipboard, session } = require('electron');
 const config = require('./config');
 const {
@@ -8,7 +9,8 @@ const {
     saveBrowserConfig,
     updateBrowserConfig,
     restartApp,
-    buildEmailComposeUrl
+    buildEmailComposeUrl,
+    computeAdaptiveEngineProfile
 } = config;
 const security = require('../security');
 const mediaOffload = require('./mediaOffload');
@@ -30,6 +32,18 @@ function resolveWindow(options) {
 }
 
 function buildSettingsSubmenu(cfg, options = {}) {
+    const adaptiveProfile = computeAdaptiveEngineProfile({
+        totalMemBytes: os.totalmem(),
+        cpuCount: (os.cpus() || []).length,
+        platform: process.platform,
+        cfg
+    });
+    const manualLimits = [1, 2, 3, 4, 5, 6, 8];
+    if (Number.isInteger(cfg.process_limit) && cfg.process_limit >= 1 && cfg.process_limit <= 16 && !manualLimits.includes(cfg.process_limit)) {
+        manualLimits.push(cfg.process_limit);
+        manualLimits.sort((a, b) => a - b);
+    }
+
     return [
         {
             label: 'Disable GPU Hardware Acceleration',
@@ -39,6 +53,15 @@ function buildSettingsSubmenu(cfg, options = {}) {
                 saveBrowserConfig({ disable_gpu: menuItem.checked });
             }
         },
+        ...(process.platform === 'linux' ? [{
+            label: 'Override GPU Driver Blocklist (Linux)',
+            type: 'checkbox',
+            checked: cfg.ignore_gpu_blocklist === true,
+            enabled: !cfg.disable_gpu,
+            click: (menuItem) => {
+                saveBrowserConfig({ ignore_gpu_blocklist: menuItem.checked });
+            }
+        }] : []),
         {
             label: 'Enable Background Throttling',
             type: 'checkbox',
@@ -58,14 +81,25 @@ function buildSettingsSubmenu(cfg, options = {}) {
         { type: 'separator' },
         {
             label: 'Renderer Process Limit',
-            submenu: [1, 2, 3, 4, 5].map(num => ({
-                label: `Limit to ${num} process${num === 1 ? '' : 'es'}`,
-                type: 'radio',
-                checked: cfg.process_limit === num,
-                click: () => {
-                    saveBrowserConfig({ process_limit: num });
-                }
-            }))
+            submenu: [
+                {
+                    label: `Auto (Adaptive: ${adaptiveProfile.defaultProcessLimit} processes)`,
+                    type: 'radio',
+                    checked: cfg.process_limit === 'auto' || cfg.process_limit === undefined,
+                    click: () => {
+                        saveBrowserConfig({ process_limit: 'auto' });
+                    }
+                },
+                { type: 'separator' },
+                ...manualLimits.map(num => ({
+                    label: `Limit to ${num} process${num === 1 ? '' : 'es'}`,
+                    type: 'radio',
+                    checked: cfg.process_limit === num,
+                    click: () => {
+                        saveBrowserConfig({ process_limit: num });
+                    }
+                }))
+            ]
         },
         { type: 'separator' },
         {

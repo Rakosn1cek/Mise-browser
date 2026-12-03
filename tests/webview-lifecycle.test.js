@@ -167,15 +167,21 @@ console.log('Running Mise guest webview lifecycle and teardown regression tests.
     console.log('✓ handleWebviewCrash prevents infinite loops and suspends repeated crashes');
 }
 
-// 4. Verify Chromium disk and media cache limits in main.js
+// 4. Verify hardware-adaptive Chromium disk and media cache limits in main.js
 {
     const mainSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+    const { computeAdaptiveEngineProfile } = require('../main/config.js');
     assert(mainSource.includes("'disk-cache-size'"), 'disk-cache-size switch must be configured');
-    assert(mainSource.includes("'1073741824'"), 'disk-cache-size must be bounded to 1024MB (1073741824 bytes)');
+    assert(mainSource.includes('engineProfile.diskCacheBytes'), 'disk-cache-size must use adaptive engineProfile');
     assert(mainSource.includes("'media-cache-size'"), 'media-cache-size switch must be configured');
-    assert(mainSource.includes("'268435456'"), 'media-cache-size must be bounded to 256MB (268435456 bytes)');
+    assert(mainSource.includes('engineProfile.mediaCacheBytes'), 'media-cache-size must use adaptive engineProfile');
 
-    console.log('✓ Chromium disk and media cache limits registered with explicit boundaries');
+    const low = computeAdaptiveEngineProfile({ totalMemBytes: 4 * 1024 ** 3, cpuCount: 4 });
+    const high = computeAdaptiveEngineProfile({ totalMemBytes: 16 * 1024 ** 3, cpuCount: 8 });
+    assert(low.diskCacheBytes <= 1073741824 && high.diskCacheBytes <= 1073741824, 'disk-cache-size must stay bounded <= 1 GiB');
+    assert(low.mediaCacheBytes <= 268435456 && high.mediaCacheBytes <= 268435456, 'media-cache-size must stay bounded <= 256 MiB');
+
+    console.log('✓ Chromium disk and media cache limits registered with explicit adaptive boundaries');
 }
 
 // 5. Verify createWebView attaches AbortSignal to all listeners

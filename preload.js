@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('miseAPI', {
     readHinterCode: () => ipcRenderer.invoke('read-hinter-code'),
     readReaderCode: () => ipcRenderer.invoke('read-reader-code'),
     getBrowserSettings: () => ipcRenderer.invoke('get-browser-settings'),
+    getAdaptiveEngineProfile: () => ipcRenderer.invoke('get-adaptive-engine-profile'),
     saveBrowserSettings: (cfg) => ipcRenderer.invoke('save-browser-settings', cfg),
     updateBrowserSettings: (cfg) => ipcRenderer.invoke('update-browser-settings', cfg),
     toggleGlobalNotifications: (enabled) => ipcRenderer.invoke('toggle-global-notifications', enabled),

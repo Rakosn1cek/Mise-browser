@@ -93,6 +93,18 @@ function updateOverlayTranslucencyClass(opacity) {
     }
 }
 
+function updateSidebarTranslucencyClass(opacity) {
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        document.body.classList.toggle('sidebar-translucent', Number(opacity) < 100);
+    }
+}
+
+function updateGpuCompositingClass(disableGpu) {
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        document.body.classList.toggle('no-gpu', Boolean(disableGpu));
+    }
+}
+
 export function renderAccentSwatches(modeOverride = null, activeAccentOverride = null) {
     const swatchesContainer = document.getElementById('accent-preset-swatches');
     if (!swatchesContainer) return;
@@ -118,7 +130,9 @@ export function applyThemeVisuals(cfg = null, modeOverride = null) {
     setVisualProperty('--text', colors.text);
     setVisualProperty('--sidebar-opacity', `${colors.sidebar_opacity}%`);
     setVisualProperty('--overlay-opacity', `${colors.overlay_opacity}%`);
+    updateSidebarTranslucencyClass(colors.sidebar_opacity);
     updateOverlayTranslucencyClass(colors.overlay_opacity);
+    updateGpuCompositingClass(Boolean((cfg || cachedThemeConfig)?.disable_gpu));
 
     renderAccentSwatches(mode, colors.accent);
     highlightActiveSwatch(colors.accent);

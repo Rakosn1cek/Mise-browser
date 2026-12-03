@@ -296,26 +296,24 @@ export function wakeAllTabsInWorkspace(wsName) {
 }
 
 let sleepTimerId = null;
+let cachedSleepTimeoutMinutes = null;
+let lastSleepConfigFetchAt = 0;
+const hibernatingKeys = new Set();
 
 export function initializeTabSleepManager() {
     if (sleepTimerId) clearInterval(sleepTimerId);
 
     sleepTimerId = setInterval(async () => {
         try {
-            const cfg = (await window.miseAPI.getBrowserSettings()) || {};
-            const timeoutMinutes = cfg.tab_sleep_timeout_minutes !== undefined ? parseInt(cfg.tab_sleep_timeout_minutes, 10) : 15;
-            if (timeoutMinutes <= 0) return;
-
-            const timeoutMs = timeoutMinutes * 60 * 1000;
             const now = Date.now();
             const currentWS = state.sessionState.current_workspace;
-
             const tabItems = document.querySelectorAll('#TabList li');
             const activeLi = document.querySelector('#TabList li.selected');
             const activeIdx = activeLi ? Array.from(tabItems).indexOf(activeLi) : -1;
             const splitActive = isSplitActive(currentWS);
             const split = getSplitState(currentWS);
 
+            const candidates = [];
             for (const wsName of Object.keys(state.sessionState.workspaces || {})) {
                 const urls = state.sessionState.workspaces[wsName] || [];
                 for (let i = 0; i < urls.length; i++) {
@@ -323,19 +321,33 @@ export function initializeTabSleepManager() {
                         if (i === activeIdx) continue;
                         if (splitActive && (i === split.primaryIdx || i === split.secondaryIdx)) continue;
                     }
-                    if (state.tabPinned?.[wsName]?.[i]) {
-                        continue;
-                    }
-                    if (state.tabSleepStates[wsName] && state.tabSleepStates[wsName][i]) {
-                        continue;
-                    }
-                    if (state.tabMediaAudible[wsName]?.[i]) {
-                        continue;
-                    }
+                    if (state.tabPinned?.[wsName]?.[i]) continue;
+                    if (state.tabSleepStates[wsName] && state.tabSleepStates[wsName][i]) continue;
+                    if (state.tabMediaAudible[wsName]?.[i]) continue;
                     const lastActive = state.tabActivityTimestamps[wsName]?.[i] || 0;
-                    if (lastActive > 0 && (now - lastActive) >= timeoutMs) {
-                        hibernateTab(wsName, i);
+                    if (lastActive > 0) {
+                        candidates.push({ wsName, i, lastActive });
                     }
+                }
+            }
+            if (candidates.length === 0) return;
+
+            if (cachedSleepTimeoutMinutes === null || (now - lastSleepConfigFetchAt) >= 60000) {
+                const cfg = (await window.miseAPI.getBrowserSettings()) || {};
+                cachedSleepTimeoutMinutes = cfg.tab_sleep_timeout_minutes !== undefined ? parseInt(cfg.tab_sleep_timeout_minutes, 10) : 15;
+                lastSleepConfigFetchAt = now;
+            }
+            if (cachedSleepTimeoutMinutes <= 0) return;
+
+            const timeoutMs = cachedSleepTimeoutMinutes * 60 * 1000;
+            for (const { wsName, i, lastActive } of candidates) {
+                const key = `${wsName}:${i}`;
+                if (hibernatingKeys.has(key)) continue;
+                if ((now - lastActive) >= timeoutMs) {
+                    hibernatingKeys.add(key);
+                    Promise.resolve(hibernateTab(wsName, i)).finally(() => {
+                        hibernatingKeys.delete(key);
+                    });
                 }
             }
         } catch (err) {}

@@ -55,6 +55,17 @@
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
+
+                                <div class="setting-item" id="setting-ignore-gpu-blocklist-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Override GPU Driver Blocklist (Linux)</span>
+                                        <span class="setting-desc">Ignores Chromium's GPU blocklist on Linux for experimental drivers. Keep off unless needed (requires restart).</span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-ignore-gpu-blocklist-toggle">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
                 
                                 <div class="setting-item">
                                     <div class="setting-info">
@@ -81,14 +92,17 @@
                                 <div class="setting-item">
                                     <div class="setting-info">
                                         <span class="setting-label">Renderer Process Limit</span>
-                                        <span class="setting-desc">Hard caps background Chromium process forks.</span>
+                                        <span class="setting-desc" id="setting-process-limit-desc">Auto scales to host RAM and CPU cores (2, 4, or up to 8 processes), or set a manual cap (requires restart).</span>
                                     </div>
                                     <select id="setting-process-limit" class="settings-select">
+                                        <option value="auto">Auto (Adaptive)</option>
                                         <option value="1">1 process</option>
                                         <option value="2">2 processes</option>
                                         <option value="3">3 processes</option>
                                         <option value="4">4 processes</option>
                                         <option value="5">5 processes</option>
+                                        <option value="6">6 processes</option>
+                                        <option value="8">8 processes</option>
                                     </select>
                                 </div>
 

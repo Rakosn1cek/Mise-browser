@@ -15,9 +15,10 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 ```json
 {
     "disable_gpu": false,
+    "ignore_gpu_blocklist": false,
     "background_throttling": true,
     "smooth_scrolling": false,
-    "process_limit": 4,
+    "process_limit": "auto",
     "tab_sleep_timeout_minutes": 15,
     "sidebar_auto_collapse": true,
     "startup_behavior": "restore",
@@ -96,9 +97,10 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 ![Performance and Hardware Preferences](/screenshots/preferences-1.webp)
 
 - **`disable_gpu`**: Set to `true` to disable hardware GPU acceleration on systems with problematic graphics drivers.
+- **`ignore_gpu_blocklist`**: Set to `true` on Linux to override Chromium's GPU driver blocklist when testing experimental drivers (default `false`).
 - **`background_throttling`**: Throttles timers and delays tasks in background tabs to conserve CPU cycles.
 - **`smooth_scrolling`**: Set to `true` to enable kinetic smooth scrolling animations across web pages (requires restart).
-- **`process_limit`**: Hard cap on Chromium renderer process forks (1 to 5).
+- **`process_limit`**: Hard cap on Chromium renderer process forks (`"auto"` or `1` to `16`). When set to `"auto"` (default), Mise automatically scales renderer concurrency (2, 4, or up to 8 processes), GPU memory reservation, and per-partition cache caps based on host RAM and CPU cores across Linux, Windows, and macOS. Selecting a numeric limit in Preferences (Performance & Hardware) or F1 Quick Settings overrides the renderer cap explicitly.
 - **`tab_sleep_timeout_minutes`**: Inactivity timeout before background tabs detach and hibernate (5, 15, 30, 60, or 0 to disable).
 - **`sidebar_auto_collapse`**: When `true`, collapses the vertical sidebar into a 36px icon strip, expanding smoothly on hover or via shortcut.
 - **`startup_behavior`**: Startup launch behaviour (`restore`, `dashboard`, or `new-tab`). Defaults to `restore` (reopens on the exact active tab and workspace where you left off). When set to `dashboard`, Mise opens the Workspaces Dashboard overlay on launch for instant keyboard selection. When set to `new-tab`, Mise opens the offline Zen Bento New Tab Deck on launch.

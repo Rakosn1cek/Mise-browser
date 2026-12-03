@@ -145,9 +145,33 @@ export async function syncPreferencesUI(customConfig = null) {
     try {
         if (cfg) {
             setCheckboxState('setting-gpu-toggle', !cfg.disable_gpu);
+            setCheckboxState('setting-ignore-gpu-blocklist-toggle', cfg.ignore_gpu_blocklist === true);
+            const ignoreBlocklistToggle = document.getElementById('setting-ignore-gpu-blocklist-toggle');
+            if (ignoreBlocklistToggle) ignoreBlocklistToggle.disabled = !!cfg.disable_gpu;
             setCheckboxState('setting-throttling-toggle', !!cfg.background_throttling);
             setCheckboxState('setting-smooth-scrolling-toggle', !!cfg.smooth_scrolling);
-            setFieldValue('setting-process-limit', String(cfg.process_limit || 3));
+            const limitVal = String(cfg.process_limit ?? 'auto');
+            const processSelect = document.getElementById('setting-process-limit');
+            if (processSelect && limitVal !== 'auto' && !Array.from(processSelect.options).some(o => o.value === limitVal)) {
+                const opt = document.createElement('option');
+                opt.value = limitVal;
+                opt.textContent = `${limitVal} processes (Custom)`;
+                processSelect.appendChild(opt);
+            }
+            setFieldValue('setting-process-limit', limitVal);
+            if (window.miseAPI && typeof window.miseAPI.getAdaptiveEngineProfile === 'function') {
+                try {
+                    const profile = await window.miseAPI.getAdaptiveEngineProfile();
+                    if (profile) {
+                        const autoOpt = processSelect?.querySelector('option[value="auto"]');
+                        if (autoOpt) autoOpt.textContent = `Auto (Adaptive: ${profile.defaultProcessLimit} processes)`;
+                        const limitDesc = document.getElementById('setting-process-limit-desc');
+                        if (limitDesc) limitDesc.textContent = `Detected ${profile.tier} profile: Auto uses ${profile.defaultProcessLimit} processes, ${profile.gpuMemMb} MB GPU budget, and ${Math.round(profile.diskCacheBytes / (1024 * 1024))} MB disk cache (requires restart).`;
+                        const blocklistItem = document.getElementById('setting-ignore-gpu-blocklist-item');
+                        if (blocklistItem) blocklistItem.style.display = (profile.platform && profile.platform !== 'linux') ? 'none' : '';
+                    }
+                } catch (err) {}
+            }
             setFieldValue('setting-email-handler', normalizeEmailHandler(cfg.email_handler || 'system'));
             setFieldValue('setting-sleep-timeout', String(cfg.tab_sleep_timeout_minutes ?? 15));
             setCheckboxState('setting-sidebar-collapse-toggle', cfg.sidebar_auto_collapse !== false);
@@ -541,48 +565,41 @@ export function setupPreferencesListeners() {
         };
     };
 
+    const gpuToggleEl = document.getElementById('setting-gpu-toggle');
+    if (gpuToggleEl) {
+        gpuToggleEl.onchange = () => {
+            const blocklistToggle = document.getElementById('setting-ignore-gpu-blocklist-toggle');
+            if (blocklistToggle) blocklistToggle.disabled = !gpuToggleEl.checked;
+        };
+    }
+
     const saveBtn = document.getElementById('setting-save-config-btn');
     if (saveBtn) {
         saveBtn.onclick = async () => {
-            const gpuToggle = document.getElementById('setting-gpu-toggle');
-            const throttleToggle = document.getElementById('setting-throttling-toggle');
-            const smoothScrollingToggle = document.getElementById('setting-smooth-scrolling-toggle');
-            const processSelect = document.getElementById('setting-process-limit');
-            const emailSelect = document.getElementById('setting-email-handler');
-            const sleepSelect = document.getElementById('setting-sleep-timeout');
-            const sidebarToggle = document.getElementById('setting-sidebar-collapse-toggle');
-            const startupSelect = document.getElementById('setting-startup-behavior');
-            const spellSelect = document.getElementById('setting-spellchecker-language');
-            const webrtcSelect = document.getElementById('setting-webrtc-policy');
-            const dohSelect = document.getElementById('setting-doh-provider');
-            const dohCustomField = document.getElementById('setting-doh-custom-url');
-            const windowControlsToggle = document.getElementById('setting-window-controls-toggle');
-            const notesCmdField = document.getElementById('setting-notes-command');
-            const mediaEnableToggle = document.getElementById('setting-media-offload-enable');
-            const mediaQualitySelect = document.getElementById('setting-media-offload-quality');
-            const mediaPauseToggle = document.getElementById('setting-media-offload-pause');
-            const keepHistoryToggle = document.getElementById('setting-keep-history-toggle');
-
+            const el = (id) => document.getElementById(id);
+            const procVal = el('setting-process-limit')?.value;
+            const parsedProc = procVal && procVal !== 'auto' ? parseInt(procVal, 10) : NaN;
             const newCfg = {
-                disable_gpu: gpuToggle ? !gpuToggle.checked : false,
-                background_throttling: throttleToggle ? throttleToggle.checked : true,
-                smooth_scrolling: smoothScrollingToggle ? smoothScrollingToggle.checked : false,
-                process_limit: processSelect ? parseInt(processSelect.value, 10) : 3,
-                tab_sleep_timeout_minutes: sleepSelect ? parseInt(sleepSelect.value, 10) : 15,
-                sidebar_auto_collapse: sidebarToggle ? sidebarToggle.checked : true,
-                startup_behavior: startupSelect ? startupSelect.value : 'restore',
-                switch_to_link_tab: document.getElementById('setting-switch-to-link-tab-toggle')?.checked ?? true,
-                email_handler: emailSelect ? emailSelect.value : 'system',
-                spellchecker_language: spellSelect ? spellSelect.value : 'en-GB',
-                webrtc_policy: webrtcSelect ? webrtcSelect.value : 'default_public_interface_only',
-                doh_provider: dohSelect ? dohSelect.value : 'off',
-                doh_custom_url: dohCustomField ? dohCustomField.value.trim() : '',
-                show_window_controls: windowControlsToggle ? windowControlsToggle.checked : false,
-                external_notes_command: notesCmdField ? notesCmdField.value.trim() : '',
-                media_offload_enabled: mediaEnableToggle ? mediaEnableToggle.checked : true,
-                media_offload_quality: mediaQualitySelect ? mediaQualitySelect.value : '1080p',
-                media_offload_pause_tab: mediaPauseToggle ? mediaPauseToggle.checked : true,
-                keep_history: keepHistoryToggle ? keepHistoryToggle.checked : true,
+                disable_gpu: el('setting-gpu-toggle') ? !el('setting-gpu-toggle').checked : false,
+                ignore_gpu_blocklist: el('setting-ignore-gpu-blocklist-toggle')?.checked ?? false,
+                background_throttling: el('setting-throttling-toggle')?.checked ?? true,
+                smooth_scrolling: el('setting-smooth-scrolling-toggle')?.checked ?? false,
+                process_limit: Number.isInteger(parsedProc) ? parsedProc : 'auto',
+                tab_sleep_timeout_minutes: el('setting-sleep-timeout') ? parseInt(el('setting-sleep-timeout').value, 10) : 15,
+                sidebar_auto_collapse: el('setting-sidebar-collapse-toggle')?.checked ?? true,
+                startup_behavior: el('setting-startup-behavior')?.value ?? 'restore',
+                switch_to_link_tab: el('setting-switch-to-link-tab-toggle')?.checked ?? true,
+                email_handler: el('setting-email-handler')?.value ?? 'system',
+                spellchecker_language: el('setting-spellchecker-language')?.value ?? 'en-GB',
+                webrtc_policy: el('setting-webrtc-policy')?.value ?? 'default_public_interface_only',
+                doh_provider: el('setting-doh-provider')?.value ?? 'off',
+                doh_custom_url: el('setting-doh-custom-url')?.value.trim() ?? '',
+                show_window_controls: el('setting-window-controls-toggle')?.checked ?? false,
+                external_notes_command: el('setting-notes-command')?.value.trim() ?? '',
+                media_offload_enabled: el('setting-media-offload-enable')?.checked ?? true,
+                media_offload_quality: el('setting-media-offload-quality')?.value ?? '1080p',
+                media_offload_pause_tab: el('setting-media-offload-pause')?.checked ?? true,
+                keep_history: el('setting-keep-history-toggle')?.checked ?? true,
                 custom_search_aliases: state.customSearchAliases || {}
             };
 

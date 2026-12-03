@@ -124,8 +124,6 @@
     min-height: 52px;
     max-height: 52px;
     background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border-top: 1px solid var(--border);
     display: flex;
     align-items: center;
@@ -134,6 +132,11 @@
     z-index: 100;
     flex-shrink: 0;
     box-sizing: border-box;
+}
+
+body.sidebar-translucent:not(.no-gpu) #DownloadShelf {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
 }
 
 .download-shelf-header {
@@ -350,11 +353,14 @@ body.light-mode .download-action-btn:hover {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(4px);
     z-index: 9999;
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+body.overlay-translucent:not(.no-gpu) .share-modal-overlay {
+    backdrop-filter: blur(4px);
 }
 
 .share-modal-window {
@@ -406,11 +412,14 @@ body.light-mode .download-action-btn:hover {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(4px);
     z-index: 9999;
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+body.overlay-translucent:not(.no-gpu) .peek-modal-overlay {
+    backdrop-filter: blur(4px);
 }
 
 .peek-modal-window {
@@ -681,11 +690,14 @@ body.light-mode .download-action-btn:hover {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(4px);
     z-index: 9999;
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+body.overlay-translucent:not(.no-gpu) .qr-modal-overlay {
+    backdrop-filter: blur(4px);
 }
 
 .qr-modal-window {

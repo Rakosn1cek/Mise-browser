@@ -22,6 +22,12 @@ body.overlay-translucent .task-manager-overlay {
     -webkit-backdrop-filter: blur(16px);
 }
 
+body.no-gpu #TaskManagerOverlay,
+body.no-gpu .task-manager-overlay {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
 .task-manager-page,
 .task-manager-card {
     max-width: 1180px;

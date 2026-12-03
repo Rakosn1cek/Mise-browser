@@ -18,14 +18,18 @@
     width: min(940px, 92vw);
     height: min(720px, 86vh);
     background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 18px;
     display: flex;
     flex-direction: column;
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+
+body.overlay-translucent:not(.no-gpu) #NotesContent {
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
     transition: width 0.22s ease, height 0.22s ease;
     color: var(--text);
 }
@@ -862,8 +866,6 @@ body.zen-mode #Sidebar {
 .reminder-alert-card {
     width: 100%;
     background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
     border: 2px solid var(--accent);
     border-radius: 12px;
     padding: 24px 26px;
@@ -872,6 +874,11 @@ body.zen-mode #Sidebar {
     flex-direction: column;
     gap: 16px;
     color: var(--text);
+}
+
+body.overlay-translucent:not(.no-gpu) .reminder-alert-card {
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
 }
 
 .reminder-alert-card.is-overdue {

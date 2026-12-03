@@ -3,8 +3,6 @@
     width: 260px;
     min-width: 260px;
     background-color: color-mix(in srgb, var(--bg-sidebar) var(--sidebar-opacity, 100%), transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
@@ -14,6 +12,11 @@
                 max-width 0.22s cubic-bezier(0.2, 0, 0, 1),
                 box-shadow 0.22s ease,
                 padding 0.22s ease;
+}
+
+body.sidebar-translucent:not(.no-gpu) #Sidebar {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
 }
 
 /* Auto-collapse 36px strip mode */
@@ -326,10 +329,16 @@ body.sidebar-pinned .nav-action-layout {
 
 @keyframes updatePulse {
     0%, 100% {
-        box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent);
+        opacity: 1;
     }
     50% {
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 0%, transparent);
+        opacity: 0.62;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #update-indicator-btn {
+        animation: none;
     }
 }
 

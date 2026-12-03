@@ -1,5 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const { app, dialog } = require('electron');
 const { atomicWriteFileSync, backupCorruptFile } = require('./atomicFile');
 const { isLocalOrPrivateHost } = require('./urlUtils');
@@ -34,9 +35,10 @@ const DEFAULT_FILTER_LISTS = {
 
 const DEFAULT_CONFIG = {
     disable_gpu: false,
+    ignore_gpu_blocklist: false,
     background_throttling: true,
     smooth_scrolling: false,
-    process_limit: 4,
+    process_limit: 'auto',
     email_handler: 'system',
     search_engine: 'https://duckduckgo.com/?q=%s',
     spellchecker_language: 'en-GB',
@@ -142,6 +144,10 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
         const loaded = {
             ...DEFAULT_CONFIG,
             ...parsed,
+            ignore_gpu_blocklist: typeof parsed.ignore_gpu_blocklist === 'boolean' ? parsed.ignore_gpu_blocklist : false,
+            process_limit: (parsed.process_limit === 'auto' || (Number.isInteger(parsed.process_limit) && parsed.process_limit >= 1 && parsed.process_limit <= 16))
+                ? parsed.process_limit
+                : DEFAULT_CONFIG.process_limit,
             email_handler: normalizeEmailHandler(parsed.email_handler || 'system'),
             spellchecker_language: parsed.spellchecker_language || 'en-GB',
             webrtc_policy: parsed.webrtc_policy || 'default_public_interface_only',
@@ -424,6 +430,7 @@ function validateConfigPatch(patch) {
 
         switch (key) {
             case 'disable_gpu':
+            case 'ignore_gpu_blocklist':
             case 'background_throttling':
             case 'smooth_scrolling':
             case 'sidebar_auto_collapse':
@@ -449,7 +456,7 @@ function validateConfigPatch(patch) {
             }
 
             case 'process_limit': {
-                if (Number.isInteger(val) && val >= 1 && val <= 16) {
+                if (val === 'auto' || (Number.isInteger(val) && val >= 1 && val <= 16)) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
@@ -714,6 +721,16 @@ function registerConfigIpc(ipcMain, hooks = {}) {
         return loadBrowserConfig();
     });
 
+    ipcMain.handle('get-adaptive-engine-profile', async () => {
+        const cfg = loadBrowserConfig();
+        return computeAdaptiveEngineProfile({
+            totalMemBytes: os.totalmem(),
+            cpuCount: (os.cpus() || []).length,
+            platform: process.platform,
+            cfg
+        });
+    });
+
     ipcMain.handle('save-browser-settings', async (event, newCfg) => {
         const { clean, rejected } = validateConfigPatch(newCfg);
         if (rejected.length > 0) {
@@ -815,6 +832,44 @@ function registerConfigIpc(ipcMain, hooks = {}) {
     });
 }
 
+function computeAdaptiveEngineProfile({ totalMemBytes, cpuCount, platform, cfg } = {}) {
+    const totalMemGB = (Number(totalMemBytes) || 0) / (1024 ** 3);
+    const cores = Math.max(1, Number(cpuCount) || 2);
+    let tier = 'balanced';
+    let gpuMemMb = 512;
+    let defaultProcessLimit = 4;
+    let diskCacheBytes = 512 * 1024 * 1024;
+    let mediaCacheBytes = 128 * 1024 * 1024;
+
+    if (totalMemGB > 0 && totalMemGB <= 4.5) {
+        tier = 'low';
+        gpuMemMb = 256;
+        defaultProcessLimit = 2;
+        diskCacheBytes = 256 * 1024 * 1024;
+        mediaCacheBytes = 64 * 1024 * 1024;
+    } else if (totalMemGB > 8.5) {
+        tier = 'high';
+        gpuMemMb = 1024;
+        defaultProcessLimit = Math.min(8, Math.max(4, Math.floor(cores / 2)));
+        diskCacheBytes = 1024 * 1024 * 1024;
+        mediaCacheBytes = 256 * 1024 * 1024;
+    }
+
+    const hasManualLimit = Boolean(cfg && Number.isInteger(cfg.process_limit) && cfg.process_limit >= 1 && cfg.process_limit <= 16);
+    const processLimit = hasManualLimit ? cfg.process_limit : defaultProcessLimit;
+
+    return {
+        tier,
+        platform: platform || process.platform,
+        gpuMemMb,
+        defaultProcessLimit,
+        processLimit,
+        isAutoProcessLimit: !hasManualLimit,
+        diskCacheBytes,
+        mediaCacheBytes
+    };
+}
+
 module.exports = {
     DEFAULT_THEME_COLORS,
     DEFAULT_FILTER_LISTS,
@@ -832,5 +887,6 @@ module.exports = {
     validateFilterLists,
     validateTranslationEndpoint,
     normalizeEmailHandler,
-    buildEmailComposeUrl
+    buildEmailComposeUrl,
+    computeAdaptiveEngineProfile
 };

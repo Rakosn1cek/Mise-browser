@@ -61,6 +61,27 @@ export function updateClockUI() {
     }
 }
 
+function scheduleNextTick() {
+    if (clockTimer) {
+        if (typeof clearTimeout === 'function') clearTimeout(clockTimer);
+        clockTimer = null;
+    }
+    if (!isClockEnabled) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof setTimeout !== 'function') return;
+
+    const nowMs = Date.now();
+    const delay = currentClockMode === 'seconds'
+        ? (1000 - (nowMs % 1000))
+        : (60000 - (nowMs % 60000));
+
+    clockTimer = setTimeout(() => {
+        clockTimer = null;
+        updateClockUI();
+        scheduleNextTick();
+    }, delay);
+}
+
 export function cycleClockFormat() {
     if (currentClockMode === 'datetime') {
         currentClockMode = 'time';
@@ -75,10 +96,11 @@ export function cycleClockFormat() {
     }
 
     updateClockUI();
+    scheduleNextTick();
     return currentClockMode;
 }
 
-export function setClockVisibility(visible) {
+export function setClockVisibility(visible, { persist = true } = {}) {
     isClockEnabled = !!visible;
     const sidebarClockEl = document.getElementById('SidebarClock');
 
@@ -92,8 +114,9 @@ export function setClockVisibility(visible) {
     }
 
     if (isClockEnabled) updateClockUI();
+    scheduleNextTick();
 
-    if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+    if (persist && window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
         window.miseAPI.updateBrowserSettings({ show_clock: isClockEnabled }).catch(() => {});
     }
 
@@ -114,6 +137,21 @@ export function initClock() {
         sidebarClockEl.addEventListener('click', () => {
             cycleClockFormat();
         });
+        sidebarClockEl.addEventListener('mouseenter', () => {
+            if (!isClockEnabled) return;
+            sidebarClockEl.title = getClockData().tooltip;
+        });
+    }
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                scheduleNextTick();
+            } else {
+                updateClockUI();
+                scheduleNextTick();
+            }
+        });
     }
 
     // Load persisted settings
@@ -121,23 +159,17 @@ export function initClock() {
         window.miseAPI.getBrowserSettings().then((cfg) => {
             if (cfg) {
                 if (typeof cfg.show_clock === 'boolean') {
-                    setClockVisibility(cfg.show_clock);
+                    setClockVisibility(cfg.show_clock, { persist: false });
                 }
                 if (cfg.clock_format && ['datetime', 'time', 'seconds'].includes(cfg.clock_format)) {
                     currentClockMode = cfg.clock_format;
                 }
             }
             updateClockUI();
+            scheduleNextTick();
         }).catch(() => {});
     }
 
     updateClockUI();
-
-    // Start tick aligned to the nearest second
-    if (clockTimer) clearInterval(clockTimer);
-    const delay = 1000 - (Date.now() % 1000);
-    setTimeout(() => {
-        updateClockUI();
-        clockTimer = setInterval(updateClockUI, 1000);
-    }, delay);
+    scheduleNextTick();
 }

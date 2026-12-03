@@ -306,7 +306,7 @@ export function createWebView(url, currentWS, idx) {
                 updatePermissionsStatus(cleanUrl, isPrivate);
             }
         }
-        if (webview.__miseDarkReaderEnabled) {
+        if (webview.__miseDarkReaderEnabled && !webview.__miseDarkKey) {
             reapplyWebviewDarkReader(webview).catch(() => {});
         }
 

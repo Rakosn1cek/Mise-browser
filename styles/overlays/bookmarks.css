@@ -8,8 +8,6 @@
     width: 100%;
     height: 100%;
     background-color: color-mix(in srgb, var(--bg-main) var(--overlay-opacity, 100%), transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     color: var(--text);
     z-index: 2000;
     display: none;
@@ -17,6 +15,11 @@
     padding: 30px;
     overflow-y: auto;
     outline: none;
+}
+
+body.overlay-translucent:not(.no-gpu) #BookmarksOverlay {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
 }
 
 .bookmarks-overlay-header {
