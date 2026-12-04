@@ -20,6 +20,7 @@ In Mise, every workspace is automatically assigned its own dedicated, persistent
 2. **Strict Cookie Isolation**: Third-party cookies and tracking beacons in one workspace cannot read session data from another workspace.
 3. **Persistent State**: Unlike private browsing, container partitions persist across reboots, so you do not need to sign in every time you launch the browser.
 4. **Automatic Migration**: Renaming a workspace automatically migrates tabs while maintaining safety and isolation.
+5. **Partition-Isolated Raster Favicons**: Tab favicons are fetched exclusively inside the active workspace's own container partition (with a 256 KB streaming fetch cap, automatic 32x32 PNG downscaling, raster-only MIME and magic-byte validation rejecting SVG, and bounded 64 KB raw / 96 KB data URI storage) rather than through Chromium's shared default session, and are never persisted or fetched in the volatile `Private` workspace.
 
 ---
 

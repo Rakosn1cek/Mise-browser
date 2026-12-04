@@ -2,15 +2,35 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { exec, spawn } = require('node:child_process');
-const { app, dialog, clipboard, session, net, webContents } = require('electron');
+const { app, dialog, clipboard, session, net, webContents, nativeImage } = require('electron');
 const security = require('../security');
 const config = require('./config');
-const mediaOffload = require('./mediaOffload');
-const updater = require('./updater');
 const { threatShield } = require('./threatShield');
-const certificateInspector = require('./certificateInspector');
-const translation = require('./translation');
 const { isPrivateSession } = require('./sessionUtils');
+
+let mediaOffloadModule = null;
+function getMediaOffload() {
+    if (!mediaOffloadModule) mediaOffloadModule = require('./mediaOffload');
+    return mediaOffloadModule;
+}
+
+let updaterModule = null;
+function getUpdater() {
+    if (!updaterModule) updaterModule = require('./updater');
+    return updaterModule;
+}
+
+let certificateInspectorModule = null;
+function getCertificateInspector() {
+    if (!certificateInspectorModule) certificateInspectorModule = require('./certificateInspector');
+    return certificateInspectorModule;
+}
+
+let translationModule = null;
+function getTranslation() {
+    if (!translationModule) translationModule = require('./translation');
+    return translationModule;
+}
 
 const appDir = path.resolve(__dirname, '..');
 
@@ -517,7 +537,7 @@ function registerSystemIpc(ipcMain, options = {}) {
         return null;
     };
 
-    updater.setMainWindowGetter(resolveWindow);
+    getUpdater().setMainWindowGetter(resolveWindow);
 
     const sendNotification = (title, body) => {
         if (options && typeof options.sendNotification === 'function') {
@@ -880,7 +900,7 @@ function registerSystemIpc(ipcMain, options = {}) {
             } catch (_) {}
         }
 
-        return certificateInspector.inspectSiteCertificate({
+        return getCertificateInspector().inspectSiteCertificate({
             url: typeof url === 'string' ? url : '',
             isPrivate: Boolean(isPrivate) || partition === 'MisePrivateProfile' || isPrivateSession(targetSession, session),
             forceLive: Boolean(forceLive),
@@ -939,11 +959,11 @@ function registerSystemIpc(ipcMain, options = {}) {
     });
 
     ipcMain.handle('get-media-offload-status', () => {
-        return mediaOffload.detectMediaBinaries();
+        return getMediaOffload().detectMediaBinaries();
     });
 
     ipcMain.on('is-candidate-media-url', (event, url) => {
-        event.returnValue = mediaOffload.isCandidateMediaUrl(url);
+        event.returnValue = getMediaOffload().isCandidateMediaUrl(url);
     });
 
     ipcMain.handle('launch-media-offload', async (event, targetUrl) => {
@@ -952,7 +972,7 @@ function registerSystemIpc(ipcMain, options = {}) {
             return { success: false, error: 'Media offload is disabled in browser preferences.' };
         }
 
-        const result = mediaOffload.spawnMpvProcess(targetUrl, {
+        const result = getMediaOffload().spawnMpvProcess(targetUrl, {
             quality: cfg.media_offload_quality || '1080p'
         });
 
@@ -1023,6 +1043,178 @@ function registerSystemIpc(ipcMain, options = {}) {
         };
     });
 
+const MAX_FAVICON_FETCH_BYTES = 256 * 1024;
+const MAX_FAVICON_RAW_BYTES = 64 * 1024;
+const MAX_FAVICON_DATA_URI_LENGTH = 96 * 1024;
+const FAVICON_FETCH_TIMEOUT_MS = 5000;
+const FAVICON_CACHE_MAX_ENTRIES = 200;
+const ALLOWED_FAVICON_MIMES = new Set([
+    'image/png',
+    'image/x-icon',
+    'image/vnd.microsoft.icon',
+    'image/jpeg',
+    'image/webp',
+    'image/gif',
+    'image/bmp',
+    'image/avif'
+]);
+const FAVICON_MIME_ALIASES = new Map([
+    ['image/jpg', 'image/jpeg'],
+    ['image/ico', 'image/x-icon'],
+    ['image/icon', 'image/x-icon'],
+    ['application/ico', 'image/x-icon']
+]);
+const partitionFaviconCache = new Map();
+
+function sniffRasterFaviconMime(buf) {
+    if (!buf || buf.byteLength < 4) return null;
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
+    if (buf[0] === 0x00 && buf[1] === 0x00 && buf[2] === 0x01 && buf[3] === 0x00) return 'image/x-icon';
+    if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return 'image/gif';
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+    if (buf[0] === 0x42 && buf[1] === 0x4d) return 'image/bmp';
+    if (
+        buf.byteLength >= 12 &&
+        buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+        buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
+    ) {
+        return 'image/webp';
+    }
+    return null;
+}
+
+function getCachedPartitionFavicon(key) {
+    if (!partitionFaviconCache.has(key)) return undefined;
+    const val = partitionFaviconCache.get(key);
+    partitionFaviconCache.delete(key);
+    partitionFaviconCache.set(key, val);
+    return val;
+}
+
+function setCachedPartitionFavicon(key, dataUri) {
+    if (partitionFaviconCache.has(key)) {
+        partitionFaviconCache.delete(key);
+    } else if (partitionFaviconCache.size >= FAVICON_CACHE_MAX_ENTRIES) {
+        const oldest = partitionFaviconCache.keys().next().value;
+        if (oldest !== undefined) partitionFaviconCache.delete(oldest);
+    }
+    partitionFaviconCache.set(key, dataUri);
+}
+
+async function fetchPartitionFavicon(rawUrl, partitionName) {
+    if (typeof rawUrl !== 'string' || rawUrl.length === 0 || rawUrl.length > 2048) return null;
+    if (typeof partitionName !== 'string' || !partitionName || partitionName === 'MisePrivateProfile') return null;
+    if (!security.isValidPartitionName(partitionName)) return null;
+
+    let currentUrl;
+    try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+        currentUrl = parsed.toString();
+    } catch (_) {
+        return null;
+    }
+
+    const cacheKey = `${partitionName}|${currentUrl}`;
+    const cached = getCachedPartitionFavicon(cacheKey);
+    if (cached !== undefined) return cached;
+
+    let targetSession = null;
+    try {
+        targetSession = session.fromPartition(partitionName);
+    } catch (_) {
+        return null;
+    }
+    if (!targetSession || isPrivateSession(targetSession, session) || typeof targetSession.fetch !== 'function') {
+        return null;
+    }
+
+    const initialIsPrivate = security.isLocalOrPrivateHost(new URL(currentUrl).hostname);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FAVICON_FETCH_TIMEOUT_MS);
+    if (typeof timer.unref === 'function') timer.unref();
+
+    try {
+        let response = null;
+        for (let hop = 0; hop <= 3; hop += 1) {
+            response = await targetSession.fetch(currentUrl, {
+                credentials: 'include',
+                redirect: 'manual',
+                headers: {
+                    Accept: 'image/png,image/webp,image/x-icon,image/*;q=0.8,*/*;q=0.5'
+                },
+                signal: controller.signal
+            });
+            if (response && response.status >= 300 && response.status < 400) {
+                const loc = response.headers?.get?.('location');
+                if (!loc || hop === 3) return null;
+                let nextParsed;
+                try {
+                    nextParsed = new URL(loc, currentUrl);
+                } catch (_) {
+                    return null;
+                }
+                if (nextParsed.protocol !== 'http:' && nextParsed.protocol !== 'https:') return null;
+                if (currentUrl.startsWith('https://') && nextParsed.protocol === 'http:') return null;
+                if (!initialIsPrivate && security.isLocalOrPrivateHost(nextParsed.hostname)) return null;
+                currentUrl = nextParsed.toString();
+                continue;
+            }
+            break;
+        }
+        if (!response || !response.ok) return null;
+
+        const rawMime = (response.headers?.get?.('content-type') || '').split(';')[0].trim().toLowerCase();
+        if (rawMime && (rawMime.includes('svg') || rawMime.includes('html') || rawMime.includes('xml') || rawMime.includes('javascript'))) {
+            return null;
+        }
+
+        const buf = await readResponseBufferWithLimit(response, MAX_FAVICON_FETCH_BYTES);
+        if (!buf || buf.byteLength === 0 || buf.byteLength > MAX_FAVICON_FETCH_BYTES) return null;
+
+        const mappedMime = FAVICON_MIME_ALIASES.get(rawMime) || rawMime;
+        let mime = ALLOWED_FAVICON_MIMES.has(mappedMime) ? mappedMime : null;
+        if (!mime && (!rawMime || rawMime === 'application/octet-stream' || rawMime === 'text/plain' || rawMime === 'binary/octet-stream')) {
+            mime = sniffRasterFaviconMime(buf);
+        }
+
+        let finalBuf = buf;
+        let decodedRaster = false;
+        if (nativeImage && typeof nativeImage.createFromBuffer === 'function') {
+            try {
+                const img = nativeImage.createFromBuffer(buf);
+                if (img && typeof img.isEmpty === 'function' && !img.isEmpty()) {
+                    decodedRaster = true;
+                    const size = typeof img.getSize === 'function' ? img.getSize() : { width: 0, height: 0 };
+                    const resized = (size.width > 32 || size.height > 32)
+                        ? img.resize({ width: 32, height: 32, quality: 'good' })
+                        : img;
+                    const pngBuf = typeof resized.toPNG === 'function' ? resized.toPNG() : null;
+                    if (pngBuf && pngBuf.byteLength > 0 && (pngBuf.byteLength < buf.byteLength || buf.byteLength > MAX_FAVICON_RAW_BYTES)) {
+                        finalBuf = pngBuf;
+                        mime = 'image/png';
+                    }
+                }
+            } catch (_) {}
+        }
+
+        if (!mime && decodedRaster) {
+            mime = sniffRasterFaviconMime(finalBuf) || 'image/png';
+        }
+        if (!mime || !ALLOWED_FAVICON_MIMES.has(mime)) return null;
+        if (!finalBuf || finalBuf.byteLength === 0 || finalBuf.byteLength > MAX_FAVICON_RAW_BYTES) return null;
+
+        const dataUri = `data:${mime};base64,${finalBuf.toString('base64')}`;
+        if (dataUri.length > MAX_FAVICON_DATA_URI_LENGTH) return null;
+        setCachedPartitionFavicon(cacheKey, dataUri);
+        return dataUri;
+    } catch (_) {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
     ipcMain.handle('mise:translate-text', async (event, payload) => {
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
             return { ok: false, error: 'Invalid translation payload.' };
@@ -1032,7 +1224,12 @@ function registerSystemIpc(ipcMain, options = {}) {
             return { ok: false, disabled: true, error: 'Translation is disabled in Preferences.' };
         }
         const targetLang = typeof payload.targetLang === 'string' ? payload.targetLang : undefined;
-        return translation.translateText(payload.text, { targetLang, config: cfg });
+        return getTranslation().translateText(payload.text, { targetLang, config: cfg });
+    });
+
+    ipcMain.handle('fetch-partition-favicon', async (event, payload) => {
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+        return fetchPartitionFavicon(payload.url, payload.partition);
     });
 }
 

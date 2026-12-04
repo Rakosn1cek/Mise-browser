@@ -161,6 +161,15 @@ export function isPersistableTabUrl(url) {
     }
 }
 
+const SAFE_RASTER_FAVICON_DATA_RE = /^data:image\/(png|x-icon|vnd\.microsoft\.icon|jpeg|jpg|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=]+$/i;
+export const MAX_FAVICON_DATA_URI_LENGTH = 96 * 1024;
+
+export function isSafeRasterFaviconDataUri(value) {
+    if (typeof value !== 'string') return false;
+    if (value.length === 0 || value.length > MAX_FAVICON_DATA_URI_LENGTH) return false;
+    return SAFE_RASTER_FAVICON_DATA_RE.test(value);
+}
+
 // Displays a transient visual notification toast at the bottom of the viewport
 export function showNotificationToast(message, icon = 'fa-shield-halved') {
     if (typeof document === 'undefined') return;

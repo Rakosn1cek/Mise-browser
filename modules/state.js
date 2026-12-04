@@ -27,6 +27,8 @@ export const state = {
     historyActive: false,
     keepHistory: true,
     switchToLinkTab: true,
+    trustedDomains: [],
+    trustedDomainsLoaded: false,
     globalNotificationsEnabled: true,
     globalPrivateModeActive: false,
     notesActive: false,
@@ -75,3 +77,36 @@ export const state = {
     filteredQuickmarksCache: [],
     filteredBookmarksCache: []
 };
+
+let rendererSessionSaveTimer = null;
+let rendererSessionUnloadWired = false;
+
+export function flushSessionSave() {
+    if (rendererSessionSaveTimer !== null) {
+        clearTimeout(rendererSessionSaveTimer);
+        rendererSessionSaveTimer = null;
+    }
+    if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.saveSession === 'function') {
+        window.miseAPI.saveSession(state.sessionState);
+    }
+}
+
+export function scheduleSessionSave(delayMs = 200) {
+    if (typeof window === 'undefined' || !window.miseAPI || typeof window.miseAPI.saveSession !== 'function') {
+        return;
+    }
+    if (!rendererSessionUnloadWired && typeof window.addEventListener === 'function') {
+        rendererSessionUnloadWired = true;
+        window.addEventListener('beforeunload', flushSessionSave);
+        window.addEventListener('pagehide', flushSessionSave);
+    }
+    if (rendererSessionSaveTimer !== null) {
+        return;
+    }
+    rendererSessionSaveTimer = setTimeout(() => {
+        rendererSessionSaveTimer = null;
+        if (window.miseAPI && typeof window.miseAPI.saveSession === 'function') {
+            window.miseAPI.saveSession(state.sessionState);
+        }
+    }, delayMs);
+}

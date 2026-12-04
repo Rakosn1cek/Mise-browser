@@ -13,6 +13,8 @@ let storageDir = path.join(defaultBaseDir, 'script-storage');
 const scriptStorageCache = new Map();
 const scriptStorageSizeCache = new Map();
 const storageDebounceTimers = new Map();
+const scriptWriteChains = new Map();
+const inFlightScriptStores = new Map();
 const MAX_STORAGE_VALUE_CHARS = 1048576;
 const MAX_STORAGE_KEYS = 1000;
 const MAX_STORAGE_TOTAL_CHARS = 5 * 1024 * 1024;
@@ -127,13 +129,52 @@ function saveScriptStorage(scriptId, store) {
     }
 }
 
+function saveScriptStorageAsync(scriptId, store) {
+    const cleanId = sanitizeScriptId(scriptId);
+    if (storageDebounceTimers.has(cleanId)) {
+        clearTimeout(storageDebounceTimers.get(cleanId));
+        storageDebounceTimers.delete(cleanId);
+    }
+    const cleanStore = sanitizeStorageObject(store);
+    scriptStorageCache.set(cleanId, cleanStore);
+    scriptStorageSizeCache.delete(cleanId);
+
+    let serialized;
+    try {
+        serialized = JSON.stringify(cleanStore);
+    } catch (err) {
+        console.error(`Failed to serialise script storage for ${cleanId}:`, err);
+        return Promise.resolve();
+    }
+    if (typeof serialized !== 'string' || serialized.length > MAX_STORAGE_TOTAL_CHARS) {
+        console.error(`Refusing oversized script storage write for ${cleanId}`);
+        return Promise.resolve();
+    }
+
+    const filePath = getScriptStoragePath(cleanId);
+    inFlightScriptStores.set(cleanId, cleanStore);
+    const prevChain = scriptWriteChains.get(cleanId) || Promise.resolve();
+    const nextChain = prevChain
+        .then(() => atomicFile.atomicWriteFile(filePath, serialized, { mode: 0o600, dirMode: 0o700 }))
+        .catch((err) => {
+            console.error(`Failed to save script storage for ${cleanId}:`, err);
+        })
+        .finally(() => {
+            if (inFlightScriptStores.get(cleanId) === cleanStore) {
+                inFlightScriptStores.delete(cleanId);
+            }
+        });
+    scriptWriteChains.set(cleanId, nextChain);
+    return nextChain;
+}
+
 function scheduleDeferredSave(cleanId, store) {
     if (storageDebounceTimers.has(cleanId)) {
         clearTimeout(storageDebounceTimers.get(cleanId));
     }
     const timer = setTimeout(() => {
         storageDebounceTimers.delete(cleanId);
-        saveScriptStorage(cleanId, store);
+        saveScriptStorageAsync(cleanId, store);
     }, STORAGE_DEBOUNCE_MS);
     if (typeof timer.unref === 'function') {
         timer.unref();
@@ -150,17 +191,25 @@ function flushScriptStorage(scriptId) {
             storageDebounceTimers.delete(cleanId);
             const store = scriptStorageCache.get(cleanId) || loadScriptStorage(cleanId);
             saveScriptStorage(cleanId, store);
+        } else if (inFlightScriptStores.has(cleanId)) {
+            const store = inFlightScriptStores.get(cleanId) || scriptStorageCache.get(cleanId);
+            if (store) saveScriptStorage(cleanId, store);
+            inFlightScriptStores.delete(cleanId);
         }
         return;
     }
-    const pendingIds = Array.from(storageDebounceTimers.keys());
+    const pendingIds = new Set([
+        ...storageDebounceTimers.keys(),
+        ...inFlightScriptStores.keys()
+    ]);
     for (const cleanId of pendingIds) {
         const timer = storageDebounceTimers.get(cleanId);
         if (timer) {
             clearTimeout(timer);
             storageDebounceTimers.delete(cleanId);
         }
-        const store = scriptStorageCache.get(cleanId) || loadScriptStorage(cleanId);
+        const store = scriptStorageCache.get(cleanId) || inFlightScriptStores.get(cleanId) || loadScriptStorage(cleanId);
+        inFlightScriptStores.delete(cleanId);
         saveScriptStorage(cleanId, store);
     }
 }
@@ -308,6 +357,7 @@ module.exports = {
     sanitizeStorageObject,
     loadScriptStorage,
     saveScriptStorage,
+    saveScriptStorageAsync,
     setScriptValue,
     deleteScriptValue,
     flushScriptStorage,

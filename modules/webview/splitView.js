@@ -1,7 +1,7 @@
 // modules/webview/splitView.js
 // Dual-split view controller for side-by-side (1x2) or stacked comparison
 
-import { state } from '../state.js';
+import { state, scheduleSessionSave } from '../state.js';
 import { wakeTab } from './sleepManager.js';
 import { renderWorkspaceUI } from './tabStrip.js';
 
@@ -334,7 +334,7 @@ export async function openUrlInSplit(url) {
     if (split.enabled) {
         const targetIdx = (split.activePane === 'primary') ? split.secondaryIdx : split.primaryIdx;
         state.sessionState.workspaces[currentWS][targetIdx] = url;
-        window.miseAPI.saveSession(state.sessionState);
+        scheduleSessionSave();
 
         const wv = state.activeViewsCache[currentWS]?.[targetIdx];
         if (wv && typeof wv.setAttribute === 'function') {
@@ -350,7 +350,7 @@ export async function openUrlInSplit(url) {
     const activeIdx = activeLi ? Array.from(document.querySelectorAll('#TabList li')).indexOf(activeLi) : 0;
 
     state.sessionState.workspaces[currentWS].push(url);
-    window.miseAPI.saveSession(state.sessionState);
+    scheduleSessionSave();
 
     const newTargetIdx = state.sessionState.workspaces[currentWS].length - 1;
     if (!state.tabSleepStates[currentWS]) state.tabSleepStates[currentWS] = [];

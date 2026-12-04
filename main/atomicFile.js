@@ -1,7 +1,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const backedUpVersions = new Map();
+
+function createUniqueTempPath(targetPath) {
+    return `${targetPath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+}
 
 function formatTimestamp(d = new Date()) {
     const pad = (n) => String(n).padStart(2, '0');
@@ -20,10 +25,10 @@ function atomicWriteFileSync(targetPath, data, { mode = 0o600 } = {}) {
         fs.mkdirSync(parentDir, { recursive: true });
     }
 
-    const tmpPath = `${targetPath}.${process.pid}.tmp`;
+    const tmpPath = createUniqueTempPath(targetPath);
     let fd;
     try {
-        fd = fs.openSync(tmpPath, 'w', mode);
+        fd = fs.openSync(tmpPath, 'wx', mode);
         if (process.platform !== 'win32') {
             fs.fchmodSync(fd, mode);
         }
@@ -56,9 +61,9 @@ async function atomicWriteFile(targetPath, data, { mode = 0o600, dirMode, fsModu
     const mkdirOptions = dirMode !== undefined ? { recursive: true, mode: dirMode } : { recursive: true };
     await fsModule.promises.mkdir(parentDir, mkdirOptions);
 
-    const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+    const tmpPath = createUniqueTempPath(targetPath);
     try {
-        await fsModule.promises.writeFile(tmpPath, data, { mode });
+        await fsModule.promises.writeFile(tmpPath, data, { mode, flag: 'wx' });
         if (process.platform !== 'win32' && typeof fsModule.promises.chmod === 'function') {
             try { await fsModule.promises.chmod(tmpPath, mode); } catch (_) {}
         }

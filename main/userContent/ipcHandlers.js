@@ -34,11 +34,11 @@ const {
 } = require('./loader');
 
 let beforeQuitRegistered = false;
+let diskHydrated = false;
+let ipcRegistered = false;
 
-function initializeUserContent(configDir, mainWindow) {
-    configureLoader(configDir, mainWindow);
-    setStorageDir(path.join(configDir, 'script-storage'));
-
+function hydrateUserContentFromDisk() {
+    if (diskHydrated) return;
     const scriptsDir = getScriptsDir();
     const stylesDir = getStylesDir();
     const storageDir = getStorageDir();
@@ -51,6 +51,23 @@ function initializeUserContent(configDir, mainWindow) {
     reloadScripts();
     reloadStyles();
     setupWatchers();
+    diskHydrated = true;
+}
+
+function ensureUserContentHydrated() {
+    if (!diskHydrated) {
+        hydrateUserContentFromDisk();
+    }
+}
+
+function initializeUserContent(configDir, mainWindow, options = {}) {
+    configureLoader(configDir, mainWindow);
+    setStorageDir(path.join(configDir, 'script-storage'));
+    diskHydrated = false;
+
+    if (!options || !options.deferDiskInit) {
+        hydrateUserContentFromDisk();
+    }
 
     if (!beforeQuitRegistered && app && typeof app.on === 'function') {
         app.on('before-quit', () => {
@@ -60,15 +77,21 @@ function initializeUserContent(configDir, mainWindow) {
         beforeQuitRegistered = true;
     }
 
+    if (ipcRegistered) return;
+    ipcRegistered = true;
+
     ipcMain.handle('get-user-content-for-url', (event, url) => {
+        ensureUserContentHydrated();
         return getMatchingUserContent(url);
     });
 
     ipcMain.handle('get-user-styles-for-url', (event, url) => {
+        ensureUserContentHydrated();
         return getMatchingUserStyles(url);
     });
 
     ipcMain.handle('reload-user-content', () => {
+        ensureUserContentHydrated();
         const scCount = reloadScripts();
         const stCount = reloadStyles();
         notifyRenderer('all');
@@ -94,6 +117,7 @@ function initializeUserContent(configDir, mainWindow) {
     });
 
     ipcMain.handle('get-user-content-summary', () => {
+        ensureUserContentHydrated();
         const scripts = getLoadedScripts();
         const styles = getLoadedStyles();
         return {
@@ -172,5 +196,7 @@ function initializeUserContent(configDir, mainWindow) {
 }
 
 module.exports = {
-    initializeUserContent
+    initializeUserContent,
+    hydrateUserContentFromDisk,
+    ensureUserContentHydrated
 };

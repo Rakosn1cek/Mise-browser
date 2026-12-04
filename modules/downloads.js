@@ -334,6 +334,7 @@ export function handleDownloadDone(data) {
             };
         }
 
+        const savedPath = currentSavePath;
         addNotificationItem({
             id: `download-${data.id}`,
             category: 'downloads',
@@ -343,13 +344,12 @@ export function handleDownloadDone(data) {
             timestamp: Date.now(),
             icon: 'fa-solid fa-circle-check',
             actionLabel: 'Open',
-            actionType: currentSavePath ? 'open-download' : '',
-            actionPayload: currentSavePath,
+            actionType: savedPath ? 'open-download' : '',
+            actionPayload: savedPath,
             ephemeral: data.isPrivate === true,
             action: () => {
-                const activePath = card.getAttribute('data-save-path') || currentSavePath;
-                if (activePath && window.miseAPI && typeof window.miseAPI.openDownload === 'function') {
-                    window.miseAPI.openDownload(activePath);
+                if (savedPath && window.miseAPI && typeof window.miseAPI.openDownload === 'function') {
+                    window.miseAPI.openDownload(savedPath);
                 }
             }
         });

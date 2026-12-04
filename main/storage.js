@@ -13,10 +13,24 @@ const shell = (electronModule && electronModule.shell) ? electronModule.shell : 
 };
 
 const config = require('./config');
-const { atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
+const { atomicWriteFile, atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
 const { scrubSensitiveUrl } = require('./urlUtils');
-const notesStore = require('./notesStore');
-const remindersStore = require('./remindersStore');
+
+let notesStoreModule = null;
+function getNotesStore() {
+    if (!notesStoreModule) {
+        notesStoreModule = require('./notesStore');
+    }
+    return notesStoreModule;
+}
+
+let remindersStoreModule = null;
+function getRemindersStore() {
+    if (!remindersStoreModule) {
+        remindersStoreModule = require('./remindersStore');
+    }
+    return remindersStoreModule;
+}
 const CONFIG_DIR = config.CONFIG_DIR;
 
 const NOTES_PATH = path.join(CONFIG_DIR, 'notes.md');
@@ -33,8 +47,14 @@ const VALID_NOTIFICATION_ACTION_TYPES = new Set(['', 'open-download', 'open-url'
 
 let inMemoryHistory = null;
 let historyFlushTimer = null;
+let historyWriteChain = Promise.resolve();
+let historyRevision = 0;
+let historyDirty = false;
+let lastHistoryTargetPath = historyPath;
 let keepHistoryEnabled = true;
 let activeReminderScheduler = null;
+const pendingLegacyNotes = new Map();
+let legacyNotesWriteChain = Promise.resolve();
 
 const jsonFileCache = new Map();
 const MAX_JSON_FILE_CACHE_ENTRIES = 16;
@@ -101,15 +121,46 @@ function flushHistoryToDisk(targetPath = historyPath) {
     if (inMemoryHistory === null) return;
     try {
         atomicWriteFileSync(targetPath, JSON.stringify(inMemoryHistory, null, 4));
+        historyDirty = false;
     } catch (err) {}
 }
 
+function flushHistoryToDiskAsync(targetPath = historyPath) {
+    if (historyFlushTimer) {
+        clearTimeout(historyFlushTimer);
+        historyFlushTimer = null;
+    }
+    if (inMemoryHistory === null) return Promise.resolve();
+    const rev = historyRevision;
+    let serialized;
+    try {
+        serialized = JSON.stringify(inMemoryHistory, null, 4);
+    } catch (_) {
+        return Promise.resolve();
+    }
+    historyWriteChain = historyWriteChain
+        .then(() => atomicWriteFile(targetPath, serialized))
+        .then(() => {
+            if (historyRevision === rev) {
+                historyDirty = false;
+            }
+        })
+        .catch(() => {});
+    return historyWriteChain;
+}
+
 function scheduleHistoryFlush(delayMs = 4000, targetPath = historyPath) {
+    historyRevision += 1;
+    historyDirty = true;
+    lastHistoryTargetPath = targetPath;
     if (historyFlushTimer) return;
     historyFlushTimer = setTimeout(() => {
         historyFlushTimer = null;
-        flushHistoryToDisk(targetPath);
+        flushHistoryToDiskAsync(lastHistoryTargetPath);
     }, delayMs);
+    if (historyFlushTimer && typeof historyFlushTimer.unref === 'function') {
+        historyFlushTimer.unref();
+    }
 }
 
 function setKeepHistoryEnabled(enabled) {
@@ -455,6 +506,11 @@ function saveNotifications(data, targetPath = NOTIFICATIONS_PATH) {
 }
 
 function readNotes(targetPath = NOTES_PATH) {
+    const resolved = path.resolve(targetPath);
+    const pending = pendingLegacyNotes.get(resolved);
+    if (pending) {
+        return pending.content;
+    }
     try {
         if (!fs.existsSync(targetPath)) {
             atomicWriteFileSync(targetPath, '');
@@ -469,10 +525,78 @@ function readNotes(targetPath = NOTES_PATH) {
 function saveNotes(content, targetPath = NOTES_PATH) {
     try {
         if (typeof content !== 'string' || content.length > MAX_STORAGE_SIZE) return false;
+        const resolved = path.resolve(targetPath);
+        const existing = pendingLegacyNotes.get(resolved);
+        if (existing && existing.timer) {
+            clearTimeout(existing.timer);
+        }
+        pendingLegacyNotes.delete(resolved);
         atomicWriteFileSync(targetPath, content);
         return true;
     } catch (err) {
         return false;
+    }
+}
+
+function flushNotesToDisk(targetPath) {
+    if (targetPath !== undefined) {
+        const resolved = path.resolve(targetPath);
+        const entry = pendingLegacyNotes.get(resolved);
+        if (!entry) return true;
+        if (entry.timer) clearTimeout(entry.timer);
+        pendingLegacyNotes.delete(resolved);
+        try {
+            atomicWriteFileSync(entry.targetPath, entry.content);
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+    let allOk = true;
+    for (const [resolved, entry] of Array.from(pendingLegacyNotes.entries())) {
+        if (entry.timer) clearTimeout(entry.timer);
+        pendingLegacyNotes.delete(resolved);
+        try {
+            atomicWriteFileSync(entry.targetPath, entry.content);
+        } catch (_) {
+            allOk = false;
+        }
+    }
+    return allOk;
+}
+
+function scheduleNotesSave(content, targetPath = NOTES_PATH, delayMs = 300) {
+    if (typeof content !== 'string' || content.length > MAX_STORAGE_SIZE) return false;
+    const resolved = path.resolve(targetPath);
+    const prev = pendingLegacyNotes.get(resolved);
+    if (prev && prev.timer) {
+        clearTimeout(prev.timer);
+    }
+    const rev = (prev ? prev.rev : 0) + 1;
+    const entry = { targetPath, content, rev, timer: null };
+    entry.timer = setTimeout(() => {
+        entry.timer = null;
+        legacyNotesWriteChain = legacyNotesWriteChain
+            .then(() => atomicWriteFile(entry.targetPath, entry.content))
+            .then(() => {
+                const current = pendingLegacyNotes.get(resolved);
+                if (current && current.rev === rev) {
+                    pendingLegacyNotes.delete(resolved);
+                }
+            })
+            .catch(() => {});
+    }, delayMs);
+    if (entry.timer && typeof entry.timer.unref === 'function') {
+        entry.timer.unref();
+    }
+    pendingLegacyNotes.set(resolved, entry);
+    return true;
+}
+
+function flushPendingNotes() {
+    flushNotesToDisk();
+    if (notesStoreModule && typeof notesStoreModule.flushPendingNoteWritesSync === 'function') {
+        notesStoreModule.flushPendingNoteWritesSync();
     }
 }
 
@@ -577,7 +701,7 @@ function stopReminderScheduler() {
 function registerStorageIpc(ipcMain, hooks = {}) {
     if (hooks && (hooks.getMainWindow || hooks.sendNotification)) {
         stopReminderScheduler();
-        activeReminderScheduler = remindersStore.startReminderScheduler({
+        activeReminderScheduler = getRemindersStore().startReminderScheduler({
             getMainWindow: hooks.getMainWindow,
             sendNotification: hooks.sendNotification
         });
@@ -588,7 +712,7 @@ function registerStorageIpc(ipcMain, hooks = {}) {
     });
 
     ipcMain.handle('save-notes', async (event, content) => {
-        return saveNotes(content);
+        return scheduleNotesSave(content);
     });
 
     ipcMain.handle('open-notes-in-external-app', async () => {
@@ -596,62 +720,62 @@ function registerStorageIpc(ipcMain, hooks = {}) {
     });
 
     ipcMain.handle('notes-list', async () => {
-        return notesStore.listNotes();
+        return getNotesStore().listNotes();
     });
 
     ipcMain.handle('notes-read-file', async (event, filename) => {
-        return notesStore.readNoteFile(filename);
+        return getNotesStore().readNoteFile(filename);
     });
 
     ipcMain.handle('notes-save-file', async (event, payload) => {
-        return notesStore.saveNoteFile(payload);
+        return getNotesStore().scheduleNoteFileSave(payload);
     });
 
     ipcMain.handle('notes-rename-file', async (event, oldFilename, newRawName) => {
-        return notesStore.renameNoteFile(oldFilename, newRawName);
+        return getNotesStore().renameNoteFile(oldFilename, newRawName);
     });
 
     ipcMain.handle('notes-delete-file', async (event, filename) => {
-        return notesStore.deleteNoteFile(filename);
+        return getNotesStore().deleteNoteFile(filename);
     });
 
     ipcMain.handle('notes-append-default', async (event, snippet) => {
-        return notesStore.appendToDefaultNote(snippet);
+        return getNotesStore().appendToDefaultNote(snippet);
     });
 
     ipcMain.handle('notes-open-file-external', async (event, filename) => {
-        return notesStore.openNoteFileExternal(filename);
+        return getNotesStore().openNoteFileExternal(filename);
     });
 
     ipcMain.handle('notes-open-folder-external', async () => {
-        return notesStore.openNotesFolderExternal();
+        return getNotesStore().openNotesFolderExternal();
     });
 
     ipcMain.handle('reminders-list', async () => {
-        return remindersStore.listReminders();
+        return getRemindersStore().listReminders();
     });
 
     ipcMain.handle('reminders-save', async (event, payload) => {
-        return remindersStore.saveReminder(payload);
+        return getRemindersStore().saveReminder(payload);
     });
 
     ipcMain.handle('reminders-update', async (event, id, patch) => {
-        return remindersStore.updateReminder(id, patch);
+        return getRemindersStore().updateReminder(id, patch);
     });
 
     ipcMain.handle('reminders-delete', async (event, id) => {
-        return remindersStore.deleteReminder(id);
+        return getRemindersStore().deleteReminder(id);
     });
 
     ipcMain.handle('reminders-mark-done', async (event, id) => {
-        return remindersStore.markReminderDone(id);
+        return getRemindersStore().markReminderDone(id);
     });
 
     ipcMain.handle('reminders-check-overdue', async () => {
         if (activeReminderScheduler) {
             return activeReminderScheduler.runStartupSweep();
         }
-        return remindersStore.checkDueReminders({
+        return getRemindersStore().checkDueReminders({
             isStartupSweep: true,
             sendNotification: hooks.sendNotification
         });
@@ -716,6 +840,7 @@ module.exports = {
     getHistoryCache,
     setInMemoryHistory,
     flushHistoryToDisk,
+    flushHistoryToDiskAsync,
     scheduleHistoryFlush,
     logVisit,
     updateVisitTitle,
@@ -730,6 +855,9 @@ module.exports = {
     saveNotifications,
     readNotes,
     saveNotes,
+    scheduleNotesSave,
+    flushNotesToDisk,
+    flushPendingNotes,
     resolveSafeNotesPath,
     openNotesInExternalApp,
     exportArticleToExternal,

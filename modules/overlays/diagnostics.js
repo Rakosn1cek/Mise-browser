@@ -11,6 +11,7 @@ let activeDiagTab = 'system';
 let cachedDiagnostics = null;
 let currentLogFilter = 'all';
 let logSearchQuery = '';
+let logSearchDebounceTimer = null;
 
 /**
  * Return keyboard focus to active webview when closing overlay.
@@ -91,6 +92,8 @@ export async function toggleDiagnosticsView() {
     let overlay = document.getElementById('DiagnosticsOverlay');
     if (!overlay) {
         overlay = await ensureOverlayMounted('DiagnosticsOverlay', 'diagnostics', '#webview-container', setupDiagnosticsListeners);
+    } else if (!overlay.__miseDiagListenersBound) {
+        setupDiagnosticsListeners();
     }
     if (!overlay) return;
 
@@ -361,12 +364,9 @@ function renderProcessesPane(data) {
     }
 }
 
-/**
- * Renders the In-Memory Logs tab.
- */
-function renderLogsPane(data) {
-    const container = document.getElementById('diag-tab-logs');
-    if (!container) return;
+function renderLogsPaneBody(data) {
+    const bodyEl = document.getElementById('diag-logs-body');
+    if (!bodyEl) return;
 
     const enabled = !!data.diagnosticsEnabled;
     const rawLogs = data.logs || [];
@@ -395,60 +395,95 @@ function renderLogsPane(data) {
         `;
     }).join('');
 
-    container.innerHTML = `
-        <div class="diag-logs-header">
-            <div class="diag-logs-filters">
-                <button type="button" class="diag-filter-chip ${currentLogFilter === 'all' ? 'active' : ''}" data-filter="all">All (${rawLogs.length})</button>
-                <button type="button" class="diag-filter-chip ${currentLogFilter === 'error' ? 'active' : ''}" data-filter="error">Errors</button>
-                <button type="button" class="diag-filter-chip ${currentLogFilter === 'warn' ? 'active' : ''}" data-filter="warn">Warnings</button>
-                <button type="button" class="diag-filter-chip ${currentLogFilter === 'info' ? 'active' : ''}" data-filter="info">Info</button>
-            </div>
-            <div class="diag-logs-controls">
-                <input type="text" id="diag-log-search" class="diag-search-input" placeholder="Search log entries..." value="${escapeHtml(logSearchQuery)}">
-                <button type="button" id="diag-clear-logs-btn" class="diag-btn-action" title="Clear in-memory ring buffer">
-                    <i class="fa-solid fa-trash-can"></i> Clear Logs
-                </button>
-            </div>
+    bodyEl.innerHTML = !enabled ? `
+        <div class="diag-empty-logs-warning">
+            <i class="fa-solid fa-shield-halved" style="font-size: 32px; color: var(--accent); margin-bottom: 8px;"></i>
+            <h3>Diagnostic Recording is Currently Disabled</h3>
+            <p>Mise Browser enforces strict zero-telemetry by default. Enable recording to capture runtime errors and warnings in volatile RAM.</p>
+            <button type="button" id="diag-enable-now-btn" class="diag-btn-action primary" style="margin-top: 10px;">
+                Enable Diagnostics Recording
+            </button>
         </div>
-
-        ${!enabled ? `
-            <div class="diag-empty-logs-warning">
-                <i class="fa-solid fa-shield-halved" style="font-size: 32px; color: var(--accent); margin-bottom: 8px;"></i>
-                <h3>Diagnostic Recording is Currently Disabled</h3>
-                <p>Mise Browser enforces strict zero-telemetry by default. Enable recording to capture runtime errors and warnings in volatile RAM.</p>
-                <button type="button" id="diag-enable-now-btn" class="diag-btn-action primary" style="margin-top: 10px;">
-                    Enable Diagnostics Recording
-                </button>
-            </div>
-        ` : (filteredLogs.length === 0 ? `
-            <div class="diag-empty-logs">
-                <i class="fa-solid fa-check-circle" style="font-size: 28px; opacity: 0.5; margin-bottom: 8px;"></i>
-                <p>No logged events match the active criteria. In-memory buffer is healthy.</p>
-            </div>
-        ` : `
-            <div class="diag-logs-list">
-                ${logsHtml}
-            </div>
-        `)}
-        
-        <div class="diag-logs-footer-note">
-            <i class="fa-solid fa-lock"></i> Operational logs are stored exclusively in volatile memory and purged when quitting. Nothing is ever saved to disk or transmitted across the network.
+    ` : (filteredLogs.length === 0 ? `
+        <div class="diag-empty-logs">
+            <i class="fa-solid fa-check-circle" style="font-size: 28px; opacity: 0.5; margin-bottom: 8px;"></i>
+            <p>No logged events match the active criteria. In-memory buffer is healthy.</p>
         </div>
-    `;
+    ` : `
+        <div class="diag-logs-list">
+            ${logsHtml}
+        </div>
+    `);
 
-    // Bind log filter chips
+    const enableNowBtn = document.getElementById('diag-enable-now-btn');
+    if (enableNowBtn) {
+        enableNowBtn.onclick = async () => {
+            await toggleDiagnosticsRecording(true);
+        };
+    }
+}
+
+/**
+ * Renders the In-Memory Logs tab.
+ */
+function renderLogsPane(data) {
+    const container = document.getElementById('diag-tab-logs');
+    if (!container) return;
+
+    const rawLogs = data.logs || [];
+    const existingSearch = document.getElementById('diag-log-search');
+
+    if (!existingSearch) {
+        container.innerHTML = `
+            <div class="diag-logs-header">
+                <div class="diag-logs-filters">
+                    <button type="button" class="diag-filter-chip ${currentLogFilter === 'all' ? 'active' : ''}" data-filter="all">All (${rawLogs.length})</button>
+                    <button type="button" class="diag-filter-chip ${currentLogFilter === 'error' ? 'active' : ''}" data-filter="error">Errors</button>
+                    <button type="button" class="diag-filter-chip ${currentLogFilter === 'warn' ? 'active' : ''}" data-filter="warn">Warnings</button>
+                    <button type="button" class="diag-filter-chip ${currentLogFilter === 'info' ? 'active' : ''}" data-filter="info">Info</button>
+                </div>
+                <div class="diag-logs-controls">
+                    <input type="text" id="diag-log-search" class="diag-search-input" placeholder="Search log entries..." value="${escapeHtml(logSearchQuery)}">
+                    <button type="button" id="diag-clear-logs-btn" class="diag-btn-action" title="Clear in-memory ring buffer">
+                        <i class="fa-solid fa-trash-can"></i> Clear Logs
+                    </button>
+                </div>
+            </div>
+            <div id="diag-logs-body"></div>
+            <div class="diag-logs-footer-note">
+                <i class="fa-solid fa-lock"></i> Operational logs are stored exclusively in volatile memory and purged when quitting. Nothing is ever saved to disk or transmitted across the network.
+            </div>
+        `;
+    } else {
+        const allChip = container.querySelector('.diag-filter-chip[data-filter="all"]');
+        if (allChip) allChip.textContent = `All (${rawLogs.length})`;
+        container.querySelectorAll('.diag-filter-chip').forEach(btn => {
+            btn.classList.toggle('active', (btn.getAttribute('data-filter') || 'all') === currentLogFilter);
+        });
+    }
+
     container.querySelectorAll('.diag-filter-chip').forEach(btn => {
         btn.onclick = () => {
             currentLogFilter = btn.getAttribute('data-filter') || 'all';
-            renderLogsPane(data);
+            container.querySelectorAll('.diag-filter-chip').forEach(b => {
+                b.classList.toggle('active', (b.getAttribute('data-filter') || 'all') === currentLogFilter);
+            });
+            renderLogsPaneBody(cachedDiagnostics || data);
         };
     });
 
     const searchInput = document.getElementById('diag-log-search');
-    if (searchInput) {
+    if (searchInput && !searchInput.__miseSearchBound) {
+        searchInput.__miseSearchBound = true;
         searchInput.oninput = (e) => {
             logSearchQuery = e.target.value.trim();
-            renderLogsPane(data);
+            if (logSearchDebounceTimer !== null) {
+                clearTimeout(logSearchDebounceTimer);
+            }
+            logSearchDebounceTimer = setTimeout(() => {
+                logSearchDebounceTimer = null;
+                renderLogsPaneBody(cachedDiagnostics || data);
+            }, 120);
         };
     }
 
@@ -462,12 +497,7 @@ function renderLogsPane(data) {
         };
     }
 
-    const enableNowBtn = document.getElementById('diag-enable-now-btn');
-    if (enableNowBtn) {
-        enableNowBtn.onclick = async () => {
-            await toggleDiagnosticsRecording(true);
-        };
-    }
+    renderLogsPaneBody(data);
 }
 
 /**
@@ -649,7 +679,8 @@ function renderReportPane(data) {
  */
 export function setupDiagnosticsListeners() {
     const overlay = document.getElementById('DiagnosticsOverlay');
-    if (!overlay) return;
+    if (!overlay || overlay.__miseDiagListenersBound) return;
+    overlay.__miseDiagListenersBound = true;
 
     // Handle Escape key to close modal
     overlay.onkeydown = (e) => {

@@ -300,10 +300,10 @@ export function updateTabShieldStatus(tabLi, url, trustedDomains = []) {
     const icon = shieldBtn.querySelector('i');
 
     if (isTrusted) {
-        icon.className = 'fa-solid fa-shield shield-off';
+        if (icon) icon.className = 'fa-solid fa-shield shield-off';
         shieldBtn.title = 'Shields Down (Site is in Trusted Sites)';
     } else {
-        icon.className = 'fa-solid fa-shield-halved shield-on';
+        if (icon) icon.className = 'fa-solid fa-shield-halved shield-on';
         shieldBtn.title = 'Shields Active (Full Protection)';
     }
 }
@@ -410,14 +410,23 @@ export function attachShieldToggleListener(tabLi, webview) {
     const shieldBtn = tabLi.querySelector('.tab-shield-btn');
     if (!shieldBtn) return;
 
-    shieldBtn.addEventListener('click', async (e) => {
+    if (typeof shieldBtn.__miseShieldClickHandler === 'function') {
+        shieldBtn.removeEventListener('click', shieldBtn.__miseShieldClickHandler);
+    }
+
+    const onShieldClick = async (e) => {
         e.stopPropagation();
         const currentUrl = webview.getURL();
         const host = extractHostname(currentUrl);
         if (!host) return;
 
-        const cfg = (await window.miseAPI.getBrowserSettings()) || {};
-        let domains = Array.isArray(cfg.trusted_domains) ? [...cfg.trusted_domains] : [];
+        let domains;
+        if (state.trustedDomainsLoaded) {
+            domains = Array.isArray(state.trustedDomains) ? [...state.trustedDomains] : [];
+        } else {
+            const cfg = (await window.miseAPI.getBrowserSettings()) || {};
+            domains = Array.isArray(cfg.trusted_domains) ? [...cfg.trusted_domains] : [];
+        }
 
         const isTrusted = domains.some(d => host === d || host.endsWith('.' + d));
 
@@ -429,10 +438,15 @@ export function attachShieldToggleListener(tabLi, webview) {
 
         if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
             await window.miseAPI.updateBrowserSettings({ trusted_domains: domains });
+            state.trustedDomains = [...domains];
+            state.trustedDomainsLoaded = true;
             updateTabShieldStatus(tabLi, currentUrl, domains);
             if (typeof webview.reload === 'function') {
                 webview.reload();
             }
         }
-    });
+    };
+
+    shieldBtn.__miseShieldClickHandler = onShieldClick;
+    shieldBtn.addEventListener('click', onShieldClick);
 }

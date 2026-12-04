@@ -3,11 +3,25 @@ const fs = require('node:fs');
 const { BrowserWindow, Menu, nativeTheme, session } = require('electron');
 const security = require('../security');
 const keybinds = require('../keybinds');
-const userContent = require('../userContent');
-const updater = require('./updater');
 const config = require('./config');
 const { loadBrowserConfig } = config;
 const { buildSettingsSubmenu, openSettingsMenu } = require('./contextMenus');
+
+let userContentModule = null;
+function getUserContent() {
+    if (!userContentModule) {
+        userContentModule = require('../userContent');
+    }
+    return userContentModule;
+}
+
+let updaterModule = null;
+function getUpdater() {
+    if (!updaterModule) {
+        updaterModule = require('./updater');
+    }
+    return updaterModule;
+}
 
 const appDir = path.resolve(__dirname, '..');
 
@@ -236,7 +250,7 @@ function createMainWindow(options = {}) {
     }
 
     if (options && options.CONFIG_DIR) {
-        userContent.initializeUserContent(options.CONFIG_DIR, mainWindow);
+        getUserContent().initializeUserContent(options.CONFIG_DIR, mainWindow, { deferDiskInit: true });
     }
 
     mainWindow.webContents.on('before-input-event', (event, input) => {
@@ -279,7 +293,19 @@ function createMainWindow(options = {}) {
     });
 
     mainWindow.webContents.once('did-finish-load', () => {
-        updater.setMainWindowGetter(() => mainWindow);
+        getUpdater().setMainWindowGetter(() => mainWindow);
+
+        const postPaintTimer = setTimeout(() => {
+            if (options && options.CONFIG_DIR) {
+                try {
+                    require('./userContent/ipcHandlers').hydrateUserContentFromDisk();
+                } catch (_) {}
+            }
+            if (options && typeof options.onFirstPaint === 'function') {
+                Promise.resolve(options.onFirstPaint()).catch(() => {});
+            }
+        }, 0);
+        if (typeof postPaintTimer.unref === 'function') postPaintTimer.unref();
 
         const readyTimer = setTimeout(() => {
             if (!isRendererReady) {
@@ -299,6 +325,7 @@ function createMainWindow(options = {}) {
         // Check for updates in background after startup
         const updateTimer = setTimeout(async () => {
             try {
+                const updater = getUpdater();
                 updater.initAutoUpdater({ getMainWindow: () => mainWindow });
                 const updateInfo = await updater.checkAppUpdates(false);
                 if (updateInfo && updateInfo.updateAvailable && mainWindow && !mainWindow.isDestroyed()) {

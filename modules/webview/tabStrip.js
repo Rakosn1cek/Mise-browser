@@ -1,8 +1,8 @@
 // modules/webview/tabStrip.js
 // Tab strip rendering, workspace header, badges, and favicons
 
-import { state } from '../state.js';
-import { getWorkspacePartition, isNewTabUrl } from '../utils.js';
+import { state, scheduleSessionSave } from '../state.js';
+import { getWorkspacePartition, isNewTabUrl, isSafeRasterFaviconDataUri } from '../utils.js';
 import { isSplitActive, applySplitLayout } from './splitView.js';
 import { updateStatusBarFromActiveView } from '../statusBar.js';
 import { applyWorkspaceVisuals } from '../workspaceVisuals.js';
@@ -168,7 +168,7 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
 
         const isPrivateProfile = getWorkspacePartition(currentWS) === 'MisePrivateProfile';
         const initialFav = isPrivateProfile ? null : (cachedFavicon || getFaviconUrl(url));
-        if (initialFav) {
+        if (isSafeRasterFaviconDataUri(initialFav)) {
             favImg.src = initialFav;
             favImg.onload = () => {
                 favImg.style.display = 'block';
@@ -181,6 +181,33 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
         } else {
             favImg.style.display = 'none';
             favFallback.style.display = 'inline-block';
+            if (
+                !isPrivateProfile &&
+                typeof initialFav === 'string' &&
+                /^https?:\/\//i.test(initialFav) &&
+                initialFav.length <= 2048 &&
+                typeof window !== 'undefined' &&
+                window.miseAPI &&
+                typeof window.miseAPI.fetchPartitionFavicon === 'function'
+            ) {
+                const targetPartition = getWorkspacePartition(currentWS);
+                window.miseAPI.fetchPartitionFavicon(initialFav, targetPartition).then((dataUri) => {
+                    if (!isSafeRasterFaviconDataUri(dataUri)) return;
+                    if (state.sessionState.workspaces?.[currentWS]?.[idx] !== url) return;
+                    if (!state.tabFavicons) state.tabFavicons = {};
+                    if (!state.tabFavicons[currentWS]) state.tabFavicons[currentWS] = [];
+                    state.tabFavicons[currentWS][idx] = dataUri;
+                    if (!state.sessionState.tab_favicons) state.sessionState.tab_favicons = {};
+                    if (!state.sessionState.tab_favicons[currentWS]) state.sessionState.tab_favicons[currentWS] = [];
+                    state.sessionState.tab_favicons[currentWS][idx] = dataUri;
+                    scheduleSessionSave();
+                    if (state.sessionState.current_workspace === currentWS) {
+                        favImg.src = dataUri;
+                        favImg.style.display = 'block';
+                        favFallback.style.display = 'none';
+                    }
+                }).catch(() => {});
+            }
         }
 
         li.appendChild(favWrapper);
@@ -251,9 +278,7 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
 
         if (isSleeping) {
             state.activeViewsCache[currentWS][idx] = null;
-            window.miseAPI.getBrowserSettings().then(cfg => {
-                updateTabShieldStatus(li, url, cfg?.trusted_domains || []);
-            }).catch(() => {});
+            updateTabShieldStatus(li, url, state.trustedDomains || []);
         } else if (!state.activeViewsCache[currentWS][idx]) {
             const webview = createWebView(url, currentWS, idx);
             if (state.tabDarkReaderStates?.[currentWS]?.[idx]) {
@@ -265,9 +290,7 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
         } else {
             const existingWebview = state.activeViewsCache[currentWS][idx];
             attachShieldToggleListener(li, existingWebview);
-            window.miseAPI.getBrowserSettings().then(cfg => {
-                updateTabShieldStatus(li, existingWebview.getURL(), cfg?.trusted_domains || []);
-            }).catch(() => {});
+            updateTabShieldStatus(li, existingWebview.getURL(), state.trustedDomains || []);
         }
     });
 

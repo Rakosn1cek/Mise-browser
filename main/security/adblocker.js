@@ -1,12 +1,19 @@
 // main/security/adblocker.js
 // Network adblocker lifecycle, disk caching, Threat Shield gating, and webRequest multiplexing
 
-const { ElectronBlocker, fromElectronDetails } = require('@ghostery/adblocker-electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { app, ipcMain, webContents } = require('electron');
+
+let adblockerElectronModule = null;
+function getAdblockerElectron() {
+    if (!adblockerElectronModule) {
+        adblockerElectronModule = require('@ghostery/adblocker-electron');
+    }
+    return adblockerElectronModule;
+}
 const { atomicWriteFile } = require('../atomicFile');
 const { getTrustedDomains, isUserTrustedDomain, onTrustedDomainsChange } = require('./trustedDomains');
 const { GOOGLE_GLIF_URL_RE, extractWrappedMediaUrl, isTrustedPageRequest } = require('./requestHeaders');
@@ -48,7 +55,7 @@ const HEADERS_FRAME_FILTER = { urls: ['http://*/*', 'https://*/*'], types: ['mai
 function getFilterCachePath(recipeUrls) {
     if (!recipeUrls) return CACHE_PATH;
     try {
-        const { adsAndTrackingLists } = require('@ghostery/adblocker-electron');
+        const { adsAndTrackingLists } = getAdblockerElectron();
         if (recipeUrls === adsAndTrackingLists) return CACHE_PATH;
     } catch (_) {}
     const sorted = Array.from(recipeUrls).sort().join('\n');
@@ -138,6 +145,7 @@ async function readCachedBlocker(cachePath) {
     }
     try {
         const buffer = await fs.promises.readFile(cachePath);
+        const { ElectronBlocker } = getAdblockerElectron();
         const blocker = ElectronBlocker.deserialize(buffer);
         disableMutationObserver(blocker);
         const isFresh = (Date.now() - stats.mtimeMs) <= FILTER_CACHE_MAX_AGE_MS;
@@ -180,9 +188,10 @@ function attachNetworkHandlers(targetSession) {
         const url = details.url || '';
         let parsedRequest = null;
         const getParsedRequest = () => {
-            if (parsedRequest === null && typeof fromElectronDetails === 'function') {
+            if (parsedRequest === null) {
                 try {
-                    parsedRequest = fromElectronDetails(details);
+                    const { fromElectronDetails } = getAdblockerElectron();
+                    parsedRequest = typeof fromElectronDetails === 'function' ? fromElectronDetails(details) : undefined;
                 } catch (_) {
                     parsedRequest = undefined;
                 }

@@ -19,6 +19,8 @@ const RECENT_DOWNLOADS_PATH = path.join(config.CONFIG_DIR, 'recent-downloads.jso
 const MAX_PERSISTED_DOWNLOAD_PATHS = 50;
 let persistedDownloadPaths = [];
 let activeTrackedDownloadsPath = RECENT_DOWNLOADS_PATH;
+let persistedDownloadsLoaded = false;
+let persistedDownloadsLoadPromise = null;
 
 const DANGEROUS_EXTENSIONS = new Set([
     '.exe', '.msi', '.bat', '.cmd', '.com', '.scr', '.ps1', '.vbs',
@@ -81,6 +83,7 @@ function loadPersistedDownloadPaths(targetPath = activeTrackedDownloadsPath) {
         if (!fs.existsSync(activeTrackedDownloadsPath)) {
             persistedDownloadPaths = [];
             getTrackedRealpaths();
+            persistedDownloadsLoaded = true;
             return [];
         }
         const raw = readJsonFileOrBackup(activeTrackedDownloadsPath, Array.isArray, () => []);
@@ -97,12 +100,90 @@ function loadPersistedDownloadPaths(targetPath = activeTrackedDownloadsPath) {
         }
         persistedDownloadPaths = loaded;
         getTrackedRealpaths();
+        persistedDownloadsLoaded = true;
         return [...persistedDownloadPaths];
     } catch (e) {
         persistedDownloadPaths = [];
         getTrackedRealpaths();
+        persistedDownloadsLoaded = true;
         return [];
     }
+}
+
+async function resolvePathCanonicalAsync(p) {
+    if (!p || typeof p !== 'string') return '';
+    try {
+        return await fs.promises.realpath(p);
+    } catch (_) {
+        try {
+            return path.resolve(p);
+        } catch (err) {
+            return '';
+        }
+    }
+}
+
+async function loadPersistedDownloadPathsAsync(targetPath = activeTrackedDownloadsPath) {
+    activeTrackedDownloadsPath = targetPath || RECENT_DOWNLOADS_PATH;
+    if (persistedDownloadsLoadPromise) {
+        return persistedDownloadsLoadPromise;
+    }
+    persistedDownloadsLoadPromise = (async () => {
+        try {
+            let rawText;
+            try {
+                rawText = await fs.promises.readFile(activeTrackedDownloadsPath, 'utf8');
+            } catch (readErr) {
+                if (readErr && readErr.code === 'ENOENT') {
+                    persistedDownloadPaths = [];
+                    getTrackedRealpaths();
+                    persistedDownloadsLoaded = true;
+                    return [];
+                }
+                return loadPersistedDownloadPaths(activeTrackedDownloadsPath);
+            }
+            let parsed;
+            try {
+                parsed = JSON.parse(rawText);
+            } catch (_) {
+                return loadPersistedDownloadPaths(activeTrackedDownloadsPath);
+            }
+            if (!Array.isArray(parsed)) {
+                return loadPersistedDownloadPaths(activeTrackedDownloadsPath);
+            }
+            const seen = new Set();
+            const loaded = [];
+            for (const entry of parsed) {
+                if (typeof entry !== 'string' || !entry.trim()) continue;
+                const trimmed = entry.trim();
+                if (!seen.has(trimmed)) {
+                    seen.add(trimmed);
+                    loaded.push(trimmed);
+                    if (loaded.length >= MAX_PERSISTED_DOWNLOAD_PATHS) break;
+                }
+            }
+            persistedDownloadPaths = loaded;
+            for (const p of loaded) {
+                const canonical = await resolvePathCanonicalAsync(p);
+                if (canonical) trackedRealpaths.add(canonical);
+            }
+            persistedDownloadsLoaded = true;
+            return [...persistedDownloadPaths];
+        } catch (_) {
+            persistedDownloadPaths = [];
+            getTrackedRealpaths();
+            persistedDownloadsLoaded = true;
+            return [];
+        } finally {
+            persistedDownloadsLoadPromise = null;
+        }
+    })();
+    return persistedDownloadsLoadPromise;
+}
+
+function ensurePersistedDownloadsLoaded() {
+    if (persistedDownloadsLoaded) return;
+    loadPersistedDownloadPaths(activeTrackedDownloadsPath);
 }
 
 function savePersistedDownloadPaths(paths = persistedDownloadPaths, targetPath = activeTrackedDownloadsPath) {
@@ -137,6 +218,8 @@ function recordPersistedDownloadPath(filePath, targetPath = activeTrackedDownloa
 function resetPersistedDownloadPaths() {
     persistedDownloadPaths = [];
     activeTrackedDownloadsPath = RECENT_DOWNLOADS_PATH;
+    persistedDownloadsLoaded = false;
+    persistedDownloadsLoadPromise = null;
     getTrackedRealpaths();
 }
 
@@ -556,6 +639,7 @@ function registerDownloadIpc(ipcMain, options = {}) {
 
     ipcMain.handle('open-download', async (event, filePath) => {
         if (!filePath || typeof filePath !== 'string') return false;
+        ensurePersistedDownloadsLoaded();
         try {
             if (!fs.existsSync(filePath)) {
                 if (typeof sendNotification === 'function') {
@@ -587,6 +671,7 @@ function registerDownloadIpc(ipcMain, options = {}) {
 
     ipcMain.handle('reveal-download', async (event, filePath) => {
         if (!filePath || typeof filePath !== 'string') return false;
+        ensurePersistedDownloadsLoaded();
         try {
             if (!fs.existsSync(filePath)) {
                 if (typeof sendNotification === 'function') {
@@ -637,6 +722,7 @@ module.exports = {
     getTrackedRealpaths,
     RECENT_DOWNLOADS_PATH,
     loadPersistedDownloadPaths,
+    loadPersistedDownloadPathsAsync,
     savePersistedDownloadPaths,
     recordPersistedDownloadPath,
     resetPersistedDownloadPaths,

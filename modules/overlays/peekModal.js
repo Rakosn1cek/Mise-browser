@@ -78,11 +78,17 @@ export function openPeekModal(targetUrl) {
         }
     }
 
+    const abortController = typeof AbortController === 'function' ? new AbortController() : null;
+    if (abortController) {
+        webview.__miseAbortController = abortController;
+    }
+    const listenerOptions = abortController ? { signal: abortController.signal } : undefined;
+
     webview.addEventListener('page-title-updated', (e) => {
         if (titleEl && e.title) {
             titleEl.textContent = e.title;
         }
-    });
+    }, listenerOptions);
 
     webview.addEventListener('did-navigate', (e) => {
         if (e.url && isSafeTabUrl(e.url)) {
@@ -97,13 +103,13 @@ export function openPeekModal(targetUrl) {
                 }
             }
         }
-    });
+    }, listenerOptions);
 
     webview.addEventListener('ipc-message', (e) => {
         if (e.channel === 'normal-mode-action' && e.args && e.args[0] === 'escape') {
             closePeekModal();
         }
-    });
+    }, listenerOptions);
 
     if (window.miseAPI && typeof window.miseAPI.markNextWebviewEphemeral === 'function') {
         window.miseAPI.markNextWebviewEphemeral(targetUrl);
@@ -136,6 +142,12 @@ export function openPeekModal(targetUrl) {
     if (promoteBtn) {
         promoteBtn.onclick = () => promotePeekToTab();
     }
+
+    overlay.onclick = (e) => {
+        if (e.target === overlay) {
+            closePeekModal();
+        }
+    };
 }
 
 export function closePeekModal() {

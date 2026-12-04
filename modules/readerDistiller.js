@@ -10,8 +10,16 @@
 
     var existing = document.getElementById(READER_OVERLAY_ID);
     if (existing) {
+        if (typeof existing.__miseCloseReader === 'function') {
+            existing.__miseCloseReader();
+            return { active: false };
+        }
         existing.remove();
         document.documentElement.style.overflow = '';
+        if (typeof window.__miseReaderKeydownHandler === 'function') {
+            window.removeEventListener('keydown', window.__miseReaderKeydownHandler, true);
+            window.__miseReaderKeydownHandler = null;
+        }
         try { window.dispatchEvent(new CustomEvent('mise-reader-closed')); } catch (e) {}
         return { active: false };
     }
@@ -3441,6 +3449,9 @@ if (typeof module === "object") {
             if (el) el.remove();
             document.documentElement.style.overflow = '';
             window.removeEventListener('keydown', onKeyDown, true);
+            if (window.__miseReaderKeydownHandler === onKeyDown) {
+                window.__miseReaderKeydownHandler = null;
+            }
             try { window.dispatchEvent(new CustomEvent('mise-reader-closed')); } catch (e) {}
         }
 
@@ -3451,6 +3462,11 @@ if (typeof module === "object") {
                 closeReader();
             }
         }
+        if (typeof window.__miseReaderKeydownHandler === 'function') {
+            window.removeEventListener('keydown', window.__miseReaderKeydownHandler, true);
+        }
+        window.__miseReaderKeydownHandler = onKeyDown;
+        overlay.__miseCloseReader = closeReader;
         window.addEventListener('keydown', onKeyDown, true);
 
         // Toolbar Events

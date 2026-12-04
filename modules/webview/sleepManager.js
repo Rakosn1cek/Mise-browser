@@ -1,7 +1,7 @@
 // modules/webview/sleepManager.js
 // Tab hibernation, dormant view unmounting, session snapshots, and state restoration
 
-import { state } from '../state.js';
+import { state, scheduleSessionSave } from '../state.js';
 import { getWorkspacePartition } from '../utils.js';
 import { originOf, sanitizeSnapshot, attachSnapshot, snapshotForRestore } from '../sleepSnapshot.js';
 import { isSplitActive, getSplitState } from './splitView.js';
@@ -110,7 +110,7 @@ export function wakeTab(currentWS, idx) {
     }
 
     state.sessionState.tab_sleep_states = state.tabSleepStates;
-    window.miseAPI.saveSession(state.sessionState);
+    scheduleSessionSave();
 
     return webview;
 }
@@ -247,7 +247,7 @@ export async function hibernateTab(currentWS, idx) {
 
     state.sessionState.tab_sleep_states = state.tabSleepStates;
     state.sessionState.tab_titles = state.activeTitlesCache;
-    window.miseAPI.saveSession(state.sessionState);
+    scheduleSessionSave();
 
     return true;
 }

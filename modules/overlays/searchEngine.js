@@ -124,33 +124,21 @@ export function renderSearchAliasesUI() {
     });
 }
 
-export async function initSearchEnginePreference() {
+export function setupSearchEnginePreferencesListeners() {
     if (typeof document === 'undefined') return;
     const select = document.getElementById('SearchEngineSelect');
     const addBtn = document.getElementById('add-search-alias-btn');
     const keyInput = document.getElementById('new-alias-key');
     const urlInput = document.getElementById('new-alias-url');
 
-    try {
-        if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
-            const cfg = await window.miseAPI.getBrowserSettings();
-            if (cfg) {
-                if (select && cfg.search_engine) {
-                    select.value = cfg.search_engine;
-                }
-                if (cfg.custom_search_aliases && typeof cfg.custom_search_aliases === 'object') {
-                    state.customSearchAliases = { ...cfg.custom_search_aliases };
-                }
-            }
-        }
-    } catch (err) {
-        if (select) select.value = DEFAULT_SEARCH_ENGINES.duckduckgo;
+    if (select && state.searchEngine) {
+        select.value = state.searchEngine;
     }
 
-    renderSearchAliasesUI();
-
-    if (select) {
+    if (select && !select.__miseSearchBound) {
+        select.__miseSearchBound = true;
         select.addEventListener('change', async (e) => {
+            state.searchEngine = e.target.value;
             try {
                 const currentCfg = await window.miseAPI.getBrowserSettings();
                 currentCfg.search_engine = e.target.value;
@@ -210,14 +198,16 @@ export async function initSearchEnginePreference() {
         }
     };
 
-    if (addBtn) {
+    if (addBtn && !addBtn.__miseSearchBound) {
+        addBtn.__miseSearchBound = true;
         addBtn.addEventListener('click', (e) => {
             e.preventDefault();
             handleAddAlias();
         });
     }
 
-    if (keyInput) {
+    if (keyInput && !keyInput.__miseSearchBound) {
+        keyInput.__miseSearchBound = true;
         keyInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -226,7 +216,8 @@ export async function initSearchEnginePreference() {
         });
     }
 
-    if (urlInput) {
+    if (urlInput && !urlInput.__miseSearchBound) {
+        urlInput.__miseSearchBound = true;
         urlInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -234,6 +225,31 @@ export async function initSearchEnginePreference() {
             }
         });
     }
+}
+
+export async function initSearchEnginePreference() {
+    if (typeof document === 'undefined') return;
+    const select = document.getElementById('SearchEngineSelect');
+
+    try {
+        if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
+            const cfg = await window.miseAPI.getBrowserSettings();
+            if (cfg) {
+                if (cfg.search_engine) {
+                    state.searchEngine = cfg.search_engine;
+                    if (select) select.value = cfg.search_engine;
+                }
+                if (cfg.custom_search_aliases && typeof cfg.custom_search_aliases === 'object') {
+                    state.customSearchAliases = { ...cfg.custom_search_aliases };
+                }
+            }
+        }
+    } catch (err) {
+        if (select) select.value = DEFAULT_SEARCH_ENGINES.duckduckgo;
+    }
+
+    renderSearchAliasesUI();
+    setupSearchEnginePreferencesListeners();
 }
 
 export function formatSearchUrl(query, template) {

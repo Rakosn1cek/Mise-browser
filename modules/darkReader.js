@@ -1,7 +1,7 @@
 // modules/darkReader.js
 // Minimal, zero-dependency Dark Reader engine for Mise Browser (KISS)
 
-import { state } from './state.js';
+import { state, scheduleSessionSave } from './state.js';
 import { getActiveWebview } from './utils.js';
 import { isSplitActive, getSplitState } from './splitView.js';
 import { setTargetUrl } from './statusBar.js';
@@ -153,7 +153,7 @@ export async function toggleDarkReaderOnActiveTab() {
     }
 
     state.sessionState.tab_dark_reader = state.tabDarkReaderStates;
-    window.miseAPI.saveSession(state.sessionState);
+    scheduleSessionSave();
 
     updateDarkReaderButtonUI(willEnable);
     setTargetUrl(willEnable ? 'Dark Reader: On' : 'Dark Reader: Off', 1500);

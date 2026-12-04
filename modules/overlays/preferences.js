@@ -5,10 +5,11 @@ import { state } from '../state.js';
 import { focusActiveWebview, escapeHtml } from '../utils.js';
 import { spawnTabWithUrl } from '../webview.js';
 import { syncVisualSettingsInputs, setupVisualSettingsListeners } from '../theme.js';
-import { renderSearchAliasesUI } from './searchEngine.js';
+import { renderSearchAliasesUI, setupSearchEnginePreferencesListeners } from './searchEngine.js';
 import { ensureOverlayMounted } from '../templateLoader.js';
 import { normalizeEmailHandler, launchEmailComposer } from '../emailHandler.js';
 import { initKeybindEditor } from './keybindEditor.js';
+import { setupPermissionVaultListeners } from './permissions.js';
 import { syncTranslationPreferencesUI, setupTranslationPreferencesListeners } from './translationPrefs.js';
 export { syncVisualSettingsInputs };
 
@@ -196,7 +197,14 @@ export async function syncPreferencesUI(customConfig = null) {
             setCheckboxState('setting-clock-toggle', cfg.show_clock !== false);
             setCheckboxState('setting-window-controls-toggle', !!cfg.show_window_controls);
             setCheckboxState('setting-diagnostics-toggle', !!cfg.enable_diagnostics);
-            setFieldValue('setting-trusted-domains', Array.isArray(cfg.trusted_domains) ? cfg.trusted_domains.join('\n') : '');
+            const trustedList = Array.isArray(cfg.trusted_domains) ? cfg.trusted_domains : [];
+            state.trustedDomains = [...trustedList];
+            state.trustedDomainsLoaded = true;
+            setFieldValue('setting-trusted-domains', trustedList.join('\n'));
+            if (cfg.search_engine) {
+                state.searchEngine = cfg.search_engine;
+                setFieldValue('SearchEngineSelect', cfg.search_engine);
+            }
             setCheckboxState('setting-allow-local-certificates', cfg.allow_local_certificates !== false);
 
             const allowLocalDocsToggle = document.getElementById('setting-allow-local-documents');
@@ -466,24 +474,7 @@ export function setupPreferencesListeners() {
         };
     }
 
-    const badge = document.getElementById('MiseVersionBadge');
-    if (badge) {
-        if (window.__miseVersionFullText) {
-            badge.textContent = window.__miseVersionFullText;
-        } else if (window.miseAPI && typeof window.miseAPI.getAppVersion === 'function') {
-            window.miseAPI.getAppVersion().then((info) => {
-                const appVer = typeof info === 'object' ? info.version : info;
-                const electronVer = typeof info === 'object' ? info.electron : '';
-                const chromeVer = typeof info === 'object' ? info.chrome : '';
-                let text = `Mise v${appVer}`;
-                if (electronVer && chromeVer) {
-                    text += ` · Electron ${electronVer} · Chromium ${chromeVer}`;
-                }
-                badge.textContent = text;
-                window.__miseVersionFullText = text;
-            }).catch(() => {});
-        }
-    }
+    if (typeof syncVersionBadge === 'function') syncVersionBadge();
 
     const whatsNewBtn = document.getElementById('WhatsNewOpenBtn');
     if (whatsNewBtn) {
@@ -539,6 +530,8 @@ export function setupPreferencesListeners() {
     setupVisualSettingsListeners();
     if (typeof window !== 'undefined') window.syncShortcutReferenceBadges = syncShortcutReferenceBadges;
     initKeybindEditor();
+    setupSearchEnginePreferencesListeners();
+    setupPermissionVaultListeners();
     setupTranslationPreferencesListeners();
 
     const bindMergedSetting = (id, key, getVal) => {
@@ -748,6 +741,8 @@ export function setupPreferencesListeners() {
                     : {};
                 const mergedCfg = { ...currentCfg, trusted_domains: trustedDomains };
                 await window.miseAPI.updateBrowserSettings(mergedCfg);
+                state.trustedDomains = [...trustedDomains];
+                state.trustedDomainsLoaded = true;
 
                 if (note) {
                     note.textContent = 'Saved: applied immediately, no restart needed.';

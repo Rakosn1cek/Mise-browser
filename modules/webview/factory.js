@@ -1,7 +1,7 @@
 // modules/webview/factory.js
 // Webview DOM creation, lifecycle listeners, crash recovery, teardown, and new-tab telemetry
 
-import { state } from '../state.js';
+import { state, scheduleSessionSave } from '../state.js';
 import {
     getActiveWebview,
     getWorkspacePartition,
@@ -10,7 +10,8 @@ import {
     extractOriginalUrl,
     isTargetPrivateDomain,
     isSafeTabUrl,
-    isPersistableTabUrl
+    isPersistableTabUrl,
+    isSafeRasterFaviconDataUri
 } from '../utils.js';
 import { isSplitActive, applySplitLayout, getSplitState } from './splitView.js';
 import {
@@ -187,13 +188,19 @@ export function createWebView(url, currentWS, idx) {
         if (!newTitle || newTitle === 'about:blank' || newTitle === 'Loading...') return;
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (liveIdx < 0) return;
+        if (
+            state.activeTitlesCache[currentWS]?.[liveIdx] === newTitle &&
+            state.sessionState.tab_titles?.[currentWS]?.[liveIdx] === newTitle
+        ) {
+            return;
+        }
 
         if (!state.activeTitlesCache[currentWS]) state.activeTitlesCache[currentWS] = [];
         state.activeTitlesCache[currentWS][liveIdx] = newTitle;
         if (!state.sessionState.tab_titles) state.sessionState.tab_titles = {};
         if (!state.sessionState.tab_titles[currentWS]) state.sessionState.tab_titles[currentWS] = [];
         state.sessionState.tab_titles[currentWS][liveIdx] = newTitle;
-        window.miseAPI.saveSession(state.sessionState);
+        scheduleSessionSave();
 
         const targetLi = document.querySelectorAll('#TabList li')[liveIdx];
         if (targetLi && state.sessionState.current_workspace === currentWS) {
@@ -209,35 +216,83 @@ export function createWebView(url, currentWS, idx) {
         syncTitle(e.title);
     }, listenerOptions);
 
-    webview.addEventListener('page-favicon-updated', (e) => {
-        if (webview.getAttribute('partition') === 'MisePrivateProfile') return;
-        if (e.favicons && e.favicons.length > 0) {
-            const iconUrl = e.favicons[0];
-            const liveIdx = getLiveTabIndex(webview, currentWS, idx);
-            if (liveIdx < 0) return;
+    webview.addEventListener('page-favicon-updated', async (e) => {
+        const part = webview.getAttribute('partition') || getWorkspacePartition(currentWS);
+        if (part === 'MisePrivateProfile' || currentWS === 'Private' || state.globalPrivateModeActive) return;
+        if (!e.favicons || e.favicons.length === 0) return;
 
-            if (!state.tabFavicons) state.tabFavicons = {};
-            if (!state.tabFavicons[currentWS]) state.tabFavicons[currentWS] = [];
-            state.tabFavicons[currentWS][liveIdx] = iconUrl;
-            if (!state.sessionState.tab_favicons) state.sessionState.tab_favicons = {};
-            if (!state.sessionState.tab_favicons[currentWS]) state.sessionState.tab_favicons[currentWS] = [];
-            state.sessionState.tab_favicons[currentWS][liveIdx] = iconUrl;
-            window.miseAPI.saveSession(state.sessionState);
+        const reqId = (webview.__miseFaviconReqId || 0) + 1;
+        webview.__miseFaviconReqId = reqId;
 
-            const targetLi = document.querySelectorAll('#TabList li')[liveIdx];
-            if (targetLi && state.sessionState.current_workspace === currentWS) {
-                const favImg = targetLi.querySelector('.tab-favicon');
-                const favFallback = targetLi.querySelector('.tab-fallback-icon');
-                if (favImg) {
-                    favImg.src = iconUrl;
-                    favImg.style.display = 'block';
-                    if (favFallback) favFallback.style.display = 'none';
+        const seen = new Set();
+        const candidates = [];
+        for (const raw of e.favicons) {
+            if (typeof raw !== 'string' || !raw || seen.has(raw)) continue;
+            seen.add(raw);
+            if (/\.svg(?:$|[?#])/i.test(raw)) continue;
+            candidates.push(raw);
+            if (candidates.length >= 6) break;
+        }
+
+        try {
+            const pageUrl = typeof webview.getURL === 'function' ? (webview.getURL() || '') : '';
+            if (pageUrl.startsWith('http://') || pageUrl.startsWith('https://')) {
+                const originFavicon = new URL('/favicon.ico', pageUrl).toString();
+                if (!seen.has(originFavicon)) {
+                    candidates.push(originFavicon);
                 }
+            }
+        } catch (_) {}
+
+        let resolvedIcon = null;
+        for (const candidate of candidates) {
+            if (webview.__miseDestroyed || webview.__miseFaviconReqId !== reqId) return;
+            if (isSafeRasterFaviconDataUri(candidate)) {
+                resolvedIcon = candidate;
+                break;
+            }
+            if ((candidate.startsWith('http://') || candidate.startsWith('https://')) && candidate.length <= 2048) {
+                if (window.miseAPI && typeof window.miseAPI.fetchPartitionFavicon === 'function') {
+                    try {
+                        const dataUri = await window.miseAPI.fetchPartitionFavicon(candidate, part);
+                        if (isSafeRasterFaviconDataUri(dataUri)) {
+                            resolvedIcon = dataUri;
+                            break;
+                        }
+                    } catch (_) {}
+                }
+            }
+        }
+        if (!resolvedIcon || webview.__miseDestroyed || webview.__miseFaviconReqId !== reqId) return;
+
+        const liveIdx = getLiveTabIndex(webview, currentWS, idx);
+        if (liveIdx < 0) return;
+
+        if (!state.tabFavicons) state.tabFavicons = {};
+        if (!state.tabFavicons[currentWS]) state.tabFavicons[currentWS] = [];
+        state.tabFavicons[currentWS][liveIdx] = resolvedIcon;
+        if (!state.sessionState.tab_favicons) state.sessionState.tab_favicons = {};
+        if (!state.sessionState.tab_favicons[currentWS]) state.sessionState.tab_favicons[currentWS] = [];
+        state.sessionState.tab_favicons[currentWS][liveIdx] = resolvedIcon;
+        scheduleSessionSave();
+
+        const targetLi = document.querySelectorAll('#TabList li')[liveIdx];
+        if (targetLi && state.sessionState.current_workspace === currentWS) {
+            const favImg = targetLi.querySelector('.tab-favicon');
+            const favFallback = targetLi.querySelector('.tab-fallback-icon');
+            if (favImg) {
+                favImg.onerror = () => {
+                    favImg.style.display = 'none';
+                    if (favFallback) favFallback.style.display = 'inline-block';
+                };
+                favImg.src = resolvedIcon;
+                favImg.style.display = 'block';
+                if (favFallback) favFallback.style.display = 'none';
             }
         }
     }, listenerOptions);
 
-    webview.addEventListener('did-navigate', async (e) => {
+    webview.addEventListener('did-navigate', (e) => {
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
         webview.__miseDarkKey = null;
@@ -253,15 +308,21 @@ export function createWebView(url, currentWS, idx) {
         if (state.sessionState.workspaces[currentWS] && state.sessionState.workspaces[currentWS][liveIdx] !== undefined) {
             if (isPersistableTabUrl(cleanUrl)) {
                 state.sessionState.workspaces[currentWS][liveIdx] = cleanUrl;
-                window.miseAPI.saveSession(state.sessionState);
+                scheduleSessionSave();
             }
         }
+        try {
+            const nextHost = new URL(e.url).hostname;
+            if (nextHost && webview.__miseLastFaviconHost && nextHost !== webview.__miseLastFaviconHost) {
+                webview.__miseFaviconReqId = (webview.__miseFaviconReqId || 0) + 1;
+            }
+            if (nextHost) webview.__miseLastFaviconHost = nextHost;
+        } catch (_) {}
         if (!state.tabActivityTimestamps[currentWS]) state.tabActivityTimestamps[currentWS] = [];
         state.tabActivityTimestamps[currentWS][liveIdx] = Date.now();
         const targetLi = document.querySelectorAll('#TabList li')[liveIdx];
         if (targetLi) {
-            const cfg = (await window.miseAPI.getBrowserSettings()) || {};
-            updateTabShieldStatus(targetLi, cleanUrl, cfg.trusted_domains || []);
+            updateTabShieldStatus(targetLi, cleanUrl, state.trustedDomains || []);
         }
         if (state.sessionState.current_workspace === currentWS) {
             const activeListItem = document.querySelector('#TabList li.selected');
@@ -275,7 +336,7 @@ export function createWebView(url, currentWS, idx) {
         }
     }, listenerOptions);
 
-    webview.addEventListener('did-navigate-in-page', async (e) => {
+    webview.addEventListener('did-navigate-in-page', (e) => {
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (liveIdx < 0) return;
 
@@ -286,15 +347,14 @@ export function createWebView(url, currentWS, idx) {
         if (state.sessionState.workspaces[currentWS] && state.sessionState.workspaces[currentWS][liveIdx] !== undefined) {
             if (isPersistableTabUrl(cleanUrl)) {
                 state.sessionState.workspaces[currentWS][liveIdx] = cleanUrl;
-                window.miseAPI.saveSession(state.sessionState);
+                scheduleSessionSave();
             }
         }
         if (!state.tabActivityTimestamps[currentWS]) state.tabActivityTimestamps[currentWS] = [];
         state.tabActivityTimestamps[currentWS][liveIdx] = Date.now();
         const targetLi = document.querySelectorAll('#TabList li')[liveIdx];
         if (targetLi) {
-            const cfg = (await window.miseAPI.getBrowserSettings()) || {};
-            updateTabShieldStatus(targetLi, cleanUrl, cfg.trusted_domains || []);
+            updateTabShieldStatus(targetLi, cleanUrl, state.trustedDomains || []);
         }
         if (state.sessionState.current_workspace === currentWS) {
             const activeListItem = document.querySelector('#TabList li.selected');
@@ -310,7 +370,7 @@ export function createWebView(url, currentWS, idx) {
             reapplyWebviewDarkReader(webview).catch(() => {});
         }
 
-        applyWebviewZoom(webview, currentWS, idx);
+        applyWebviewZoom(webview, currentWS, liveIdx);
     }, listenerOptions);
 
     webview.addEventListener('new-window', (e) => {
@@ -336,7 +396,7 @@ export function createWebView(url, currentWS, idx) {
         }
         
         state.sessionState.workspaces[currentWS].push(targetUrl);
-        window.miseAPI.saveSession(state.sessionState);
+        scheduleSessionSave();
         
         const newTargetIdx = state.sessionState.workspaces[currentWS].length - 1;
         if (!state.tabSleepStates[currentWS]) state.tabSleepStates[currentWS] = [];
@@ -435,15 +495,14 @@ export function createWebView(url, currentWS, idx) {
             reapplyWebviewDarkReader(webview).catch(() => {});
         }
 
-        applyWebviewZoom(webview, currentWS, idx);
-
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (liveIdx < 0) return;
 
+        applyWebviewZoom(webview, currentWS, liveIdx);
+
         const targetLi = document.querySelectorAll('#TabList li')[liveIdx];
         if (targetLi) {
-            const cfg = (await window.miseAPI.getBrowserSettings()) || {};
-            updateTabShieldStatus(targetLi, webview.getURL(), cfg.trusted_domains || []);
+            updateTabShieldStatus(targetLi, webview.getURL(), state.trustedDomains || []);
         }
 
         try {

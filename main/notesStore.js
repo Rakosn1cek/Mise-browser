@@ -13,7 +13,12 @@ const defaultShell = (electronModule && electronModule.shell) ? electronModule.s
 };
 
 const config = require('./config');
-const { atomicWriteFileSync } = require('./atomicFile');
+const { atomicWriteFile, atomicWriteFileSync } = require('./atomicFile');
+
+const MAX_NOTE_METADATA_CACHE = 1000;
+const noteMetadataCache = new Map();
+const pendingNoteWrites = new Map();
+const noteWriteChains = new Map();
 
 const DEFAULT_NOTE_FILENAME = 'Quick Notes.md';
 const MAX_NOTE_SIZE = 1024 * 1024;
@@ -133,31 +138,125 @@ function extractNotePreview(content) {
     return '';
 }
 
+function setNoteMetadataCacheEntry(targetPath, mtimeMs, size, content) {
+    const resolved = path.resolve(targetPath);
+    if (noteMetadataCache.size >= MAX_NOTE_METADATA_CACHE && !noteMetadataCache.has(resolved)) {
+        const oldestKey = noteMetadataCache.keys().next().value;
+        if (oldestKey !== undefined) noteMetadataCache.delete(oldestKey);
+    }
+    noteMetadataCache.set(resolved, {
+        mtimeMs,
+        size,
+        wordCount: countWords(content),
+        preview: extractNotePreview(content)
+    });
+}
+
+function flushPendingNoteWritesSync(targetPath) {
+    if (targetPath !== undefined) {
+        const resolved = path.resolve(targetPath);
+        const entry = pendingNoteWrites.get(resolved);
+        if (!entry) return true;
+        if (entry.timer) clearTimeout(entry.timer);
+        pendingNoteWrites.delete(resolved);
+        try {
+            if (!fs.existsSync(entry.notesDir)) {
+                fs.mkdirSync(entry.notesDir, { recursive: true, mode: 0o700 });
+            }
+            atomicWriteFileSync(resolved, entry.content);
+            try {
+                const st = fs.lstatSync(resolved);
+                setNoteMetadataCacheEntry(resolved, st.mtimeMs, st.size, entry.content);
+            } catch (_) {}
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+    let allOk = true;
+    for (const [resolved, entry] of Array.from(pendingNoteWrites.entries())) {
+        if (entry.timer) clearTimeout(entry.timer);
+        pendingNoteWrites.delete(resolved);
+        try {
+            if (!fs.existsSync(entry.notesDir)) {
+                fs.mkdirSync(entry.notesDir, { recursive: true, mode: 0o700 });
+            }
+            atomicWriteFileSync(resolved, entry.content);
+            try {
+                const st = fs.lstatSync(resolved);
+                setNoteMetadataCacheEntry(resolved, st.mtimeMs, st.size, entry.content);
+            } catch (_) {}
+        } catch (_) {
+            allOk = false;
+        }
+    }
+    return allOk;
+}
+
 function listNotes(configDir = config.CONFIG_DIR) {
     try {
         const notesDir = ensureNotesDirectory(configDir);
+        const resolvedNotesDir = path.resolve(notesDir);
         const entries = fs.readdirSync(notesDir);
-        const notes = [];
+        const notesByFilename = new Map();
+        const activePaths = new Set();
 
         for (const name of entries) {
             if (!name.toLowerCase().endsWith('.md') || name.startsWith('.')) continue;
             const resolved = resolveContainedNotePath(name, configDir);
             if (!resolved) continue;
+            const resolvedPath = path.resolve(resolved.targetPath);
+            activePaths.add(resolvedPath);
             try {
-                const st = fs.lstatSync(resolved.targetPath);
+                const st = fs.lstatSync(resolvedPath);
                 if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_NOTE_SIZE) continue;
-                const content = fs.readFileSync(resolved.targetPath, 'utf8');
-                notes.push({
+
+                const cached = noteMetadataCache.get(resolvedPath);
+                let wordCount;
+                let preview;
+                if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+                    wordCount = cached.wordCount;
+                    preview = cached.preview;
+                } else {
+                    const content = fs.readFileSync(resolvedPath, 'utf8');
+                    wordCount = countWords(content);
+                    preview = extractNotePreview(content);
+                    setNoteMetadataCacheEntry(resolvedPath, st.mtimeMs, st.size, content);
+                }
+
+                notesByFilename.set(resolved.filename, {
                     filename: resolved.filename,
                     title: resolved.title,
                     updatedAt: st.mtimeMs,
                     sizeBytes: st.size,
-                    wordCount: countWords(content),
-                    preview: extractNotePreview(content)
+                    wordCount,
+                    preview
                 });
             } catch (_) {}
         }
 
+        // Prune deleted files in this notesDir from metadata cache
+        const dirPrefix = resolvedNotesDir + path.sep;
+        for (const cachedPath of noteMetadataCache.keys()) {
+            if (cachedPath.startsWith(dirPrefix) && !activePaths.has(cachedPath)) {
+                noteMetadataCache.delete(cachedPath);
+            }
+        }
+
+        // Overlay any pending debounced writes so UI sees unsaved-to-disk edits immediately
+        for (const [pendingPath, entry] of pendingNoteWrites.entries()) {
+            if (path.resolve(entry.notesDir) !== resolvedNotesDir) continue;
+            notesByFilename.set(entry.filename, {
+                filename: entry.filename,
+                title: entry.title,
+                updatedAt: entry.updatedAt,
+                sizeBytes: entry.sizeBytes,
+                wordCount: entry.wordCount,
+                preview: entry.preview
+            });
+        }
+
+        const notes = Array.from(notesByFilename.values());
         notes.sort((a, b) => {
             if (b.updatedAt !== a.updatedAt) return b.updatedAt - a.updatedAt;
             return a.title.localeCompare(b.title);
@@ -175,6 +274,16 @@ function readNoteFile(filename, configDir = config.CONFIG_DIR) {
         const resolved = resolveContainedNotePath(filename, configDir);
         if (!resolved) {
             return { success: false, error: 'Invalid note filename.' };
+        }
+        const pending = pendingNoteWrites.get(path.resolve(resolved.targetPath));
+        if (pending) {
+            return {
+                success: true,
+                filename: resolved.filename,
+                title: resolved.title,
+                content: pending.content,
+                updatedAt: pending.updatedAt
+            };
         }
         if (!fs.existsSync(resolved.targetPath)) {
             return { success: false, error: 'Note file not found.' };
@@ -199,39 +308,129 @@ function readNoteFile(filename, configDir = config.CONFIG_DIR) {
     }
 }
 
-function saveNoteFile({ filename, content, allowOverwrite = true } = {}, configDir = config.CONFIG_DIR) {
-    try {
-        if (typeof content !== 'string') {
-            return { success: false, error: 'Note content must be text.' };
-        }
-        if (Buffer.byteLength(content, 'utf8') > MAX_NOTE_SIZE) {
-            return { success: false, error: 'Note content exceeds 1 MB limit.' };
-        }
+function validateNoteSavePayload({ filename, content, allowOverwrite = true } = {}, configDir = config.CONFIG_DIR) {
+    if (typeof content !== 'string') {
+        return { valid: false, error: 'Note content must be text.' };
+    }
+    const sizeBytes = Buffer.byteLength(content, 'utf8');
+    if (sizeBytes > MAX_NOTE_SIZE) {
+        return { valid: false, error: 'Note content exceeds 1 MB limit.' };
+    }
 
-        const notesDir = ensureNotesDirectory(configDir);
-        const resolved = resolveContainedNotePath(filename, configDir);
-        if (!resolved) {
-            const check = sanitiseNoteFilename(filename);
-            return { success: false, error: check.error || 'Invalid note filename.' };
-        }
+    const notesDir = ensureNotesDirectory(configDir);
+    const resolved = resolveContainedNotePath(filename, configDir);
+    if (!resolved) {
+        const check = sanitiseNoteFilename(filename);
+        return { valid: false, error: check.error || 'Invalid note filename.' };
+    }
 
-        const alreadyExists = fs.existsSync(resolved.targetPath);
-        if (!allowOverwrite && alreadyExists) {
-            return { success: false, exists: true, error: 'A note with this name already exists.' };
-        }
-        if (!alreadyExists) {
-            const existingCount = fs.readdirSync(notesDir).filter((n) => n.toLowerCase().endsWith('.md')).length;
-            if (existingCount >= MAX_NOTE_FILES) {
-                return { success: false, error: `Notes directory file limit reached (${MAX_NOTE_FILES} files maximum).` };
+    const resolvedPath = path.resolve(resolved.targetPath);
+    const alreadyExists = fs.existsSync(resolvedPath) || pendingNoteWrites.has(resolvedPath);
+    if (!allowOverwrite && alreadyExists) {
+        return { valid: false, exists: true, error: 'A note with this name already exists.' };
+    }
+    if (!alreadyExists) {
+        const diskNames = new Set(fs.readdirSync(notesDir).filter((n) => n.toLowerCase().endsWith('.md')));
+        const resolvedNotesDir = path.resolve(notesDir);
+        for (const entry of pendingNoteWrites.values()) {
+            if (path.resolve(entry.notesDir) === resolvedNotesDir) {
+                diskNames.add(entry.filename);
             }
         }
+        if (diskNames.size >= MAX_NOTE_FILES) {
+            return { valid: false, error: `Notes directory file limit reached (${MAX_NOTE_FILES} files maximum).` };
+        }
+    }
 
-        atomicWriteFileSync(resolved.targetPath, content);
+    return { valid: true, notesDir, resolved, resolvedPath, sizeBytes };
+}
+
+function saveNoteFile({ filename, content, allowOverwrite = true } = {}, configDir = config.CONFIG_DIR) {
+    try {
+        const check = validateNoteSavePayload({ filename, content, allowOverwrite }, configDir);
+        if (!check.valid) {
+            return { success: false, ...(check.exists ? { exists: true } : {}), error: check.error };
+        }
+
+        const existingPending = pendingNoteWrites.get(check.resolvedPath);
+        if (existingPending && existingPending.timer) {
+            clearTimeout(existingPending.timer);
+        }
+        pendingNoteWrites.delete(check.resolvedPath);
+
+        atomicWriteFileSync(check.resolvedPath, content);
+        try {
+            const st = fs.lstatSync(check.resolvedPath);
+            setNoteMetadataCacheEntry(check.resolvedPath, st.mtimeMs, st.size, content);
+        } catch (_) {}
+
         return {
             success: true,
-            filename: resolved.filename,
-            title: resolved.title,
+            filename: check.resolved.filename,
+            title: check.resolved.title,
             updatedAt: Date.now()
+        };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+}
+
+function scheduleNoteFileSave({ filename, content, allowOverwrite = true } = {}, configDir = config.CONFIG_DIR, delayMs = 300) {
+    try {
+        const check = validateNoteSavePayload({ filename, content, allowOverwrite }, configDir);
+        if (!check.valid) {
+            return { success: false, ...(check.exists ? { exists: true } : {}), error: check.error };
+        }
+
+        const resolvedPath = check.resolvedPath;
+        const prev = pendingNoteWrites.get(resolvedPath);
+        if (prev && prev.timer) {
+            clearTimeout(prev.timer);
+        }
+
+        const rev = (prev ? prev.rev : 0) + 1;
+        const updatedAt = Date.now();
+        const entry = {
+            notesDir: check.notesDir,
+            filename: check.resolved.filename,
+            title: check.resolved.title,
+            content,
+            updatedAt,
+            sizeBytes: check.sizeBytes,
+            wordCount: countWords(content),
+            preview: extractNotePreview(content),
+            rev,
+            timer: null
+        };
+
+        entry.timer = setTimeout(() => {
+            entry.timer = null;
+            const prevChain = noteWriteChains.get(resolvedPath) || Promise.resolve();
+            const nextChain = prevChain
+                .then(() => atomicWriteFile(resolvedPath, entry.content))
+                .then(async () => {
+                    try {
+                        const st = await fs.promises.lstat(resolvedPath);
+                        setNoteMetadataCacheEntry(resolvedPath, st.mtimeMs, st.size, entry.content);
+                    } catch (_) {}
+                    const current = pendingNoteWrites.get(resolvedPath);
+                    if (current && current.rev === rev) {
+                        pendingNoteWrites.delete(resolvedPath);
+                    }
+                })
+                .catch(() => {});
+            noteWriteChains.set(resolvedPath, nextChain);
+        }, delayMs);
+        if (entry.timer && typeof entry.timer.unref === 'function') {
+            entry.timer.unref();
+        }
+
+        pendingNoteWrites.set(resolvedPath, entry);
+        return {
+            success: true,
+            filename: check.resolved.filename,
+            title: check.resolved.title,
+            updatedAt
         };
     } catch (err) {
         return { success: false, error: err.message };
@@ -242,10 +441,15 @@ function renameNoteFile(oldFilename, newRawName, configDir = config.CONFIG_DIR) 
     try {
         ensureNotesDirectory(configDir);
         const oldResolved = resolveContainedNotePath(oldFilename, configDir);
-        if (!oldResolved || !fs.existsSync(oldResolved.targetPath)) {
+        if (!oldResolved) {
             return { success: false, error: 'Source note could not be found.' };
         }
-        const oldStat = fs.lstatSync(oldResolved.targetPath);
+        const oldPath = path.resolve(oldResolved.targetPath);
+        flushPendingNoteWritesSync(oldPath);
+        if (!fs.existsSync(oldPath)) {
+            return { success: false, error: 'Source note could not be found.' };
+        }
+        const oldStat = fs.lstatSync(oldPath);
         if (!oldStat.isFile() || oldStat.isSymbolicLink()) {
             return { success: false, error: 'Cannot rename non-regular file.' };
         }
@@ -258,15 +462,21 @@ function renameNoteFile(oldFilename, newRawName, configDir = config.CONFIG_DIR) 
         if (!newResolved) {
             return { success: false, error: 'Invalid target note name.' };
         }
+        const newPath = path.resolve(newResolved.targetPath);
 
         if (oldResolved.filename === newResolved.filename) {
             return { success: true, filename: newResolved.filename, title: newResolved.title };
         }
-        if (fs.existsSync(newResolved.targetPath)) {
+        if (fs.existsSync(newPath) || pendingNoteWrites.has(newPath)) {
             return { success: false, exists: true, error: 'A note with that name already exists.' };
         }
 
-        fs.renameSync(oldResolved.targetPath, newResolved.targetPath);
+        fs.renameSync(oldPath, newPath);
+        const oldCache = noteMetadataCache.get(oldPath);
+        noteMetadataCache.delete(oldPath);
+        if (oldCache) {
+            noteMetadataCache.set(newPath, oldCache);
+        }
         return { success: true, filename: newResolved.filename, title: newResolved.title };
     } catch (err) {
         return { success: false, error: err.message };
@@ -277,14 +487,28 @@ function deleteNoteFile(filename, configDir = config.CONFIG_DIR) {
     try {
         ensureNotesDirectory(configDir);
         const resolved = resolveContainedNotePath(filename, configDir);
-        if (!resolved || !fs.existsSync(resolved.targetPath)) {
+        if (!resolved) {
             return { success: false, error: 'Note file not found.' };
         }
-        const st = fs.lstatSync(resolved.targetPath);
+        const resolvedPath = path.resolve(resolved.targetPath);
+        const pending = pendingNoteWrites.get(resolvedPath);
+        if (pending) {
+            if (pending.timer) clearTimeout(pending.timer);
+            pendingNoteWrites.delete(resolvedPath);
+        }
+        noteMetadataCache.delete(resolvedPath);
+
+        if (!fs.existsSync(resolvedPath)) {
+            if (pending) {
+                return { success: true, filename: resolved.filename };
+            }
+            return { success: false, error: 'Note file not found.' };
+        }
+        const st = fs.lstatSync(resolvedPath);
         if (!st.isFile() || st.isSymbolicLink()) {
             return { success: false, error: 'Cannot delete non-regular file.' };
         }
-        fs.unlinkSync(resolved.targetPath);
+        fs.unlinkSync(resolvedPath);
         return { success: true, filename: resolved.filename };
     } catch (err) {
         return { success: false, error: err.message };
@@ -301,17 +525,19 @@ function appendToDefaultNote(markdownSnippet, configDir = config.CONFIG_DIR) {
         if (!resolved) {
             return { success: false, error: 'Could not resolve default note path.' };
         }
+        const resolvedPath = path.resolve(resolved.targetPath);
+        flushPendingNoteWritesSync(resolvedPath);
 
         let current = '';
-        if (fs.existsSync(resolved.targetPath)) {
-            const st = fs.lstatSync(resolved.targetPath);
+        if (fs.existsSync(resolvedPath)) {
+            const st = fs.lstatSync(resolvedPath);
             if (!st.isFile() || st.isSymbolicLink()) {
                 return { success: false, error: 'Cannot read non-regular note file.' };
             }
             if (st.size > MAX_NOTE_SIZE) {
                 return { success: false, error: 'Quick Notes.md exceeds 1 MB limit.' };
             }
-            current = fs.readFileSync(resolved.targetPath, 'utf8');
+            current = fs.readFileSync(resolvedPath, 'utf8');
         }
         const newContent = current.trim()
             ? `${current.trim()}${markdownSnippet}`
@@ -321,7 +547,11 @@ function appendToDefaultNote(markdownSnippet, configDir = config.CONFIG_DIR) {
             return { success: false, error: 'Quick Notes.md exceeds 1 MB limit.' };
         }
 
-        atomicWriteFileSync(resolved.targetPath, newContent);
+        atomicWriteFileSync(resolvedPath, newContent);
+        try {
+            const st = fs.lstatSync(resolvedPath);
+            setNoteMetadataCacheEntry(resolvedPath, st.mtimeMs, st.size, newContent);
+        } catch (_) {}
         return {
             success: true,
             filename: resolved.filename,
@@ -341,6 +571,7 @@ async function openNoteFileExternal(filename, configDir = config.CONFIG_DIR, hoo
         if (!resolved) {
             return { success: false, error: 'Invalid note filename.' };
         }
+        flushPendingNoteWritesSync(path.resolve(resolved.targetPath));
 
         if (!fs.existsSync(resolved.targetPath)) {
             if (resolved.filename === DEFAULT_NOTE_FILENAME) {
@@ -399,6 +630,8 @@ module.exports = {
     listNotes,
     readNoteFile,
     saveNoteFile,
+    scheduleNoteFileSave,
+    flushPendingNoteWritesSync,
     renameNoteFile,
     deleteNoteFile,
     appendToDefaultNote,

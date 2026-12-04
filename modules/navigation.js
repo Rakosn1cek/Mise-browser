@@ -133,8 +133,7 @@ function applyTargetUrl(targetUrl) {
         const wv = state.activeViewsCache[currentWS][currentIdx];
         if (typeof wv.loadURL === 'function') {
             wv.loadURL(effectiveLoadUrl).catch(() => {});
-        }
-        if (typeof wv.setAttribute === 'function') {
+        } else if (typeof wv.setAttribute === 'function') {
             wv.setAttribute('src', effectiveLoadUrl);
         }
     } else {
@@ -330,18 +329,16 @@ export async function handleNavigation(input) {
     applyTargetUrl(targetUrl);
 }
 
+let autocompleteTimer = null;
+let autocompleteRequestId = 0;
+
 export function setupAddressBarAutocomplete() {
     const addressBar = document.getElementById('WideAddressBar');
     if (!addressBar) return;
     const suggestionsList = document.getElementById('AddressSuggestions');
 
-    addressBar.addEventListener('input', async (e) => {
-        if (!suggestionsList) return;
-        const query = e.target.value.trim();
-        if (!query) {
-            hideSuggestions();
-            return;
-        }
+    const runAutocomplete = async (query, reqId) => {
+        if (!suggestionsList || reqId !== autocompleteRequestId) return;
 
         if (query.toLowerCase().startsWith('ws ')) {
             const wsQuery = query.slice(3).toLowerCase();
@@ -430,11 +427,13 @@ export function setupAddressBarAutocomplete() {
         if (window.miseAPI && typeof window.miseAPI.searchHistory === 'function') {
             try {
                 const historyMatches = await window.miseAPI.searchHistory(query);
+                if (reqId !== autocompleteRequestId) return;
                 historyMatches.slice(0, 5).forEach(item => {
                     matches.push({ title: item.title, value: item.url, type: 'History' });
                 });
             } catch (err) {}
         }
+        if (reqId !== autocompleteRequestId) return;
 
         state.bookmarks.forEach(bm => {
             if (bm.title.toLowerCase().includes(query.toLowerCase()) || bm.url.toLowerCase().includes(query.toLowerCase())) {
@@ -461,6 +460,23 @@ export function setupAddressBarAutocomplete() {
         }
 
         renderSuggestions(matches);
+    };
+
+    addressBar.addEventListener('input', (e) => {
+        if (!suggestionsList) return;
+        const query = e.target.value.trim();
+        if (!query) {
+            hideSuggestions();
+            return;
+        }
+        const reqId = ++autocompleteRequestId;
+        if (autocompleteTimer !== null) {
+            clearTimeout(autocompleteTimer);
+        }
+        autocompleteTimer = setTimeout(() => {
+            autocompleteTimer = null;
+            runAutocomplete(query, reqId);
+        }, 120);
     });
 
     addressBar.addEventListener('keydown', async (e) => {
@@ -652,6 +668,11 @@ export async function selectSuggestion(item) {
 }
 
 export function hideSuggestions() {
+    if (autocompleteTimer !== null) {
+        clearTimeout(autocompleteTimer);
+        autocompleteTimer = null;
+    }
+    autocompleteRequestId += 1;
     const suggestionsList = document.getElementById('AddressSuggestions');
     if (suggestionsList) suggestionsList.style.display = 'none';
     state.addressSuggestions = [];

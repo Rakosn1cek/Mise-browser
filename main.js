@@ -23,8 +23,6 @@ if (gotSingleInstanceLock) {
     const storage = require('./main/storage');
     const { flushHistoryToDisk } = storage;
     const updater = require('./main/updater');
-    const dohResolver = require('./main/dohResolver');
-    const { applyDoHConfiguration } = dohResolver;
     const contextMenus = require('./main/contextMenus');
     const systemIpc = require('./main/systemIpc');
     const webContentsPolicy = require('./main/webContentsPolicy');
@@ -33,9 +31,14 @@ if (gotSingleInstanceLock) {
     const permissions = require('./main/permissions');
     const downloads = require('./main/downloads');
     const { installIpcGuard, GUEST_CHANNELS } = require('./main/ipcGuard');
-    const { threatShield } = require('./main/threatShield');
-    const { clearSessionCertificateCache } = require('./main/certificateInspector');
     const { PRIVATE_PARTITION, isPrivateSession, registerPrivateSession } = require('./main/sessionUtils');
+
+    let dohResolverModule = null;
+    const getDohResolver = () => (dohResolverModule ??= require('./main/dohResolver'));
+    let threatShieldModule = null;
+    const getThreatShield = () => (threatShieldModule ??= require('./main/threatShield')).threatShield;
+    let certInspectorModule = null;
+    const getCertificateInspector = () => (certInspectorModule ??= require('./main/certificateInspector'));
 
     installIpcGuard(ipcMain, {
         getMainWindow,
@@ -254,7 +257,8 @@ if (gotSingleInstanceLock) {
 
     // Register download lifecycle and file manager IPC channels
     downloads.registerDownloadIpc(ipcMain, {
-        sendNotification: sendSystemNotification
+        sendNotification: sendSystemNotification,
+        skipPersistedDownloadsLoad: true
     });
 
     // Register version information and update check IPC channels
@@ -303,7 +307,7 @@ if (gotSingleInstanceLock) {
                 storages: ['cachestorage', 'serviceworkers', 'shadercache']
             });
             if (isPrivateSession(targetSession, session)) {
-                clearSessionCertificateCache(targetSession);
+                getCertificateInspector().clearSessionCertificateCache(targetSession);
             }
             sendSystemNotification('Mise Browser', 'Cache and storage cleared successfully.');
             return true;
@@ -355,7 +359,7 @@ if (gotSingleInstanceLock) {
             await targetSession.clearStorageData({ storages: ['cookies'] });
             await security.clearWorkspaceSiteData(targetSession);
             if (isPrivateSession(targetSession, session)) {
-                clearSessionCertificateCache(targetSession);
+                getCertificateInspector().clearSessionCertificateCache(targetSession);
             }
             sendSystemNotification('Mise Browser', `Cookies cleared for workspace: ${workspace}`);
             return true;
@@ -379,14 +383,14 @@ if (gotSingleInstanceLock) {
         onTrustedDomainsChange: security.setTrustedDomains,
         onAllowLocalCertificatesChange: security.setAllowLocalCertificates,
         onAllowLocalDocumentsChange: security.setAllowLocalDocuments,
-        onThreatProtectionChange: (on) => threatShield.setEnabled(on),
+        onThreatProtectionChange: (on) => getThreatShield().setEnabled(on),
         onUrlTrackingProtectionChange: security.setUrlTrackingProtection,
         onKeepHistoryChange: storage.setKeepHistoryEnabled,
         onTrustedCertificatesChange: security.setTrustedCertificates,
         onSpellcheckerChange: applySpellcheckerToAllSessions,
         onDiagnosticsChange: diagnostics.setDiagnosticsEnabled,
         onWebRTCPolicyChange: applyWebRTCPolicyToAllSessions,
-        onDoHChange: (provider, customUrl) => applyDoHConfiguration(app, provider, customUrl),
+        onDoHChange: (provider, customUrl) => getDohResolver().applyDoHConfiguration(app, provider, customUrl),
         onFilterListsChange: (lists) => security.reloadAdblocker(lists, Array.from(activeSessions)),
         onGlobalNotificationsChange: (enabled) => { globalNotificationsEnabled = Boolean(enabled); }
     });
@@ -515,10 +519,11 @@ if (gotSingleInstanceLock) {
 
     app.on('before-quit', (event) => {
         if (memoryWatcherTimer) { clearInterval(memoryWatcherTimer); memoryWatcherTimer = null; }
-        threatShield.shutdown();
+        if (threatShieldModule) threatShieldModule.threatShield.shutdown();
         markSentinelState(true);
         flushSessionToDisk();
         flushHistoryToDisk();
+        storage.flushPendingNotes();
         storage.stopReminderScheduler();
         systemIpc.handleBeforeQuitCachePurge(event, { app, activeSessions, getSessionForContext, readCurrentSession });
     });
@@ -530,18 +535,22 @@ if (gotSingleInstanceLock) {
         security.setAllowLocalDocuments(cfg.allow_local_documents === true);
         security.setUrlTrackingProtection(cfg.url_tracking_protection === true);
         security.setTrustedCertificates(cfg.trusted_certificates || []);
-        threatShield.init({ userDataDir: app.getPath('userData'), enabled: cfg.threat_protection === true }).catch(() => {});
-        applyDoHConfiguration(app, cfg.doh_provider, cfg.doh_custom_url);
+        getThreatShield().init({ userDataDir: app.getPath('userData'), enabled: cfg.threat_protection === true }).catch(() => {});
+        getDohResolver().applyDoHConfiguration(app, cfg.doh_provider, cfg.doh_custom_url);
         diagnostics.initDiagnostics(cfg);
         if (isCrashRecoveryState()) {
             diagnostics.logEvent('warn', 'session', 'Detected previous unclean shutdown or crash, initialising recovery mode');
         }
         createMainWindow({
             CONFIG_DIR,
+            onFirstPaint: () => {
+                downloads.loadPersistedDownloadPathsAsync().catch(() => {});
+            },
             onClose: () => {
                 markSentinelState(true);
                 flushSessionToDisk();
                 flushHistoryToDisk();
+                storage.flushPendingNotes();
             },
             configureAndHardenSession,
             getWorkspacePartition,

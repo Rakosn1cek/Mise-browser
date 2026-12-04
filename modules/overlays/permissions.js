@@ -7,6 +7,7 @@ let activeFilter = 'all';
 let searchQuery = '';
 let cachedVault = null;
 let activePromptRequestId = null;
+let promptListenersInitialised = false;
 
 const CAPABILITIES = [
     { key: 'media:audio', label: 'Microphone', icon: 'fa-microphone' },
@@ -16,9 +17,11 @@ const CAPABILITIES = [
     { key: 'notifications', label: 'Notifications', icon: 'fa-bell' }
 ];
 
-export function initPermissionsOverlay() {
+export function setupPermissionVaultListeners() {
+    if (typeof document === 'undefined') return;
     const searchInput = document.getElementById('permissions-search-input');
-    if (searchInput) {
+    if (searchInput && !searchInput.__misePermBound) {
+        searchInput.__misePermBound = true;
         searchInput.addEventListener('input', (e) => {
             searchQuery = (e.target.value || '').trim().toLowerCase();
             renderVaultListUI();
@@ -26,7 +29,8 @@ export function initPermissionsOverlay() {
     }
 
     const filterContainer = document.querySelector('.permissions-filter-chips');
-    if (filterContainer) {
+    if (filterContainer && !filterContainer.__misePermBound) {
+        filterContainer.__misePermBound = true;
         filterContainer.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-perm-filter]');
             if (!btn) return;
@@ -42,7 +46,8 @@ export function initPermissionsOverlay() {
     }
 
     const clearAllBtn = document.getElementById('permissions-clear-all-btn');
-    if (clearAllBtn) {
+    if (clearAllBtn && !clearAllBtn.__misePermBound) {
+        clearAllBtn.__misePermBound = true;
         clearAllBtn.addEventListener('click', async () => {
             if (typeof window.confirm === 'function') {
                 const confirmed = window.confirm('Reset all saved domain permissions? This action cannot be undone.');
@@ -54,6 +59,10 @@ export function initPermissionsOverlay() {
             }
         });
     }
+}
+
+export function initPermissionsOverlay() {
+    setupPermissionVaultListeners();
 
     // Interactive prompt banner initialisation
     setupPermissionPromptListeners();
@@ -214,9 +223,10 @@ function setupPermissionPromptListeners() {
     const denyOnceBtn = document.getElementById('PermissionPromptDenyOnceBtn');
     const alwaysDenyBtn = document.getElementById('PermissionPromptAlwaysDenyBtn');
 
-    if (!banner || !window.miseAPI || typeof window.miseAPI.onPermissionPromptRequested !== 'function') {
+    if (promptListenersInitialised || !banner || !window.miseAPI || typeof window.miseAPI.onPermissionPromptRequested !== 'function') {
         return;
     }
+    promptListenersInitialised = true;
 
     window.miseAPI.onPermissionPromptRequested((requestData) => {
         if (!requestData || !requestData.requestId) return;

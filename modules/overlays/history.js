@@ -4,6 +4,8 @@ import { renderWorkspaceUI, switchTabFocus, spawnTabWithUrl, spawnNewBlankTab, h
 import { ensureOverlayMounted, mountOverlaySync } from '../templateLoader.js';
 
 let historyListNavigated = false;
+let historySearchTimer = null;
+let historySearchRequestId = 0;
 
 export function toggleHistoryOverlay() {
     let overlay = document.getElementById('HistoryOverlay');
@@ -65,6 +67,11 @@ export function toggleHistoryOverlay() {
         }
         filterHistoryItems('');
     } else {
+        if (historySearchTimer !== null) {
+            clearTimeout(historySearchTimer);
+            historySearchTimer = null;
+        }
+        historySearchRequestId += 1;
         overlay.style.display = 'none';
         focusActiveWebview();
     }
@@ -189,11 +196,13 @@ export function deleteSelectedHistoryItem() {
 export function filterHistoryItems(filterText) {
     const listContainer = document.getElementById('HistoryResultsList');
     if (!listContainer) return Promise.resolve();
-    listContainer.innerHTML = '';
 
     if (!window.miseAPI || typeof window.miseAPI.searchHistory !== 'function') {
+        listContainer.innerHTML = '';
         return Promise.resolve();
     }
+
+    const reqId = ++historySearchRequestId;
 
     const settingsPromise = (typeof window.miseAPI.getBrowserSettings === 'function')
         ? window.miseAPI.getBrowserSettings().catch(() => null)
@@ -203,6 +212,7 @@ export function filterHistoryItems(filterText) {
         window.miseAPI.searchHistory(filterText),
         settingsPromise
     ]).then(([results, cfg]) => {
+        if (reqId !== historySearchRequestId) return;
         if (cfg && typeof cfg.keep_history === 'boolean') {
             state.keepHistory = cfg.keep_history;
         }
@@ -210,6 +220,7 @@ export function filterHistoryItems(filterText) {
         state.historySelectionIdx = 0;
         renderHistoryResultsList();
     }).catch((err) => {
+        if (reqId !== historySearchRequestId) return;
         console.error('Failed to load history:', err);
     });
 }
@@ -316,7 +327,14 @@ export function setupHistoryOverlayListeners() {
         input.addEventListener('input', (e) => {
             historyListNavigated = false;
             state.historySelectionIdx = 0;
-            filterHistoryItems(e.target.value.trim());
+            const query = e.target.value.trim();
+            if (historySearchTimer !== null) {
+                clearTimeout(historySearchTimer);
+            }
+            historySearchTimer = setTimeout(() => {
+                historySearchTimer = null;
+                filterHistoryItems(query);
+            }, 120);
         });
     }
 

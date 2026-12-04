@@ -2,7 +2,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const config = require('./config');
 const diagnostics = require('../diagnostics');
-const { atomicWriteFileSync, formatTimestamp } = require('./atomicFile');
+const { atomicWriteFile, atomicWriteFileSync, formatTimestamp } = require('./atomicFile');
 const { scrubSensitiveUrl } = require('./urlUtils');
 
 const CONFIG_DIR = config.CONFIG_DIR;
@@ -14,6 +14,8 @@ const sentinelPath = path.join(CONFIG_DIR, 'session_sentinel.json');
 let isCrashRecovery = false;
 let pendingSessionData = null;
 let sessionFlushTimer = null;
+let sessionWriteInFlight = null;
+let inFlightSessionSnapshot = null;
 
 const SESSION_WORKSPACE_MAPS = ['workspaces', 'tab_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals'];
 const SNAPSHOT_FILE_RE = /^session\.snap-\d{8}-\d{6}\.json$/;
@@ -96,10 +98,30 @@ function migrateLegacyPrivateWorkspace(sessionData) {
     return sessionData;
 }
 
+const SAFE_RASTER_FAVICON_RE = /^data:image\/(png|x-icon|vnd\.microsoft\.icon|jpeg|jpg|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_FAVICON_DATA_URI_CHARS = 96 * 1024;
+const MAX_SESSION_FAVICON_CHARS = 1024 * 1024;
+
+function sanitiseSessionFavicon(rawIcon, budgetState) {
+    if (typeof rawIcon !== 'string' || rawIcon.length === 0) return null;
+    if (SAFE_RASTER_FAVICON_RE.test(rawIcon) && rawIcon.length <= MAX_FAVICON_DATA_URI_CHARS) {
+        if (budgetState.used + rawIcon.length > MAX_SESSION_FAVICON_CHARS) return null;
+        budgetState.used += rawIcon.length;
+        return rawIcon;
+    }
+    if ((rawIcon.startsWith('http://') || rawIcon.startsWith('https://')) && rawIcon.length <= 2048) {
+        if (budgetState.used + rawIcon.length > MAX_SESSION_FAVICON_CHARS) return null;
+        budgetState.used += rawIcon.length;
+        return rawIcon;
+    }
+    return null;
+}
+
 function sanitizeSessionForDisk(sessionData) {
     if (!sessionData || typeof sessionData !== 'object') return sessionData;
     const clone = { ...sessionData };
     const isPrivateWS = (k) => String(k).trim().toLowerCase() === 'private';
+    const faviconBudget = { used: 0 };
 
     for (const key of SESSION_WORKSPACE_MAPS) {
         const sourceMap = sessionData[key];
@@ -110,6 +132,8 @@ function sanitizeSessionForDisk(sessionData) {
                 const entry = sourceMap[ws];
                 if (key === 'workspaces' && Array.isArray(entry)) {
                     nextMap[ws] = entry.map(scrubSensitiveUrl);
+                } else if (key === 'tab_favicons' && Array.isArray(entry)) {
+                    nextMap[ws] = entry.map((icon) => sanitiseSessionFavicon(icon, faviconBudget));
                 } else if (Array.isArray(entry)) {
                     nextMap[ws] = entry.slice();
                 } else if (entry && typeof entry === 'object') {
@@ -216,6 +240,73 @@ function maybeCreateSnapshot(targetDir, sourceFilePath, sessionOrCounts) {
     } catch (e) {}
 }
 
+async function maybeCreateSnapshotAsync(targetDir, sourceFilePath, sessionOrCounts) {
+    if (!fs.promises || typeof fs.promises.access !== 'function') {
+        maybeCreateSnapshot(targetDir, sourceFilePath, sessionOrCounts);
+        return;
+    }
+    try {
+        await fs.promises.access(sourceFilePath);
+    } catch (_) {
+        return;
+    }
+    const counts = (sessionOrCounts && typeof sessionOrCounts.total === 'number' && typeof sessionOrCounts.blank === 'number')
+        ? sessionOrCounts
+        : countSessionTabs(sessionOrCounts);
+    if (counts.total === 0 || (counts.blank / counts.total) >= 0.5) return;
+    if (typeof fs.promises.readdir !== 'function') return;
+
+    const now = Date.now();
+    const cachedSnap = snapshotCacheByDir.get(targetDir);
+    if (cachedSnap && (now - cachedSnap.lastSnapshotAt) < SNAPSHOT_COOLDOWN_MS) {
+        if (!cachedSnap.lastSnapshotPath) return;
+        try {
+            await fs.promises.access(cachedSnap.lastSnapshotPath);
+            return;
+        } catch (_) {}
+    }
+
+    try {
+        const entries = await fs.promises.readdir(targetDir);
+        const existingSnapshots = entries.filter(f => SNAPSHOT_FILE_RE.test(f)).sort();
+
+        if (existingSnapshots.length > 0) {
+            const newest = existingSnapshots[existingSnapshots.length - 1];
+            const newestTime = parseSnapshotTimestamp(newest);
+            if (newestTime !== null && (now - newestTime) < SNAPSHOT_COOLDOWN_MS) {
+                snapshotCacheByDir.set(targetDir, {
+                    lastSnapshotAt: newestTime,
+                    lastSnapshotPath: path.join(targetDir, newest)
+                });
+                return;
+            }
+        }
+
+        const snapName = `session.snap-${formatTimestamp(new Date(now))}.json`;
+        const snapPath = path.join(targetDir, snapName);
+        await fs.promises.copyFile(sourceFilePath, snapPath);
+        if (process.platform !== 'win32' && typeof fs.promises.chmod === 'function') {
+            try { await fs.promises.chmod(snapPath, 0o600); } catch (_) {}
+        }
+
+        snapshotCacheByDir.set(targetDir, {
+            lastSnapshotAt: now,
+            lastSnapshotPath: snapPath
+        });
+
+        existingSnapshots.push(snapName);
+        existingSnapshots.sort();
+        if (existingSnapshots.length > 10) {
+            const toDelete = existingSnapshots.slice(0, existingSnapshots.length - 10);
+            for (const file of toDelete) {
+                if (typeof fs.promises.unlink === 'function') {
+                    try { await fs.promises.unlink(path.join(targetDir, file)); } catch (e) {}
+                }
+            }
+        }
+    } catch (e) {}
+}
+
 function getFileStatSignature(targetPath) {
     if (typeof fs.statSync !== 'function') return null;
     try {
@@ -235,7 +326,10 @@ function flushSessionToDisk(customPaths = {}) {
         clearTimeout(sessionFlushTimer);
         sessionFlushTimer = null;
     }
-    if (!pendingSessionData || typeof pendingSessionData !== 'object') return true;
+    const dataToFlush = (pendingSessionData && typeof pendingSessionData === 'object')
+        ? pendingSessionData
+        : ((inFlightSessionSnapshot && typeof inFlightSessionSnapshot === 'object') ? inFlightSessionSnapshot : null);
+    if (!dataToFlush) return true;
     try {
         const dir = path.dirname(targetSessionPath);
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -278,7 +372,7 @@ function flushSessionToDisk(customPaths = {}) {
             }
         }
 
-        const sanitizedNew = sanitizeSessionForDisk(pendingSessionData);
+        const sanitizedNew = sanitizeSessionForDisk(dataToFlush);
         const newCounts = countSessionTabs(sanitizedNew);
 
         const isNewSuspect = newCounts.blank >= 3 && newCounts.total > 0 && (newCounts.blank / newCounts.total) >= 0.5;
@@ -293,6 +387,7 @@ function flushSessionToDisk(customPaths = {}) {
                 existingBlankTabs: existingCounts.blank
             });
             pendingSessionData = null;
+            inFlightSessionSnapshot = null;
             return true;
         }
 
@@ -334,10 +429,167 @@ function flushSessionToDisk(customPaths = {}) {
         maybeCreateSnapshot(dir, targetSessionPath, newCounts);
 
         pendingSessionData = null;
+        inFlightSessionSnapshot = null;
         return true;
     } catch (err) {
         diagnostics.logEvent('error', 'session', 'Failed to save session atomically', { error: err.message });
         return false;
+    }
+}
+
+async function getFileStatSignatureAsync(targetPath) {
+    if (!fs.promises || typeof fs.promises.stat !== 'function') return null;
+    try {
+        const st = await fs.promises.stat(targetPath);
+        return { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size };
+    } catch (_) {
+        return null;
+    }
+}
+
+async function writeAtomicSessionAsync(targetPath, data) {
+    if (typeof atomicWriteFile === 'function') {
+        await atomicWriteFile(targetPath, data, { mode: 0o600, dirMode: 0o700 });
+        return;
+    }
+    const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+    try {
+        await fs.promises.writeFile(tmpPath, data, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+        if (process.platform !== 'win32' && typeof fs.promises.chmod === 'function') {
+            try { await fs.promises.chmod(tmpPath, 0o600); } catch (_) {}
+        }
+        await fs.promises.rename(tmpPath, targetPath);
+    } catch (err) {
+        try { await fs.promises.unlink(tmpPath); } catch (_) {}
+        throw err;
+    }
+}
+
+async function flushSessionToDiskAsync(customPaths = {}) {
+    if (sessionFlushTimer) {
+        clearTimeout(sessionFlushTimer);
+        sessionFlushTimer = null;
+    }
+    if (!fs.promises || typeof fs.promises.mkdir !== 'function') {
+        return flushSessionToDisk(customPaths);
+    }
+    if (sessionWriteInFlight) {
+        await sessionWriteInFlight.catch(() => {});
+        if (!pendingSessionData || typeof pendingSessionData !== 'object') return true;
+    }
+    if (!pendingSessionData || typeof pendingSessionData !== 'object') return true;
+
+    const snapshot = pendingSessionData;
+    pendingSessionData = null;
+    inFlightSessionSnapshot = snapshot;
+
+    const targetSessionPath = customPaths.sessionPath || sessionPath;
+    const targetBackupPath = customPaths.sessionBackupPath || sessionBackupPath;
+    const targetSuspectPath = customPaths.sessionSuspectPath || path.join(path.dirname(targetSessionPath), 'session.suspect.json');
+
+    const run = (async () => {
+        try {
+            const dir = path.dirname(targetSessionPath);
+            await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
+
+            let existingExists = false;
+            const statSig = await getFileStatSignatureAsync(targetSessionPath);
+            if (statSig) existingExists = true;
+
+            let existingCounts = { total: 0, blank: 0 };
+            let hasValidExistingSession = false;
+
+            if (existingExists) {
+                const cachedState = persistedStateByPath.get(targetSessionPath);
+                if (
+                    cachedState &&
+                    cachedState.ino === statSig.ino &&
+                    cachedState.mtimeMs === statSig.mtimeMs &&
+                    cachedState.size === statSig.size
+                ) {
+                    existingCounts = cachedState.counts;
+                    hasValidExistingSession = cachedState.hasValidSession;
+                } else if (typeof fs.promises.readFile === 'function') {
+                    let existingSession = null;
+                    try {
+                        const raw = await fs.promises.readFile(targetSessionPath, 'utf8');
+                        existingSession = JSON.parse(raw);
+                    } catch (e) {
+                        existingSession = null;
+                    }
+                    existingCounts = countSessionTabs(existingSession);
+                    hasValidExistingSession = existingSession !== null;
+                    if (persistedStateByPath.size >= 32) persistedStateByPath.clear();
+                    persistedStateByPath.set(targetSessionPath, {
+                        ...statSig,
+                        counts: existingCounts,
+                        hasValidSession: hasValidExistingSession
+                    });
+                }
+            }
+
+            const sanitizedNew = sanitizeSessionForDisk(snapshot);
+            const newCounts = countSessionTabs(sanitizedNew);
+
+            const isNewSuspect = newCounts.blank >= 3 && newCounts.total > 0 && (newCounts.blank / newCounts.total) >= 0.5;
+            const isExistingHealthy = hasValidExistingSession && existingCounts.total > 0 && (existingCounts.blank / existingCounts.total) <= 0.2;
+
+            if (isNewSuspect && isExistingHealthy) {
+                await writeAtomicSessionAsync(targetSuspectPath, JSON.stringify(sanitizedNew, null, 4));
+                diagnostics.logEvent('warn', 'session', 'Suspect session write intercepted with excessive blank tabs', {
+                    newTotalTabs: newCounts.total,
+                    newBlankTabs: newCounts.blank,
+                    existingTotalTabs: existingCounts.total,
+                    existingBlankTabs: existingCounts.blank
+                });
+                return true;
+            }
+
+            const isExistingParsableAndNotMostlyBlank = hasValidExistingSession && existingCounts.total > 0 && (existingCounts.blank / existingCounts.total) < 0.5;
+            if (existingExists && isExistingParsableAndNotMostlyBlank) {
+                try {
+                    await fs.promises.copyFile(targetSessionPath, targetBackupPath);
+                    if (process.platform !== 'win32' && typeof fs.promises.chmod === 'function') {
+                        try { await fs.promises.chmod(targetBackupPath, 0o600); } catch (_) {}
+                    }
+                } catch (copyErr) {}
+                await maybeCreateSnapshotAsync(dir, targetSessionPath, existingCounts);
+            }
+
+            const serialized = JSON.stringify(sanitizedNew, null, 4);
+            await writeAtomicSessionAsync(targetSessionPath, serialized);
+
+            const nextStatSig = await getFileStatSignatureAsync(targetSessionPath);
+            if (nextStatSig) {
+                if (persistedStateByPath.size >= 32) persistedStateByPath.clear();
+                persistedStateByPath.set(targetSessionPath, {
+                    ...nextStatSig,
+                    counts: newCounts,
+                    hasValidSession: true
+                });
+            }
+
+            await maybeCreateSnapshotAsync(dir, targetSessionPath, newCounts);
+            return true;
+        } catch (err) {
+            diagnostics.logEvent('error', 'session', 'Failed to save session atomically', { error: err.message });
+            return false;
+        } finally {
+            inFlightSessionSnapshot = null;
+        }
+    })();
+
+    sessionWriteInFlight = run;
+    try {
+        const result = await run;
+        if (pendingSessionData && typeof pendingSessionData === 'object') {
+            return await flushSessionToDiskAsync(customPaths);
+        }
+        return result;
+    } finally {
+        if (sessionWriteInFlight === run) {
+            sessionWriteInFlight = null;
+        }
     }
 }
 
@@ -347,8 +599,11 @@ function scheduleSessionSave(sessionData, delayMs = 300, customPaths = {}) {
     if (sessionFlushTimer) return true;
     sessionFlushTimer = setTimeout(() => {
         sessionFlushTimer = null;
-        flushSessionToDisk(customPaths);
+        flushSessionToDiskAsync(customPaths).catch(() => {});
     }, delayMs);
+    if (sessionFlushTimer && typeof sessionFlushTimer.unref === 'function') {
+        sessionFlushTimer.unref();
+    }
     return true;
 }
 
@@ -533,6 +788,7 @@ module.exports = {
     migrateLegacyPrivateWorkspace,
     sanitizeSessionForDisk,
     flushSessionToDisk,
+    flushSessionToDiskAsync,
     scheduleSessionSave,
     readCurrentSession,
     registerSessionIpc

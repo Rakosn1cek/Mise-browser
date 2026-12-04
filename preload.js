@@ -1,11 +1,43 @@
 // preload.js
 const { contextBridge, ipcRenderer } = require('electron');
 
+let pendingSessionPayload = null;
+let sessionSaveTimer = null;
+let sessionUnloadBound = false;
+
+function flushPendingPreloadSessionSave() {
+    if (sessionSaveTimer !== null) {
+        clearTimeout(sessionSaveTimer);
+        sessionSaveTimer = null;
+    }
+    if (pendingSessionPayload !== null) {
+        const payload = pendingSessionPayload;
+        pendingSessionPayload = null;
+        return ipcRenderer.invoke('save-session', payload);
+    }
+    return Promise.resolve(true);
+}
+
 // Preload private API exposure
 contextBridge.exposeInMainWorld('miseAPI', {
     getSession: () => ipcRenderer.invoke('get-session'),
     getSessionRecoveryStatus: () => ipcRenderer.invoke('get-session-recovery-status'),
-    saveSession: (sessionData) => ipcRenderer.invoke('save-session', sessionData),
+    saveSession: (sessionData) => {
+        pendingSessionPayload = sessionData;
+        if (!sessionUnloadBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            sessionUnloadBound = true;
+            window.addEventListener('beforeunload', () => {
+                flushPendingPreloadSessionSave().catch(() => {});
+            });
+        }
+        if (sessionSaveTimer === null) {
+            sessionSaveTimer = setTimeout(() => {
+                sessionSaveTimer = null;
+                flushPendingPreloadSessionSave().catch(() => {});
+            }, 200);
+        }
+        return Promise.resolve(true);
+    },
     getWebviewPreloadPath: () => ipcRenderer.sendSync('get-webview-preload-path'),
     getPdfViewerPath: () => ipcRenderer.sendSync('get-pdf-viewer-path'),
     getPdfViewerUrl: (targetUrl) => ipcRenderer.sendSync('get-pdf-viewer-url', targetUrl),
@@ -81,7 +113,10 @@ contextBridge.exposeInMainWorld('miseAPI', {
     reloadKeybinds: () => ipcRenderer.invoke('reload-keybinds'),
     setKeybindCaptureActive: (active) => ipcRenderer.send('set-keybind-capture-active', Boolean(active)),
     getWorkspacePartition: (name) => ipcRenderer.invoke('get-workspace-partition', name),
-    flushSessionStore: (context) => ipcRenderer.invoke('flush-session-store', context),
+    flushSessionStore: async (context) => {
+        await flushPendingPreloadSessionSave().catch(() => {});
+        return ipcRenderer.invoke('flush-session-store', context);
+    },
     onDownloadStarted: (callback) => {
         const handler = (event, data) => callback(data);
         ipcRenderer.on('download-started', handler);
@@ -162,6 +197,7 @@ contextBridge.exposeInMainWorld('miseAPI', {
     isCandidateMediaUrl: (url) => ipcRenderer.sendSync('is-candidate-media-url', url),
     getTaskManagerMetrics: (options) => ipcRenderer.invoke('get-task-manager-metrics', options),
     translateText: (text, targetLang) => ipcRenderer.invoke('mise:translate-text', { text, targetLang }),
-    getTranslationConfig: () => ipcRenderer.invoke('mise:get-translation-config')
+    getTranslationConfig: () => ipcRenderer.invoke('mise:get-translation-config'),
+    fetchPartitionFavicon: (url, partition) => ipcRenderer.invoke('fetch-partition-favicon', { url, partition })
 });
 

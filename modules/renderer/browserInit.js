@@ -30,7 +30,6 @@ import {
 } from '../overlays/notes.js';
 import { handleReminderTriggeredEvent } from '../overlays/remindersView.js';
 import { setupHistoryOverlayListeners } from '../overlays/history.js';
-import { setupDiagnosticsListeners } from '../overlays/diagnostics.js';
 import { 
     toggleNotificationsOverlay, 
     openNotificationsOverlay, 
@@ -206,6 +205,8 @@ export async function initializeBrowser() {
                 initialCfg = cfg;
                 state.keepHistory = cfg.keep_history !== false;
                 state.switchToLinkTab = cfg.switch_to_link_tab !== false;
+                state.trustedDomains = Array.isArray(cfg.trusted_domains) ? [...cfg.trusted_domains] : [];
+                state.trustedDomainsLoaded = true;
                 if (cfg.theme) savedTheme = cfg.theme;
                 if (typeof cfg.sidebar_auto_collapse === 'boolean') {
                     sidebarAutoCollapse = cfg.sidebar_auto_collapse;
@@ -243,7 +244,6 @@ export async function initializeBrowser() {
     setupAddressBarAutocomplete();
     setupBookmarkOverlayListeners();
     setupHistoryOverlayListeners();
-    setupDiagnosticsListeners();
     initSearchEnginePreference();
     initDownloadShelf();
     initStatusBar();
@@ -369,21 +369,6 @@ export async function initializeBrowser() {
             }
         });
     }
-
-    document.getElementById('WhatsNewOpenBtn')?.addEventListener('click', () => {
-        if (typeof window.openWhatsNewTab === 'function') {
-            window.openWhatsNewTab();
-            if (typeof window.togglePreferencesView === 'function') {
-                window.togglePreferencesView();
-            }
-        }
-    });
-
-    document.getElementById('CheckForUpdatesBtn')?.addEventListener('click', () => {
-        if (typeof window.checkForUpdates === 'function') {
-            window.checkForUpdates(true);
-        }
-    });
 
     window.toggleNotificationsOverlay = toggleNotificationsOverlay;
     window.openNotificationsOverlay = openNotificationsOverlay;
