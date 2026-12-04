@@ -114,7 +114,7 @@
     }
   },
   "allowScripts": {
-    "electron@45.6.0": true
+    "electron@45.6.1": true
   },
   "devDependencies": {
     "electron": "^45.6.1",
