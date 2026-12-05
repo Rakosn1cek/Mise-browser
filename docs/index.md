@@ -24,15 +24,15 @@ features:
   - title: Multi-Account Containers
     details: Every workspace runs inside an isolated persistent Chromium partition with custom accent colours and glyph badges. Audit stored cookie counts per workspace and purge containers on demand with zero cross-contamination.
   - title: Mouse-Free Navigation
-    details: Full Vim-inspired link hints (f), quickmark speed-dial (go), status bar omnibar, and granular shortcut remapping in keybinds.json.
+    details: Full Vim-inspired link hints (f), quickmark speed-dial (go), status bar omnibar, and an interactive in-app Keybind Editor synced to keybinds.json.
   - title: Native Privacy Shields
-    details: Built-in Ghostery request filtering, opt-in local Threat Shield (HaGeZi TIF), DNS-over-HTTPS, WebRTC leak controls, and an interactive X.509 Site Certificate Inspector (Ctrl + Shift + K).
+    details: Built-in Ghostery request filtering, opt-in local Threat Shield (HaGeZi TIF), URL Tracking Protection, zero-trust translation, DNS-over-HTTPS, WebRTC leak controls, and an interactive X.509 Site Certificate Inspector (Ctrl + Shift + K).
   - title: Clipboard-Mediated Oversight
     details: Web commands and script executions stage safely onto your system clipboard. External terminal scanning tools like Oversight can inspect actions before execution.
   - title: User Scripts & Styles Engine
     details: Native injection of local .user.js and .user.css files without extension overhead. Automatic file watching and live hot-reloading keep workflows fluid.
-  - title: Markdown Scratchpad & Tools
-    details: Instant Markdown quick notes (Ctrl + N), actionable history overlay (Ctrl + Shift + H), and structured bookmarks built right into the interface.
+  - title: Notes, Reminders & Tools
+    details: Local-first Markdown Notes & Reminders manager (Ctrl + N) with selection clipping (Ctrl + Shift + C), actionable history overlay (Ctrl + Shift + H), and structured bookmarks built right into the interface.
   - title: Distro-Agnostic & Zero Telemetry
     details: Distro-agnostic AppImage, Deb, RPM, and Arch packaging. Zero telemetry, zero usage tracking, and anonymous GitHub release notifications for effortless updates.
 ---
@@ -71,7 +71,7 @@ Keep your hands on the home row. Every major workflow is reachable via concise, 
 | `Ctrl + Shift + N` | Notifications | Open persisted Notifications & Activity overlay |
 | `Ctrl + L` / `o` | Omnibar | Focus status bar address bar with search engine aliases |
 | `Ctrl + Shift + H` | History Overlay | Search, reopen, delete, or purge visited history records |
-| `Ctrl + N` | Scratchpad | Open Markdown quick-notes scratchpad |
+| `Ctrl + N` | Notes & Reminders | Open local-first Markdown Notes & Reminders manager |
 | `Ctrl + Shift + P` | Private Window | Open zero-trace volatile browsing container |
 | `Ctrl + H` / `?` | Preferences | Adjust hardware flags, sleep timeouts, and site shields |
 

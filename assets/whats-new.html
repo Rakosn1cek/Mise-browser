@@ -251,7 +251,7 @@
         <header>
             <div class="tag-row">
                 <span class="badge">Feature Release</span>
-                <span class="version-date">November 2026</span>
+                <span class="version-date">December 2026</span>
                 <a href="https://github.com/Rakosn1cek/Mise-browser/releases" target="_blank" rel="noopener noreferrer" class="github-link">
                     Full Release on GitHub ↗
                 </a>
@@ -260,77 +260,78 @@
                 <img src="icons/Mise-logo48.png" alt="Mise Logo">
                 <h1>What's New in Mise v1.9.2</h1>
             </div>
-            <p class="subtitle">The v1.9.0 Site Certificate Inspector, Threat Shield, Zen Bento New Tab, Persistent Notifications &amp; Modular Architecture Milestone: Interactive X.509 Site Certificate Inspector, opt-in local Malware &amp; Phishing Threat Shield, offline Zen Bento New Tab Deck, persisted Notifications &amp; Activity feed with global mute and foreground web alerts, system-normalised Task Manager accounting, modularised security, user-content, and webview subsystems, startup performance optimisations, and Electron v45.5.0 (Chromium 156).</p>
+            <p class="subtitle">The v1.10.0 Notes &amp; Reminders, Zero-Trust Translation, Keybind Editor, URL Tracking Protection, Fanless Performance &amp; Security Hardening Milestone: Local-first Notes &amp; Reminders manager with selection clipping, opt-in zero-trust selection and Reader View translation, interactive in-app Keybind Editor, opt-in URL Tracking Protection, workspace disk cache inspection and purge on close, background link tab preference, async storage queues and network hot-path optimisations, deep sandbox and SSRF hardening, and Electron v45.6.1 (Chromium 156).</p>
         </header>
 
         <section class="feature-card">
-            <h2 class="feature-title">Interactive Site Certificate Inspector</h2>
+            <h2 class="feature-title">Local-First Notes &amp; Reminders Manager</h2>
             <p class="feature-desc">
-                Inspect TLS trust, issuer chains, Subject Alternative Names, validity windows, and cryptographic fingerprints directly from the status bar or keyboard.
+                The Notes overlay (<kbd>Ctrl + N</kbd>) is now a full multi-file Markdown Notes and local Reminders manager backed strictly by plain files under <code>~/.config/mise-browser/</code>.
             </p>
             <ul class="feature-points">
-                <li><strong>Instant Inspection Modal:</strong> Press <kbd>Ctrl + Shift + K</kbd> or click the status bar security badge (<code>HTTPS</code>, <code>LOCAL TLS</code>, <code>TLS EXCEPTION</code>) to inspect the site's X.509 certificate chain.</li>
-                <li><strong>Passive Observation &amp; Live Re-Verification:</strong> Passively records Chromium's observed certificates with zero extra background traffic; press <kbd>r</kbd> for an on-demand live TLS handshake or <kbd>c</kbd> to copy the SHA-256 fingerprint.</li>
-                <li><strong>Private Profile Isolation &amp; Exception Revocation:</strong> Skips unsolicited probes in the Private workspace and lets you revoke active session TLS exceptions directly from the modal footer.</li>
+                <li><strong>Directory-Backed Notes &amp; Automatic Migration:</strong> Create, preview, edit, and filter multiple Markdown notes under <code>notes/</code> (automatically migrating legacy <code>notes.md</code> into <code>Quick Notes.md</code>) with improved light mode contrast and external editor support.</li>
+                <li><strong>Local Scheduled Reminders:</strong> Schedule reminders stored locally in <code>reminders/</code> with a lightweight main-process scheduler, desktop alerts, Notifications overlay logging, and a centred persistent reminder alert modal.</li>
+                <li><strong>Instant Selection Clipping:</strong> Highlight any passage on a web page and press <kbd>Ctrl + Shift + C</kbd> (or right-click and choose <strong>Save to Notes</strong>) to open it directly in a fresh Markdown note with source citation.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Opt-In Malware &amp; Phishing Threat Shield</h2>
+            <h2 class="feature-title">Opt-In Zero-Trust Translation (Selection &amp; Reader View)</h2>
             <p class="feature-desc">
-                Local-only protection against phishing, scam, and malware domains across both top-level navigations and subresources, disabled by default.
+                Translate highlighted web text or distilled Reader View articles on demand without mutating live webpage DOM nodes or injecting third-party scripts.
             </p>
             <ul class="feature-points">
-                <li><strong>100% Local Matching:</strong> Evaluates requests on-device against HaGeZi's Threat Intelligence Feed (<code>tif.medium.txt</code>) compiled off-thread with zero outbound URL telemetry.</li>
-                <li><strong>Background Feed Refreshes:</strong> Refreshes twice daily when enabled in Preferences under <strong>Privacy &amp; Protection</strong>, backed by atomic <code>0600</code> disk caching.</li>
-                <li><strong>Warning Interstitial &amp; Scoped Bypasses:</strong> Blocked pages show a clear warning screen with a session-only bypass option, whilst <strong>Trusted Sites</strong> remain exempt.</li>
+                <li><strong>Disabled by Default with OpSec Gate:</strong> Translation remains off until you enable it in Preferences and acknowledge the operational security confirmation modal.</li>
+                <li><strong>Anchored Selection Card &amp; Reader View Support:</strong> Right-click selected text to open a floating translation card anchored near the highlight, or translate full distilled Reader View articles cleanly.</li>
+                <li><strong>Scrubbed Host-Only Transport:</strong> Supports self-hosted LibreTranslate, custom endpoints, Lingva, Mozhi, and scrubbed Google providers via host-only IPC, stripping <code>Cookie</code>, <code>Referer</code>, <code>Origin</code>, and <code>User-Agent</code> headers whilst blocking private-IP redirects and protocol downgrades.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Offline Zen Bento New Tab Deck</h2>
+            <h2 class="feature-title">Interactive In-App Keybind Editor</h2>
             <p class="feature-desc">
-                Opening a new tab (<kbd>Ctrl + T</kbd> or <kbd>t</kbd>) now loads a fast, zero-network Bento deck tailored to your active container workspace.
+                Customise browser shortcuts directly inside Preferences (<kbd>Ctrl + H</kbd>) under the new <strong>Keybinds</strong> tab without editing JSON by hand.
             </p>
             <ul class="feature-points">
-                <li><strong>Live Workspace Telemetry:</strong> Displays your active workspace glyph, container partition, sleeping tab count, estimated memory saved, and cookie isolation state.</li>
-                <li><strong>Omni-Jump Input &amp; Search Bangs:</strong> Submit queries directly, type <code>/</code> to open the Command Palette, press <kbd>ArrowDown</kbd> or <kbd>Tab</kbd> for status bar autocomplete, or click quick pills for <code>@ddg</code>, <code>@gh</code>, <code>@arch</code>, <code>@w</code>, and <code>=</code>.</li>
-                <li><strong>Quick Actions &amp; Theme Parity:</strong> Instant access to Notes, Split View, Bookmarks, and Dashboard with full Tokyo Night dark and light mode support.</li>
+                <li><strong>Live Chord Recording &amp; Conflict Resolution:</strong> Click any shortcut badge to record a replacement chord, bind up to 8 chords per action, and resolve conflicts inline with one click.</li>
+                <li><strong>Instant Persistence &amp; Hot-Reload:</strong> Changes save atomically to <code>keybinds.json</code> (<code>0600</code>) and update global shortcuts, the Command Palette, and Help badges immediately without restarting.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Persistent Notifications, Global Mute &amp; Foreground Web Alerts</h2>
+            <h2 class="feature-title">URL Tracking Protection, Workspace Cache &amp; Background Link Tabs</h2>
             <p class="feature-desc">
-                The Notifications &amp; Activity overlay (<kbd>Ctrl + Shift + N</kbd>) now preserves activity across restarts and surfaces live foreground website alerts.
+                Practical privacy and workflow refinements across navigation, containers, and resource management.
             </p>
             <ul class="feature-points">
-                <li><strong>Atomic Feed &amp; Category Counts:</strong> Persists up to 50 recent events to <code>notifications.json</code> with live category tab counters (All, Downloads, System, Web) and verified recent download paths.</li>
-                <li><strong>Persisted Global Mute:</strong> Right-click the sidebar bell to mute or unmute notifications across restarts; while muted, desktop alerts and site notification prompts fail closed.</li>
-                <li><strong>Foreground Web Alerts &amp; Private Exclusion:</strong> Permitted awake tabs forward <code>window.Notification</code> alerts into the <strong>Web</strong> tab, whilst the volatile <strong>Private</strong> workspace leaves zero disk traces.</li>
+                <li><strong>Opt-In URL Tracking Protection:</strong> Enable in Preferences (<strong>Privacy &amp; Protection</strong>) to strip marketing and click-tracking parameters (<code>utm_*</code>, <code>fbclid</code>, <code>gclid</code>, <code>msclkid</code>, and domain-scoped tokens) on <code>GET</code> navigations and copy/share actions whilst exempting Trusted Sites and OAuth or signed URLs.</li>
+                <li><strong>Workspace Disk Cache Inspector &amp; Purge on Close:</strong> Inspect per-workspace disk cache sizes and clear individual container caches inside the Task Manager (<kbd>Ctrl + Shift + T</kbd>), or enable optional automatic cache purging on exit in Preferences.</li>
+                <li><strong>Open Link Tabs in Background:</strong> Configure whether link-spawned tabs switch focus immediately or open quietly in the background via the new Preferences toggle.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Task Manager Process &amp; CPU Accounting</h2>
+            <h2 class="feature-title">Fanless Performance, Async Storage &amp; Modular Architecture</h2>
             <p class="feature-desc">
-                Enhanced kernel-level resource accounting and complete process visibility inside the Task Manager overlay (<kbd>Ctrl + Shift + T</kbd>).
+                Engineered for cooler, quieter, and snappier browsing on fanless Linux laptops and low-resource hardware.
             </p>
             <ul class="feature-points">
-                <li><strong>System-Normalised CPU Scaling:</strong> Normalises CPU percentages to 100% total system capacity across all cores to align directly with <code>btop</code> and desktop monitors.</li>
-                <li><strong>Core &amp; Utility Process Labels:</strong> Clearly identifies Browser Main, GPU Compositor, Mise Interface, Chromium utility services (Network, Storage, Audio, Data Decoder), and site-isolated subframe renderers.</li>
+                <li><strong>Compositing, Idle Timers &amp; Adaptive Engine Controls:</strong> Optimised compositing layers, coalesced idle/clock/reminder timers, and refined adaptive engine controls reduce background CPU wakeups.</li>
+                <li><strong>Network Hot-Path &amp; Worker Filter Fetching:</strong> Optimised the <code>webRequest</code> hot-path, moved adblocker filter fetching into the worker thread, and consolidated guest bootstrap IPC.</li>
+                <li><strong>Async Storage Queues &amp; Leak Fixes:</strong> Moved session, history, bookmarks, notes, downloads, and userscript storage writes to async debounced queues with clean shutdown flushes, deferred startup tasks, and resolved renderer listener leaks.</li>
+                <li><strong>Modular Command Palette &amp; Preferences:</strong> Split the Command Palette, Command Catalog (3 domain modules), Preferences, Email Handler, and WebRTC Controller into focused ES modules.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Modular Architecture, Startup Performance &amp; Engine Upgrade</h2>
+            <h2 class="feature-title">Deep Sandbox, Network Security Hardening &amp; Engine Upgrade</h2>
             <p class="feature-desc">
-                Substantial internal modularisation, faster startup paths, and an updated Chromium runtime.
+                Comprehensive defence-in-depth hardening across userscripts, internal pages, network transports, permissions, and Private mode.
             </p>
             <ul class="feature-points">
-                <li><strong>Subsystem Modularisation:</strong> Decomposed <code>modules/webview.js</code> (9 submodules), <code>security.js</code> (7 <code>main/security/</code> submodules), and <code>userContent.js</code> (6 <code>main/userContent/</code> submodules) into lean facades.</li>
-                <li><strong>Faster Cold Starts &amp; Lower Heap Spikes:</strong> Lazy-loads <code>undici</code> and <code>electron-updater</code>, exits early on duplicate instances, lazily allocates the Private session, caches renderer configuration, and cleans up timers on quit.</li>
-                <li><strong>Engine Upgrade:</strong> Updated to <strong>Electron v45.5.0</strong> (<strong>Chromium 156</strong>), backed by 97 automated test suites.</li>
+                <li><strong>Sandbox &amp; Bridge Hardening:</strong> Prototype-isolated userscript bridges with granular <code>@grant</code> checks and Private-mode exclusion, canonical internal-page CSP and bridge scoping (<code>viewer.html</code>, <code>error.html</code>, <code>newtab.html</code>), hardened Reader View sanitisation, and strict TLS validation in live certificate probes.</li>
+                <li><strong>Network, Permission &amp; Private Isolation:</strong> Expanded SSRF IP blocklists with DNS-pinned sockets and streaming byte caps, per-origin Permission Vault scoping (<code>scheme + host + port</code> with IPv6 support), and a complete Private Profile (<code>MisePrivateProfile</code>) isolation audit.</li>
+                <li><strong>Engine &amp; Test Coverage:</strong> Updated to <strong>Electron v45.6.1</strong> (<strong>Chromium 156</strong>), patched upstream dependencies (<code>cross-spawn</code>, <code>minimatch</code>, <code>tar</code>), and expanded automated verification to <strong>116 test suites</strong>.</li>
             </ul>
         </section>
 
