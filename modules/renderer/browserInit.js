@@ -13,6 +13,7 @@ import { toggleDarkReaderOnActiveTab } from '../darkReader.js';
 import { toggleSplitView, cycleSplitOrientation } from '../splitView.js';
 import { displayAddressOverlay, setupAddressBarAutocomplete } from '../navigation.js';
 import { toggleDashboardView } from '../overlays/dashboard.js';
+import { restorePeekFromSession } from '../overlays/peekModal.js';
 import { 
     toggleBookmarksOverlay, 
     loadBookmarksAndQuickmarks, 
@@ -250,6 +251,7 @@ export async function initializeBrowser() {
     initPermissionsOverlay();
     initClock();
     initWindowControls(initialCfg);
+    restorePeekFromSession();
 
     const startupBehavior = initialCfg?.startup_behavior || 'restore';
     if (!isCrashRecovery) {

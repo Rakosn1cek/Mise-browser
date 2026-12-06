@@ -1,7 +1,6 @@
 import { state } from '../state.js';
 import { setTargetUrl } from '../statusBar.js';
 import { openNotesInExternalApp } from '../overlays/notes.js';
-import { closePeekModal, isPeekModalActive } from '../overlays/peekModal.js';
 import { toggleTabAudioMute, toggleGlobalAudioMute } from './audioManager.js';
 import { toggleReaderViewOnActiveTab, exportActiveTabToNotes, exportActiveTabToExternal } from './tabLifecycle.js';
 import { spawnNewBlankTab, handleTabRemoval, togglePinActiveTab } from './tabOperations.js';
@@ -139,8 +138,6 @@ export function handleNormalModeAction(action, extra, webview, currentWS, idx) {
                 window.closeCertificateModal?.();
             } else if (typeof window.isQrModalActive === 'function' && window.isQrModalActive()) {
                 window.closeQrModal?.();
-            } else if (typeof isPeekModalActive === 'function' && isPeekModalActive()) {
-                closePeekModal();
             } else if (state.notesActive && typeof window.toggleNotesOverlay === 'function') {
                 window.toggleNotesOverlay();
             } else if (state.bookmarksActive && typeof window.toggleBookmarksOverlay === 'function') {

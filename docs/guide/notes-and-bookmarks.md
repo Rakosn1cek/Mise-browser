@@ -69,4 +69,4 @@ Quickmarks are saved in:
 - Search through your browsing history in real time.
 - Press **Enter** on any result to open the page.
 - Press **x** or **Delete** (or click the row trash icon) to remove a single history entry, or click **Purge History** to wipe all stored history records from `history.json`.
-- Toggle **Keep History** in Preferences (**Privacy & Protection**) at any time to pause recording future visits without losing existing entries. History is never recorded in the **Private** workspace or ephemeral **Peek** modals.
+- Toggle **Keep History** in Preferences (**Privacy & Protection**) at any time to pause recording future visits without losing existing entries. History is never recorded in the **Private** workspace or ephemeral **Glance** preview windows.

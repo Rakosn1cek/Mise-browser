@@ -43,7 +43,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 | :--- | :--- | :--- |
 | **Ctrl + F** | `trigger-hints` | Toggles Link Hints overlay for mouse-free clicking |
 | **Ctrl + G** | `trigger-glance` | Toggles Ephemeral Tab Peek (Glance) hints for previewing links |
-| **Shift + Click** | `peek-preview` | Opens link in Ephemeral Tab Peek modal preview frame |
+| **Shift + Click** | `peek-preview` | Opens link in floating Glance preview window |
 | **Ctrl + D** | `toggle-dark-reader` | Toggles Dark Reader high-contrast dark theme on active tab |
 | **F9** | `toggle-reader-view` | Toggles Native Reader View (distilled readable article format) |
 | **Enter** / **n** | `find-next` | Finds next match in active page |

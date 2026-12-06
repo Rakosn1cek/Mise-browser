@@ -12,8 +12,8 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     const source = fs.readFileSync(path.join(__dirname, '../modules/overlays/peekModal.js'), 'utf8');
 
     assert(
-        source.includes("import { destroyGuestWebview } from '../webview.js';"),
-        'peekModal.js must import destroyGuestWebview from ../webview.js'
+        source.includes("import { destroyGuestWebview, renderWorkspaceUI } from '../webview.js';"),
+        'peekModal.js must import destroyGuestWebview and renderWorkspaceUI from ../webview.js'
     );
     assert(
         source.includes("import { getWorkspacePartition, focusActiveWebview, isSafeTabUrl } from '../utils.js';"),
@@ -38,6 +38,46 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     assert(
         source.includes("export function promotePeekToTab"),
         'peekModal.js must export promotePeekToTab to support promoting preview to permanent tab'
+    );
+    assert(
+        source.includes("from './glanceWindow.js'"),
+        'peekModal.js must import floating window helpers from ./glanceWindow.js'
+    );
+    assert(
+        !source.includes('overlay.onclick'),
+        'peekModal.js must not bind click-outside-to-close on overlay'
+    );
+
+    const guestActionsSource = fs.readFileSync(path.join(__dirname, '../modules/webview/guestActions.js'), 'utf8');
+    assert(
+        !guestActionsSource.includes('closePeekModal'),
+        'guestActions.js must not close Glance on main-page Escape'
+    );
+
+    const cssSource = fs.readFileSync(path.join(__dirname, '../styles/components.css'), 'utf8');
+    assert(
+        cssSource.includes('body.glance-interacting webview'),
+        'components.css must disable webview pointer events during Glance drag/resize'
+    );
+    assert(
+        /\.peek-modal-overlay\s*\{[^}]*pointer-events:\s*none/.test(cssSource),
+        'components.css .peek-modal-overlay must set pointer-events: none'
+    );
+
+    const preloadSourceForGlance = fs.readFileSync(path.join(__dirname, '../webview-preload.js'), 'utf8');
+    assert(
+        preloadSourceForGlance.includes("'set-glance-preview'") &&
+        preloadSourceForGlance.includes("isGlancePreview") &&
+        preloadSourceForGlance.includes("'promote-peek'"),
+        'webview-preload.js must register set-glance-preview and dispatch promote-peek only when isGlancePreview is true'
+    );
+
+    const tabStripSource = fs.readFileSync(path.join(__dirname, '../modules/webview/tabStrip.js'), 'utf8');
+    assert(
+        tabStripSource.includes('isPeekPrivatePartition') &&
+        tabStripSource.includes('closePeekModal') &&
+        tabStripSource.includes('isPeekPrivatePartition() !== isPrivateContext'),
+        'tabStrip.js must close Glance on private partition boundary mismatch'
     );
 
     console.log('✓ peekModal.js imports, memory detachment, and URL guards verified');
@@ -159,15 +199,38 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
         }
     };
 
+    let showCount = 0;
+    let hideCount = 0;
+    let attachCount = 0;
+    let minimiseCount = 0;
+    const insideEl = { id: 'InsidePeekEl' };
+    const outsideEl = { id: 'OutsidePageEl' };
+
     const mockTitle = { textContent: '' };
     const mockUrl = { textContent: '', title: '' };
     const mockCloseBtn = { onclick: null };
     const mockPromoteBtn = { onclick: null };
+    const mockBackBtn = { onclick: null };
+    const mockForwardBtn = { onclick: null };
+    const mockReloadBtn = { onclick: null };
+    const mockMinBtn = { onclick: null };
 
+    const mockWinEl = {
+        focus() {
+            mockDocument.activeElement = insideEl;
+        }
+    };
     const mockOverlay = {
         style: {
             get display() { return overlayDisplay; },
             set display(val) { overlayDisplay = val; }
+        },
+        querySelector(sel) {
+            if (sel === '.peek-modal-window') return mockWinEl;
+            return null;
+        },
+        contains(el) {
+            return el === insideEl;
         }
     };
 
@@ -190,11 +253,11 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
         miseAPI: {
             getWebviewPreloadPath: () => '/path/to/webview-preload.js',
             saveSession: (s) => { savedSessionState = s; }
-        },
-        renderWorkspaceUI: (idx) => { renderedWorkspaceIdx = idx; }
+        }
     };
 
     const mockDocument = {
+        activeElement: outsideEl,
         getElementById(id) {
             if (id === 'PeekModalOverlay') return mockOverlay;
             if (id === 'PeekModalWebviewContainer') return mockContainer;
@@ -202,16 +265,25 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
             if (id === 'PeekModalUrl') return mockUrl;
             if (id === 'ClosePeekModalBtn') return mockCloseBtn;
             if (id === 'PromotePeekTabBtn') return mockPromoteBtn;
+            if (id === 'PeekBackBtn') return mockBackBtn;
+            if (id === 'PeekForwardBtn') return mockForwardBtn;
+            if (id === 'PeekReloadBtn') return mockReloadBtn;
+            if (id === 'MinimisePeekModalBtn') return mockMinBtn;
             return null;
         },
         createElement(tagName) {
             const attrs = new Map();
             const listeners = {};
+            const sentMessages = [];
             return {
                 tagName: tagName.toUpperCase(),
                 style: {},
+                sentMessages,
+                focusCalled: false,
                 setAttribute(k, v) { attrs.set(k, v); },
                 getAttribute(k) { return attrs.get(k); },
+                send(ch, val) { sentMessages.push([ch, val]); },
+                focus() { this.focusCalled = true; },
                 addEventListener(evt, fn) {
                     if (!listeners[evt]) listeners[evt] = [];
                     listeners[evt].push(fn);
@@ -256,7 +328,11 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     }
 
     function mockGetWorkspacePartition(ws) {
-        return `persist:workspace_${ws}`;
+        return ws === 'Private' ? 'MisePrivateProfile' : `persist:workspace_${ws}`;
+    }
+
+    function mockRenderWorkspaceUI(idx) {
+        renderedWorkspaceIdx = idx;
     }
 
     const strippedSource = peekSource
@@ -264,33 +340,57 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
         .replace(/export\s+function/g, 'function');
 
     const factory = new Function(
-        'document', 'window', 'state', 'getWorkspacePartition', 'focusActiveWebview', 'isSafeTabUrl', 'destroyGuestWebview',
-        `${strippedSource}\nreturn { isPeekModalActive, openPeekModal, closePeekModal, promotePeekToTab };`
+        'document', 'window', 'state', 'getWorkspacePartition', 'focusActiveWebview', 'isSafeTabUrl', 'destroyGuestWebview', 'renderWorkspaceUI',
+        'attachGlanceWindow', 'showGlanceWindow', 'hideGlanceWindow', 'toggleGlanceMinimise', 'getGlanceMode', 'getGlanceGeometry',
+        `${strippedSource}\nreturn { isPeekModalActive, isPeekPrivatePartition, openPeekModal, closePeekModal, promotePeekToTab, restorePeekFromSession };`
     );
 
-    const { isPeekModalActive, openPeekModal, closePeekModal, promotePeekToTab } = factory(
+    const mockGlanceGeom = { left: 100, top: 80, width: 640, height: 480 };
+    const { isPeekModalActive, isPeekPrivatePartition, openPeekModal, closePeekModal, promotePeekToTab, restorePeekFromSession } = factory(
         mockDocument,
         mockWindow,
         mockState,
         mockGetWorkspacePartition,
         mockFocusActiveWebview,
         mockIsSafeTabUrl,
-        mockDestroyGuestWebview
+        mockDestroyGuestWebview,
+        mockRenderWorkspaceUI,
+        () => { attachCount++; },
+        () => { showCount++; },
+        () => { hideCount++; },
+        () => { minimiseCount++; },
+        () => 'normal',
+        () => mockGlanceGeom
     );
 
-    // 4A: Valid URL opens modal
+    // 4A: Valid URL opens floating Glance and focuses it
     openPeekModal('https://example.com/peek');
     assert.equal(isPeekModalActive(), true, 'openPeekModal must activate modal overlay');
+    assert.equal(isPeekPrivatePartition(), false, 'Normal workspace Glance must not report private partition');
+    assert.equal(mockDocument.activeElement, insideEl, 'openPeekModal must focus the Glance window');
+    assert.equal(showCount, 1, 'showGlanceWindow must be invoked on open');
     assert.equal(containerElements.length, 1, 'Transient webview must be mounted');
     assert.equal(containerElements[0].getAttribute('src'), 'https://example.com/peek');
     assert.equal(mockUrl.textContent, 'example.com', 'Hostname must be formatted into url element');
 
-    // 4B: Escape key closes modal and returns focus without residue
+    containerElements[0]._emit('dom-ready');
+    assert.deepEqual(containerElements[0].sentMessages[0], ['set-glance-preview', true], 'dom-ready must arm Glance guest preload');
+
+    // 4B-pre: Escape and Ctrl+Enter outside Glance do not close or promote it
     assert(windowListeners.has('keydown'), 'Window keydown listener must be attached');
+    mockDocument.activeElement = outsideEl;
+    mockWindow.dispatchEvent('keydown', { key: 'Escape', preventDefault: () => {} });
+    assert.equal(isPeekModalActive(), true, 'Escape outside Glance must leave Glance open');
+    mockWindow.dispatchEvent('keydown', { key: 'Enter', ctrlKey: true, preventDefault: () => {} });
+    assert.equal(isPeekModalActive(), true, 'Ctrl+Enter outside Glance must not promote');
+
+    // 4B: Escape key inside Glance closes it and returns focus without residue
+    mockDocument.activeElement = insideEl;
     const escEvent = { key: 'Escape', preventDefault: () => {} };
     mockWindow.dispatchEvent('keydown', escEvent);
 
-    assert.equal(isPeekModalActive(), false, 'Escape key must close peek modal');
+    assert.equal(isPeekModalActive(), false, 'Escape key inside Glance must close peek modal');
+    assert.equal(hideCount, 1, 'hideGlanceWindow must be invoked on close');
     assert.equal(destroyedWebviews.length, 1, 'Modal webview must be destroyed via destroyGuestWebview');
     assert.equal(mockContainer.innerHTML, '', 'Container must be empty on close');
     assert.equal(focusedActiveWebviewCount, 1, 'focusActiveWebview must be invoked on close');
@@ -301,18 +401,141 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     openPeekModal('javascript:alert(1)');
     assert.equal(isPeekModalActive(), false, 'openPeekModal must reject javascript: scheme');
 
-    // 4D: Promoting peek to tab appends to active workspace
+    // 4D: Promoting peek to tab via Ctrl+Enter inside Glance appends and invokes imported renderWorkspaceUI
     openPeekModal('https://example.com/promoted');
     assert.equal(isPeekModalActive(), true);
-    promotePeekToTab();
+    mockWindow.dispatchEvent('keydown', { key: 'Enter', ctrlKey: true, preventDefault: () => {} });
 
-    assert.equal(isPeekModalActive(), false, 'promotePeekToTab must close modal');
+    assert.equal(isPeekModalActive(), false, 'Ctrl+Enter inside Glance must close and promote');
     assert.equal(mockState.sessionState.workspaces['Workspace 1'].length, 2, 'Tab must be added to workspace');
     assert.equal(mockState.sessionState.workspaces['Workspace 1'][1], 'https://example.com/promoted');
-    assert.equal(renderedWorkspaceIdx, 1, 'Workspace UI must re-render at new tab index');
+    assert.equal(renderedWorkspaceIdx, 1, 'Imported renderWorkspaceUI must re-render at new tab index');
     assert.notEqual(savedSessionState, null, 'Session state must be saved');
 
-    console.log('✓ Functional peek modal lifecycle, security filtering, and tab promotion verified');
+    // 4E: Promoting peek via guest ipc-message ('promote-peek') invokes imported renderWorkspaceUI
+    openPeekModal('https://example.com/promoted-ipc');
+    assert.equal(isPeekModalActive(), true);
+    containerElements[0]._emit('ipc-message', { channel: 'normal-mode-action', args: ['promote-peek'] });
+    assert.equal(isPeekModalActive(), false, 'Guest promote-peek IPC must close and promote');
+    assert.equal(mockState.sessionState.workspaces['Workspace 1'][2], 'https://example.com/promoted-ipc');
+    assert.equal(renderedWorkspaceIdx, 2, 'Imported renderWorkspaceUI must re-render at index 2');
+
+    // 4F: Private partition tracking & session persistence
+    mockState.sessionState.current_workspace = 'Private';
+    openPeekModal('https://example.com/private-peek');
+    assert.equal(isPeekPrivatePartition(), true, 'Private workspace Glance must report private partition');
+    assert.equal(mockState.sessionState.glance.open, false, 'Private Glance must never persist open: true');
+    assert.equal(mockState.sessionState.glance.url, null, 'Private Glance must never persist URL');
+    closePeekModal();
+    assert.equal(isPeekPrivatePartition(), false, 'Closing Glance must clear private partition flag');
+
+    mockState.sessionState.current_workspace = 'Workspace 1';
+    mockState.globalPrivateModeActive = true;
+    openPeekModal('https://example.com/global-private');
+    assert.equal(isPeekPrivatePartition(), true, 'Global private mode Glance must report private partition');
+    assert.equal(mockState.sessionState.glance.open, false, 'Global private Glance must not persist open: true');
+    closePeekModal();
+    mockState.globalPrivateModeActive = false;
+
+    // 4G: Non-private Glance persistence and restorePeekFromSession
+    openPeekModal('https://example.com/persist-me');
+    assert.equal(mockState.sessionState.glance.open, true, 'openPeekModal must persist glance.open = true');
+    assert.equal(mockState.sessionState.glance.url, 'https://example.com/persist-me', 'openPeekModal must persist glance.url');
+    assert.deepEqual(mockState.sessionState.glance.geometry, mockGlanceGeom, 'openPeekModal must persist glance.geometry');
+    closePeekModal();
+    assert.equal(mockState.sessionState.glance.open, false, 'closePeekModal must persist glance.open = false');
+    assert.equal(mockState.sessionState.glance.url, null, 'closePeekModal must clear glance.url');
+    assert.deepEqual(mockState.sessionState.glance.geometry, mockGlanceGeom, 'closePeekModal must preserve glance.geometry');
+
+    mockState.sessionState.glance = {
+        open: true,
+        url: 'https://example.com/restored',
+        mode: 'minimised',
+        geometry: { left: 200, top: 120, width: 700, height: 500 }
+    };
+    assert.equal(restorePeekFromSession(), true, 'restorePeekFromSession must reopen saved non-private Glance');
+    assert.equal(isPeekModalActive(), true, 'Glance must be active after restore');
+    assert.equal(containerElements[0].getAttribute('src'), 'https://example.com/restored');
+    closePeekModal();
+
+    mockState.sessionState.current_workspace = 'Private';
+    mockState.sessionState.glance = { open: true, url: 'https://example.com/should-not-restore', mode: 'normal', geometry: null };
+    assert.equal(restorePeekFromSession(), false, 'restorePeekFromSession must refuse to restore in Private workspace');
+    assert.equal(isPeekModalActive(), false);
+    mockState.sessionState.current_workspace = 'Workspace 1';
+
+    mockState.sessionState.glance = { open: true, url: 'javascript:alert(1)', mode: 'normal', geometry: null };
+    assert.equal(restorePeekFromSession(), false, 'restorePeekFromSession must reject unsafe URLs');
+
+    console.log('✓ Functional peek modal lifecycle, security filtering, persistence, and tab promotion verified');
+}
+
+// 5. glanceWindow.js geometry unit tests
+{
+    const gwSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/glanceWindow.js'), 'utf8')
+        .replace(/import\s+[^;]+;\s*/g, '')
+        .replace(/export\s+function/g, 'function');
+
+    const gwFactory = new Function(
+        `${gwSource}\nreturn { defaultGlanceGeometry, clampGlanceGeometry };`
+    );
+    const { defaultGlanceGeometry, clampGlanceGeometry } = gwFactory();
+
+    const tooSmall = clampGlanceGeometry({ left: 10, top: 10, width: 100, height: 80 }, 1280, 800);
+    assert.equal(tooSmall.width, 360, 'Minimum width must be enforced at 360px');
+    assert.equal(tooSmall.height, 240, 'Minimum height must be enforced at 240px');
+
+    const offTop = clampGlanceGeometry({ left: 50, top: -40, width: 500, height: 400 }, 1280, 800);
+    assert.equal(offTop.top, 0, 'Header must not be dragged above top edge');
+
+    const offBottom = clampGlanceGeometry({ left: 50, top: 900, width: 500, height: 400 }, 1280, 800);
+    assert.equal(offBottom.top, 760, 'Header must remain visible above bottom edge');
+
+    const offRight = clampGlanceGeometry({ left: 5000, top: 50, width: 500, height: 400 }, 1280, 800);
+    assert(offRight.left <= 1280 - 120, 'At least 120px of header must remain visible on right');
+
+    const offLeft = clampGlanceGeometry({ left: -5000, top: 50, width: 500, height: 400 }, 1280, 800);
+    assert(offLeft.left >= 120 - 500, 'At least 120px of header must remain visible on left');
+
+    const area = { left: 220, top: 0, width: 1060, height: 772 };
+    const def = defaultGlanceGeometry(1280, 800, area);
+    assert(def.left >= area.left, 'Default placement must be inside content area');
+    assert(def.left + def.width <= area.left + area.width, 'Default placement must stay within content area width');
+    assert(def.left > area.left + area.width * 0.2, 'Default placement must be right-aligned');
+
+    console.log('✓ glanceWindow.js clamping and default geometry verified');
+}
+
+// 6. sessionStore.js glance sanitisation unit tests
+{
+    const sessionStore = require('../main/sessionStore.js');
+    const geom = { left: 120, top: 60, width: 720, height: 540 };
+
+    const cleanNormal = sessionStore.sanitizeSessionForDisk({
+        current_workspace: 'Workspace 1',
+        workspaces: { 'Workspace 1': ['https://example.com'] },
+        glance: {
+            open: true,
+            url: 'https://example.com/path?token=secret123&access_token=abc&keep=1',
+            mode: 'minimised',
+            geometry: geom
+        }
+    });
+    assert.equal(cleanNormal.glance.open, true);
+    assert.equal(cleanNormal.glance.mode, 'minimised');
+    assert.deepEqual(cleanNormal.glance.geometry, geom);
+    assert(!cleanNormal.glance.url.includes('access_token='), 'Sensitive tokens in Glance URL must be scrubbed');
+
+    const cleanPrivate = sessionStore.sanitizeSessionForDisk({
+        current_workspace: 'Private',
+        workspaces: { 'Workspace 1': ['https://example.com'], Private: ['https://secret.test'] },
+        glance: { open: true, url: 'https://secret.test/peek', mode: 'normal', geometry: geom }
+    });
+    assert.equal(cleanPrivate.glance.open, false, 'Private workspace Glance must not persist open: true to disk');
+    assert.equal(cleanPrivate.glance.url, null, 'Private workspace Glance URL must be stripped on disk');
+    assert.deepEqual(cleanPrivate.glance.geometry, geom, 'Geometry may still be preserved');
+
+    console.log('✓ sessionStore.js glance sanitisation verified');
 }
 
 console.log('All Mise Ephemeral Tab Peek ("Glance") regression tests passed successfully!');

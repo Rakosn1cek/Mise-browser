@@ -899,6 +899,11 @@ ipcRenderer.on('set-passthrough-mode', (_event, enabled) => {
     isPassthroughMode = !!enabled;
 });
 
+let isGlancePreview = false;
+ipcRenderer.on('set-glance-preview', (_event, enabled) => {
+    isGlancePreview = Boolean(enabled);
+});
+
 // Guest input focus tracking for Insert mode indicator
 let lastInputFocusState = false;
 function setInputFocusState(focused) {
@@ -995,6 +1000,15 @@ window.addEventListener('keydown', (e) => {
 
     // In passthrough mode, let all keystrokes pass directly to guest application
     if (isPassthroughMode) {
+        return;
+    }
+
+    // Ctrl+Enter (or Cmd+Enter) promotes Glance preview to a permanent tab
+    if (isGlancePreview && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        try { ipcRenderer.sendToHost('normal-mode-action', 'promote-peek'); } catch (err) {}
         return;
     }
 

@@ -117,10 +117,53 @@ function sanitiseSessionFavicon(rawIcon, budgetState) {
     return null;
 }
 
+function sanitiseGlanceState(rawGlance, isCurrentPrivate) {
+    if (!rawGlance || typeof rawGlance !== 'object' || Array.isArray(rawGlance)) {
+        return undefined;
+    }
+
+    let geometry = null;
+    if (rawGlance.geometry && typeof rawGlance.geometry === 'object' && !Array.isArray(rawGlance.geometry)) {
+        const { left, top, width, height } = rawGlance.geometry;
+        if (Number.isFinite(left) && Number.isFinite(top) && Number.isFinite(width) && Number.isFinite(height)) {
+            geometry = {
+                left: Math.round(left),
+                top: Math.round(top),
+                width: Math.round(width),
+                height: Math.round(height)
+            };
+        }
+    }
+
+    const validModes = ['normal', 'minimised', 'maximised'];
+    const mode = validModes.includes(rawGlance.mode) ? rawGlance.mode : 'normal';
+
+    if (isCurrentPrivate || rawGlance.private === true || rawGlance.open !== true) {
+        return { open: false, url: null, mode: 'normal', geometry };
+    }
+
+    if (typeof rawGlance.url !== 'string' || rawGlance.url.length > 16384) {
+        return { open: false, url: null, mode: 'normal', geometry };
+    }
+
+    const hasHttpScheme = (u) => u.startsWith('http://') || u.startsWith('https://');
+    if (!hasHttpScheme(rawGlance.url)) {
+        return { open: false, url: null, mode: 'normal', geometry };
+    }
+
+    const scrubbedUrl = scrubSensitiveUrl(rawGlance.url);
+    if (typeof scrubbedUrl !== 'string' || !hasHttpScheme(scrubbedUrl)) {
+        return { open: false, url: null, mode: 'normal', geometry };
+    }
+
+    return { open: true, url: scrubbedUrl, mode, geometry };
+}
+
 function sanitizeSessionForDisk(sessionData) {
     if (!sessionData || typeof sessionData !== 'object') return sessionData;
     const clone = { ...sessionData };
     const isPrivateWS = (k) => String(k).trim().toLowerCase() === 'private';
+    const isCurrentPrivate = isPrivateWS(sessionData.current_workspace);
     const faviconBudget = { used: 0 };
 
     for (const key of SESSION_WORKSPACE_MAPS) {
@@ -143,6 +186,15 @@ function sanitizeSessionForDisk(sessionData) {
                 }
             }
             clone[key] = nextMap;
+        }
+    }
+
+    if (sessionData.glance !== undefined) {
+        const cleanGlance = sanitiseGlanceState(sessionData.glance, isCurrentPrivate);
+        if (cleanGlance !== undefined) {
+            clone.glance = cleanGlance;
+        } else {
+            delete clone.glance;
         }
     }
 
@@ -753,6 +805,31 @@ function registerSessionIpc(ipcMain) {
                     return false;
                 }
                 if (visual.glyph !== undefined && (typeof visual.glyph !== 'string' || visual.glyph.length > 16)) {
+                    return false;
+                }
+            }
+        }
+
+        if (sessionData.glance !== undefined) {
+            const g = sessionData.glance;
+            if (!g || typeof g !== 'object' || Array.isArray(g)) {
+                return false;
+            }
+            if (g.open !== undefined && typeof g.open !== 'boolean') {
+                return false;
+            }
+            if (g.url !== undefined && g.url !== null && (typeof g.url !== 'string' || g.url.length > 16384)) {
+                return false;
+            }
+            if (g.mode !== undefined && g.mode !== 'normal' && g.mode !== 'minimised' && g.mode !== 'maximised') {
+                return false;
+            }
+            if (g.geometry !== undefined && g.geometry !== null) {
+                if (typeof g.geometry !== 'object' || Array.isArray(g.geometry)) {
+                    return false;
+                }
+                const { left, top, width, height } = g.geometry;
+                if (!Number.isFinite(left) || !Number.isFinite(top) || !Number.isFinite(width) || !Number.isFinite(height)) {
                     return false;
                 }
             }
