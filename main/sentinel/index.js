@@ -98,25 +98,17 @@ async function previewRemoteUrl(rawUrl, opts = {}) {
     return getPreviewService().previewUrl(rawUrl, opts);
 }
 
-async function quarantineFile(srcPath, opts = {}) {
+async function detonateText(text, opts = {}) {
     assertEnabled();
-    return getVault().quarantineFile(srcPath, opts);
+    const cfg = config.loadBrowserConfig();
+    const mutedRules = opts.mutedRules || cfg.sentinel_muted_rules || [];
+    return require('./detonation/index').detonatePayload(text, { ...opts, mutedRules });
 }
 
-async function listQuarantined() {
-    assertEnabled();
-    return getVault().listQuarantined();
-}
-
-async function restoreQuarantined(id, opts = {}) {
-    assertEnabled();
-    return getVault().restoreQuarantined(id, opts);
-}
-
-async function deleteQuarantined(id) {
-    assertEnabled();
-    return getVault().deleteQuarantined(id);
-}
+async function quarantineFile(srcPath, opts = {}) { assertEnabled(); return getVault().quarantineFile(srcPath, opts); }
+async function listQuarantined() { assertEnabled(); return getVault().listQuarantined(); }
+async function restoreQuarantined(id, opts = {}) { assertEnabled(); return getVault().restoreQuarantined(id, opts); }
+async function deleteQuarantined(id) { assertEnabled(); return getVault().deleteQuarantined(id); }
 
 async function shutdown() {
     if (intel) intel.clearCache();
@@ -136,6 +128,7 @@ module.exports = {
     scanFile,
     scanRemoteUrl,
     previewRemoteUrl,
+    detonateText,
     quarantineFile,
     listQuarantined,
     restoreQuarantined,

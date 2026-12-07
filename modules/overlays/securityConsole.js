@@ -432,6 +432,30 @@ async function runScriptScanFromUI() {
     }
 }
 
+async function runDetonationFromUI() {
+    const scriptEl = document.getElementById('SentinelScriptInput');
+    const nameEl = document.getElementById('SentinelFileNameInput');
+    const statusEl = document.getElementById('SentinelScannerStatus');
+    if (!scriptEl || !window.miseAPI || typeof window.miseAPI.sentinelDetonateText !== 'function') return;
+
+    const text = scriptEl.value || '';
+    if (!text.trim()) return;
+    if (statusEl) statusEl.textContent = 'Detonating payload inside disposable sandbox (1.5 s max)...';
+
+    try {
+        currentReport = await window.miseAPI.sentinelDetonateText({
+            text,
+            fileName: (nameEl && nameEl.value.trim()) || 'payload.js'
+        });
+        selectedFindingIdx = 0;
+        if (statusEl) statusEl.textContent = '';
+        switchTab('report');
+        renderReport();
+    } catch (err) {
+        if (statusEl) statusEl.textContent = err && err.message ? err.message : 'Sandbox detonation failed.';
+    }
+}
+
 async function runUrlScanFromUI() {
     const urlEl = document.getElementById('SentinelRemoteUrlInput');
     const statusEl = document.getElementById('SentinelScannerStatus');
@@ -501,6 +525,7 @@ function initSecurityConsole() {
     });
     document.getElementById('SentinelTabBtnQuarantine')?.addEventListener('click', () => switchTab('quarantine'));
     document.getElementById('SentinelScanScriptBtn')?.addEventListener('click', runScriptScanFromUI);
+    document.getElementById('SentinelDetonateBtn')?.addEventListener('click', runDetonationFromUI);
     document.getElementById('SentinelScanUrlBtn')?.addEventListener('click', runUrlScanFromUI);
     document.getElementById('SentinelToggleLayersBtn')?.addEventListener('click', () => {
         showDecodedLayers = !showDecodedLayers;

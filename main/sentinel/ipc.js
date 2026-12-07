@@ -9,6 +9,7 @@ const SENTINEL_CHANNELS = Object.freeze([
     'sentinel:scan-file',
     'sentinel:scan-remote-url',
     'sentinel:preview-url',
+    'sentinel:detonate-text',
     'sentinel:quarantine-list',
     'sentinel:quarantine-restore',
     'sentinel:quarantine-delete',
@@ -46,6 +47,13 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
         const fileName = typeof payload.fileName === 'string' ? payload.fileName : 'snippet.txt';
         const profile = typeof payload.profile === 'string' ? payload.profile : null;
         return getSentinel().scanText(text, { fileName, profile });
+    });
+
+    ipcMain.handle('sentinel:detonate-text', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const text = typeof payload.text === 'string' ? payload.text : '';
+        const fileName = typeof payload.fileName === 'string' ? payload.fileName : 'payload.js';
+        return getSentinel().detonateText(text, { fileName });
     });
 
     ipcMain.handle('sentinel:scan-file', async (event, payload = {}) => {

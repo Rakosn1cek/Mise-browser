@@ -201,6 +201,7 @@ contextBridge.exposeInMainWorld('miseAPI', {
     fetchPartitionFavicon: (url, partition) => ipcRenderer.invoke('fetch-partition-favicon', { url, partition }),
     sentinelGetStatus: () => ipcRenderer.invoke('sentinel:get-status'),
     sentinelScanText: (payload) => ipcRenderer.invoke('sentinel:scan-text', payload),
+    sentinelDetonateText: (payload) => ipcRenderer.invoke('sentinel:detonate-text', payload),
     sentinelScanFile: (payload) => ipcRenderer.invoke('sentinel:scan-file', payload),
     sentinelScanRemoteUrl: (payload) => ipcRenderer.invoke('sentinel:scan-remote-url', payload),
     sentinelPreviewUrl: (payload) => ipcRenderer.invoke('sentinel:preview-url', payload),
