@@ -354,3 +354,108 @@ body.light-mode .sentinel-btn.primary {
     color: #ffffff;
     border-color: #6d3b09;
 }
+
+.sentinel-narrative-card {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #1a1b26;
+    border: 1px solid #292e42;
+    border-radius: 6px;
+}
+
+.sentinel-narrative-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sentinel-narrative-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #7aa2f7;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.sentinel-narrative-kc-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #542432;
+    color: #f7768e;
+}
+
+.sentinel-narrative-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sentinel-narrative-step {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 12px;
+}
+
+.sentinel-narrative-phase {
+    font-weight: 700;
+    color: #c0caf5;
+}
+
+.sentinel-narrative-summary {
+    color: #a9b1d6;
+    flex: 1;
+    min-width: 220px;
+}
+
+.sentinel-narrative-evidence {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.sentinel-evidence-badge {
+    font-size: 10px;
+    font-family: inherit;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.sentinel-evidence-badge:hover {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.sentinel-decoded-story {
+    font-size: 11px;
+    color: #a9b1d6;
+    border-top: 1px dashed #292e42;
+    padding-top: 6px;
+}
+
+body.light-mode .sentinel-narrative-card {
+    background: #f3f3f3;
+    border-color: #c4c4c4;
+}
+
+body.light-mode .sentinel-narrative-title {
+    color: #6d3b09;
+}
+
+body.light-mode .sentinel-narrative-phase {
+    color: #1a1a1a;
+}
+
+body.light-mode .sentinel-narrative-summary,
+body.light-mode .sentinel-decoded-story {
+    color: #404040;
+    border-color: #c4c4c4;
+}

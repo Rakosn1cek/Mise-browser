@@ -11,6 +11,7 @@ const { dissectBuffer } = require('./dissectors/index');
 const { analyseScript } = require('./scripts/index');
 const { analyseManifest, detectManifestType } = require('./supplyChain/manifestParser');
 const { evaluateKillChain } = require('./scripts/killChain');
+const { buildAttackNarrative } = require('./narrative');
 
 const LARGE_FILE_THRESHOLD = 256 * 1024 * 1024;
 const MAX_SCRIPT_TEXT_BYTES = 8 * 1024 * 1024;
@@ -195,6 +196,12 @@ function runFullScanBuffer(buffer, opts = {}) {
     }
 
     const scored = applySuppressionAndScore(allFindings, opts.mutedRules);
+    const narrative = buildAttackNarrative({
+        findings: scored.findings,
+        decodedLayers,
+        stages: scored.stages,
+        verdict: scored.verdict
+    });
     const elapsedMs = Number(process.hrtime.bigint() - startNs) / 1e6;
 
     return {
@@ -207,6 +214,7 @@ function runFullScanBuffer(buffer, opts = {}) {
         findings: scored.findings,
         stages: scored.stages,
         decodedLayers,
+        narrative,
         metadata: {
             ...disRes.metadata,
             ...(extractedPackages ? { packages: extractedPackages } : {}),
@@ -256,6 +264,12 @@ async function runFullScanFile(filePath, opts = {}) {
         mergeUnique(allFindings, seen, disRes.findings);
 
         const scored = applySuppressionAndScore(allFindings, opts.mutedRules);
+        const narrative = buildAttackNarrative({
+            findings: scored.findings,
+            decodedLayers: disRes.decodedLayers,
+            stages: scored.stages,
+            verdict: scored.verdict
+        });
         const elapsedMs = Number(process.hrtime.bigint() - startNs) / 1e6;
 
         return {
@@ -268,6 +282,7 @@ async function runFullScanFile(filePath, opts = {}) {
             findings: scored.findings,
             stages: scored.stages,
             decodedLayers: disRes.decodedLayers,
+            narrative,
             metadata: {
                 ...disRes.metadata,
                 sizeBytes: st.size,

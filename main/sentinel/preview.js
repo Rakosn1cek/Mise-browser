@@ -58,6 +58,11 @@ function buildCompactSummary(report, severity) {
         return 'No known threats or suspicious patterns detected.';
     }
 
+    if (report && report.narrative && typeof report.narrative.oneLineSummary === 'string' && report.narrative.oneLineSummary.trim()) {
+        const line = report.narrative.oneLineSummary.trim();
+        return line.length > 120 ? `${line.slice(0, 117)}...` : line;
+    }
+
     const active = getActiveFindings(report);
     if (active.length === 0) {
         return 'Potential risk indicators detected.';

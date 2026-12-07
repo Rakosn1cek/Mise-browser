@@ -162,6 +162,85 @@ function renderReportMeta(report) {
     }
 }
 
+function jumpToFinding(ruleId, line) {
+    if (!currentReport || !Array.isArray(currentReport.findings)) return;
+    let idx = currentReport.findings.findIndex(
+        (f) => f && f.ruleId === ruleId && (line === undefined || line === null || Number(f.line || 1) === Number(line))
+    );
+    if (idx === -1) {
+        idx = currentReport.findings.findIndex((f) => f && f.ruleId === ruleId);
+    }
+    if (idx >= 0) {
+        selectedFindingIdx = idx;
+        renderReport();
+        const selectedRow = document.querySelector('#SentinelFindingsList .sentinel-finding-row.selected');
+        if (selectedRow && typeof selectedRow.scrollIntoView === 'function') {
+            selectedRow.scrollIntoView({ block: 'nearest' });
+        }
+    }
+}
+
+function renderNarrativeCard(report) {
+    const cardEl = document.getElementById('SentinelNarrativeCard');
+    if (!cardEl) return;
+    clearElement(cardEl);
+
+    const narrative = report && report.narrative ? report.narrative : null;
+    const steps = narrative && Array.isArray(narrative.steps) ? narrative.steps : [];
+    const decodedSteps = narrative && narrative.decodedStory && Array.isArray(narrative.decodedStory.steps)
+        ? narrative.decodedStory.steps
+        : [];
+
+    if (!narrative || (steps.length === 0 && decodedSteps.length === 0)) {
+        cardEl.style.display = 'none';
+        return;
+    }
+
+    const header = makeTextEl('div', 'sentinel-narrative-header');
+    header.appendChild(makeTextEl('span', 'sentinel-narrative-title', 'Attack Narrative'));
+    if (narrative.hasKillChain) {
+        header.appendChild(makeTextEl('span', 'sentinel-narrative-kc-badge', 'Kill-Chain'));
+    }
+    cardEl.appendChild(header);
+
+    if (steps.length > 0) {
+        const stepsEl = makeTextEl('div', 'sentinel-narrative-steps');
+        for (let i = 0; i < steps.length; i += 1) {
+            const step = steps[i];
+            const row = makeTextEl('div', 'sentinel-narrative-step');
+            row.appendChild(makeTextEl('span', 'sentinel-narrative-phase', `${i + 1}. ${step.phase}`));
+            row.appendChild(makeTextEl('span', 'sentinel-narrative-summary', step.summary));
+
+            const evList = Array.isArray(step.evidence) ? step.evidence : [];
+            if (evList.length > 0) {
+                const evRow = makeTextEl('div', 'sentinel-narrative-evidence');
+                for (let j = 0; j < evList.length; j += 1) {
+                    const ev = evList[j];
+                    const shortId = String(ev.ruleId || 'RULE').replace(/^SENTINEL-/, '');
+                    const loc = ev.offset !== null && ev.offset !== undefined ? `@${ev.offset}` : `L${ev.line || 1}`;
+                    const btn = makeTextEl('button', 'sentinel-evidence-badge', `${shortId} ${loc}`);
+                    btn.type = 'button';
+                    btn.title = ev.snippet ? `${ev.ruleId}: ${ev.snippet}` : String(ev.ruleId || '');
+                    btn.addEventListener('click', () => jumpToFinding(ev.ruleId, ev.line));
+                    evRow.appendChild(btn);
+                }
+                row.appendChild(evRow);
+            }
+            stepsEl.appendChild(row);
+        }
+        cardEl.appendChild(stepsEl);
+    }
+
+    if (decodedSteps.length > 0 && narrative.decodedStory.chainSummary) {
+        const storyEl = makeTextEl('div', 'sentinel-decoded-story');
+        storyEl.appendChild(makeTextEl('span', 'sentinel-detail-section-label', 'Decoded Layers Story: '));
+        storyEl.appendChild(makeTextEl('span', '', narrative.decodedStory.chainSummary));
+        cardEl.appendChild(storyEl);
+    }
+
+    cardEl.style.display = 'flex';
+}
+
 function renderReport() {
     const banner = document.getElementById('SentinelVerdictBanner');
     const badge = document.getElementById('SentinelVerdictBadge');
@@ -179,6 +258,7 @@ function renderReport() {
         if (msg) msg.textContent = 'No scan report loaded yet.';
         if (scoreEl) scoreEl.textContent = '0 / 100';
         renderReportMeta(null);
+        renderNarrativeCard(null);
         renderFindingDetail();
         return;
     }
@@ -189,6 +269,7 @@ function renderReport() {
     if (msg) msg.textContent = updated.verdictMessage || CLEAN_MSG;
     if (scoreEl) scoreEl.textContent = `${updated.score || 0} / 100`;
     renderReportMeta(updated);
+    renderNarrativeCard(updated);
 
     const findings = Array.isArray(updated.findings) ? updated.findings : [];
     if (selectedFindingIdx >= findings.length) selectedFindingIdx = Math.max(0, findings.length - 1);
@@ -222,9 +303,15 @@ function renderReport() {
             if (layers.length === 0) {
                 layersEl.appendChild(makeTextEl('p', 'sentinel-status-text', 'No decoded obfuscation layers in this payload.'));
             } else {
+                const decodedSteps = updated.narrative && updated.narrative.decodedStory && Array.isArray(updated.narrative.decodedStory.steps)
+                    ? updated.narrative.decodedStory.steps
+                    : [];
                 for (let i = 0; i < layers.length; i += 1) {
                     const layer = layers[i];
-                    layersEl.appendChild(makeTextEl('div', 'sentinel-status-text', `Layer ${layer.depth || i + 1} (${layer.method || 'decoded'}):`));
+                    const label = decodedSteps[i] && decodedSteps[i].summary
+                        ? decodedSteps[i].summary
+                        : `Layer ${layer.depth || i + 1} (${layer.method || 'decoded'}):`;
+                    layersEl.appendChild(makeTextEl('div', 'sentinel-status-text', label));
                     layersEl.appendChild(makeTextEl('pre', 'sentinel-input', String(layer.text || '').slice(0, 2000)));
                 }
             }
