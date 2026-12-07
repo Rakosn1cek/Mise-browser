@@ -10,6 +10,8 @@ const SENTINEL_CHANNELS = Object.freeze([
     'sentinel:scan-remote-url',
     'sentinel:preview-url',
     'sentinel:detonate-text',
+    'sentinel:feed-audit',
+    'sentinel:build-rule-candidate',
     'sentinel:quarantine-list',
     'sentinel:quarantine-restore',
     'sentinel:quarantine-delete',
@@ -54,6 +56,26 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
         const text = typeof payload.text === 'string' ? payload.text : '';
         const fileName = typeof payload.fileName === 'string' ? payload.fileName : 'payload.js';
         return getSentinel().detonateText(text, { fileName });
+    });
+
+    ipcMain.handle('sentinel:feed-audit', async () => {
+        assertSentinelEnabled(loadBrowserConfig);
+        return getSentinel().getFeedAudit();
+    });
+
+    ipcMain.handle('sentinel:build-rule-candidate', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        if (payload && (payload.isPrivate === true || payload.partition === 'MisePrivateProfile')) {
+            return { allowed: false, reason: 'PRIVATE_MODE' };
+        }
+        return getSentinel().buildRuleCandidate({
+            title: typeof payload.title === 'string' ? payload.title : '',
+            description: typeof payload.description === 'string' ? payload.description : '',
+            category: typeof payload.category === 'string' ? payload.category : 'obfuscation',
+            sampleSnippet: typeof payload.sampleSnippet === 'string' ? payload.sampleSnippet : '',
+            findings: Array.isArray(payload.findings) ? payload.findings : [],
+            isPrivate: false
+        });
     });
 
     ipcMain.handle('sentinel:scan-file', async (event, payload = {}) => {

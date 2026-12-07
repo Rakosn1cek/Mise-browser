@@ -3,6 +3,7 @@
 
 'use strict';
 
+const path = require('node:path');
 const config = require('../config');
 const { createWorkerHarness } = require('./workerPool');
 const { createQuarantineVault } = require('./quarantine');
@@ -100,11 +101,17 @@ async function previewRemoteUrl(rawUrl, opts = {}) {
 
 async function detonateText(text, opts = {}) {
     assertEnabled();
-    const cfg = config.loadBrowserConfig();
-    const mutedRules = opts.mutedRules || cfg.sentinel_muted_rules || [];
+    const mutedRules = opts.mutedRules || config.loadBrowserConfig().sentinel_muted_rules || [];
     return require('./detonation/index').detonatePayload(text, { ...opts, mutedRules });
 }
 
+function getFeedAudit() {
+    assertEnabled();
+    const cfg = config.loadBrowserConfig();
+    return { signedFeeds: Boolean(cfg && cfg.sentinel_signed_feeds === true), ...require('./feeds').listInstalledFeedRules(path.join(config.CONFIG_DIR, 'sentinel')) };
+}
+
+function buildRuleCandidate(payload = {}) { assertEnabled(); return require('./feeds').buildRuleCandidateBundle(payload); }
 async function quarantineFile(srcPath, opts = {}) { assertEnabled(); return getVault().quarantineFile(srcPath, opts); }
 async function listQuarantined() { assertEnabled(); return getVault().listQuarantined(); }
 async function restoreQuarantined(id, opts = {}) { assertEnabled(); return getVault().restoreQuarantined(id, opts); }
@@ -129,6 +136,8 @@ module.exports = {
     scanRemoteUrl,
     previewRemoteUrl,
     detonateText,
+    getFeedAudit,
+    buildRuleCandidate,
     quarantineFile,
     listQuarantined,
     restoreQuarantined,

@@ -9,6 +9,7 @@
                 <button type="button" class="sentinel-tab-btn active" id="SentinelTabBtnScanner" data-tab="scanner" role="tab" aria-selected="true">Scanner</button>
                 <button type="button" class="sentinel-tab-btn" id="SentinelTabBtnReport" data-tab="report" role="tab" aria-selected="false">Report</button>
                 <button type="button" class="sentinel-tab-btn" id="SentinelTabBtnQuarantine" data-tab="quarantine" role="tab" aria-selected="false">Quarantine Vault</button>
+                <button type="button" class="sentinel-tab-btn" id="SentinelTabBtnFeeds" data-tab="feeds" role="tab" aria-selected="false">Feed Audit</button>
             </div>
             <button type="button" class="sentinel-close-btn" id="SentinelCloseBtn" title="Close (Esc / q)">
                 <i class="fa-solid fa-xmark"></i>
@@ -66,6 +67,29 @@
                     <button type="button" id="SentinelRefreshQuarantineBtn" class="sentinel-btn">Refresh</button>
                 </div>
                 <div id="SentinelQuarantineList" class="sentinel-quarantine-list"></div>
+            </section>
+
+            <section id="SentinelPanelFeeds" class="sentinel-panel" role="tabpanel" style="display: none;">
+                <div class="sentinel-quarantine-toolbar">
+                    <span id="SentinelFeedStatus" class="sentinel-status-text">Signed community feeds are off by default (Ed25519 verified).</span>
+                    <button type="button" id="SentinelRefreshFeedsBtn" class="sentinel-btn">Refresh Audit</button>
+                </div>
+                <div id="SentinelFeedRulesList" class="sentinel-quarantine-list"></div>
+
+                <div id="SentinelCandidateSection" class="sentinel-form-row" style="margin-top: 8px;">
+                    <label for="SentinelCandidateDesc">Submit Rule Candidate (Manual, PII-Scrubbed Local Export)</label>
+                    <input type="text" id="SentinelCandidateDesc" class="sentinel-input" placeholder="Describe the suspicious pattern or false negative...">
+                    <textarea id="SentinelCandidateSample" class="sentinel-textarea" rows="3" placeholder="Optional sample snippet (home paths, usernames, emails, SSH keys, and tokens are scrubbed)..."></textarea>
+                    <div class="sentinel-actions-bar">
+                        <span id="SentinelCandidateStatus" class="sentinel-status-text"></span>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button type="button" id="SentinelPreviewCandidateBtn" class="sentinel-btn">Preview Scrubbed Candidate</button>
+                            <button type="button" id="SentinelCopyCandidateBtn" class="sentinel-btn" disabled>Copy Scrubbed JSON</button>
+                            <button type="button" id="SentinelOpenIssueBtn" class="sentinel-btn primary" disabled>Open Pre-Filled GitHub Issue</button>
+                        </div>
+                    </div>
+                    <pre id="SentinelCandidatePreview" class="sentinel-input" style="display: none; max-height: 180px; overflow-y: auto;"></pre>
+                </div>
             </section>
         </div>
     </div>

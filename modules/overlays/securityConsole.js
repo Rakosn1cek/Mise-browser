@@ -13,6 +13,7 @@ let selectedFindingIdx = 0;
 let showDecodedLayers = false;
 let activeTab = 'scanner';
 let mutedRulesSet = new Set();
+let lastCandidateResult = null;
 
 function recomputeReportScore(report) {
     if (!report || !Array.isArray(report.findings)) return report;
@@ -74,7 +75,7 @@ function focusOverlayContainer(overlay) {
 
 function switchTab(tabName) {
     activeTab = tabName;
-    const tabs = ['scanner', 'report', 'quarantine'];
+    const tabs = ['scanner', 'report', 'quarantine', 'feeds'];
     for (let i = 0; i < tabs.length; i += 1) {
         const t = tabs[i];
         const cap = t.charAt(0).toUpperCase() + t.slice(1);
@@ -91,6 +92,8 @@ function switchTab(tabName) {
     }
     if (tabName === 'quarantine') {
         refreshQuarantineList().catch(() => {});
+    } else if (tabName === 'feeds') {
+        refreshFeedAudit().catch(() => {});
     }
     if (tabName !== 'scanner') {
         focusOverlayContainer(document.getElementById('SecurityConsoleOverlay'));
@@ -408,6 +411,93 @@ async function refreshQuarantineList() {
     }
 }
 
+async function refreshFeedAudit() {
+    const listEl = document.getElementById('SentinelFeedRulesList');
+    const statusEl = document.getElementById('SentinelFeedStatus');
+    if (!listEl) return;
+    clearElement(listEl);
+
+    if (!window.miseAPI || typeof window.miseAPI.sentinelGetFeedAudit !== 'function') {
+        listEl.appendChild(makeTextEl('p', 'sentinel-status-text', 'Feed audit API unavailable.'));
+        return;
+    }
+
+    try {
+        const audit = await window.miseAPI.sentinelGetFeedAudit();
+        const rules = Array.isArray(audit.rules) ? audit.rules : [];
+        if (statusEl) {
+            statusEl.textContent = audit.installed
+                ? `Installed feed v${audit.version} (${rules.length} rule(s), signed feeds ${audit.signedFeeds ? 'enabled' : 'disabled'}).`
+                : `No external feed installed locally (signed feeds ${audit.signedFeeds ? 'enabled' : 'disabled'}).`;
+        }
+        if (rules.length === 0) {
+            listEl.appendChild(makeTextEl('p', 'sentinel-status-text', 'No community feed rules installed.'));
+            return;
+        }
+        for (let i = 0; i < rules.length; i += 1) {
+            const r = rules[i];
+            const item = makeTextEl('div', 'sentinel-quarantine-item');
+            const info = makeTextEl('div', '');
+            info.appendChild(makeTextEl('div', 'sentinel-narrative-phase', `${r.id} [${r.category}] by ${r.author} (${r.createdAt})`));
+            info.appendChild(makeTextEl('div', 'sentinel-status-text', r.description));
+            if (r.falsePositiveNotes) {
+                info.appendChild(makeTextEl('div', 'sentinel-status-text', `FP notes: ${r.falsePositiveNotes}`));
+            }
+            const vecCount = Array.isArray(r.testVectors)
+                ? r.testVectors.length
+                : (r.testVectors && Array.isArray(r.testVectors.malicious) ? r.testVectors.malicious.length : 0);
+            info.appendChild(makeTextEl('div', 'sentinel-status-text', `Test vectors: ${vecCount} | Ed25519 sig: ${String(r.signature || '').slice(0, 16)}...`));
+            item.appendChild(info);
+            listEl.appendChild(item);
+        }
+    } catch (err) {
+        listEl.appendChild(makeTextEl('p', 'sentinel-status-text', err && err.message ? err.message : 'Failed to load feed audit.'));
+    }
+}
+
+async function previewRuleCandidate() {
+    const descEl = document.getElementById('SentinelCandidateDesc');
+    const sampleEl = document.getElementById('SentinelCandidateSample');
+    const statusEl = document.getElementById('SentinelCandidateStatus');
+    const previewEl = document.getElementById('SentinelCandidatePreview');
+    const copyBtn = document.getElementById('SentinelCopyCandidateBtn');
+    const issueBtn = document.getElementById('SentinelOpenIssueBtn');
+    if (!window.miseAPI || typeof window.miseAPI.sentinelBuildRuleCandidate !== 'function') return;
+
+    const isPrivate = Boolean(state.globalPrivateModeActive || state.sessionState?.current_workspace === 'Private');
+    if (isPrivate) {
+        if (statusEl) statusEl.textContent = 'Candidate submission is disabled in Private Mode.';
+        return;
+    }
+
+    try {
+        const res = await window.miseAPI.sentinelBuildRuleCandidate({
+            title: currentReport && currentReport.fileName ? `Candidate from ${currentReport.fileName}` : 'Community Rule Candidate',
+            description: descEl ? descEl.value.trim() : '',
+            category: 'obfuscation',
+            sampleSnippet: sampleEl ? sampleEl.value : '',
+            findings: currentReport && Array.isArray(currentReport.findings) ? currentReport.findings : [],
+            isPrivate: false
+        });
+        if (!res || !res.allowed) {
+            if (statusEl) statusEl.textContent = res && res.reason === 'PRIVATE_MODE' ? 'Blocked in Private Mode.' : 'Unable to generate candidate.';
+            return;
+        }
+        lastCandidateResult = res;
+        if (previewEl) {
+            previewEl.textContent = res.json;
+            previewEl.style.display = 'block';
+        }
+        if (statusEl) {
+            statusEl.textContent = `Scrubbed ${res.redactions.count} sensitive item(s) locally.`;
+        }
+        if (copyBtn) copyBtn.disabled = false;
+        if (issueBtn) issueBtn.disabled = false;
+    } catch (err) {
+        if (statusEl) statusEl.textContent = err && err.message ? err.message : 'Failed to scrub candidate.';
+    }
+}
+
 async function runScriptScanFromUI() {
     const scriptEl = document.getElementById('SentinelScriptInput');
     const nameEl = document.getElementById('SentinelFileNameInput');
@@ -524,6 +614,7 @@ function initSecurityConsole() {
         renderReport();
     });
     document.getElementById('SentinelTabBtnQuarantine')?.addEventListener('click', () => switchTab('quarantine'));
+    document.getElementById('SentinelTabBtnFeeds')?.addEventListener('click', () => switchTab('feeds'));
     document.getElementById('SentinelScanScriptBtn')?.addEventListener('click', runScriptScanFromUI);
     document.getElementById('SentinelDetonateBtn')?.addEventListener('click', runDetonationFromUI);
     document.getElementById('SentinelScanUrlBtn')?.addEventListener('click', runUrlScanFromUI);
@@ -532,6 +623,18 @@ function initSecurityConsole() {
         renderReport();
     });
     document.getElementById('SentinelRefreshQuarantineBtn')?.addEventListener('click', () => refreshQuarantineList().catch(() => {}));
+    document.getElementById('SentinelRefreshFeedsBtn')?.addEventListener('click', () => refreshFeedAudit().catch(() => {}));
+    document.getElementById('SentinelPreviewCandidateBtn')?.addEventListener('click', () => previewRuleCandidate().catch(() => {}));
+    document.getElementById('SentinelCopyCandidateBtn')?.addEventListener('click', () => {
+        if (lastCandidateResult && lastCandidateResult.json && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(lastCandidateResult.json).catch(() => {});
+        }
+    });
+    document.getElementById('SentinelOpenIssueBtn')?.addEventListener('click', () => {
+        if (lastCandidateResult && lastCandidateResult.issueUrl && window.miseAPI && typeof window.miseAPI.openExternal === 'function') {
+            window.miseAPI.openExternal(lastCandidateResult.issueUrl);
+        }
+    });
     document.getElementById('SentinelRemoteUrlInput')?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
