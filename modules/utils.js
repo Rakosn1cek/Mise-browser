@@ -22,7 +22,7 @@ export function escapeHtml(text) {
         .split("'").join("&#039;");
 }
 
-// Script extensions array for Oversight security check
+// Script extensions array for terminal command detection
 export const SCRIPT_EXTENSIONS = [
     ".sh", ".bash", ".zsh", ".ksh", ".csh", ".fish", ".local",
     ".py", ".pyw", ".pl", ".rb", ".lua", ".tcl", ".pyi",
@@ -228,7 +228,7 @@ export function isTerminalCommand(inputText) {
     if (lower.startsWith('term ') || lower.startsWith('terminal ')) return true;
     if (lower.startsWith('oversight ') || lower.startsWith('oversight:')) return true;
 
-    // High-risk system calls that trigger the Oversight protocol
+    // High-risk system calls recognised as terminal commands
     if (lower.startsWith('sudo ') || lower.startsWith('curl ') || lower.startsWith('wget ')) return true;
 
     // Relative script paths
@@ -255,7 +255,7 @@ export function isTerminalCommand(inputText) {
     return false;
 }
 
-// Prepares a command string for clipboard staging with optional Oversight scanning
+// Prepares a command string for air-gapped clipboard staging
 export function prepareTerminalCommand(rawInputText) {
     if (!rawInputText || typeof rawInputText !== 'string') return '';
     let cleanCommand = rawInputText.trim();
@@ -269,18 +269,7 @@ export function prepareTerminalCommand(rawInputText) {
         cleanCommand = cleanCommand.replace(/^(term|terminal)\s+/i, '').trim();
     }
 
-    if (!cleanCommand) return '';
-
-    let finalCommandToCopy = cleanCommand;
-    const lowerInput = cleanCommand.toLowerCase();
-    const isRawWebUrl = lowerInput.startsWith('http://') || lowerInput.startsWith('https://');
-    const isDangerousSysCall = lowerInput.startsWith('sudo ') || lowerInput.startsWith('curl ') || lowerInput.startsWith('wget ');
-
-    if ((isTargetScript(cleanCommand) || isRawWebUrl || isDangerousSysCall) && !lowerInput.startsWith('oversight ') && !lowerInput.startsWith('oversight:')) {
-        finalCommandToCopy = `oversight ${cleanCommand}`;
-    }
-
-    return finalCommandToCopy;
+    return cleanCommand;
 }
 
 

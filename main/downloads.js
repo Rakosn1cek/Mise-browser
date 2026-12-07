@@ -35,6 +35,12 @@ const FILE_MANAGER_PROBE_TTL_MS = 60000;
 let cachedDbusFileManager = null;
 let cachedDefaultFileManager = null;
 
+function getSentinelHooks() {
+    const cfg = config.loadBrowserConfig();
+    if (!cfg || cfg.sentinel_enabled !== true) return null;
+    return require('./sentinel/hooks');
+}
+
 function isDangerousExtension(filePath) {
     if (!filePath || typeof filePath !== 'string') return false;
     const ext = path.extname(filePath).toLowerCase();
@@ -611,6 +617,21 @@ function configureDownloads(targetSession, options = {}) {
                     isPrivate ? 'A Private Mode download has finished.' : `${finalFilename} has finished downloading.`
                 );
             }
+            const sentinelHooks = state === 'completed' && finalSavePath ? getSentinelHooks() : null;
+            if (sentinelHooks) {
+                sentinelHooks.handleCompletedDownload({
+                    downloadId,
+                    filePath: finalSavePath,
+                    fileName: finalFilename,
+                    originUrl: typeof item.getURL === 'function' ? item.getURL() : '',
+                    isPrivate,
+                    getMainWindow,
+                    sendNotification,
+                    threatShield: require('./threatShield').threatShield,
+                    sentinel: require('./sentinel/index'),
+                    loadBrowserConfig: config.loadBrowserConfig
+                }).catch(() => {});
+            }
         });
     });
 }
@@ -654,6 +675,12 @@ function registerDownloadIpc(ipcMain, options = {}) {
             if (!tracked.has(targetPath)) {
                 return false;
             }
+            const sentinelHooks = getSentinelHooks();
+            if (sentinelHooks && sentinelHooks.isOpenGated(targetPath)) {
+                const win = typeof options.getMainWindow === 'function' ? options.getMainWindow() : null;
+                if (win && !win.isDestroyed()) win.webContents.send('sentinel-open-blocked', { filePath: targetPath });
+                return false;
+            }
 
             if (isDangerousExtension(targetPath) || isDangerousExtension(filePath)) {
                 return await revealInFileManager(targetPath, options);
@@ -684,6 +711,12 @@ function registerDownloadIpc(ipcMain, options = {}) {
 
             const tracked = getTrackedRealpaths();
             if (!tracked.has(targetPath)) {
+                return false;
+            }
+            const sentinelHooks = getSentinelHooks();
+            if (sentinelHooks && sentinelHooks.isOpenGated(targetPath)) {
+                const win = typeof options.getMainWindow === 'function' ? options.getMainWindow() : null;
+                if (win && !win.isDestroyed()) win.webContents.send('sentinel-open-blocked', { filePath: targetPath });
                 return false;
             }
 

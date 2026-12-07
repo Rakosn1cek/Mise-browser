@@ -1,0 +1,546 @@
+// modules/overlays/securityConsole.js
+// Mise Sentinel Security Console, Quarantine Manager, and Preferences controller (100% textContent)
+
+import { state } from '../state.js';
+import { ensureOverlayMounted } from '../templateLoader.js';
+
+const SEVERITY_WEIGHTS = { Critical: 60, High: 25, Medium: 10, Low: 5 };
+const CLEAN_MSG = 'No known threats or suspicious patterns detected.';
+
+let currentReport = null;
+let selectedFindingIdx = 0;
+let showDecodedLayers = false;
+let activeTab = 'scanner';
+let mutedRulesSet = new Set();
+
+function recomputeReportScore(report) {
+    if (!report || !Array.isArray(report.findings)) return report;
+    let score = 0;
+    let hasCritical = false;
+    let hasHigh = false;
+    let suppressedCount = 0;
+    for (let i = 0; i < report.findings.length; i += 1) {
+        const f = report.findings[i];
+        if (f.ruleId && mutedRulesSet.has(f.ruleId)) {
+            f.suppressed = true;
+            suppressedCount += 1;
+            continue;
+        }
+        f.suppressed = false;
+        score += SEVERITY_WEIGHTS[f.severity] || 0;
+        if (f.severity === 'Critical') hasCritical = true;
+        if (f.severity === 'High') hasHigh = true;
+    }
+    const capped = Math.min(100, score);
+    let verdict = 'clean';
+    if (capped > 60 || hasCritical) verdict = 'danger';
+    else if (capped >= 21 || hasHigh) verdict = 'caution';
+    report.score = capped;
+    report.verdict = verdict;
+    if (verdict === 'clean') {
+        report.verdictMessage = CLEAN_MSG;
+    } else {
+        const stageNote = Array.isArray(report.stages) && report.stages.length > 0
+            ? ` (stages: ${report.stages.join(', ')})`
+            : '';
+        const filterNote = suppressedCount > 0 ? ` [${suppressedCount} suppressed]` : '';
+        report.verdictMessage = `${verdict.toUpperCase()}: score ${capped}/100${stageNote}${filterNote}`;
+    }
+    return report;
+}
+
+function clearElement(el) {
+    if (!el) return;
+    while (el.firstChild) el.removeChild(el.firstChild);
+}
+
+function makeTextEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+}
+
+function switchTab(tabName) {
+    activeTab = tabName;
+    const tabs = ['scanner', 'report', 'quarantine'];
+    for (let i = 0; i < tabs.length; i += 1) {
+        const t = tabs[i];
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        const btn = document.getElementById(`SentinelTabBtn${cap}`);
+        const panel = document.getElementById(`SentinelPanel${cap}`);
+        const isActive = t === tabName;
+        if (btn) {
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        }
+        if (panel) {
+            panel.style.display = isActive ? 'flex' : 'none';
+        }
+    }
+    if (tabName === 'quarantine') {
+        refreshQuarantineList().catch(() => {});
+    }
+}
+
+function renderFindingDetail() {
+    const detailEl = document.getElementById('SentinelFindingDetail');
+    if (!detailEl) return;
+    clearElement(detailEl);
+
+    if (!currentReport || !Array.isArray(currentReport.findings) || currentReport.findings.length === 0) {
+        detailEl.appendChild(makeTextEl('p', 'sentinel-status-text', CLEAN_MSG));
+        return;
+    }
+
+    const f = currentReport.findings[selectedFindingIdx] || currentReport.findings[0];
+    const metaParts = [
+        `${f.ruleId || 'RULE'} (${f.severity || 'Medium'})`,
+        f.category ? `Category: ${f.category}` : '',
+        f.stage ? `Stage: ${f.stage}` : '',
+        f.line ? `Line ${f.line}` : ''
+    ].filter(Boolean);
+    detailEl.appendChild(makeTextEl('h4', '', metaParts.join(' | ')));
+    detailEl.appendChild(makeTextEl('div', 'sentinel-detail-section-label', 'Summary'));
+    detailEl.appendChild(makeTextEl('p', '', f.name || 'Finding'));
+    if (f.explanation) {
+        detailEl.appendChild(makeTextEl('div', 'sentinel-detail-section-label', 'What Was Detected'));
+        detailEl.appendChild(makeTextEl('p', 'sentinel-status-text', f.explanation));
+    }
+    if (f.mitigation) {
+        detailEl.appendChild(makeTextEl('div', 'sentinel-detail-section-label', 'Recommended Action'));
+        detailEl.appendChild(makeTextEl('p', 'sentinel-status-text', f.mitigation));
+    }
+    if (f.snippet) {
+        detailEl.appendChild(makeTextEl('div', 'sentinel-detail-section-label', 'Matched Evidence'));
+        detailEl.appendChild(makeTextEl('pre', 'sentinel-input', f.snippet));
+    }
+    detailEl.appendChild(makeTextEl('p', 'sentinel-status-text', 'Press "s" to mute/unmute this rule, or "d" to inspect decoded payload layers.'));
+}
+
+function renderReportMeta(report) {
+    const metaEl = document.getElementById('SentinelReportMeta');
+    if (!metaEl) return;
+    clearElement(metaEl);
+    if (!report) return;
+
+    const counts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+    const findings = Array.isArray(report.findings) ? report.findings : [];
+    for (let i = 0; i < findings.length; i += 1) {
+        if (findings[i].suppressed) continue;
+        const sev = findings[i].severity || 'Medium';
+        if (Object.hasOwn(counts, sev)) counts[sev] += 1;
+    }
+
+    const items = [
+        `Target: ${report.fileName || 'snippet'}`,
+        `Format: ${report.format || 'unknown'}`,
+        report.metadata && typeof report.metadata.sizeBytes === 'number' ? `Size: ${report.metadata.sizeBytes} B` : '',
+        typeof report.elapsedMs === 'number' ? `Scan Time: ${report.elapsedMs.toFixed(1)} ms` : '',
+        report.sha256 ? `SHA-256: ${report.sha256.slice(0, 16)}...` : '',
+        `Severity: ${counts.Critical} Critical, ${counts.High} High, ${counts.Medium} Medium, ${counts.Low} Low`,
+        Array.isArray(report.stages) && report.stages.length > 0 ? `Kill-Chain Stages: ${report.stages.join(' -> ')}` : '',
+        Array.isArray(report.decodedLayers) ? `Decoded Layers: ${report.decodedLayers.length}` : ''
+    ].filter(Boolean);
+
+    for (let i = 0; i < items.length; i += 1) {
+        metaEl.appendChild(makeTextEl('span', '', items[i]));
+    }
+}
+
+function renderReport() {
+    const banner = document.getElementById('SentinelVerdictBanner');
+    const badge = document.getElementById('SentinelVerdictBadge');
+    const msg = document.getElementById('SentinelVerdictMessage');
+    const scoreEl = document.getElementById('SentinelVerdictScore');
+    const listEl = document.getElementById('SentinelFindingsList');
+    const layersEl = document.getElementById('SentinelDecodedLayers');
+
+    if (!banner || !listEl) return;
+    clearElement(listEl);
+
+    if (!currentReport) {
+        banner.className = 'sentinel-verdict-banner clean';
+        if (badge) badge.textContent = 'IDLE';
+        if (msg) msg.textContent = 'No scan report loaded yet.';
+        if (scoreEl) scoreEl.textContent = '0 / 100';
+        renderReportMeta(null);
+        renderFindingDetail();
+        return;
+    }
+
+    const updated = recomputeReportScore(currentReport);
+    banner.className = `sentinel-verdict-banner ${updated.verdict || 'clean'}`;
+    if (badge) badge.textContent = String(updated.verdict || 'clean').toUpperCase();
+    if (msg) msg.textContent = updated.verdictMessage || CLEAN_MSG;
+    if (scoreEl) scoreEl.textContent = `${updated.score || 0} / 100`;
+    renderReportMeta(updated);
+
+    const findings = Array.isArray(updated.findings) ? updated.findings : [];
+    if (selectedFindingIdx >= findings.length) selectedFindingIdx = Math.max(0, findings.length - 1);
+
+    if (findings.length === 0) {
+        listEl.appendChild(makeTextEl('p', 'sentinel-status-text', CLEAN_MSG));
+    } else {
+        for (let i = 0; i < findings.length; i += 1) {
+            const f = findings[i];
+            const lineLabel = f.line ? `[L${f.line}] ` : '';
+            const row = makeTextEl(
+                'div',
+                `sentinel-finding-row${i === selectedFindingIdx ? ' selected' : ''}${f.suppressed ? ' suppressed' : ''}`,
+                `${lineLabel}[${f.severity || 'Medium'}] ${f.ruleId || ''} : ${f.name || ''}`
+            );
+            row.addEventListener('click', () => {
+                selectedFindingIdx = i;
+                renderReport();
+            });
+            listEl.appendChild(row);
+        }
+    }
+
+    renderFindingDetail();
+
+    if (layersEl) {
+        clearElement(layersEl);
+        const layers = Array.isArray(updated.decodedLayers) ? updated.decodedLayers : [];
+        layersEl.style.display = showDecodedLayers ? 'block' : 'none';
+        if (showDecodedLayers) {
+            if (layers.length === 0) {
+                layersEl.appendChild(makeTextEl('p', 'sentinel-status-text', 'No decoded obfuscation layers in this payload.'));
+            } else {
+                for (let i = 0; i < layers.length; i += 1) {
+                    const layer = layers[i];
+                    layersEl.appendChild(makeTextEl('div', 'sentinel-status-text', `Layer ${layer.depth || i + 1} (${layer.method || 'decoded'}):`));
+                    layersEl.appendChild(makeTextEl('pre', 'sentinel-input', String(layer.text || '').slice(0, 2000)));
+                }
+            }
+        }
+    }
+}
+
+async function toggleSuppressSelected() {
+    if (!currentReport || !Array.isArray(currentReport.findings) || currentReport.findings.length === 0) return;
+    const f = currentReport.findings[selectedFindingIdx];
+    if (!f || !f.ruleId) return;
+
+    if (mutedRulesSet.has(f.ruleId)) {
+        mutedRulesSet.delete(f.ruleId);
+    } else {
+        mutedRulesSet.add(f.ruleId);
+    }
+    if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+        await window.miseAPI.updateBrowserSettings({ sentinel_muted_rules: Array.from(mutedRulesSet) });
+    }
+    renderReport();
+}
+
+async function refreshQuarantineList() {
+    const listEl = document.getElementById('SentinelQuarantineList');
+    const statusEl = document.getElementById('SentinelQuarantineStatus');
+    if (!listEl) return;
+    clearElement(listEl);
+
+    if (!window.miseAPI || typeof window.miseAPI.sentinelListQuarantine !== 'function') {
+        listEl.appendChild(makeTextEl('p', 'sentinel-status-text', 'Quarantine API unavailable.'));
+        return;
+    }
+
+    try {
+        const items = await window.miseAPI.sentinelListQuarantine();
+        if (statusEl) statusEl.textContent = `${items.length} item(s) in Quarantine Vault (0o600).`;
+        if (items.length === 0) {
+            listEl.appendChild(makeTextEl('p', 'sentinel-status-text', 'Quarantine Vault is empty.'));
+            return;
+        }
+
+        for (let i = 0; i < items.length; i += 1) {
+            const rec = items[i];
+            const row = document.createElement('div');
+            row.className = 'sentinel-quarantine-item';
+
+            const info = makeTextEl('div', '', `${rec.originalName || rec.id} (${String(rec.verdict || 'danger').toUpperCase()}, ${rec.score || 0}/100)`);
+            const actions = document.createElement('div');
+            actions.className = 'sentinel-quarantine-actions';
+
+            const inspectBtn = makeTextEl('button', 'sentinel-btn', 'Inspect Report');
+            inspectBtn.type = 'button';
+            inspectBtn.addEventListener('click', () => {
+                currentReport = {
+                    verdict: rec.verdict || 'danger',
+                    score: rec.score || 0,
+                    verdictMessage: `Quarantined file: ${rec.originalName || rec.id}`,
+                    findings: rec.findings || [],
+                    decodedLayers: []
+                };
+                selectedFindingIdx = 0;
+                switchTab('report');
+                renderReport();
+            });
+
+            const restoreBtn = makeTextEl('button', 'sentinel-btn', 'Restore to Downloads');
+            restoreBtn.type = 'button';
+            restoreBtn.addEventListener('click', async () => {
+                const ok = typeof window.confirm === 'function'
+                    ? window.confirm(`Restore "${rec.originalName || rec.id}" to ${rec.originalPath || 'Downloads'}?`)
+                    : true;
+                if (!ok) return;
+                await window.miseAPI.sentinelRestoreQuarantine({ id: rec.id, destPath: rec.originalPath, confirmed: true });
+                await refreshQuarantineList();
+            });
+
+            const deleteBtn = makeTextEl('button', 'sentinel-btn', 'Delete Permanently');
+            deleteBtn.type = 'button';
+            deleteBtn.addEventListener('click', async () => {
+                await window.miseAPI.sentinelDeleteQuarantine({ id: rec.id });
+                await refreshQuarantineList();
+            });
+
+            actions.appendChild(inspectBtn);
+            actions.appendChild(restoreBtn);
+            actions.appendChild(deleteBtn);
+            row.appendChild(info);
+            row.appendChild(actions);
+            listEl.appendChild(row);
+        }
+    } catch (err) {
+        listEl.appendChild(makeTextEl('p', 'sentinel-status-text', err && err.message ? err.message : 'Failed to load vault.'));
+    }
+}
+
+async function runScriptScanFromUI() {
+    const scriptEl = document.getElementById('SentinelScriptInput');
+    const nameEl = document.getElementById('SentinelFileNameInput');
+    const statusEl = document.getElementById('SentinelScannerStatus');
+    if (!scriptEl || !window.miseAPI || typeof window.miseAPI.sentinelScanText !== 'function') return;
+
+    const text = scriptEl.value || '';
+    if (!text.trim()) return;
+    if (statusEl) statusEl.textContent = 'Scanning script...';
+
+    try {
+        currentReport = await window.miseAPI.sentinelScanText({
+            text,
+            fileName: (nameEl && nameEl.value.trim()) || 'snippet.sh'
+        });
+        selectedFindingIdx = 0;
+        if (statusEl) statusEl.textContent = '';
+        switchTab('report');
+        renderReport();
+    } catch (err) {
+        if (statusEl) statusEl.textContent = err && err.message ? err.message : 'Scan failed.';
+    }
+}
+
+async function runUrlScanFromUI() {
+    const urlEl = document.getElementById('SentinelRemoteUrlInput');
+    const statusEl = document.getElementById('SentinelScannerStatus');
+    if (!urlEl || !window.miseAPI || typeof window.miseAPI.sentinelScanRemoteUrl !== 'function') return;
+
+    const url = urlEl.value.trim();
+    if (!url) return;
+    if (statusEl) statusEl.textContent = 'Fetching and scanning remote script...';
+
+    try {
+        currentReport = await window.miseAPI.sentinelScanRemoteUrl({ url });
+        selectedFindingIdx = 0;
+        if (statusEl) statusEl.textContent = '';
+        switchTab('report');
+        renderReport();
+    } catch (err) {
+        if (statusEl) statusEl.textContent = err && err.message ? err.message : 'Remote scan failed.';
+    }
+}
+
+function handleOverlayKeydown(e) {
+    const overlay = document.getElementById('SecurityConsoleOverlay');
+    if (!overlay || overlay.style.display === 'none') return;
+
+    const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+    const isEditing = tag === 'input' || tag === 'textarea';
+
+    if (e.key === 'Escape' || (!isEditing && e.key === 'q')) {
+        e.preventDefault();
+        closeSecurityConsole();
+        return;
+    }
+
+    if (isEditing && e.key === 'Enter' && e.ctrlKey) {
+        e.preventDefault();
+        runScriptScanFromUI();
+        return;
+    }
+
+    if (activeTab === 'report' && !isEditing) {
+        const len = currentReport && Array.isArray(currentReport.findings) ? currentReport.findings.length : 0;
+        if ((e.key === 'j' || e.key === 'ArrowDown') && len > 0) {
+            e.preventDefault();
+            selectedFindingIdx = Math.min(len - 1, selectedFindingIdx + 1);
+            renderReport();
+        } else if ((e.key === 'k' || e.key === 'ArrowUp') && len > 0) {
+            e.preventDefault();
+            selectedFindingIdx = Math.max(0, selectedFindingIdx - 1);
+            renderReport();
+        } else if (e.key === 's') {
+            e.preventDefault();
+            toggleSuppressSelected().catch(() => {});
+        } else if (e.key === 'd') {
+            e.preventDefault();
+            showDecodedLayers = !showDecodedLayers;
+            renderReport();
+        }
+    }
+}
+
+function initSecurityConsole() {
+    document.getElementById('SentinelCloseBtn')?.addEventListener('click', closeSecurityConsole);
+    document.getElementById('SentinelTabBtnScanner')?.addEventListener('click', () => switchTab('scanner'));
+    document.getElementById('SentinelTabBtnReport')?.addEventListener('click', () => {
+        switchTab('report');
+        renderReport();
+    });
+    document.getElementById('SentinelTabBtnQuarantine')?.addEventListener('click', () => switchTab('quarantine'));
+    document.getElementById('SentinelScanScriptBtn')?.addEventListener('click', runScriptScanFromUI);
+    document.getElementById('SentinelScanUrlBtn')?.addEventListener('click', runUrlScanFromUI);
+    document.getElementById('SentinelToggleLayersBtn')?.addEventListener('click', () => {
+        showDecodedLayers = !showDecodedLayers;
+        renderReport();
+    });
+    document.getElementById('SentinelRefreshQuarantineBtn')?.addEventListener('click', () => refreshQuarantineList().catch(() => {}));
+    document.getElementById('SentinelRemoteUrlInput')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            runUrlScanFromUI();
+        }
+    });
+    document.addEventListener('keydown', handleOverlayKeydown);
+}
+
+export async function openSecurityConsole(options = {}) {
+    const overlay = await ensureOverlayMounted('SecurityConsoleOverlay', 'security-console', 'body', initSecurityConsole);
+    if (!overlay) return;
+
+    if (window.miseAPI && typeof window.miseAPI.sentinelGetStatus === 'function') {
+        try {
+            const st = await window.miseAPI.sentinelGetStatus();
+            mutedRulesSet = new Set(Array.isArray(st.mutedRules) ? st.mutedRules : []);
+        } catch {
+            // Ignore status read errors
+        }
+    }
+
+    overlay.style.display = 'flex';
+
+    if (options.report) {
+        currentReport = options.report;
+        selectedFindingIdx = 0;
+        switchTab('report');
+        renderReport();
+    } else if (options.remoteUrl) {
+        switchTab('scanner');
+        const urlEl = document.getElementById('SentinelRemoteUrlInput');
+        if (urlEl) urlEl.value = options.remoteUrl;
+        await runUrlScanFromUI();
+    } else if (options.text) {
+        switchTab('scanner');
+        const scriptEl = document.getElementById('SentinelScriptInput');
+        if (scriptEl) scriptEl.value = options.text;
+        await runScriptScanFromUI();
+    } else {
+        switchTab(options.tab || 'scanner');
+    }
+}
+
+export function closeSecurityConsole() {
+    const overlay = document.getElementById('SecurityConsoleOverlay');
+    if (overlay) overlay.style.display = 'none';
+}
+
+export function toggleSecurityConsole() {
+    const overlay = document.getElementById('SecurityConsoleOverlay');
+    if (overlay && overlay.style.display !== 'none') {
+        closeSecurityConsole();
+    } else {
+        openSecurityConsole();
+    }
+}
+
+export function openQuarantineVault() {
+    return openSecurityConsole({ tab: 'quarantine' });
+}
+
+const SENTINEL_CHILD_TOGGLES = [
+    ['setting-sentinel-auto-quarantine', 'sentinel_auto_quarantine'],
+    ['setting-sentinel-os-av', 'sentinel_os_av_enabled'],
+    ['setting-sentinel-hash-reputation', 'sentinel_hash_reputation'],
+    ['setting-sentinel-pkg-intel', 'sentinel_pkg_intel'],
+    ['setting-sentinel-signed-feeds', 'sentinel_signed_feeds']
+];
+
+export function syncSentinelPreferencesUI(cfg = {}) {
+    const enabled = cfg.sentinel_enabled === true;
+    state.sentinelEnabled = enabled;
+    const master = document.getElementById('setting-sentinel-enabled');
+    if (master) master.checked = enabled;
+
+    for (let i = 0; i < SENTINEL_CHILD_TOGGLES.length; i += 1) {
+        const [domId, key] = SENTINEL_CHILD_TOGGLES[i];
+        const el = document.getElementById(domId);
+        if (!el) continue;
+        el.checked = cfg[key] === true;
+        el.disabled = !enabled;
+    }
+
+    const openConsoleBtn = document.getElementById('setting-sentinel-open-console-btn');
+    const openVaultBtn = document.getElementById('setting-sentinel-open-vault-btn');
+    if (openConsoleBtn) openConsoleBtn.disabled = !enabled;
+    if (openVaultBtn) openVaultBtn.disabled = !enabled;
+}
+
+export function setupSentinelPreferenceControls() {
+    const openConsoleBtn = document.getElementById('setting-sentinel-open-console-btn');
+    const openVaultBtn = document.getElementById('setting-sentinel-open-vault-btn');
+    const master = document.getElementById('setting-sentinel-enabled');
+
+    if (master) {
+        master.onchange = async () => {
+            const enabled = master.checked;
+            state.sentinelEnabled = enabled;
+            for (let i = 0; i < SENTINEL_CHILD_TOGGLES.length; i += 1) {
+                const el = document.getElementById(SENTINEL_CHILD_TOGGLES[i][0]);
+                if (el) el.disabled = !enabled;
+            }
+            if (openConsoleBtn) openConsoleBtn.disabled = !enabled;
+            if (openVaultBtn) openVaultBtn.disabled = !enabled;
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ sentinel_enabled: enabled });
+            }
+        };
+    }
+
+    if (openConsoleBtn) {
+        openConsoleBtn.onclick = () => {
+            const prefs = document.getElementById('PreferencesOverlay');
+            if (prefs) prefs.style.display = 'none';
+            openSecurityConsole({ tab: 'scanner' });
+        };
+    }
+
+    if (openVaultBtn) {
+        openVaultBtn.onclick = () => {
+            const prefs = document.getElementById('PreferencesOverlay');
+            if (prefs) prefs.style.display = 'none';
+            openQuarantineVault();
+        };
+    }
+
+    for (let i = 0; i < SENTINEL_CHILD_TOGGLES.length; i += 1) {
+        const [domId, key] = SENTINEL_CHILD_TOGGLES[i];
+        const el = document.getElementById(domId);
+        if (!el) continue;
+        el.onchange = async () => {
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ [key]: el.checked });
+            }
+        };
+    }
+}

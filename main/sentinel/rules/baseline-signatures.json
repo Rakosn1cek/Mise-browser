@@ -1,0 +1,226 @@
+{
+  "version": "1.0.0",
+  "rules": [
+    {
+      "id": "SENTINEL-AV-001",
+      "name": "EICAR Standard Anti-Virus Test File",
+      "category": "test-signature",
+      "severity": "Critical",
+      "fileTypes": ["any"],
+      "strings": {
+        "$eicar": {
+          "type": "ascii",
+          "value": "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+        }
+      },
+      "condition": "$eicar",
+      "explanation": "Standard EICAR antivirus test string used to verify signature engine detection.",
+      "reference": "https://www.eicar.org/download-anti-virus-testfile/",
+      "mitigation": "Safe to delete if created for scanner verification."
+    },
+    {
+      "id": "SENTINEL-AV-002",
+      "name": "Interactive Bash TCP Reverse Shell",
+      "category": "reverse-shell",
+      "severity": "Critical",
+      "fileTypes": ["any"],
+      "strings": {
+        "$devtcp": { "type": "ascii", "value": "/dev/tcp/" },
+        "$redir1": { "type": "ascii", "value": "0>&1" },
+        "$redir2": { "type": "ascii", "value": ">&" }
+      },
+      "condition": "$devtcp and ($redir1 or $redir2)",
+      "explanation": "Uses Bash virtual /dev/tcp device redirection to open an interactive remote shell session.",
+      "reference": "https://attack.mitre.org/techniques/T1059/004/",
+      "mitigation": "Do not execute this file; inspect the target IP address and port."
+    },
+    {
+      "id": "SENTINEL-AV-003",
+      "name": "Netcat FIFO Reverse Shell Stub",
+      "category": "reverse-shell",
+      "severity": "High",
+      "fileTypes": ["any"],
+      "strings": {
+        "$fifo": { "type": "ascii", "value": "mkfifo" },
+        "$nc": { "type": "ascii", "value": "nc " },
+        "$sh": { "type": "ascii", "value": "/bin/sh" },
+        "$bash": { "type": "ascii", "value": "/bin/bash" }
+      },
+      "condition": "$fifo and $nc and ($sh or $bash)",
+      "explanation": "Combines a named pipe with netcat and a shell binary to establish a reverse shell.",
+      "reference": "https://attack.mitre.org/techniques/T1059/004/",
+      "mitigation": "Quarantine the script and inspect its network destination."
+    },
+    {
+      "id": "SENTINEL-AV-004",
+      "name": "PHP Webshell Dynamic Execution",
+      "category": "webshell",
+      "severity": "Critical",
+      "fileTypes": ["any"],
+      "strings": {
+        "$eval_post": { "type": "ascii", "value": "eval($_POST[" },
+        "$sys_get": { "type": "ascii", "value": "system($_GET[" },
+        "$sh_b64": { "type": "ascii", "value": "shell_exec(base64_decode(" }
+      },
+      "condition": "any of them",
+      "explanation": "Executes arbitrary commands or PHP payloads supplied directly from HTTP request parameters.",
+      "reference": "https://attack.mitre.org/techniques/T1505/003/",
+      "mitigation": "Remove the file immediately and audit web server access logs."
+    },
+    {
+      "id": "SENTINEL-AV-005",
+      "name": "PowerShell Download Cradle",
+      "category": "downloader",
+      "severity": "High",
+      "fileTypes": ["any"],
+      "strings": {
+        "$dl_a1": { "type": "ascii", "value": "Invoke-WebRequest", "nocase": true },
+        "$dl_a2": { "type": "ascii", "value": "DownloadString", "nocase": true },
+        "$dl_w1": { "type": "wide", "value": "Invoke-WebRequest" },
+        "$dl_w2": { "type": "wide", "value": "DownloadString" },
+        "$ex_a1": { "type": "ascii", "value": "Invoke-Expression", "nocase": true },
+        "$ex_a2": { "type": "ascii", "value": "IEX", "nocase": true },
+        "$ex_w1": { "type": "wide", "value": "Invoke-Expression" },
+        "$ex_w2": { "type": "wide", "value": "IEX" }
+      },
+      "condition": "any of ($dl_*) and any of ($ex_*)",
+      "explanation": "Fetches a remote payload and passes it straight into PowerShell dynamic evaluation.",
+      "reference": "https://attack.mitre.org/techniques/T1059/001/",
+      "mitigation": "Inspect the remote URL in isolation before allowing execution."
+    },
+    {
+      "id": "SENTINEL-AV-006",
+      "name": "Windows Defender Tampering",
+      "category": "defence-evasion",
+      "severity": "Critical",
+      "fileTypes": ["any"],
+      "strings": {
+        "$set_a": { "type": "ascii", "value": "Set-MpPreference", "nocase": true },
+        "$dis_a": { "type": "ascii", "value": "DisableRealtimeMonitoring", "nocase": true },
+        "$add_a": { "type": "ascii", "value": "Add-MpPreference", "nocase": true },
+        "$exc_a": { "type": "ascii", "value": "ExclusionPath", "nocase": true },
+        "$set_w": { "type": "wide", "value": "Set-MpPreference" },
+        "$dis_w": { "type": "wide", "value": "DisableRealtimeMonitoring" },
+        "$add_w": { "type": "wide", "value": "Add-MpPreference" },
+        "$exc_w": { "type": "wide", "value": "ExclusionPath" }
+      },
+      "condition": "(($set_a or $set_w) and ($dis_a or $dis_w)) or (($add_a or $add_w) and ($exc_a or $exc_w))",
+      "explanation": "Attempts to disable Microsoft Defender real-time monitoring or add exclusion paths.",
+      "reference": "https://attack.mitre.org/techniques/T1562/001/",
+      "mitigation": "Quarantine immediately; legitimate software rarely disables system antivirus."
+    },
+    {
+      "id": "SENTINEL-AV-007",
+      "name": "UPX Packed Executable Marker",
+      "category": "packer",
+      "severity": "Medium",
+      "fileTypes": ["elf", "pe"],
+      "strings": {
+        "$upx0": { "type": "ascii", "value": "UPX0" },
+        "$upx1": { "type": "ascii", "value": "UPX1" },
+        "$upx_sig": { "type": "ascii", "value": "UPX!" }
+      },
+      "condition": "$upx0 and $upx1 and $upx_sig",
+      "explanation": "Executable contains UPX packer section headers, commonly used to compress or obscure binary code.",
+      "reference": "https://attack.mitre.org/techniques/T1027/002/",
+      "mitigation": "Verify publisher provenance; unpack in a sandbox before inspecting further."
+    },
+    {
+      "id": "SENTINEL-AV-008",
+      "name": "ELF Binary with Embedded UPX Header",
+      "category": "packer",
+      "severity": "Medium",
+      "fileTypes": ["elf"],
+      "strings": {
+        "$elf_upx": {
+          "type": "hex",
+          "value": "7F 45 4C 46 [0-2048] 55 50 58 21",
+          "offset": 0
+        }
+      },
+      "condition": "$elf_upx",
+      "explanation": "ELF executable header followed closely by a UPX! packer signature.",
+      "reference": "https://attack.mitre.org/techniques/T1027/002/",
+      "mitigation": "Confirm the binary originates from a trusted distribution package."
+    },
+    {
+      "id": "SENTINEL-AV-009",
+      "name": "Linux LD_PRELOAD Hijack",
+      "category": "persistence",
+      "severity": "High",
+      "fileTypes": ["any"],
+      "strings": {
+        "$preload": { "type": "ascii", "value": "/etc/ld.so.preload" },
+        "$so": { "type": "ascii", "value": ".so" }
+      },
+      "condition": "all of them",
+      "explanation": "References /etc/ld.so.preload alongside a shared object library, a technique used for userland rootkits.",
+      "reference": "https://attack.mitre.org/techniques/T1574/006/",
+      "mitigation": "Review the shared object target and verify system integrity."
+    },
+    {
+      "id": "SENTINEL-AV-010",
+      "name": "SSH Private Key Exfiltration Indicator",
+      "category": "credential-access",
+      "severity": "High",
+      "fileTypes": ["any"],
+      "strings": {
+        "$key": { "type": "ascii", "value": ".ssh/id_rsa" },
+        "$curl": { "type": "ascii", "value": "curl" },
+        "$b64": { "type": "ascii", "value": "base64" }
+      },
+      "condition": "$key and ($curl or $b64)",
+      "explanation": "Reads an SSH private key path in proximity to network upload or base64 encoding commands.",
+      "reference": "https://attack.mitre.org/techniques/T1552/004/",
+      "mitigation": "Do not execute; rotate SSH keys if exposure is suspected."
+    },
+    {
+      "id": "SENTINEL-AV-011",
+      "name": "macOS Quarantine Attribute Removal",
+      "category": "defence-evasion",
+      "severity": "High",
+      "fileTypes": ["any"],
+      "strings": {
+        "$xattr": { "type": "ascii", "value": "xattr" },
+        "$q": { "type": "ascii", "value": "com.apple.quarantine" }
+      },
+      "condition": "all of them",
+      "explanation": "Strips the macOS Gatekeeper quarantine extended attribute to bypass execution checks.",
+      "reference": "https://attack.mitre.org/techniques/T1553/001/",
+      "mitigation": "Verify the target application signature with spctl before removing quarantine."
+    },
+    {
+      "id": "SENTINEL-AV-012",
+      "name": "PDF Active JavaScript or Launch Action",
+      "category": "document-exploit",
+      "severity": "High",
+      "fileTypes": ["pdf"],
+      "strings": {
+        "$open": { "type": "ascii", "value": "/OpenAction" },
+        "$js1": { "type": "ascii", "value": "/JavaScript" },
+        "$js2": { "type": "ascii", "value": "/JS" },
+        "$launch": { "type": "ascii", "value": "/Launch" }
+      },
+      "condition": "$open and ($js1 or $js2 or $launch)",
+      "explanation": "PDF document triggers JavaScript or an external application launch automatically upon opening.",
+      "reference": "https://attack.mitre.org/techniques/T1204/002/",
+      "mitigation": "Open only in a sandboxed PDF viewer with JavaScript disabled."
+    },
+    {
+      "id": "SENTINEL-AV-013",
+      "name": "Cross-Platform LOLBin Payload Decoder or COM Execution",
+      "category": "lolbin",
+      "severity": "High",
+      "fileTypes": ["any"],
+      "strings": {
+        "$certdec": { "type": "ascii", "value": "certutil -decode", "nocase": true },
+        "$certurl": { "type": "ascii", "value": "certutil -urlcache", "nocase": true },
+        "$wsh": { "type": "ascii", "value": "ActiveXObject(\"WScript.Shell\")", "nocase": true }
+      },
+      "condition": "any of them",
+      "explanation": "References a Windows Living-Off-the-Land binary (certutil) or ActiveX WScript.Shell execution primitive.",
+      "reference": "https://attack.mitre.org/techniques/T1140/",
+      "mitigation": "Do not execute untrusted scripts or HTA applications containing LOLBin decode or COM shell commands."
+    }
+  ]
+}

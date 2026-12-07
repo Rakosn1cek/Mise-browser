@@ -50,6 +50,7 @@ export const state = {
     qrModalActive: false,
     taskManagerActive: false,
     translationCardActive: false,
+    sentinelEnabled: false,
     taskManagerSelectionIdx: 0,
     notificationsFilter: 'all',
     notificationsSelectionIdx: 0,

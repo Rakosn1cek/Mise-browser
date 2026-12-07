@@ -39,6 +39,8 @@ if (gotSingleInstanceLock) {
     const getThreatShield = () => (threatShieldModule ??= require('./main/threatShield')).threatShield;
     let certInspectorModule = null;
     const getCertificateInspector = () => (certInspectorModule ??= require('./main/certificateInspector'));
+    let sentinelModule = null;
+    const getSentinel = () => (sentinelModule ??= require('./main/sentinel/index'));
 
     installIpcGuard(ipcMain, {
         getMainWindow,
@@ -410,7 +412,8 @@ if (gotSingleInstanceLock) {
         sendNotification: sendSystemNotification,
         areNotificationsEnabled: () => globalNotificationsEnabled,
         getSessionForContext,
-        readCurrentSession
+        readCurrentSession,
+        getSentinel
     });
 
     // Register session persistence and crash recovery IPC channels
@@ -520,6 +523,7 @@ if (gotSingleInstanceLock) {
     app.on('before-quit', (event) => {
         if (memoryWatcherTimer) { clearInterval(memoryWatcherTimer); memoryWatcherTimer = null; }
         if (threatShieldModule) threatShieldModule.threatShield.shutdown();
+        if (sentinelModule) sentinelModule.shutdown();
         markSentinelState(true);
         flushSessionToDisk();
         flushHistoryToDisk();

@@ -42,6 +42,7 @@ import { openQrModal, closeQrModal, toggleQrModal, isQrModalActive } from '../ov
 import { openCertificateModal, closeCertificateModal, toggleCertificateModal, isCertificateModalActive } from '../overlays/certificateModal.js';
 import { toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay } from '../overlays/taskManager.js';
 import { openSelectionTranslation, closeTranslationCard, isTranslationCardActive } from '../overlays/translationCard.js';
+import { openSecurityConsole, closeSecurityConsole, toggleSecurityConsole, openQuarantineVault } from '../overlays/securityConsole.js';
 import { initSearchEnginePreference } from '../overlays/searchEngine.js';
 import { initDownloadShelf } from '../downloads.js';
 import { initStatusBar, toggleStatusBar, setTargetUrl } from '../statusBar.js';
@@ -251,6 +252,7 @@ export async function initializeBrowser() {
     initPermissionsOverlay();
     initClock();
     initWindowControls(initialCfg);
+    state.sentinelEnabled = Boolean(initialCfg && initialCfg.sentinel_enabled === true);
     restorePeekFromSession();
 
     const startupBehavior = initialCfg?.startup_behavior || 'restore';
@@ -372,6 +374,23 @@ export async function initializeBrowser() {
         });
     }
 
+    if (window.miseAPI && typeof window.miseAPI.onSentinelClipboardWarning === 'function') {
+        window.miseAPI.onSentinelClipboardWarning((payload) => {
+            if (!payload || !payload.report) return;
+            addNotificationItem({
+                id: `sentinel-clip-${Date.now()}`,
+                category: 'security',
+                title: 'Mise Sentinel Clipboard Alert',
+                message: `Staged command flagged as ${String(payload.report.verdict || 'caution').toUpperCase()}`,
+                details: 'Click to inspect AST report in Security Console.',
+                timestamp: Date.now(),
+                icon: 'fa-solid fa-shield-halved',
+                actionLabel: 'Inspect',
+                action: () => openSecurityConsole({ report: payload.report, tab: 'report' })
+            });
+        });
+    }
+
     window.toggleNotificationsOverlay = toggleNotificationsOverlay;
     window.openNotificationsOverlay = openNotificationsOverlay;
     window.closeNotificationsOverlay = closeNotificationsOverlay;
@@ -379,7 +398,7 @@ export async function initializeBrowser() {
     window.openCreateNoteFromOutside = openCreateNoteFromOutside;
     window.openCreateReminderFromOutside = openCreateReminderFromOutside;
     window.appendSelectionToNotes = appendSelectionToNotes;
-    Object.assign(window, { openQrModal, closeQrModal, toggleQrModal, isQrModalActive, openCertificateModal, closeCertificateModal, toggleCertificateModal, isCertificateModalActive, toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay, openSelectionTranslation, closeTranslationCard, isTranslationCardActive });
+    Object.assign(window, { openQrModal, closeQrModal, toggleQrModal, isQrModalActive, openCertificateModal, closeCertificateModal, toggleCertificateModal, isCertificateModalActive, toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay, openSelectionTranslation, closeTranslationCard, isTranslationCardActive, openSecurityConsole, closeSecurityConsole, toggleSecurityConsole, openQuarantineVault });
 
     preloadTemplates();
 

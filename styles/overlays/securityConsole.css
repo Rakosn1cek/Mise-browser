@@ -1,0 +1,344 @@
+/* Mise Sentinel Security Console & Download Chips */
+
+.sentinel-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2600;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 11, 16, 0.72);
+    backdrop-filter: blur(4px);
+}
+
+.sentinel-console-modal {
+    width: 100vw;
+    height: 100vh;
+    max-height: 100vh;
+    background: #16161e;
+    color: #c0caf5;
+    border: none;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+.sentinel-console-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #1a1b26;
+    border-bottom: 1px solid #292e42;
+}
+
+.sentinel-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #7aa2f7;
+}
+
+.sentinel-header-title h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.sentinel-tabs {
+    display: flex;
+    gap: 6px;
+}
+
+.sentinel-tab-btn,
+.sentinel-btn {
+    background: #24283b;
+    color: #c0caf5;
+    border: 1px solid #3b4261;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.sentinel-tab-btn.active,
+.sentinel-btn.primary {
+    background: #7aa2f7;
+    color: #16161e;
+    border-color: #7aa2f7;
+    font-weight: 600;
+}
+
+.sentinel-close-btn {
+    background: transparent;
+    border: none;
+    color: #a9b1d6;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px 8px;
+}
+
+.sentinel-console-body {
+    padding: 18px 24px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.sentinel-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+}
+
+.sentinel-grow {
+    flex: 1;
+    min-height: 0;
+}
+
+.sentinel-grow .sentinel-textarea {
+    flex: 1;
+    min-height: 220px;
+    resize: none;
+}
+
+.sentinel-form-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sentinel-form-row label {
+    font-size: 11px;
+    color: #a9b1d6;
+}
+
+.sentinel-input-group {
+    display: flex;
+    gap: 8px;
+}
+
+.sentinel-input,
+.sentinel-textarea {
+    width: 100%;
+    background: #1a1b26;
+    color: #c0caf5;
+    border: 1px solid #292e42;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    box-sizing: border-box;
+}
+
+.sentinel-actions-bar,
+.sentinel-quarantine-toolbar,
+.sentinel-report-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.sentinel-status-text,
+.sentinel-shortcut-hint {
+    font-size: 11px;
+    color: #787c99;
+}
+
+.sentinel-verdict-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid #292e42;
+    background: #1a1b26;
+}
+
+.sentinel-verdict-banner.clean { border-color: #9ece6a; }
+.sentinel-verdict-banner.caution { border-color: #e0af68; }
+.sentinel-verdict-banner.danger { border-color: #f7768e; }
+
+.sentinel-verdict-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: #24283b;
+}
+
+.sentinel-verdict-msg {
+    flex: 1;
+    font-size: 12px;
+}
+
+.sentinel-verdict-score {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.sentinel-report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 8px 12px;
+    background: #1a1b26;
+    border: 1px solid #292e42;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #a9b1d6;
+}
+
+.sentinel-detail-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #7aa2f7;
+    margin: 10px 0 3px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.sentinel-report-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+}
+
+.sentinel-findings-list,
+.sentinel-finding-detail,
+.sentinel-quarantine-list,
+.sentinel-decoded-layers {
+    background: #1a1b26;
+    border: 1px solid #292e42;
+    border-radius: 6px;
+    padding: 12px;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.sentinel-decoded-layers {
+    max-height: 260px;
+}
+
+.sentinel-finding-detail pre,
+.sentinel-decoded-layers pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.sentinel-finding-row {
+    padding: 8px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    margin-bottom: 6px;
+    font-size: 12px;
+}
+
+.sentinel-finding-row.selected {
+    background: #24283b;
+    border-color: #7aa2f7;
+}
+
+.sentinel-finding-row.suppressed {
+    opacity: 0.5;
+    text-decoration: line-through;
+}
+
+.sentinel-quarantine-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px;
+    border-bottom: 1px solid #292e42;
+    font-size: 12px;
+}
+
+.sentinel-quarantine-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.sentinel-download-chip-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+}
+
+.sentinel-chip {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: #24283b;
+    color: #c0caf5;
+}
+
+.sentinel-chip.scanning { background: #3d59a1; color: #c0caf5; }
+.sentinel-chip.clean { background: #2d4f3c; color: #9ece6a; }
+.sentinel-chip.caution { background: #4d3f22; color: #e0af68; }
+.sentinel-chip.danger,
+.sentinel-chip.quarantined { background: #542432; color: #f7768e; }
+
+.sentinel-chip-btn {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid #3b4261;
+    background: #1a1b26;
+    color: #c0caf5;
+    cursor: pointer;
+}
+
+.sentinel-chip-btn.danger {
+    border-color: #f7768e;
+    color: #f7768e;
+}
+
+body.light-mode .sentinel-console-modal {
+    background: #e5e5e5;
+    color: #1a1a1a;
+    border-color: #c4c4c4;
+}
+
+body.light-mode .sentinel-console-header,
+body.light-mode .sentinel-input,
+body.light-mode .sentinel-textarea,
+body.light-mode .sentinel-verdict-banner,
+body.light-mode .sentinel-findings-list,
+body.light-mode .sentinel-finding-detail,
+body.light-mode .sentinel-quarantine-list,
+body.light-mode .sentinel-decoded-layers {
+    background: #f3f3f3;
+    color: #1a1a1a;
+    border-color: #c4c4c4;
+}
+
+body.light-mode .sentinel-tab-btn,
+body.light-mode .sentinel-btn,
+body.light-mode .sentinel-chip-btn {
+    background: #dcdcdc;
+    color: #1a1a1a;
+    border-color: #b4b4b4;
+}
+
+body.light-mode .sentinel-tab-btn.active,
+body.light-mode .sentinel-btn.primary {
+    background: #6d3b09;
+    color: #ffffff;
+    border-color: #6d3b09;
+}

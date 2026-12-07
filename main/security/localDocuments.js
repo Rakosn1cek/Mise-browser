@@ -232,11 +232,27 @@ function isAllowedLocalDocumentUrl(url) {
     return val.allowed;
 }
 
+async function preflightLocalDocument(filePath, opts = {}) {
+    const val = validateLocalDocumentPath(filePath);
+    if (!val.allowed) return { allowed: false, reason: val.reason };
+    const cfg = typeof opts.loadBrowserConfig === 'function' ? opts.loadBrowserConfig() : {};
+    if (!cfg || cfg.sentinel_enabled !== true) {
+        return { allowed: true, skipped: true, resolvedPath: val.resolvedPath };
+    }
+    const hooks = require('../sentinel/hooks');
+    return hooks.preflightLocalDocument(filePath, {
+        ...opts,
+        validateLocalDocumentPath,
+        getAllowLocalDocuments
+    });
+}
+
 module.exports = {
     ALLOWED_LOCAL_DOCUMENT_EXTENSIONS,
     isPdfExtension,
     setAllowLocalDocuments,
     getAllowLocalDocuments,
     validateLocalDocumentPath,
-    isAllowedLocalDocumentUrl
+    isAllowedLocalDocumentUrl,
+    preflightLocalDocument
 };

@@ -78,7 +78,14 @@ const DEFAULT_CONFIG = {
     translation_endpoint: 'http://localhost:5000',
     translation_target_language: 'en',
     translation_api_key: '',
-    translation_warning_acknowledged: false
+    translation_warning_acknowledged: false,
+    sentinel_enabled: false,
+    sentinel_auto_quarantine: false,
+    sentinel_os_av_enabled: false,
+    sentinel_hash_reputation: false,
+    sentinel_pkg_intel: false,
+    sentinel_signed_feeds: false,
+    sentinel_muted_rules: []
 };
 
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
@@ -585,6 +592,29 @@ function validateConfigPatch(patch) {
             case 'custom_search_aliases': {
                 if (validateCustomSearchAliases(val)) {
                     clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'sentinel_enabled':
+            case 'sentinel_auto_quarantine':
+            case 'sentinel_os_av_enabled':
+            case 'sentinel_hash_reputation':
+            case 'sentinel_pkg_intel':
+            case 'sentinel_signed_feeds': {
+                if (typeof val === 'boolean') {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'sentinel_muted_rules': {
+                if (Array.isArray(val) && val.length <= 200 && val.every((r) => typeof r === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(r))) {
+                    clean[key] = [...val];
                 } else {
                     rejected.push(key);
                 }

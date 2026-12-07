@@ -22,7 +22,7 @@ Named after the Czech word for *"mission"*, Mise leverages the Chromium renderin
 * **Multi-Account Container Partitions**: Each workspace runs in its own isolated Electron persistent partition (`persist:work`, `persist:personal`), preventing cookie cross-contamination across accounts, with live stored cookie auditing and on-demand container purging in the Workspace Dashboard.
 * **Mouse-Free Navigation**: Complete keyboard control via Link Hints, Vim-style in-page search (`n`/`N` navigation, live match counters, and SmartCase), centered status bar address bar with search aliases, offline Zen Bento New Tab Deck (`Ctrl + T`), background link tab option, and an in-app Keybind Editor synced to `keybinds.json`.
 * **Ephemeral Tab Peek ("Glance")**: Floating, movable link preview window (`Shift + Click` or `gh` hint) with minimise/maximise and navigation controls, dismissing on `Escape` without memory residue, or promoting to a permanent tab with `Ctrl + Enter`.
-* **Clipboard-Mediated Terminal Oversight**: High-risk script execution and raw web commands trigger a clipboard-mediated security handshake, sanitising and staging vetted commands to your clipboard for deliberate user review and execution in an external terminal.
+* **Clipboard-Mediated Terminal Handshake & Mise Sentinel**: High-risk script execution and raw web commands are sanitised against pastejacking and staged cleanly onto your clipboard for deliberate review in an external terminal, backed by the native **Mise Sentinel** security suite (replacing legacy `oversight` auto-prefixing).
 * **Native Privacy, Threat Shield, URL Tracking Protection, Translation, TLS Inspector, DoH & WebRTC Control**: Built-in request interception blocks trackers, telemetry, and advertisements without heavy third-party extensions, paired with an opt-in local Malware & Phishing Threat Shield (HaGeZi TIF), opt-in URL Tracking Protection, opt-in zero-trust selection and Reader View translation, interactive X.509 Site Certificate Inspector (`Ctrl + Shift + K`), DNS-over-HTTPS resolver selection, granular WebRTC leak controls, and selective whitelisting for trusted services.
 * **Local User Scripts & Styles**: Direct native injection of `.user.js` and `.user.css` files directly from `~/.config/mise-browser/` with inotify watching and live CSS hot-reloading, avoiding the heavy memory overhead of full WebExtensions.
 * **Low-Resource Media Offload**: Offload YouTube videos and web media directly into native `mpv` player with `yt-dlp` extraction and hardware acceleration (VA-API / VDPAU), eliminating Chromium video decoding overhead and saving memory on fanless Linux hardware.
@@ -130,20 +130,19 @@ Comprehensive user guides and configuration references are hosted on the GitHub 
 * [Workspaces & Multi-Account Containers](https://rakosn1cek.github.io/Mise-browser/guide/workspaces-and-containers)
 * [True Tab Hibernation Guide](https://rakosn1cek.github.io/Mise-browser/guide/tab-hibernation)
 * [Local User Scripts & Styles Guide](https://rakosn1cek.github.io/Mise-browser/guide/user-scripts-and-styles)
-* [Terminal Security & Oversight Scanner](https://rakosn1cek.github.io/Mise-browser/guide/terminal-oversight)
+* [Terminal Security & Mise Sentinel](https://rakosn1cek.github.io/Mise-browser/guide/terminal-oversight)
 * [Keyboard Shortcuts Reference](https://rakosn1cek.github.io/Mise-browser/reference/keybinds)
 * [Configuration Files Reference](https://rakosn1cek.github.io/Mise-browser/reference/configuration)
 
 ***
 
-## Standalone Oversight Security Tool (Optional)
+## Mise Sentinel Security Suite (Migrating from Oversight)
 
-Mise never executes shell commands directly or automatically in the background. When terminal operations are triggered, commands are copied to the system clipboard and an empty, unmanaged terminal emulator is spawned.
+Mise never executes shell commands directly or automatically in the background. When terminal operations are triggered, commands are sanitised and copied cleanly to the system clipboard and an empty, unmanaged terminal emulator is spawned.
 
-Active command and script scanning is handled exclusively by [Oversight](https://github.com/Rakosn1cek/oversight), an independent external Rust-based terminal security intelligence scanner and interactive pager:
+Active script AST scanning, local signature matching, and binary/document/archive dissection are now provided natively by **Mise Sentinel** (`main/sentinel/*`), running inside an isolated `worker_threads` worker with zero idle overhead when disabled.
 
-* **With Oversight Installed**: High-risk scripts and commands are audited for malicious patterns, Shannon entropy obfuscation, and CVE vulnerabilities prior to execution.
-* **Without Oversight (Default)**: Oversight is completely optional and unbundled. Without it, commands copied to your clipboard are pasted and run entirely at your own risk without automated checks.
+* **Migration from Oversight**: Earlier Mise releases automatically prefixed high-risk commands with `oversight` for the optional external [Oversight](https://github.com/Rakosn1cek/oversight) Rust CLI. Automatic `oversight` prefixing has been removed to avoid collisions with Mise Sentinel and allow clean clipboard staging; users who still have Oversight installed can continue to invoke `oversight ...` manually.
 
 ***
 

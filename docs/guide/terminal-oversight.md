@@ -1,6 +1,9 @@
-# Terminal Security & Oversight
+# Terminal Security & Mise Sentinel
 
-Mise includes a clipboard-mediated terminal handshake designed to protect users from malicious web scripts, hidden pastejacking commands, and unverified remote code execution.
+Mise includes an air-gapped, clipboard-mediated terminal handshake designed to protect users from malicious web scripts, hidden pastejacking commands, and unverified remote code execution.
+
+> [!NOTE]
+> **Transition from Oversight to Mise Sentinel**: Earlier versions of Mise automatically prefixed high-risk terminal commands with `oversight` for use with an external Rust CLI tool. Mise now replaces that workflow with **Mise Sentinel** (`main/sentinel/*`), a native, zero-telemetry antivirus and full AST script scanner built directly into the browser (disabled by default until enabled in Preferences). High-risk commands now stage cleanly onto your clipboard without requiring an external `oversight` binary, whilst users who still invoke `oversight` manually can continue to do so as a standard terminal command.
 
 ***
 
@@ -22,9 +25,8 @@ When you select a script or run command within Mise:
    ```
 
 2. **Decoupled Clipboard Staging**:
-   - Rather than executing the script directly in a background shell process or passing it blindly to a child process, Mise stages the command onto your system clipboard.
+   - Rather than executing the script directly in a background shell process or passing it blindly to a child process, Mise stages the command cleanly onto your system clipboard.
    - To eliminate clipboard pastejacking risks where newline characters trigger immediate command execution upon pasting into a shell, Mise sanitises all terminal command strings via `security.sanitiseTerminalCommand`. All line breaks (`\r\n`, `\n`, `\r`) and null bytes are neutralised into spaces, trailing whitespace is trimmed, and payload length is bounded to 4096 characters.
-   - If risky patterns are detected, Mise prefixes the staged clipboard text with `oversight` to trigger the external scanner if present.
    - Mise then spawns a fresh, unmanaged, empty terminal instance.
 
 3. **Manual Execution**:
@@ -33,28 +35,14 @@ When you select a script or run command within Mise:
 
 ***
 
-## Standalone Oversight Utility (Optional)
+## Native Mise Sentinel Security Suite
 
-The Command & Script security scanner and interactive pager used in this workflow is an independent external utility created by the same author:
+**Mise Sentinel** is Mise's native, local-first security engine running inside an isolated `worker_threads` worker that tears down automatically after 60 seconds of idle time (and incurs zero memory or CPU cost when disabled):
 
-* Repository: [https://github.com/Rakosn1cek/oversight](https://github.com/Rakosn1cek/oversight)
-
-### Important: Optional Tool & User Responsibility
-
-Oversight is **strictly optional** and is **not bundled** into the Mise Browser application package:
-
-* **With Oversight Installed**: When you paste and execute a command prefixed with `oversight`, the tool intercepts the command, analyses Shannon entropy for obfuscated payloads, checks for CVE vulnerabilities via the OSV.dev database, and renders an interactive TUI pager allowing line-by-line inspection before confirming execution.
-* **Without Oversight Installed (Running at Your Own Risk)**: If you choose not to install the standalone Oversight tool, any commands staged to the clipboard and executed in the terminal will run without safety checks, warnings, or heuristic auditing. You execute them entirely at your own risk.
-
-### Installation & Integration
-
-If you wish to enable active security scanning and paging:
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Rakosn1cek/oversight.git
-   ```
-2. Build and place the `oversight` executable within your system `PATH` (e.g. `~/.local/bin/` or `/usr/local/bin/`).
+* **Signature & Hash Core**: Linear-time Aho-Corasick byte/YARA-subset matching and streaming SHA-256 hash lookup.
+* **Full AST Script Scanner & Deobfuscator**: Structural AST analysis for JavaScript (`acorn` lazy-loaded strictly inside the worker), Shell, PowerShell, and Python, paired with UTF-8 Shannon entropy checks, bounded recursive static deobfuscation, and multi-stage kill-chain scoring.
+* **Binary, Document & Container Dissectors**: Inspects ELF/PE/Mach-O/AppImage headers, `.desktop` and `.lnk` shortcuts, polyglots, PDF JavaScript/actions, OLE2/OOXML macros, HTML smuggling, and ZIP/TAR/GZIP/DEB/RPM archives.
+* **Active Quarantine Vault**: Moves flagged files atomically into `0o700`/`0o600` storage with POSIX executable bits stripped, whilst keeping Private Mode (`MisePrivateProfile`) strictly in-memory with zero disk writes.
 
 ***
 
@@ -65,7 +53,6 @@ You can trigger terminal command execution from either primary interface:
 1. **Status Bar Address Bar (`Ctrl + L` / `o`)**:
    - Type commands directly (e.g. `pacman -Syu`, `btop`, `git status`).
    - Use explicit shell prefixes: `$ ls -la`, `> btop`, `:sh cargo check`, or `term fastfetch`.
-   - Scripts and high-risk commands automatically receive the `oversight` prefix.
    - Live upward suggestions display a `Run in terminal` option with a dedicated terminal indicator badge.
 2. **Command Palette (`Ctrl + P` / `:`)**:
    - Any query not matching an internal Mise command displays a `Run in terminal` fallback action.

@@ -76,7 +76,7 @@ export default defineConfig({
           { text: 'Privacy & Trusted Sites', link: '/guide/privacy-and-shields' },
           { text: 'External Password Managers', link: '/guide/password-managers' },
           { text: 'Notes, Bookmarks & Quickmarks', link: '/guide/notes-and-bookmarks' },
-          { text: 'Terminal Security & Oversight', link: '/guide/terminal-oversight' },
+          { text: 'Terminal Security & Mise Sentinel', link: '/guide/terminal-oversight' },
           { text: 'User Scripts & Styles', link: '/guide/user-scripts-and-styles' },
           { text: 'Community Scripts', link: '/guide/community-scripts' },
           { text: 'Benchmarking & Resources', link: '/guide/benchmarks' }

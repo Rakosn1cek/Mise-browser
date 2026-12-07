@@ -11,6 +11,7 @@ import { normalizeEmailHandler, launchEmailComposer } from '../emailHandler.js';
 import { initKeybindEditor } from './keybindEditor.js';
 import { setupPermissionVaultListeners } from './permissions.js';
 import { syncTranslationPreferencesUI, setupTranslationPreferencesListeners } from './translationPrefs.js';
+import { syncSentinelPreferencesUI, setupSentinelPreferenceControls } from './securityConsole.js';
 export { syncVisualSettingsInputs };
 
 let preferencesActive = false;
@@ -217,6 +218,7 @@ export async function syncPreferencesUI(customConfig = null) {
             state.keepHistory = cfg.keep_history !== false;
             setCheckboxState('setting-clear-cache-on-close', cfg.clear_cache_on_close === true);
             syncTranslationPreferencesUI(cfg);
+            syncSentinelPreferencesUI(cfg);
 
             setFieldValue('setting-trusted-certificates', Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates.join('\n') : '');
             setFieldValue('setting-notes-command', cfg.external_notes_command || '');
@@ -533,6 +535,7 @@ export function setupPreferencesListeners() {
     setupSearchEnginePreferencesListeners();
     setupPermissionVaultListeners();
     setupTranslationPreferencesListeners();
+    setupSentinelPreferenceControls();
 
     const bindMergedSetting = (id, key, getVal) => {
         const el = document.getElementById(id);

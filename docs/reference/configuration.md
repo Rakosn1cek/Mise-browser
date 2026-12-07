@@ -75,6 +75,13 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "translation_target_language": "en",
     "translation_api_key": "",
     "translation_warning_acknowledged": false,
+    "sentinel_enabled": false,
+    "sentinel_auto_quarantine": false,
+    "sentinel_os_av_enabled": false,
+    "sentinel_hash_reputation": false,
+    "sentinel_pkg_intel": false,
+    "sentinel_signed_feeds": false,
+    "sentinel_muted_rules": [],
     "trusted_certificates": [],
     "filter_lists": {
         "easylist": true,

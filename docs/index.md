@@ -27,8 +27,8 @@ features:
     details: Full Vim-inspired link hints (f), quickmark speed-dial (go), status bar omnibar, and an interactive in-app Keybind Editor synced to keybinds.json.
   - title: Native Privacy Shields
     details: Built-in Ghostery request filtering, opt-in local Threat Shield (HaGeZi TIF), URL Tracking Protection, zero-trust translation, DNS-over-HTTPS, WebRTC leak controls, and an interactive X.509 Site Certificate Inspector (Ctrl + Shift + K).
-  - title: Clipboard-Mediated Oversight
-    details: Web commands and script executions stage safely onto your system clipboard. External terminal scanning tools like Oversight can inspect actions before execution.
+  - title: Mise Sentinel & Terminal Handshake
+    details: Air-gapped clipboard command staging paired with Mise Sentinel, a native worker-isolated antivirus and full AST script scanner replacing external Oversight prefixing.
   - title: User Scripts & Styles Engine
     details: Native injection of local .user.js and .user.css files without extension overhead. Automatic file watching and live hot-reloading keep workflows fluid.
   - title: Notes, Reminders & Tools

@@ -538,6 +538,7 @@ function registerSystemIpc(ipcMain, options = {}) {
     };
 
     getUpdater().setMainWindowGetter(resolveWindow);
+    require('./sentinel/ipc').registerSentinelIpc(ipcMain, { getSentinel: options.getSentinel, loadBrowserConfig: config.loadBrowserConfig });
 
     const sendNotification = (title, body) => {
         if (options && typeof options.sendNotification === 'function') {
@@ -777,6 +778,16 @@ function registerSystemIpc(ipcMain, options = {}) {
         if (!sanitised) return;
 
         clipboard.writeText(sanitised);
+
+        const cfg = config.loadBrowserConfig();
+        if (cfg && cfg.sentinel_enabled === true && typeof options.getSentinel === 'function') {
+            require('./sentinel/hooks').inspectStagedTerminalCommand(sanitised, {
+                getMainWindow: resolveWindow,
+                sendNotification,
+                sentinel: options.getSentinel(),
+                loadBrowserConfig: config.loadBrowserConfig
+            }).catch(() => {});
+        }
 
         const platform = process.platform;
         if (platform === 'linux') {

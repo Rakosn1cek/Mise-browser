@@ -1,0 +1,108 @@
+// main/sentinel/ipc.js
+// Host-only IPC handlers for Mise Sentinel Security Suite
+
+'use strict';
+
+const SENTINEL_CHANNELS = Object.freeze([
+    'sentinel:get-status',
+    'sentinel:scan-text',
+    'sentinel:scan-file',
+    'sentinel:scan-remote-url',
+    'sentinel:quarantine-list',
+    'sentinel:quarantine-restore',
+    'sentinel:quarantine-delete',
+    'sentinel:confirm-open',
+    'sentinel:get-download-report',
+    'sentinel:preflight-local-document'
+]);
+
+function assertSentinelEnabled(loadBrowserConfig) {
+    const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
+    if (!cfg || cfg.sentinel_enabled !== true) {
+        const err = new Error('Mise Sentinel is disabled.');
+        err.code = 'SENTINEL_DISABLED';
+        throw err;
+    }
+}
+
+function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
+    if (!ipcMain || typeof getSentinel !== 'function') return;
+
+    ipcMain.handle('sentinel:get-status', async () => {
+        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
+        if (!cfg || cfg.sentinel_enabled !== true) {
+            return {
+                enabled: false,
+                worker: { running: false, workerGeneration: 0, pendingCount: 0, cacheSize: 0 }
+            };
+        }
+        return getSentinel().getStatus();
+    });
+
+    ipcMain.handle('sentinel:scan-text', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const text = typeof payload.text === 'string' ? payload.text : '';
+        const fileName = typeof payload.fileName === 'string' ? payload.fileName : 'snippet.txt';
+        const profile = typeof payload.profile === 'string' ? payload.profile : null;
+        return getSentinel().scanText(text, { fileName, profile });
+    });
+
+    ipcMain.handle('sentinel:scan-file', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const filePath = typeof payload.filePath === 'string' ? payload.filePath : '';
+        if (!filePath) throw new Error('File path is required.');
+        return getSentinel().scanFile(filePath, { fileName: payload.fileName || filePath });
+    });
+
+    ipcMain.handle('sentinel:scan-remote-url', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const url = typeof payload.url === 'string' ? payload.url : '';
+        if (!url) throw new Error('Remote URL is required.');
+        return getSentinel().scanRemoteUrl(url);
+    });
+
+    ipcMain.handle('sentinel:quarantine-list', async () => {
+        assertSentinelEnabled(loadBrowserConfig);
+        return getSentinel().listQuarantined();
+    });
+
+    ipcMain.handle('sentinel:quarantine-restore', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        return getSentinel().restoreQuarantined(payload.id, {
+            destPath: payload.destPath,
+            confirmed: payload.confirmed === true
+        });
+    });
+
+    ipcMain.handle('sentinel:quarantine-delete', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        return getSentinel().deleteQuarantined(payload.id);
+    });
+
+    ipcMain.handle('sentinel:confirm-open', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const filePath = typeof payload.filePath === 'string' ? payload.filePath : '';
+        return require('./hooks').confirmOpenDownload(filePath);
+    });
+
+    ipcMain.handle('sentinel:get-download-report', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const idOrPath = typeof payload.idOrPath === 'string' ? payload.idOrPath : '';
+        return require('./hooks').getDownloadReport(idOrPath);
+    });
+
+    ipcMain.handle('sentinel:preflight-local-document', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const filePath = typeof payload.filePath === 'string' ? payload.filePath : '';
+        const localDocs = require('../security/localDocuments');
+        return localDocs.preflightLocalDocument(filePath, {
+            sentinel: getSentinel(),
+            loadBrowserConfig
+        });
+    });
+}
+
+module.exports = {
+    SENTINEL_CHANNELS,
+    registerSentinelIpc
+};
