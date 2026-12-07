@@ -43,6 +43,7 @@ When you select a script or run command within Mise:
 * **Full AST Script Scanner & Deobfuscator**: Structural AST analysis for JavaScript (`acorn` lazy-loaded strictly inside the worker), Shell, PowerShell, and Python, paired with UTF-8 Shannon entropy checks, bounded recursive static deobfuscation, and multi-stage kill-chain scoring.
 * **Binary, Document & Container Dissectors**: Inspects ELF/PE/Mach-O/AppImage headers, `.desktop` and `.lnk` shortcuts, polyglots, PDF JavaScript/actions, OLE2/OOXML macros, HTML smuggling, and ZIP/TAR/GZIP/DEB/RPM archives.
 * **Active Quarantine Vault**: Moves flagged files atomically into `0o700`/`0o600` storage with POSIX executable bits stripped, whilst keeping Private Mode (`MisePrivateProfile`) strictly in-memory with zero disk writes.
+* **Pre-Click Risk Preview (Opt-In)**: When `sentinel_preclick_preview` is enabled in Preferences (`Privacy & Protection`), hovering over a raw or blob link on `github.com`, `raw.githubusercontent.com`, `gitlab.com`, `codeberg.org`, `gist.github.com`, `gist.githubusercontent.com`, or `pastebin.com` for 300 ms triggers a bounded (256 KiB cap), rate-limited (6 requests per minute per host, 10-minute LRU cache) scan and renders a floating risk pill in the trusted host chrome with severity, rule IDs, a 1-line summary, and one-click Security Console inspection. Unconditionally disabled in Private Mode (`MisePrivateProfile`).
 
 ***
 

@@ -3,6 +3,7 @@
 
 import { state } from '../state.js';
 import { ensureOverlayMounted } from '../templateLoader.js';
+import { cancelSentinelPreclickPreview } from './sentinelPreview.js';
 
 const SEVERITY_WEIGHTS = { Critical: 60, High: 25, Medium: 10, Low: 5 };
 const CLEAN_MSG = 'No known threats or suspicious patterns detected.';
@@ -416,7 +417,7 @@ function initSecurityConsole() {
 }
 
 export async function openSecurityConsole(options = {}) {
-    const overlay = await ensureOverlayMounted('SecurityConsoleOverlay', 'security-console', 'body', initSecurityConsole);
+    const overlay = await ensureOverlayMounted('SecurityConsoleOverlay', 'security-console', '#webview-container', initSecurityConsole);
     if (!overlay) return;
 
     if (window.miseAPI && typeof window.miseAPI.sentinelGetStatus === 'function') {
@@ -473,12 +474,14 @@ const SENTINEL_CHILD_TOGGLES = [
     ['setting-sentinel-os-av', 'sentinel_os_av_enabled'],
     ['setting-sentinel-hash-reputation', 'sentinel_hash_reputation'],
     ['setting-sentinel-pkg-intel', 'sentinel_pkg_intel'],
-    ['setting-sentinel-signed-feeds', 'sentinel_signed_feeds']
+    ['setting-sentinel-signed-feeds', 'sentinel_signed_feeds'],
+    ['setting-sentinel-preclick-preview', 'sentinel_preclick_preview']
 ];
 
 export function syncSentinelPreferencesUI(cfg = {}) {
     const enabled = cfg.sentinel_enabled === true;
     state.sentinelEnabled = enabled;
+    state.sentinelPreclickPreview = cfg.sentinel_preclick_preview === true;
     const master = document.getElementById('setting-sentinel-enabled');
     if (master) master.checked = enabled;
 
@@ -505,6 +508,9 @@ export function setupSentinelPreferenceControls() {
         master.onchange = async () => {
             const enabled = master.checked;
             state.sentinelEnabled = enabled;
+            if (!enabled) {
+                cancelSentinelPreclickPreview();
+            }
             for (let i = 0; i < SENTINEL_CHILD_TOGGLES.length; i += 1) {
                 const el = document.getElementById(SENTINEL_CHILD_TOGGLES[i][0]);
                 if (el) el.disabled = !enabled;
@@ -538,6 +544,12 @@ export function setupSentinelPreferenceControls() {
         const el = document.getElementById(domId);
         if (!el) continue;
         el.onchange = async () => {
+            if (key === 'sentinel_preclick_preview') {
+                state.sentinelPreclickPreview = el.checked;
+                if (!el.checked) {
+                    cancelSentinelPreclickPreview();
+                }
+            }
             if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
                 await window.miseAPI.updateBrowserSettings({ [key]: el.checked });
             }

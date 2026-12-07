@@ -29,9 +29,10 @@ function read(rel) {
 
     const sentinelCss = read('styles/overlays/securityConsole.css');
     assert.ok(sentinelCss.includes('body.light-mode'));
-    assert.ok(sentinelCss.includes('position: fixed'));
+    assert.ok(sentinelCss.includes('position: absolute'));
 
     const consoleJs = read('modules/overlays/securityConsole.js');
+    assert.ok(consoleJs.includes("'#webview-container'"));
     assert.equal(consoleJs.includes('innerHTML'), false, 'securityConsole.js must never use innerHTML');
     assert.ok(consoleJs.includes('textContent'), 'securityConsole.js must render via textContent');
     assert.ok(consoleJs.includes('state.sentinelEnabled'));

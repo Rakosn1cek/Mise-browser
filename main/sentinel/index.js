@@ -7,11 +7,13 @@ const config = require('../config');
 const { createWorkerHarness } = require('./workerPool');
 const { createQuarantineVault } = require('./quarantine');
 const { fetchRemoteScript } = require('./remote');
+const { createPreclickPreviewService } = require('./preview');
 const { createIntelClient } = require('./intel');
 
 let harness = null;
 let vault = null;
 let intel = null;
+let previewService = null;
 
 function isEnabled() {
     const cfg = config.loadBrowserConfig();
@@ -41,10 +43,13 @@ function getVault() {
 }
 
 function getIntel() {
-    if (!intel) {
-        intel = createIntelClient();
-    }
+    if (!intel) intel = createIntelClient();
     return intel;
+}
+
+function getPreviewService() {
+    if (!previewService) previewService = createPreclickPreviewService({ fetchRemoteScript, scanText });
+    return previewService;
 }
 
 function getStatus() {
@@ -58,6 +63,7 @@ function getStatus() {
         hashReputation: Boolean(cfg && cfg.sentinel_hash_reputation === true),
         pkgIntel: Boolean(cfg && cfg.sentinel_pkg_intel === true),
         signedFeeds: Boolean(cfg && cfg.sentinel_signed_feeds === true),
+        preclickPreview: Boolean(cfg && cfg.sentinel_preclick_preview === true),
         mutedRules: Array.isArray(cfg && cfg.sentinel_muted_rules) ? cfg.sentinel_muted_rules.slice() : [],
         worker: workerStats
     };
@@ -84,6 +90,14 @@ async function scanRemoteUrl(rawUrl, opts = {}) {
     return { ...report, remoteUrl: fetched.url, sizeBytes: fetched.sizeBytes };
 }
 
+async function previewRemoteUrl(rawUrl, opts = {}) {
+    assertEnabled();
+    const cfg = config.loadBrowserConfig();
+    if (!cfg || cfg.sentinel_preclick_preview !== true) return { status: 'disabled', reason: 'PRECLICK_DISABLED' };
+    if (opts && (opts.isPrivate === true || opts.partition === 'MisePrivateProfile')) return { status: 'disabled', reason: 'PRIVATE_MODE' };
+    return getPreviewService().previewUrl(rawUrl, opts);
+}
+
 async function quarantineFile(srcPath, opts = {}) {
     assertEnabled();
     return getVault().quarantineFile(srcPath, opts);
@@ -106,6 +120,7 @@ async function deleteQuarantined(id) {
 
 async function shutdown() {
     if (intel) intel.clearCache();
+    if (previewService) previewService.clearCache();
     if (harness) {
         const h = harness;
         harness = null;
@@ -120,6 +135,7 @@ module.exports = {
     scanText,
     scanFile,
     scanRemoteUrl,
+    previewRemoteUrl,
     quarantineFile,
     listQuarantined,
     restoreQuarantined,

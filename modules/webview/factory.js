@@ -35,6 +35,7 @@ import { renderWorkspaceUI } from './tabStrip.js';
 import { spawnTabWithUrl, spawnBackgroundTabWithUrl } from './tabOperations.js';
 import { resolveWorkspaceVisual } from '../workspaceVisuals.js';
 import { handleNavigation, displayAddressOverlay } from '../navigation.js';
+import { handleTargetUrlHover, cancelSentinelPreclickPreview } from '../overlays/sentinelPreview.js';
 
 let cachedHinterCode = null;
 let cachedErrorPathname = null;
@@ -86,6 +87,9 @@ function getLiveTabIndex(webview, wsName) {
 export function destroyGuestWebview(webview) {
     if (!webview) return;
     webview.__miseDestroyed = true;
+    if (typeof cancelSentinelPreclickPreview === 'function') {
+        cancelSentinelPreclickPreview();
+    }
 
     try {
         if (webview.ownerDocument?.activeElement === webview || (typeof document !== 'undefined' && document.activeElement === webview)) {
@@ -176,6 +180,7 @@ export function createWebView(url, currentWS, idx) {
     const listenerOptions = { signal: abortController.signal };
 
     webview.addEventListener('will-navigate', (e) => {
+        cancelSentinelPreclickPreview();
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
         if (isPdfUrl(e.url)) {
@@ -464,6 +469,7 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     webview.addEventListener('did-start-loading', () => {
+        cancelSentinelPreclickPreview();
         webview.style.opacity = '1';
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
@@ -567,7 +573,11 @@ export function createWebView(url, currentWS, idx) {
         const currentSelectedIdx = activeListItem ? Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem) : -1;
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (state.sessionState.current_workspace === currentWS && (liveIdx === currentSelectedIdx || isSplitActive(currentWS))) {
-            setTargetUrl(e.url || '');
+            const targetUrl = e.url || '';
+            setTargetUrl(targetUrl);
+            const part = webview.getAttribute('partition') || getWorkspacePartition(currentWS);
+            const isPrivate = part === 'MisePrivateProfile' || currentWS === 'Private' || !!state.globalPrivateModeActive;
+            handleTargetUrlHover(targetUrl, { isPrivate, partition: part });
         }
     }, listenerOptions);
 

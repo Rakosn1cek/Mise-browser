@@ -11,7 +11,14 @@ const ALLOWED_RAW_HOSTS = new Set([
     'gitlab.com',
     'codeberg.org',
     'gist.githubusercontent.com',
-    'gist.github.com'
+    'gist.github.com',
+    'pastebin.com'
+]);
+
+const PASTEBIN_RESERVED_PATHS = new Set([
+    'login', 'signup', 'archive', 'tools', 'faq', 'api', 'pro', 'doc_api',
+    'settings', 'messages', 'search', 'trends', 'languages', 'about',
+    'contact', 'privacy', 'terms', 'dmca', 'raw', 'dl', 'clone', 'embed', 'print'
 ]);
 
 const DEFAULT_TIMEOUT_MS = 10000;
@@ -69,8 +76,9 @@ function rewriteToRawUrl(inputUrl) {
     }
 
     if (host === 'codeberg.org') {
-        if (parsed.pathname.includes('/src/branch/')) {
-            parsed.pathname = parsed.pathname.replace('/src/branch/', '/raw/branch/');
+        const cbMatch = /^\/([^/]+\/[^/]+)\/src\/(branch|tag|commit)\/(.+)$/.exec(parsed.pathname);
+        if (cbMatch) {
+            parsed.pathname = `/${cbMatch[1]}/raw/${cbMatch[2]}/${cbMatch[3]}`;
             return parsed.toString();
         }
     }
@@ -82,6 +90,62 @@ function rewriteToRawUrl(inputUrl) {
         }
     }
 
+    if (host === 'pastebin.com') {
+        const rawPaste = /^\/raw\/([A-Za-z0-9]{4,32})\/?$/.exec(parsed.pathname);
+        if (rawPaste) {
+            return `https://pastebin.com/raw/${rawPaste[1]}`;
+        }
+        const pagePaste = /^\/([A-Za-z0-9]{4,32})\/?$/.exec(parsed.pathname);
+        if (pagePaste && !PASTEBIN_RESERVED_PATHS.has(pagePaste[1].toLowerCase())) {
+            return `https://pastebin.com/raw/${pagePaste[1]}`;
+        }
+    }
+
+    return parsed.toString();
+}
+
+function isPreviewableRemoteUrl(rawUrl) {
+    let parsed;
+    try {
+        parsed = validateRemoteUrl(rawUrl);
+    } catch {
+        return false;
+    }
+
+    const host = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname;
+
+    if (host === 'raw.githubusercontent.com') {
+        return /^\/[^/]+\/[^/]+\/[^/]+\/.+$/.test(pathname);
+    }
+    if (host === 'github.com') {
+        return /^\/[^/]+\/[^/]+\/(?:blob|raw)\/.+$/.test(pathname);
+    }
+    if (host === 'gitlab.com') {
+        return pathname.includes('/-/blob/') || pathname.includes('/-/raw/');
+    }
+    if (host === 'codeberg.org') {
+        return /\/(?:src|raw)\/(?:branch|tag|commit)\/.+/.test(pathname);
+    }
+    if (host === 'gist.githubusercontent.com') {
+        return /^\/[^/]+\/[0-9a-f]+\/raw/i.test(pathname);
+    }
+    if (host === 'gist.github.com') {
+        return /^\/[^/]+\/[0-9a-f]+(?:\/raw.*)?\/?$/i.test(pathname);
+    }
+    if (host === 'pastebin.com') {
+        if (/^\/raw\/[A-Za-z0-9]{4,32}\/?$/.test(pathname)) return true;
+        const pageMatch = /^\/([A-Za-z0-9]{4,32})\/?$/.exec(pathname);
+        return Boolean(pageMatch && !PASTEBIN_RESERVED_PATHS.has(pageMatch[1].toLowerCase()));
+    }
+
+    return false;
+}
+
+function normalisePreviewUrl(rawUrl) {
+    const rewritten = rewriteToRawUrl(rawUrl);
+    const parsed = new URL(rewritten);
+    parsed.hash = '';
     return parsed.toString();
 }
 
@@ -199,5 +263,7 @@ module.exports = {
     DEFAULT_MAX_REDIRECTS,
     rewriteToRawUrl,
     validateRemoteUrl,
+    isPreviewableRemoteUrl,
+    normalisePreviewUrl,
     fetchRemoteScript
 };

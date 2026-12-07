@@ -8,6 +8,7 @@ const SENTINEL_CHANNELS = Object.freeze([
     'sentinel:scan-text',
     'sentinel:scan-file',
     'sentinel:scan-remote-url',
+    'sentinel:preview-url',
     'sentinel:quarantine-list',
     'sentinel:quarantine-restore',
     'sentinel:quarantine-delete',
@@ -59,6 +60,25 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
         const url = typeof payload.url === 'string' ? payload.url : '';
         if (!url) throw new Error('Remote URL is required.');
         return getSentinel().scanRemoteUrl(url);
+    });
+
+    ipcMain.handle('sentinel:preview-url', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
+        if (!cfg || cfg.sentinel_preclick_preview !== true) {
+            return { status: 'disabled', reason: 'PRECLICK_DISABLED' };
+        }
+        if (payload && (payload.isPrivate === true || payload.partition === 'MisePrivateProfile')) {
+            return { status: 'disabled', reason: 'PRIVATE_MODE' };
+        }
+        const url = typeof payload.url === 'string' ? payload.url : '';
+        if (!url) {
+            return { status: 'skipped', reason: 'EMPTY_URL' };
+        }
+        return getSentinel().previewRemoteUrl(url, {
+            isPrivate: false,
+            partition: typeof payload.partition === 'string' ? payload.partition : ''
+        });
     });
 
     ipcMain.handle('sentinel:quarantine-list', async () => {

@@ -253,6 +253,7 @@ export async function initializeBrowser() {
     initClock();
     initWindowControls(initialCfg);
     state.sentinelEnabled = Boolean(initialCfg && initialCfg.sentinel_enabled === true);
+    state.sentinelPreclickPreview = Boolean(initialCfg && initialCfg.sentinel_preclick_preview === true);
     restorePeekFromSession();
 
     const startupBehavior = initialCfg?.startup_behavior || 'restore';

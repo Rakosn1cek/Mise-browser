@@ -81,6 +81,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "sentinel_hash_reputation": false,
     "sentinel_pkg_intel": false,
     "sentinel_signed_feeds": false,
+    "sentinel_preclick_preview": false,
     "sentinel_muted_rules": [],
     "trusted_certificates": [],
     "filter_lists": {
