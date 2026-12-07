@@ -62,6 +62,16 @@ function makeTextEl(tag, className, text) {
     return el;
 }
 
+function focusOverlayContainer(overlay) {
+    if (!overlay) return;
+    if (document.activeElement && !overlay.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+    }
+    if (typeof overlay.focus === 'function') {
+        overlay.focus({ preventScroll: true });
+    }
+}
+
 function switchTab(tabName) {
     activeTab = tabName;
     const tabs = ['scanner', 'report', 'quarantine'];
@@ -81,6 +91,9 @@ function switchTab(tabName) {
     }
     if (tabName === 'quarantine') {
         refreshQuarantineList().catch(() => {});
+    }
+    if (tabName !== 'scanner') {
+        focusOverlayContainer(document.getElementById('SecurityConsoleOverlay'));
     }
 }
 
@@ -116,7 +129,7 @@ function renderFindingDetail() {
         detailEl.appendChild(makeTextEl('div', 'sentinel-detail-section-label', 'Matched Evidence'));
         detailEl.appendChild(makeTextEl('pre', 'sentinel-input', f.snippet));
     }
-    detailEl.appendChild(makeTextEl('p', 'sentinel-status-text', 'Press "s" to mute/unmute this rule, or "d" to inspect decoded payload layers.'));
+    detailEl.appendChild(makeTextEl('p', 'sentinel-status-text', 'Press "s" to mute/unmute this rule, or "l" to inspect decoded payload layers.'));
 }
 
 function renderReportMeta(report) {
@@ -384,7 +397,7 @@ function handleOverlayKeydown(e) {
         } else if (e.key === 's') {
             e.preventDefault();
             toggleSuppressSelected().catch(() => {});
-        } else if (e.key === 'd') {
+        } else if (e.key === 'l') {
             e.preventDefault();
             showDecodedLayers = !showDecodedLayers;
             renderReport();
@@ -430,6 +443,7 @@ export async function openSecurityConsole(options = {}) {
     }
 
     overlay.style.display = 'flex';
+    focusOverlayContainer(overlay);
 
     if (options.report) {
         currentReport = options.report;

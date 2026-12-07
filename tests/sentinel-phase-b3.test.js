@@ -20,6 +20,8 @@ function read(rel) {
 
     const html = read('templates/security-console.html');
     assert.ok(html.includes('id="SecurityConsoleOverlay"'));
+    assert.ok(html.includes('tabindex="-1"'));
+    assert.ok(html.includes('Decoded Layers (l)'));
     assert.ok(html.includes('id="SentinelTabBtnScanner"'));
     assert.ok(html.includes('id="SentinelTabBtnReport"'));
     assert.ok(html.includes('id="SentinelTabBtnQuarantine"'));
@@ -37,7 +39,7 @@ function read(rel) {
     assert.ok(consoleJs.includes('textContent'), 'securityConsole.js must render via textContent');
     assert.ok(consoleJs.includes('state.sentinelEnabled'));
     assert.ok(consoleJs.includes("e.key === 'j'") && consoleJs.includes("e.key === 'k'"));
-    assert.ok(consoleJs.includes("e.key === 's'") && consoleJs.includes("e.key === 'd'"));
+    assert.ok(consoleJs.includes("e.key === 's'") && consoleJs.includes("e.key === 'l'"));
 }
 
 // 2. Preferences toggles under #tab-privacy
