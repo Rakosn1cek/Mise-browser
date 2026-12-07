@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const zlib = require('node:zlib');
 const path = require('node:path');
 const { analyseScript } = require('../scripts/index');
+const { analyseManifest, detectManifestType } = require('../supplyChain/manifestParser');
 const { YaraEngine } = require('../signatures/yaraEngine');
 const { dissectBinary, inspectFilenameSpoofing, detectBinaryMagic } = require('./binary');
 
@@ -25,10 +26,17 @@ function getArchiveYara() {
 const MAX_ENTRIES = 10000;
 const MAX_NESTING_DEPTH = 3;
 const MAX_EXTRACTED_SCRIPTS = 50;
+const MAX_EXTRACTED_MANIFESTS = 50;
+const MAX_NODE_MODULES_ALERTS = 10;
 const MAX_ENTRY_UNCOMPRESSED_BYTES = 1024 * 1024;
 const MAX_GZIP_TAR_BYTES = 16 * 1024 * 1024;
 const ZIP_BOMB_RATIO = 100;
 const ZIP_BOMB_TOTAL_BYTES = 1024 * 1024 * 1024;
+
+const NODE_MODULES_RE = /(?:^|[\\/])node_modules[\\/]/i;
+const NATIVE_NODE_EXTENSIONS = new Set(['.node', '.so', '.dll', '.exe', '.dylib']);
+const NODE_INSTALL_SCRIPT_EXTENSIONS = new Set(['.sh', '.bash', '.bat', '.cmd', '.ps1']);
+const MANIFEST_BASENAMES = new Set(['package.json', 'requirements.txt', 'cargo.toml']);
 
 const SCRIPT_EXTENSIONS = new Set([
     '.js', '.mjs', '.cjs', '.ts', '.jsx',
@@ -218,6 +226,39 @@ function inspectEntryMetadata(entryName, findings, state = null) {
     }
 
     const base = path.basename(entryName).toLowerCase();
+    const ext = path.extname(base);
+    if (NODE_MODULES_RE.test(entryName)) {
+        if (!state || !state.flaggedNodeModules) {
+            if (state) state.flaggedNodeModules = true;
+            findings.push({
+                ruleId: 'SENTINEL-ARC-004',
+                name: 'Bundled node_modules Directory Inside Archive',
+                category: 'supply-chain',
+                severity: 'Medium',
+                stage: 'staging',
+                line: 1,
+                explanation: `Archive contains bundled node_modules path "${entryName}", which can smuggle unverified dependencies and lifecycle hooks.`,
+                snippet: entryName.slice(0, 120)
+            });
+        }
+        if (NATIVE_NODE_EXTENSIONS.has(ext) || NODE_INSTALL_SCRIPT_EXTENSIONS.has(ext)) {
+            const count = state ? (state.nodeModulesAlerts || 0) : 0;
+            if (count < MAX_NODE_MODULES_ALERTS) {
+                if (state) state.nodeModulesAlerts = count + 1;
+                findings.push({
+                    ruleId: 'SENTINEL-ARC-005',
+                    name: 'Native Binary or Install Script Inside node_modules',
+                    category: 'supply-chain',
+                    severity: 'High',
+                    stage: 'execution',
+                    line: 1,
+                    explanation: `Bundled node_modules entry "${entryName}" contains a native binary or install script.`,
+                    snippet: entryName.slice(0, 120)
+                });
+            }
+        }
+    }
+
     if (base === 'vbaproject.bin') {
         findings.push({
             ruleId: 'SENTINEL-DOC-OOXML-001',
@@ -231,7 +272,6 @@ function inspectEntryMetadata(entryName, findings, state = null) {
         });
     }
 
-    const ext = path.extname(base);
     if (SCRIPT_EXTENSIONS.has(ext) || EXEC_EXTENSIONS.has(ext)) {
         if (state && state.flaggedExecEntry) {
             return;
@@ -275,6 +315,7 @@ function inspectExtractedPayload(data, entryName, depth, containerName, state) {
     const base = path.basename(entryName).toLowerCase();
     const ext = path.extname(base);
     const fullLabel = `${containerName || 'archive'}:${entryName}`;
+    const inNodeModules = NODE_MODULES_RE.test(entryName);
 
     if (isArchivePayload(data, entryName)) {
         if (depth + 1 > MAX_NESTING_DEPTH) {
@@ -296,6 +337,33 @@ function inspectExtractedPayload(data, entryName, depth, containerName, state) {
         }
         for (let i = 0; i < nested.decodedLayers.length; i += 1) {
             state.decodedLayers.push(nested.decodedLayers[i]);
+        }
+        return;
+    }
+
+    if (MANIFEST_BASENAMES.has(base) || detectManifestType(null, entryName) !== null) {
+        const count = state.extractedManifests || 0;
+        if (count < MAX_EXTRACTED_MANIFESTS) {
+            state.extractedManifests = count + 1;
+            const scRes = analyseManifest(data.toString('utf8'), { fileName: fullLabel });
+            for (let i = 0; i < scRes.findings.length; i += 1) {
+                state.findings.push(scRes.findings[i]);
+            }
+            for (let i = 0; i < scRes.decodedLayers.length; i += 1) {
+                state.decodedLayers.push(scRes.decodedLayers[i]);
+            }
+            if (inNodeModules && scRes.findings.some((f) => f.ruleId === 'SENTINEL-SC-001' || f.ruleId === 'SENTINEL-SC-002')) {
+                state.findings.push({
+                    ruleId: 'SENTINEL-ARC-005',
+                    name: 'Embedded Lifecycle Hook Inside node_modules Package',
+                    category: 'supply-chain',
+                    severity: 'High',
+                    stage: 'execution',
+                    line: 1,
+                    explanation: `Bundled node_modules manifest "${entryName}" defines a suspicious install lifecycle script.`,
+                    snippet: entryName.slice(0, 120)
+                });
+            }
         }
         return;
     }
@@ -329,6 +397,22 @@ function inspectExtractedPayload(data, entryName, depth, containerName, state) {
     }
 
     if (ext === '.desktop' || ext === '.lnk' || detectBinaryMagic(data) !== null) {
+        if (inNodeModules && detectBinaryMagic(data) !== null) {
+            const count = state.nodeModulesAlerts || 0;
+            if (count < MAX_NODE_MODULES_ALERTS) {
+                state.nodeModulesAlerts = count + 1;
+                state.findings.push({
+                    ruleId: 'SENTINEL-ARC-005',
+                    name: 'Embedded Native Binary Inside node_modules',
+                    category: 'supply-chain',
+                    severity: 'High',
+                    stage: 'execution',
+                    line: 1,
+                    explanation: `Bundled node_modules entry "${entryName}" contains a native executable or shared library.`,
+                    snippet: entryName.slice(0, 120)
+                });
+            }
+        }
         const binRes = dissectBinary(data, { fileName: entryName });
         for (let i = 0; i < binRes.findings.length; i += 1) {
             state.findings.push(binRes.findings[i]);
@@ -410,6 +494,8 @@ function inspectZipArchive(buf, fileName, depth) {
         const ext = path.extname(base);
         const shouldExtract =
             SCRIPT_EXTENSIONS.has(ext) ||
+            MANIFEST_BASENAMES.has(base) ||
+            base.endsWith('requirements.txt') ||
             base === 'pkgbuild' ||
             ext === '.desktop' ||
             ext === '.lnk' ||

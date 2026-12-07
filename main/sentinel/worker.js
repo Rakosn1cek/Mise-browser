@@ -9,6 +9,7 @@ const { createSignatureScanner, loadBaselineRules } = require('./engineCore');
 const { hashBuffer, hashFile } = require('./signatures/hashIndex');
 const { dissectBuffer } = require('./dissectors/index');
 const { analyseScript } = require('./scripts/index');
+const { analyseManifest, detectManifestType } = require('./supplyChain/manifestParser');
 const { evaluateKillChain } = require('./scripts/killChain');
 
 const LARGE_FILE_THRESHOLD = 256 * 1024 * 1024;
@@ -32,7 +33,8 @@ const CATEGORY_MITIGATIONS = {
     'zip-slip': 'Do not extract this archive; entries attempt directory traversal outside the target folder.',
     'zip-bomb': 'Do not extract this archive; extreme compression ratios or size limits indicate a denial-of-service bomb.',
     macro: 'Do not enable macros or external template links in this Office document.',
-    'html-smuggling': 'Do not open the synthesised download; HTML smuggling drops payloads client-side to bypass network filters.'
+    'html-smuggling': 'Do not open the synthesised download; HTML smuggling drops payloads client-side to bypass network filters.',
+    'supply-chain': 'Inspect package lifecycle hooks, external URLs, and package names before running npm, pip, or cargo install.'
 };
 
 let cachedScanner = null;
@@ -165,17 +167,30 @@ function runFullScanBuffer(buffer, opts = {}) {
         'deb', 'rpm', 'ole2', 'ooxml', 'pdf'
     ]);
     let scriptProfile = null;
+    let extractedPackages = null;
     if (
         !skipAstFormats.has(disRes.format) &&
         buf.length > 0 &&
         buf.length <= MAX_SCRIPT_TEXT_BYTES &&
         isMostlyTextual(buf)
     ) {
-        const scriptRes = analyseScript(buf.toString('utf8'), { fileName, profile: opts.profile });
-        scriptProfile = scriptRes.profile;
-        mergeUnique(allFindings, seen, scriptRes.findings);
-        for (let i = 0; i < scriptRes.decodedLayers.length; i += 1) {
-            decodedLayers.push(scriptRes.decodedLayers[i]);
+        const text = buf.toString('utf8');
+        const manifestType = detectManifestType(text, fileName);
+        if (manifestType) {
+            const scRes = analyseManifest(text, { fileName });
+            scriptProfile = manifestType;
+            extractedPackages = scRes.packages;
+            mergeUnique(allFindings, seen, scRes.findings);
+            for (let i = 0; i < scRes.decodedLayers.length; i += 1) {
+                decodedLayers.push(scRes.decodedLayers[i]);
+            }
+        } else {
+            const scriptRes = analyseScript(text, { fileName, profile: opts.profile });
+            scriptProfile = scriptRes.profile;
+            mergeUnique(allFindings, seen, scriptRes.findings);
+            for (let i = 0; i < scriptRes.decodedLayers.length; i += 1) {
+                decodedLayers.push(scriptRes.decodedLayers[i]);
+            }
         }
     }
 
@@ -194,6 +209,7 @@ function runFullScanBuffer(buffer, opts = {}) {
         decodedLayers,
         metadata: {
             ...disRes.metadata,
+            ...(extractedPackages ? { packages: extractedPackages } : {}),
             sizeBytes: buf.length,
             largeFileStreamOnly: false
         },

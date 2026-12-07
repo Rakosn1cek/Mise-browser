@@ -3,6 +3,8 @@
 
 'use strict';
 
+const { createRegistryClient } = require('./supplyChain/registryCheck');
+
 const MAX_PKG_LOOKUPS = 10;
 const PKG_TIMEOUT_MS = 5000;
 const DEFAULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -87,6 +89,7 @@ function createIntelClient({
     cacheTtlMs = DEFAULT_CACHE_TTL_MS
 } = {}) {
     const hashCache = new Map();
+    const registryClient = createRegistryClient({ fetchImpl });
 
     function getCachedHash(key) {
         const entry = hashCache.get(key);
@@ -299,7 +302,11 @@ function createIntelClient({
     return {
         checkHashReputation,
         checkPackageIntel,
-        clearCache: () => hashCache.clear()
+        checkPackageRegistry: (packages, opts) => registryClient.checkPackages(packages, opts),
+        clearCache: () => {
+            hashCache.clear();
+            registryClient.clearCache();
+        }
     };
 }
 
