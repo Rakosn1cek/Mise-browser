@@ -84,6 +84,53 @@ function read(rel) {
     assert.ok(toolsJs.includes('state.sentinelEnabled'));
 }
 
+// 4b. Functional regression test for "Scan Link with Mise Sentinel" context menu click
+{
+    const Module = require('node:module');
+    const origLoad = Module._load;
+    Module._load = function patchedLoad(request, parent, isMain) {
+        if (request === 'electron') {
+            return {
+                app: { getPath: () => '/tmp', isPackaged: false },
+                session: { fromPartition: () => ({}), defaultSession: {} },
+                ipcMain: { handle: () => {}, on: () => {} },
+                Menu: class { constructor() { this.items = []; } append(i) { this.items.push(i); } },
+                MenuItem: class { constructor(o) { Object.assign(this, o); } },
+                shell: { openExternal: async () => {}, openPath: async () => '' },
+                clipboard: { writeText: () => {} }
+            };
+        }
+        return origLoad.call(this, request, parent, isMain);
+    };
+    try {
+        const contextMenus = require('../main/contextMenus');
+        const sent = [];
+        const targetUrl = 'https://codeberg.org/user/repo/src/branch/main/install.sh';
+        const mockWc = {
+            session: { isPersistent: () => true, storagePath: '/tmp' },
+            getURL: () => 'https://codeberg.org/user/repo',
+            getTitle: () => 'Repo'
+        };
+        const menu = contextMenus.buildWebviewContextMenu(
+            { linkURL: targetUrl },
+            mockWc,
+            {
+                getMainWindow: () => ({
+                    isDestroyed: () => false,
+                    webContents: { send: (...args) => sent.push(args) }
+                }),
+                loadConfig: () => ({ sentinel_enabled: true })
+            }
+        );
+        const scanItem = menu.items.find((i) => i.label === 'Scan Link with Mise Sentinel');
+        assert.ok(scanItem, 'Scan Link with Mise Sentinel item must be present');
+        assert.doesNotThrow(() => scanItem.click());
+        assert.deepEqual(sent, [['master-shortcut', 'sentinel-scan-url', targetUrl]]);
+    } finally {
+        Module._load = origLoad;
+    }
+}
+
 // 5. Strict file line budgets
 {
     const budgets = [

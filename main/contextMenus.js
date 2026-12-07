@@ -342,7 +342,7 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
                 clipboard.writeText(cleanUrl(params.linkURL));
             }
         }));
-        const sentinelCfg = loadBrowserConfig();
+        const sentinelCfg = (typeof options.loadConfig === 'function' ? options.loadConfig() : loadBrowserConfig()) || {};
         if (sentinelCfg && sentinelCfg.sentinel_enabled === true) {
             try {
                 const parsedLink = new URL(params.linkURL);
@@ -351,8 +351,8 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
                     menu.append(new MenuItem({
                         label: 'Scan Link with Mise Sentinel',
                         click: () => {
-                            const win = getMainWindow();
-                            if (win && !win.isDestroyed()) {
+                            const win = resolveWindowLocal();
+                            if (win && (typeof win.isDestroyed !== 'function' || !win.isDestroyed()) && win.webContents) {
                                 win.webContents.send('master-shortcut', 'sentinel-scan-url', params.linkURL);
                             }
                         }
