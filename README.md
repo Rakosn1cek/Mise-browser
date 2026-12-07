@@ -131,6 +131,7 @@ Comprehensive user guides and configuration references are hosted on the GitHub 
 * [True Tab Hibernation Guide](https://rakosn1cek.github.io/Mise-browser/guide/tab-hibernation)
 * [Local User Scripts & Styles Guide](https://rakosn1cek.github.io/Mise-browser/guide/user-scripts-and-styles)
 * [Terminal Security & Mise Sentinel](https://rakosn1cek.github.io/Mise-browser/guide/terminal-oversight)
+* [Mise Sentinel Security Suite Guide](https://rakosn1cek.github.io/Mise-browser/guide/mise-sentinel) ([Mise-Sentinel.md](Mise-Sentinel.md))
 * [Keyboard Shortcuts Reference](https://rakosn1cek.github.io/Mise-browser/reference/keybinds)
 * [Configuration Files Reference](https://rakosn1cek.github.io/Mise-browser/reference/configuration)
 
@@ -140,7 +141,7 @@ Comprehensive user guides and configuration references are hosted on the GitHub 
 
 Mise never executes shell commands directly or automatically in the background. When terminal operations are triggered, commands are sanitised and copied cleanly to the system clipboard and an empty, unmanaged terminal emulator is spawned.
 
-Active script AST scanning, local signature matching, and binary/document/archive dissection are now provided natively by **Mise Sentinel** (`main/sentinel/*`), running inside an isolated `worker_threads` worker with zero idle overhead when disabled.
+Active script AST scanning, local signature matching, and binary/document/archive dissection are now provided natively by **Mise Sentinel** (`main/sentinel/*`), running inside an isolated `worker_threads` worker with zero idle overhead when disabled. See [Mise-Sentinel.md](Mise-Sentinel.md) or the [Mise Sentinel Security Suite Guide](https://rakosn1cek.github.io/Mise-browser/guide/mise-sentinel) for complete usage instructions.
 
 * **Migration from Oversight**: Earlier Mise releases automatically prefixed high-risk commands with `oversight` for the optional external [Oversight](https://github.com/Rakosn1cek/oversight) Rust CLI. Automatic `oversight` prefixing has been removed to avoid collisions with Mise Sentinel and allow clean clipboard staging; users who still have Oversight installed can continue to invoke `oversight ...` manually.
 

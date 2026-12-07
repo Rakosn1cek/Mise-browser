@@ -37,6 +37,8 @@ When you select a script or run command within Mise:
 
 ## Native Mise Sentinel Security Suite
 
+For full step-by-step instructions, configuration options, keyboard shortcuts, and rule families, see the dedicated [Mise Sentinel Security Suite Guide](/guide/mise-sentinel).
+
 **Mise Sentinel** is Mise's native, local-first security engine running inside an isolated `worker_threads` worker that tears down automatically after 60 seconds of idle time (and incurs zero memory or CPU cost when disabled):
 
 * **Signature & Hash Core**: Linear-time Aho-Corasick byte/YARA-subset matching and streaming SHA-256 hash lookup.

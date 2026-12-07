@@ -26,6 +26,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Features', link: '/guide/navigation' },
+      { text: 'Sentinel', link: '/guide/mise-sentinel' },
       { text: 'Scripts', link: '/guide/community-scripts' },
       { text: 'Blog', link: '/blog/' },
       { text: 'Policies', link: '/guide/privacy-policy' },
@@ -77,6 +78,7 @@ export default defineConfig({
           { text: 'External Password Managers', link: '/guide/password-managers' },
           { text: 'Notes, Bookmarks & Quickmarks', link: '/guide/notes-and-bookmarks' },
           { text: 'Terminal Security & Mise Sentinel', link: '/guide/terminal-oversight' },
+          { text: 'Mise Sentinel Security Suite', link: '/guide/mise-sentinel' },
           { text: 'User Scripts & Styles', link: '/guide/user-scripts-and-styles' },
           { text: 'Community Scripts', link: '/guide/community-scripts' },
           { text: 'Benchmarking & Resources', link: '/guide/benchmarks' }
