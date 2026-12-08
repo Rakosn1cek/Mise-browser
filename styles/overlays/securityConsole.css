@@ -26,8 +26,8 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
     max-height: 100%;
     flex: 1;
     min-height: 0;
-    background: #16161e;
-    color: #c0caf5;
+    background: transparent;
+    color: var(--text);
     border: none;
     border-radius: 0;
     display: flex;
@@ -42,15 +42,16 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
     justify-content: space-between;
     gap: 12px;
     padding: 12px 16px;
-    background: #1a1b26;
-    border-bottom: 1px solid #292e42;
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
 }
 
 .sentinel-header-title {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #7aa2f7;
+    color: var(--accent);
 }
 
 .sentinel-header-title h2 {
@@ -66,31 +67,62 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
 
 .sentinel-tab-btn,
 .sentinel-btn {
-    background: #24283b;
-    color: #c0caf5;
-    border: 1px solid #3b4261;
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border: 1px solid var(--border);
     border-radius: 6px;
     padding: 6px 12px;
     font-size: 12px;
     cursor: pointer;
     font-family: inherit;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.sentinel-tab-btn:hover:not(:disabled),
+.sentinel-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--selected);
+    color: var(--accent);
+}
+
+.sentinel-tab-btn:disabled,
+.sentinel-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .sentinel-tab-btn.active,
 .sentinel-btn.primary {
-    background: #7aa2f7;
-    color: #16161e;
-    border-color: #7aa2f7;
+    background: var(--accent);
+    color: var(--bg-main);
+    border-color: var(--accent);
     font-weight: 600;
+}
+
+.sentinel-tab-btn.active:hover:not(:disabled),
+.sentinel-btn.primary:hover:not(:disabled) {
+    background: var(--accent);
+    color: var(--bg-main);
+    border-color: var(--accent);
+    filter: brightness(1.06);
 }
 
 .sentinel-close-btn {
     background: transparent;
-    border: none;
-    color: #a9b1d6;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--text);
+    opacity: 0.85;
     font-size: 16px;
     cursor: pointer;
     padding: 4px 8px;
+    transition: opacity 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.sentinel-close-btn:hover {
+    opacity: 1;
+    color: var(--accent);
+    border-color: var(--border);
 }
 
 .sentinel-console-body {
@@ -128,8 +160,10 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
 }
 
 .sentinel-form-row label {
-    font-size: 11px;
-    color: #a9b1d6;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    opacity: 0.9;
 }
 
 .sentinel-input-group {
@@ -140,14 +174,27 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
 .sentinel-input,
 .sentinel-textarea {
     width: 100%;
-    background: #1a1b26;
-    color: #c0caf5;
-    border: 1px solid #292e42;
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border: 1px solid var(--border);
     border-radius: 6px;
     padding: 8px 10px;
     font-family: inherit;
     font-size: 12px;
     box-sizing: border-box;
+    transition: border-color 0.12s ease;
+}
+
+.sentinel-input:focus,
+.sentinel-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.sentinel-input::placeholder,
+.sentinel-textarea::placeholder {
+    color: color-mix(in srgb, var(--text) 65%, transparent);
+    opacity: 1;
 }
 
 .sentinel-actions-bar,
@@ -161,8 +208,9 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
 
 .sentinel-status-text,
 .sentinel-shortcut-hint {
-    font-size: 11px;
-    color: #787c99;
+    font-size: 12px;
+    color: color-mix(in srgb, var(--text) 82%, transparent);
+    line-height: 1.45;
 }
 
 .sentinel-verdict-banner {
@@ -171,8 +219,9 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
     gap: 12px;
     padding: 10px 12px;
     border-radius: 6px;
-    border: 1px solid #292e42;
-    background: #1a1b26;
+    border: 1px solid var(--border);
+    background: var(--bg-sidebar);
+    color: var(--text);
 }
 
 .sentinel-verdict-banner.clean { border-color: #9ece6a; }
@@ -184,7 +233,8 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
     font-weight: 700;
     padding: 2px 8px;
     border-radius: 4px;
-    background: #24283b;
+    background: var(--selected);
+    color: var(--text);
 }
 
 .sentinel-verdict-msg {
@@ -202,17 +252,17 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
     flex-wrap: wrap;
     gap: 8px 16px;
     padding: 8px 12px;
-    background: #1a1b26;
-    border: 1px solid #292e42;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
     border-radius: 6px;
-    font-size: 11px;
-    color: #a9b1d6;
+    font-size: 11.5px;
+    color: color-mix(in srgb, var(--text) 85%, transparent);
 }
 
 .sentinel-detail-section-label {
     font-size: 11px;
     font-weight: 700;
-    color: #7aa2f7;
+    color: var(--accent);
     margin: 10px 0 3px 0;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -230,8 +280,9 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
 .sentinel-finding-detail,
 .sentinel-quarantine-list,
 .sentinel-decoded-layers {
-    background: #1a1b26;
-    border: 1px solid #292e42;
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border: 1px solid var(--border);
     border-radius: 6px;
     padding: 12px;
     overflow-y: auto;
@@ -256,15 +307,20 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
     cursor: pointer;
     margin-bottom: 6px;
     font-size: 12px;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.sentinel-finding-row:hover {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .sentinel-finding-row.selected {
-    background: #24283b;
-    border-color: #7aa2f7;
+    background: var(--selected);
+    border-color: var(--accent);
 }
 
 .sentinel-finding-row.suppressed {
-    opacity: 0.5;
+    opacity: 0.55;
     text-decoration: line-through;
 }
 
@@ -274,7 +330,7 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
     justify-content: space-between;
     gap: 10px;
     padding: 8px;
-    border-bottom: 1px solid #292e42;
+    border-bottom: 1px solid var(--border);
     font-size: 12px;
 }
 
@@ -296,24 +352,44 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
     font-weight: 600;
     padding: 2px 7px;
     border-radius: 4px;
-    background: #24283b;
-    color: #c0caf5;
+    background: var(--selected);
+    color: var(--text);
 }
 
-.sentinel-chip.scanning { background: #3d59a1; color: #c0caf5; }
-.sentinel-chip.clean { background: #2d4f3c; color: #9ece6a; }
-.sentinel-chip.caution { background: #4d3f22; color: #e0af68; }
+.sentinel-chip.scanning {
+    background: color-mix(in srgb, var(--accent) 22%, var(--bg-sidebar));
+    color: var(--accent);
+}
+
+.sentinel-chip.clean {
+    background: color-mix(in srgb, #9ece6a 18%, var(--bg-sidebar));
+    color: #9ece6a;
+}
+
+.sentinel-chip.caution {
+    background: color-mix(in srgb, #e0af68 18%, var(--bg-sidebar));
+    color: #e0af68;
+}
+
 .sentinel-chip.danger,
-.sentinel-chip.quarantined { background: #542432; color: #f7768e; }
+.sentinel-chip.quarantined {
+    background: color-mix(in srgb, #f7768e 18%, var(--bg-sidebar));
+    color: #f7768e;
+}
 
 .sentinel-chip-btn {
     font-size: 10px;
     padding: 2px 7px;
     border-radius: 4px;
-    border: 1px solid #3b4261;
-    background: #1a1b26;
-    color: #c0caf5;
+    border: 1px solid var(--border);
+    background: var(--bg-sidebar);
+    color: var(--text);
     cursor: pointer;
+}
+
+.sentinel-chip-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 .sentinel-chip-btn.danger {
@@ -321,47 +397,14 @@ body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
     color: #f7768e;
 }
 
-body.light-mode .sentinel-console-modal {
-    background: #e5e5e5;
-    color: #1a1a1a;
-    border-color: #c4c4c4;
-}
-
-body.light-mode .sentinel-console-header,
-body.light-mode .sentinel-input,
-body.light-mode .sentinel-textarea,
-body.light-mode .sentinel-verdict-banner,
-body.light-mode .sentinel-findings-list,
-body.light-mode .sentinel-finding-detail,
-body.light-mode .sentinel-quarantine-list,
-body.light-mode .sentinel-decoded-layers {
-    background: #f3f3f3;
-    color: #1a1a1a;
-    border-color: #c4c4c4;
-}
-
-body.light-mode .sentinel-tab-btn,
-body.light-mode .sentinel-btn,
-body.light-mode .sentinel-chip-btn {
-    background: #dcdcdc;
-    color: #1a1a1a;
-    border-color: #b4b4b4;
-}
-
-body.light-mode .sentinel-tab-btn.active,
-body.light-mode .sentinel-btn.primary {
-    background: #6d3b09;
-    color: #ffffff;
-    border-color: #6d3b09;
-}
-
 .sentinel-narrative-card {
     display: none;
     flex-direction: column;
     gap: 8px;
     padding: 10px 12px;
-    background: #1a1b26;
-    border: 1px solid #292e42;
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border: 1px solid var(--border);
     border-radius: 6px;
 }
 
@@ -374,7 +417,7 @@ body.light-mode .sentinel-btn.primary {
 .sentinel-narrative-title {
     font-size: 12px;
     font-weight: 700;
-    color: #7aa2f7;
+    color: var(--accent);
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
@@ -384,7 +427,7 @@ body.light-mode .sentinel-btn.primary {
     font-weight: 700;
     padding: 1px 6px;
     border-radius: 4px;
-    background: #542432;
+    background: color-mix(in srgb, #f7768e 18%, var(--bg-sidebar));
     color: #f7768e;
 }
 
@@ -404,11 +447,11 @@ body.light-mode .sentinel-btn.primary {
 
 .sentinel-narrative-phase {
     font-weight: 700;
-    color: #c0caf5;
+    color: var(--text);
 }
 
 .sentinel-narrative-summary {
-    color: #a9b1d6;
+    color: color-mix(in srgb, var(--text) 85%, transparent);
     flex: 1;
     min-width: 220px;
 }
@@ -435,27 +478,40 @@ body.light-mode .sentinel-btn.primary {
 }
 
 .sentinel-decoded-story {
-    font-size: 11px;
-    color: #a9b1d6;
-    border-top: 1px dashed #292e42;
+    font-size: 11.5px;
+    color: color-mix(in srgb, var(--text) 85%, transparent);
+    border-top: 1px dashed var(--border);
     padding-top: 6px;
 }
 
+/* Light-mode semantic contrast adjustments */
+body.light-mode .sentinel-verdict-banner.clean { border-color: #2f7a3e; }
+body.light-mode .sentinel-verdict-banner.caution { border-color: #a66a00; }
+body.light-mode .sentinel-verdict-banner.danger { border-color: #b4233c; }
+
+body.light-mode .sentinel-chip.clean {
+    background: #dcefdc;
+    color: #1f5c2b;
+}
+
+body.light-mode .sentinel-chip.caution {
+    background: #f5e6c8;
+    color: #805000;
+}
+
+body.light-mode .sentinel-chip.danger,
+body.light-mode .sentinel-chip.quarantined,
+body.light-mode .sentinel-narrative-kc-badge {
+    background: #f8dce2;
+    color: #96192f;
+}
+
+body.light-mode .sentinel-chip-btn.danger {
+    border-color: #b4233c;
+    color: #b4233c;
+}
+
 body.light-mode .sentinel-narrative-card {
-    background: #f3f3f3;
-    border-color: #c4c4c4;
-}
-
-body.light-mode .sentinel-narrative-title {
-    color: #6d3b09;
-}
-
-body.light-mode .sentinel-narrative-phase {
-    color: #1a1a1a;
-}
-
-body.light-mode .sentinel-narrative-summary,
-body.light-mode .sentinel-decoded-story {
-    color: #404040;
-    border-color: #c4c4c4;
+    background: var(--bg-sidebar);
+    border-color: var(--border);
 }

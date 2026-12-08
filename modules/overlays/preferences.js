@@ -26,7 +26,8 @@ export function returnFocusToWebview() {
     if (
         state.paletteActive || state.dashboardActive || state.preferencesActive ||
         state.historyActive || state.notesActive || state.bookmarksActive ||
-        state.diagnosticsActive || state.notificationsActive || state.taskManagerActive
+        state.diagnosticsActive || state.notificationsActive || state.taskManagerActive ||
+        state.securityConsoleActive
     ) {
         return;
     }
@@ -908,13 +909,14 @@ export async function togglePreferencesView() {
     }
     if (!overlay) return;
 
-    preferencesActive = !preferencesActive;
+    preferencesActive = !(preferencesActive && overlay.style.display !== 'none');
     state.preferencesActive = preferencesActive;
     if (preferencesActive) {
         if (state.paletteActive && typeof window.toggleCommandPaletteView === 'function') {
             window.toggleCommandPaletteView();
         }
         if (state.taskManagerActive && typeof window.closeTaskManagerOverlay === 'function') window.closeTaskManagerOverlay();
+        if (state.securityConsoleActive && typeof window.closeSecurityConsole === 'function') window.closeSecurityConsole({ restoreFocus: false });
         const dash = document.getElementById('DashboardOverlay');
         if (state.dashboardActive && dash) dash.style.display = 'none';
 

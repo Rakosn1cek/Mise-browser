@@ -13,7 +13,7 @@ Mise Sentinel runs **100% locally by default** and never claims a file is guaran
 Mise Sentinel is **disabled by default** so users who do not need active payload inspection pay zero resource cost.
 
 1. Open **Preferences** (`Ctrl + H` or `?`).
-2. Navigate to the **Privacy & Protection** tab.
+2. Navigate to the **Sentinel** tab.
 3. Toggle **Mise Sentinel Security Suite** on.
 4. Enable any optional sub-features you require:
 
@@ -36,7 +36,7 @@ See [Configuration Files](/reference/configuration) for full JSON schema details
 You can open the **Mise Sentinel Security Console** from anywhere in Mise Browser:
 
 * **Command Palette (`Ctrl + P` or `:`)**: Search `Open Mise Sentinel Security Console`, `Open Mise Sentinel Quarantine Vault`, or `Scan Clipboard with Mise Sentinel` (dynamically shown when Sentinel is enabled).
-* **Preferences**: Click **Open Security Console** or **Open Quarantine Vault** under **Privacy & Protection**.
+* **Preferences**: Click **Open Security Console** or **Open Quarantine Vault** under **Sentinel**.
 * **Right-Click Context Menu**: Right-click any HTTPS link on GitHub, GitLab, Codeberg, Gist, or Pastebin and choose **Scan Link with Mise Sentinel**.
 * **Download & Alert Badges**: Click **Open Report** on a download chip, **Inspect** on a clipboard warning notification, or **Inspect in Security Console** on a Pre-Click Risk Preview pill.
 

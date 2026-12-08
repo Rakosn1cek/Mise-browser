@@ -19,6 +19,7 @@ const expectedTabs = [
     { id: 'tab-external-tools', label: 'External Tools [Notes]' },
     { id: 'tab-appearance', label: 'Appearance & Visual Theme' },
     { id: 'tab-privacy', label: 'Privacy & Protection' },
+    { id: 'tab-sentinel', label: 'Sentinel' },
     { id: 'tab-permissions', label: 'Permissions Vault' },
     { id: 'tab-diagnostics', label: 'Diagnostics & System Health' },
     { id: 'tab-help', label: 'Help & Shortcut Reference' }

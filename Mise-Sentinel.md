@@ -12,7 +12,7 @@
 Mise Sentinel is **disabled by default** so users who do not need it pay zero resource cost.
 
 1. Open Preferences (`Ctrl + H` or `?`).
-2. Select the **Privacy & Protection** tab.
+2. Select the **Sentinel** tab.
 3. Toggle **Mise Sentinel Security Suite** on.
 4. Optionally enable any child capabilities:
 
@@ -34,7 +34,7 @@ Mise Sentinel is **disabled by default** so users who do not need it pay zero re
 You can launch the **Mise Sentinel Security Console** in four ways:
 
 1. **Command Palette**: Press `Ctrl + P` (or `:`) and search `Open Mise Sentinel Security Console`, `Open Mise Sentinel Quarantine Vault`, or `Scan Clipboard with Mise Sentinel`.
-2. **Preferences**: Under **Privacy & Protection -> Mise Sentinel Security Suite**, click **Open Security Console** or **Open Quarantine Vault**.
+2. **Preferences**: Under **Sentinel -> Mise Sentinel Security Suite**, click **Open Security Console** or **Open Quarantine Vault**.
 3. **Link Context Menu**: Right-click any HTTPS link on a supported code host (`github.com`, `raw.githubusercontent.com`, `gitlab.com`, `codeberg.org`, `gist.github.com`, `gist.githubusercontent.com`, `pastebin.com`) and select **Scan Link with Mise Sentinel**.
 4. **Download & Alert Chips**: Click **Open Report** on any scanned download chip, **Inspect** on a clipboard alert notification, or **Inspect in Security Console** on a Pre-Click Risk Preview pill.
 

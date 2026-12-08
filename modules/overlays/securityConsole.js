@@ -2,6 +2,7 @@
 // Mise Sentinel Security Console, Quarantine Manager, and Preferences controller (100% textContent)
 
 import { state } from '../state.js';
+import { focusActiveWebview } from '../utils.js';
 import { ensureOverlayMounted } from '../templateLoader.js';
 import { cancelSentinelPreclickPreview } from './sentinelPreview.js';
 
@@ -644,9 +645,27 @@ function initSecurityConsole() {
     document.addEventListener('keydown', handleOverlayKeydown);
 }
 
+function restoreWebviewFocusIfIdle() {
+    if (
+        state.paletteActive || state.dashboardActive || state.preferencesActive ||
+        state.historyActive || state.notesActive || state.bookmarksActive ||
+        state.diagnosticsActive || state.notificationsActive || state.taskManagerActive ||
+        state.securityConsoleActive
+    ) {
+        return;
+    }
+    if (typeof focusActiveWebview === 'function') {
+        focusActiveWebview();
+    }
+}
+
 export async function openSecurityConsole(options = {}) {
     const overlay = await ensureOverlayMounted('SecurityConsoleOverlay', 'security-console', '#webview-container', initSecurityConsole);
     if (!overlay) return;
+
+    if (state.preferencesActive && typeof window.togglePreferencesView === 'function') {
+        await window.togglePreferencesView();
+    }
 
     if (window.miseAPI && typeof window.miseAPI.sentinelGetStatus === 'function') {
         try {
@@ -657,6 +676,7 @@ export async function openSecurityConsole(options = {}) {
         }
     }
 
+    state.securityConsoleActive = true;
     overlay.style.display = 'flex';
     focusOverlayContainer(overlay);
 
@@ -680,9 +700,16 @@ export async function openSecurityConsole(options = {}) {
     }
 }
 
-export function closeSecurityConsole() {
+export function closeSecurityConsole(options = {}) {
     const overlay = document.getElementById('SecurityConsoleOverlay');
+    if (document.activeElement && overlay && overlay.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+    }
     if (overlay) overlay.style.display = 'none';
+    state.securityConsoleActive = false;
+    if (options.restoreFocus !== false) {
+        restoreWebviewFocusIfIdle();
+    }
 }
 
 export function toggleSecurityConsole() {
@@ -753,17 +780,19 @@ export function setupSentinelPreferenceControls() {
     }
 
     if (openConsoleBtn) {
-        openConsoleBtn.onclick = () => {
-            const prefs = document.getElementById('PreferencesOverlay');
-            if (prefs) prefs.style.display = 'none';
+        openConsoleBtn.onclick = async () => {
+            if (state.preferencesActive && typeof window.togglePreferencesView === 'function') {
+                await window.togglePreferencesView();
+            }
             openSecurityConsole({ tab: 'scanner' });
         };
     }
 
     if (openVaultBtn) {
-        openVaultBtn.onclick = () => {
-            const prefs = document.getElementById('PreferencesOverlay');
-            if (prefs) prefs.style.display = 'none';
+        openVaultBtn.onclick = async () => {
+            if (state.preferencesActive && typeof window.togglePreferencesView === 'function') {
+                await window.togglePreferencesView();
+            }
             openQuarantineVault();
         };
     }

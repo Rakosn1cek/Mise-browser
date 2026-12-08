@@ -32,6 +32,13 @@ function read(rel) {
     const sentinelCss = read('styles/overlays/securityConsole.css');
     assert.ok(sentinelCss.includes('body.light-mode'));
     assert.ok(sentinelCss.includes('position: absolute'));
+    assert.ok(sentinelCss.includes('var(--bg-sidebar)'));
+    assert.ok(sentinelCss.includes('var(--text)'));
+    assert.ok(sentinelCss.includes('var(--accent)'));
+    assert.ok(sentinelCss.includes('var(--border)'));
+    assert.equal(sentinelCss.includes('#16161e'), false, 'securityConsole.css must not hardcode #16161e');
+    assert.equal(sentinelCss.includes('#1a1b26'), false, 'securityConsole.css must not hardcode #1a1b26');
+    assert.equal(sentinelCss.includes('#787c99'), false, 'securityConsole.css must not hardcode #787c99');
 
     const consoleJs = read('modules/overlays/securityConsole.js');
     assert.ok(consoleJs.includes("'#webview-container'"));
@@ -40,11 +47,24 @@ function read(rel) {
     assert.ok(consoleJs.includes('state.sentinelEnabled'));
     assert.ok(consoleJs.includes("e.key === 'j'") && consoleJs.includes("e.key === 'k'"));
     assert.ok(consoleJs.includes("e.key === 's'") && consoleJs.includes("e.key === 'l'"));
+    assert.ok(consoleJs.includes('focusActiveWebview'), 'securityConsole.js must restore focus to active webview on close');
+    assert.ok(consoleJs.includes('state.securityConsoleActive'), 'securityConsole.js must track state.securityConsoleActive');
+    assert.equal(consoleJs.includes("prefs.style.display = 'none'"), false, 'securityConsole.js must not hide PreferencesOverlay directly without toggling state');
+    assert.ok(consoleJs.includes('togglePreferencesView'), 'securityConsole.js must close Preferences via togglePreferencesView');
 }
 
-// 2. Preferences toggles under #tab-privacy
+// 2. Preferences toggles under #tab-sentinel
 {
     const prefsHtml = read('templates/preferences.html');
+    const sentinelTabMatch = prefsHtml.match(/<section[^>]*id="tab-sentinel"[^>]*>([\s\S]*?)<\/section>/);
+    assert.ok(sentinelTabMatch, '#tab-sentinel section must exist');
+    const sentinelTabContent = sentinelTabMatch[1];
+    assert.ok(sentinelTabContent.includes('id="sentinel-preferences-section"'), '#sentinel-preferences-section must reside in #tab-sentinel');
+
+    const privacyTabMatch = prefsHtml.match(/<section[^>]*id="tab-privacy"[^>]*>([\s\S]*?)<\/section>/);
+    assert.ok(privacyTabMatch, '#tab-privacy section must exist');
+    assert.equal(privacyTabMatch[1].includes('id="sentinel-preferences-section"'), false, '#sentinel-preferences-section must not reside in #tab-privacy');
+
     assert.ok(prefsHtml.includes('id="sentinel-preferences-section"'));
     assert.ok(prefsHtml.includes('id="setting-sentinel-enabled"'));
     assert.ok(prefsHtml.includes('id="setting-sentinel-auto-quarantine"'));
@@ -58,6 +78,9 @@ function read(rel) {
     const prefsJs = read('modules/overlays/preferences.js');
     assert.ok(prefsJs.includes('syncSentinelPreferencesUI'));
     assert.ok(prefsJs.includes('setupSentinelPreferenceControls'));
+    assert.ok(prefsJs.includes("overlay.style.display !== 'none'"), 'togglePreferencesView must guard against DOM visibility desync');
+    assert.ok(prefsJs.includes('closeSecurityConsole({ restoreFocus: false })'), 'togglePreferencesView must close SecurityConsoleOverlay when opening Preferences');
+    assert.ok(prefsJs.split(/\r?\n/).length < 950, 'modules/overlays/preferences.js must remain under 950 lines');
 }
 
 // 3. Download chips & Danger confirmation gate
