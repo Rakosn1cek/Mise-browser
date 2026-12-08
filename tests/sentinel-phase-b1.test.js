@@ -97,7 +97,11 @@ async function main() {
         const dropperRes = await sentinel.scanText(stagedDropper, { fileName: 'dropper.sh' });
         assert.equal(dropperRes.verdict, 'danger');
         assert.equal(dropperRes.score, 100);
-        for (const ruleId of ['SENTINEL-SH-011', 'SENTINEL-SH-008', 'SENTINEL-SH-004', 'SENTINEL-SH-009', 'SENTINEL-SH-005', 'SENTINEL-SH-010', 'SENTINEL-KC-001', 'SENTINEL-KC-002']) {
+        const hasSignedFeed = require('../main/sentinel/feeds').loadVerifiedFeedBundle().verified;
+        const expectedDropperRules = hasSignedFeed
+            ? ['SENTINEL-SH-011', 'SENTINEL-SH-008', 'SENTINEL-SH-004', 'SENTINEL-SH-009', 'SENTINEL-SH-005', 'SENTINEL-SH-010', 'SENTINEL-KC-001', 'SENTINEL-KC-002']
+            : ['SENTINEL-SH-011', 'SENTINEL-SH-008', 'SENTINEL-SH-004', 'SENTINEL-SH-009', 'SENTINEL-SH-005', 'SENTINEL-SH-010'];
+        for (const ruleId of expectedDropperRules) {
             assert.ok(dropperRes.findings.some((f) => f.ruleId === ruleId), `Expected ${ruleId} on staged dropper`);
         }
 

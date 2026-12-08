@@ -18,7 +18,7 @@ const { createQuarantineVault, stripExecBits } = require('./quarantine');
 const { rewriteToRawUrl, fetchRemoteScript } = require('./remote');
 const { detectOsAv, runOsAvScan } = require('./osAv');
 const { extractPackagesFromScript, createIntelClient } = require('./intel');
-const { verifySignedManifest, applySignedFeedUpdate } = require('./feeds');
+const { verifySignedManifest, applySignedFeedUpdate, loadMergedBaselineRules } = require('./feeds');
 const { scrubSensitiveUrl, isLocalOrPrivateHost, isRawIpHost } = require('./urlSafety');
 
 const SEVERITY_WEIGHTS = {
@@ -64,8 +64,7 @@ function detectBasicFileType(buffer) {
 }
 
 function loadBaselineRules() {
-    const raw = fs.readFileSync(BASELINE_RULES_PATH, 'utf8');
-    return JSON.parse(raw);
+    return loadMergedBaselineRules(BASELINE_RULES_PATH);
 }
 
 function computeVerdict(findings) {

@@ -18,3 +18,4 @@
 - [ ] Documentation compiled without errors (`npm run docs:build`)
 - [ ] Follows UK English spelling in code comments and documentation
 - [ ] Complies with project [AI Policy](AI_POLICY.md) and [Security Policy](SECURITY.md)
+- [ ] I agree to the [Contributor Licence Agreement](CLA.md)

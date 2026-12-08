@@ -117,6 +117,18 @@ Before submitting a Pull Request, verify that your changes meet quality checks:
 
 ***
 
-## 7. Community & Questions
+## 7. Licensing & Contributor Licence Agreement
+
+Mise Browser and the Mise Sentinel scanning engine are licensed under the GNU General Public Licence v3.0 or later ([LICENSE](LICENSE)).
+
+To support the engine-versus-signed-feed architecture used by Mise Sentinel (where the open-source scanning engine remains under GPLv3 while curated threat signature feeds are distributed as Ed25519-signed bundles), all external Pull Requests and rule candidate submissions are subject to the [Individual Contributor Licence Agreement](CLA.md). Under the CLA:
+
+* You retain copyright to your contributions.
+* Your code in the public repository remains available to everyone under GPLv3.
+* You grant the maintainer the rights required to include your contributions in official Mise Browser releases and Mise Sentinel signed rule feeds.
+
+***
+
+## 8. Community & Questions
 
 For general discussion, questions regarding configuration, or sharing tips, please visit [GitHub Discussions](https://github.com/Rakosn1cek/Mise-browser/discussions).

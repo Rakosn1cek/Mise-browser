@@ -137,3 +137,11 @@ Static AST rules can be evaded by runtime-concatenated strings (such as `'fe' + 
 * **Host-Only IPC** (`main/sentinel/ipc.js`, `main/ipcGuard.js`): Every `sentinel:*` IPC channel is restricted to the trusted host browser frame and rejected from guest webviews.
 * **Safe UI Rendering** (`modules/overlays/securityConsole.js`, `modules/overlays/sentinelPreview.js`): All Security Console views and Pre-Click Risk Preview pills render strictly via `document.createElement` and `textContent` with zero `innerHTML`.
 * **Gate G6 Isolation Boundary**: Only `main/sentinel/detonation/sandboxWorker.js` imports `node:vm`, confined inside a disposable `worker_threads` worker with strict V8 heap limits and hard wall-clock termination.
+
+***
+
+## 6. Licensing, Signed Feeds & Brand Notice
+
+* **Engine vs. Signed Feed Model**: The Mise Sentinel scanning engine in this repository is licensed under GPLv3 ([LICENSE](LICENSE)). Curated threat signatures and kill-chain scoring rules are distributed separately as Ed25519-signed rule feeds bundled into official releases.
+* **Brand & Naming Notice**: Consistent with Section 7 of GPLv3, the code licence does not grant permission to use the **"Mise Sentinel"** or **"Mise Browser"** names or project branding on modified forks or unofficial distributions. Forks must rebrand and use separate update and feed endpoints.
+* **Rule Contributions**: External rule candidates and engine contributions are accepted under the [Contributor Licence Agreement](CLA.md).

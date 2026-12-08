@@ -108,7 +108,14 @@ The detonation worker has zero filesystem, `child_process`, network, or Electron
 
 ***
 
-## 4. Related Documentation
+## 4. Brand & Licensing Notice
+
+* **Engine vs. Signed Feed Model**: The Mise Sentinel scanning engine is open-source under GPLv3, whilst curated threat signatures and kill-chain scoring rules are distributed as Ed25519-signed feeds in official builds.
+* **Brand & Naming Notice**: Consistent with GPLv3 Section 7, the source code licence does not grant permission to use the **"Mise Sentinel"** or **"Mise Browser"** names or project logos on modified forks or unofficial distributions. Forks must rebrand and avoid official update or feed endpoints.
+
+***
+
+## 5. Related Documentation
 
 * [Terminal Security & Mise Sentinel Overview](/guide/terminal-oversight)
 * [Command Palette Reference](/reference/command-palette)

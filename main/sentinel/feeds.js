@@ -23,6 +23,115 @@ const REQUIRED_PROVENANCE_FIELDS = Object.freeze([
 const RULE_ID_RE = /^[A-Za-z0-9_.-]{3,64}$/;
 const GITHUB_ISSUES_URL = 'https://github.com/Rakosn1cek/Mise-browser/issues/new';
 
+const OFFICIAL_FEED_PUBLIC_KEY_PEM = [
+    '-----BEGIN PUBLIC KEY-----',
+    'MCowBQYDK2VwAyEALbMwZtO6o9sb9xHQrxR9aIj+ixD8CBGWt1hz1Owkk0I=',
+    '-----END PUBLIC KEY-----'
+].join('\n');
+
+let cachedDefaultFeedBundle = null;
+
+function resetFeedBundleCache() {
+    cachedDefaultFeedBundle = null;
+}
+
+function getDefaultFeedSearchDirs() {
+    let userSentinelDir = '';
+    try {
+        const config = require('../config');
+        if (config && typeof config.CONFIG_DIR === 'string' && config.CONFIG_DIR) {
+            userSentinelDir = path.join(config.CONFIG_DIR, 'sentinel');
+        }
+    } catch {
+        // Fallback when loaded outside main Electron config context
+    }
+    if (!userSentinelDir && typeof os.homedir === 'function') {
+        userSentinelDir = path.join(os.homedir(), '.config', 'mise-browser', 'sentinel');
+    }
+    const dirs = [];
+    if (userSentinelDir) dirs.push(userSentinelDir);
+    dirs.push(path.join(__dirname, 'rules'));
+    return dirs;
+}
+
+function loadVerifiedFeedBundle({ searchDirs, publicKeyPem = OFFICIAL_FEED_PUBLIC_KEY_PEM } = {}) {
+    const useDefaultCache = !searchDirs && publicKeyPem === OFFICIAL_FEED_PUBLIC_KEY_PEM;
+    if (useDefaultCache && cachedDefaultFeedBundle) {
+        return cachedDefaultFeedBundle;
+    }
+
+    const dirs = Array.isArray(searchDirs) && searchDirs.length > 0
+        ? searchDirs
+        : getDefaultFeedSearchDirs();
+
+    let result = {
+        verified: false,
+        sourceDir: null,
+        version: 0,
+        rules: [],
+        killChain: null
+    };
+
+    for (let i = 0; i < dirs.length; i += 1) {
+        const dir = dirs[i];
+        if (!dir) continue;
+        const feedPath = path.join(dir, 'sentinel-feed.json');
+        const sigPath = path.join(dir, 'sentinel-feed.sig');
+        if (!fs.existsSync(feedPath) || !fs.existsSync(sigPath)) continue;
+
+        try {
+            const rawBytes = fs.readFileSync(feedPath);
+            const sigStr = fs.readFileSync(sigPath, 'utf8');
+            if (!verifySignedManifest(rawBytes, sigStr, publicKeyPem)) continue;
+
+            const parsed = JSON.parse(rawBytes.toString('utf8'));
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+
+            result = {
+                verified: true,
+                sourceDir: dir,
+                version: typeof parsed.version === 'number' ? parsed.version : 0,
+                rules: Array.isArray(parsed.rules) ? parsed.rules : [],
+                killChain: parsed.killChain && typeof parsed.killChain === 'object' ? parsed.killChain : null
+            };
+            break;
+        } catch {
+            // Skip unreadable or malformed feed candidates
+        }
+    }
+
+    if (useDefaultCache) {
+        cachedDefaultFeedBundle = result;
+    }
+    return result;
+}
+
+function loadMergedBaselineRules(baselinePath = path.join(__dirname, 'rules', 'baseline-signatures.json')) {
+    const raw = fs.readFileSync(baselinePath, 'utf8');
+    const base = JSON.parse(raw);
+    const baseRules = Array.isArray(base && base.rules) ? base.rules : [];
+    const feed = loadVerifiedFeedBundle();
+    if (!feed.verified || !Array.isArray(feed.rules) || feed.rules.length === 0) {
+        return { version: (base && base.version) || '1.0.0', rules: baseRules };
+    }
+
+    const byId = new Map();
+    for (let i = 0; i < baseRules.length; i += 1) {
+        if (baseRules[i] && baseRules[i].id) {
+            byId.set(baseRules[i].id, baseRules[i]);
+        }
+    }
+    for (let i = 0; i < feed.rules.length; i += 1) {
+        if (feed.rules[i] && feed.rules[i].id) {
+            byId.set(feed.rules[i].id, feed.rules[i]);
+        }
+    }
+    return {
+        version: feed.version || (base && base.version) || '1.0.0',
+        rules: Array.from(byId.values())
+    };
+}
+
 function validateRuleProvenance(rule) {
     if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
         return { valid: false, missing: [...REQUIRED_PROVENANCE_FIELDS] };
@@ -301,7 +410,9 @@ function buildRuleCandidateBundle({
         '',
         '```json',
         json.slice(0, 3500),
-        '```'
+        '```',
+        '',
+        '_By submitting this rule candidate, you agree to the [Contributor Licence Agreement (CLA)](https://github.com/Rakosn1cek/Mise-browser/blob/main/CLA.md)._'
     ].join('\n');
 
     const issueUrl = `${GITHUB_ISSUES_URL}?labels=sentinel-rule&title=${encodeURIComponent(cleanTitle)}&body=${encodeURIComponent(issueBody)}`;
@@ -320,10 +431,14 @@ function buildRuleCandidateBundle({
 
 module.exports = {
     REQUIRED_PROVENANCE_FIELDS,
+    OFFICIAL_FEED_PUBLIC_KEY_PEM,
     validateRuleProvenance,
     verifySignedManifest,
     applySignedFeedUpdate,
     listInstalledFeedRules,
+    loadVerifiedFeedBundle,
+    loadMergedBaselineRules,
+    resetFeedBundleCache,
     scrubPiiText,
     buildRuleCandidateBundle
 };

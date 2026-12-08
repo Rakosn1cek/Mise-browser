@@ -15,9 +15,11 @@ const {
     validateRuleProvenance,
     applySignedFeedUpdate,
     listInstalledFeedRules,
+    loadVerifiedFeedBundle,
     scrubPiiText,
     buildRuleCandidateBundle
 } = require('../main/sentinel/feeds');
+const { evaluateKillChain } = require('../main/sentinel/scripts/killChain');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -179,8 +181,58 @@ async function main() {
         assert.equal(cand.json.includes('supersecrettoken123'), false);
         assert.ok(cand.issueUrl.startsWith('https://github.com/Rakosn1cek/Mise-browser/issues/new?'));
         assert.equal(cand.issueUrl.includes('supersecrettoken123'), false);
+        assert.ok(decodeURIComponent(cand.issueUrl).includes('Contributor Licence Agreement'));
 
-        // 7. Host-only IPC, UI wiring, zero innerHTML, and line budgets
+        // 7. loadVerifiedFeedBundle loads valid signed feed with killChain and rejects tampered signature
+        const bundleDir = path.join(tmpDir, 'verified-bundle');
+        fs.mkdirSync(bundleDir, { recursive: true });
+        const feedWithKc = {
+            version: 4,
+            rules: [makeValidRule({ id: 'SENTINEL-COMM-002' })],
+            killChain: {
+                severityWeights: { Critical: 60, High: 25, Medium: 10, Low: 5 },
+                thresholds: { dangerScore: 60, cautionScore: 21 },
+                combinations: [
+                    {
+                        ruleId: 'SENTINEL-KC-TEST',
+                        name: 'Test Kill Chain',
+                        category: 'kill-chain',
+                        severity: 'Critical',
+                        stage: 'execution',
+                        explanation: 'Test declarative kill-chain rule.',
+                        snippet: 'staging -> execution',
+                        requiresAll: ['staging', 'execution']
+                    }
+                ]
+            }
+        };
+        const signedBundle = signManifest(feedWithKc);
+        fs.writeFileSync(path.join(bundleDir, 'sentinel-feed.json'), signedBundle.bytes);
+        fs.writeFileSync(path.join(bundleDir, 'sentinel-feed.sig'), signedBundle.sig);
+
+        const loadedOk = loadVerifiedFeedBundle({ searchDirs: [bundleDir], publicKeyPem: pubPem });
+        assert.equal(loadedOk.verified, true);
+        assert.equal(loadedOk.version, 4);
+        assert.equal(loadedOk.rules.length, 1);
+        assert.equal(loadedOk.killChain.combinations.length, 1);
+
+        const kcFromFeed = evaluateKillChain([], new Set(['staging', 'execution']), { killChainConfig: loadedOk.killChain });
+        assert.equal(kcFromFeed.verdict, 'danger');
+        assert.ok(kcFromFeed.findings.some((f) => f.ruleId === 'SENTINEL-KC-TEST'));
+
+        const kcFallback = evaluateKillChain([], new Set(['staging', 'execution']), {
+            killChainConfig: { severityWeights: { Critical: 50, High: 20, Medium: 10, Low: 5 }, thresholds: { dangerScore: 60, cautionScore: 20 }, combinations: [] }
+        });
+        assert.equal(kcFallback.verdict, 'clean');
+        assert.equal(kcFallback.findings.length, 0);
+
+        fs.writeFileSync(path.join(bundleDir, 'sentinel-feed.sig'), Buffer.from('tampered-sig').toString('base64'));
+        const loadedBad = loadVerifiedFeedBundle({ searchDirs: [bundleDir], publicKeyPem: pubPem });
+        assert.equal(loadedBad.verified, false);
+        assert.equal(loadedBad.rules.length, 0);
+        assert.equal(loadedBad.killChain, null);
+
+        // 8. Host-only IPC, UI wiring, zero innerHTML, and line budgets
         assert.ok(SENTINEL_CHANNELS.includes('sentinel:feed-audit'));
         assert.ok(SENTINEL_CHANNELS.includes('sentinel:build-rule-candidate'));
         assert.equal(GUEST_CHANNELS.includes('sentinel:feed-audit'), false);

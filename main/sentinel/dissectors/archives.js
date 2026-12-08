@@ -9,14 +9,14 @@ const path = require('node:path');
 const { analyseScript } = require('../scripts/index');
 const { analyseManifest, detectManifestType } = require('../supplyChain/manifestParser');
 const { YaraEngine } = require('../signatures/yaraEngine');
+const { loadMergedBaselineRules } = require('../feeds');
 const { dissectBinary, inspectFilenameSpoofing, detectBinaryMagic } = require('./binary');
 
 let cachedArchiveYara = null;
 function getArchiveYara() {
     if (!cachedArchiveYara) {
         const yara = new YaraEngine();
-        const rulesPath = path.join(__dirname, '..', 'rules', 'baseline-signatures.json');
-        yara.loadRuleSet(JSON.parse(fs.readFileSync(rulesPath, 'utf8')));
+        yara.loadRuleSet(loadMergedBaselineRules());
         yara.compile();
         cachedArchiveYara = yara;
     }

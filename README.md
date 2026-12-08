@@ -169,3 +169,7 @@ Active script AST scanning, local signature matching, and binary/document/archiv
 ## Licence
 
 This project is licensed under the terms of the GNU General Public Licence v3.0 (or any later version). See the [LICENSE](LICENSE) file for details.
+
+### Brand & Naming Notice
+
+In accordance with Section 7 of the GNU General Public Licence v3.0, the source code licence does not grant permission to use the names **"Mise"**, **"Mise Browser"**, **"Mise Sentinel"**, or the project logo ([logo.png](logo.png)) on modified forks or unofficial distributions. You are free to fork, modify, and redistribute the code under GPLv3, provided that modified or unofficial builds use a distinct name and branding and do not point to official Mise update or signed rule feed endpoints.
