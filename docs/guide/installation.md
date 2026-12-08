@@ -61,9 +61,9 @@ For desktop launcher integration, move the AppImage into `~/Applications/` or re
    xattr -cr "/Applications/Mise Browser.app"
    ```
 
-### Windows (Portable & Setup Installer)
+### Windows (Setup Installer & Portable ZIP)
 
-1. Download either release artefact (`Mise.Browser.<version>.exe` for the NSIS Setup installer or Portable binary from GitHub Releases).
+1. Download either release artefact (`Mise.Browser.Setup.<version>.exe` for the NSIS Setup installer or `Mise.Browser-<version>-win.zip` for the standalone extract-and-run archive from GitHub Releases).
 2. **First-Launch Note**: Windows SmartScreen may present a *"Windows protected your PC"* banner on freshly released binaries. Click **More info** followed by **Run anyway**.
 
 ---

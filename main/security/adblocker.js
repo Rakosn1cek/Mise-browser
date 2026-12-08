@@ -19,6 +19,7 @@ const { getTrustedDomains, isUserTrustedDomain, onTrustedDomainsChange } = requi
 const { GOOGLE_GLIF_URL_RE, extractWrappedMediaUrl, isTrustedPageRequest } = require('./requestHeaders');
 const { PDF_VIEWER_PREFIX, mintPdfViewerUrl } = require('./pdfBridge');
 const { maybeCleanNavigationUrl } = require('./urlTracking');
+const { fsPathToFileUrl } = require('../urlUtils');
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const ERROR_PAGE_PATH = path.join(ROOT_DIR, 'assets', 'error.html');
@@ -163,7 +164,7 @@ function buildErrorPageUrl(targetUrl, errorCode, errorDesc) {
         code: String(errorCode || ''),
         desc: String(errorDesc || '')
     });
-    return `file://${ERROR_PAGE_PATH}?${query.toString()}`;
+    return `${fsPathToFileUrl(ERROR_PAGE_PATH)}?${query.toString()}`;
 }
 
 function resolveRequestWebContents(details) {

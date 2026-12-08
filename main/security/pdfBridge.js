@@ -4,10 +4,11 @@
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { isPdfExtension, validateLocalDocumentPath } = require('./localDocuments');
+const { fsPathToFileUrl, fileUrlToFsPath } = require('../urlUtils');
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const PDF_VIEWER_PATH = path.join(ROOT_DIR, 'assets', 'pdfjs', 'viewer.html');
-const PDF_VIEWER_PREFIX = 'file://' + PDF_VIEWER_PATH;
+const PDF_VIEWER_PREFIX = fsPathToFileUrl(PDF_VIEWER_PATH);
 
 const activePdfTokens = new Map();
 const PDF_TOKEN_TTL_MS = 30 * 60 * 1000;
@@ -38,7 +39,7 @@ function mintPdfViewerUrl(targetUrl) {
         boundSenderId: null
     });
 
-    return `file://${PDF_VIEWER_PATH}?file=${encodeURIComponent(targetUrl)}&token=${token}`;
+    return `${PDF_VIEWER_PREFIX}?file=${encodeURIComponent(targetUrl)}&token=${token}`;
 }
 
 function validatePdfAccess(token, targetUrl, senderUrl, senderId) {
@@ -70,15 +71,9 @@ function validatePdfAccess(token, targetUrl, senderUrl, senderId) {
 
     // 3. Path verification: local files must have .pdf extension and pass canonical symlink checks
     if (targetUrl.startsWith('file://') || targetUrl.startsWith('/')) {
-        let filePath = targetUrl;
-        if (targetUrl.startsWith('file://')) {
-            try {
-                filePath = new URL(targetUrl).pathname;
-            } catch (e) {
-                filePath = targetUrl.replace(/^file:\/\//, '');
-            }
-        }
-        filePath = decodeURIComponent(filePath);
+        const filePath = targetUrl.startsWith('file://')
+            ? (fileUrlToFsPath(targetUrl) || '')
+            : decodeURIComponent(targetUrl);
         if (!isPdfExtension(filePath)) {
             throw new Error('Authorisation failure: Target local file must possess a .pdf extension.');
         }

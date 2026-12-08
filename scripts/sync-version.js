@@ -63,8 +63,8 @@ if (fs.existsSync(readmePath)) {
         `/download/v${version}/Mise.Browser.Setup.${version}.exe`
     );
     readme = readme.replace(
-        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser\.[0-9a-zA-Z.-]+\.exe/g,
-        `/download/v${version}/Mise.Browser.${version}.exe`
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+-win\.zip/g,
+        `/download/v${version}/Mise.Browser-${version}-win.zip`
     );
     readme = readme.replace(
         /\/download\/v[0-9a-zA-Z.-]+\/SHA256SUMS\.txt/g,
@@ -93,8 +93,8 @@ if (fs.existsSync(readmePath)) {
         `[Mise.Browser.Setup.${version}.exe]`
     );
     readme = readme.replace(
-        /\[Mise\.Browser\.[0-9a-zA-Z.-]+\.exe\]/g,
-        `[Mise.Browser.${version}.exe]`
+        /\[Mise\.Browser-[0-9a-zA-Z.-]+-win\.zip\]/g,
+        `[Mise.Browser-${version}-win.zip]`
     );
 
     // Update quick execution snippets

@@ -34,7 +34,7 @@ jobs:
             command: npx electron-builder --mac dmg zip
           - os: windows-latest
             platform: windows
-            command: npx electron-builder --win nsis portable --x64
+            command: npx electron-builder --win nsis zip --x64
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

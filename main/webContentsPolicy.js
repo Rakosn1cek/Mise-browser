@@ -7,6 +7,7 @@ const { logVisit, updateVisitTitle } = require('./storage');
 const keybinds = require('../keybinds');
 const { showWebviewContextMenu } = require('./contextMenus');
 const { PRIVATE_PARTITION, isPrivateSession, registerPrivateSession } = require('./sessionUtils');
+const { fileUrlToFsPath, isPathInsideDir } = require('./urlUtils');
 
 const appDir = path.resolve(__dirname, '..');
 const allowedAssetsDir = path.resolve(appDir, 'assets');
@@ -150,12 +151,12 @@ function setupWebContentsPolicy(app, options = {}) {
                 try {
                     const parsed = new URL(navigationUrl);
                     if (parsed.protocol === 'file:') {
-                        const targetFilePath = path.resolve(decodeURIComponent(parsed.pathname));
-                        if (targetFilePath.startsWith(allowedAssetsDir + path.sep)) {
+                        const targetFilePath = fileUrlToFsPath(navigationUrl);
+                        if (targetFilePath && isPathInsideDir(targetFilePath, allowedAssetsDir)) {
                             const currentPath = currentUrl && currentUrl.startsWith('file:')
-                                ? path.resolve(decodeURIComponent(new URL(currentUrl).pathname))
+                                ? fileUrlToFsPath(currentUrl)
                                 : '';
-                            if (!currentUrl || currentUrl === 'about:blank' || currentPath.startsWith(allowedAssetsDir + path.sep)) {
+                            if (!currentUrl || currentUrl === 'about:blank' || (currentPath && isPathInsideDir(currentPath, allowedAssetsDir))) {
                                 return;
                             }
                             navEvent.preventDefault();
@@ -191,12 +192,12 @@ function setupWebContentsPolicy(app, options = {}) {
                 try {
                     const parsed = new URL(targetUrl);
                     if (parsed.protocol === 'file:') {
-                        const targetFilePath = path.resolve(decodeURIComponent(parsed.pathname));
-                        if (targetFilePath.startsWith(allowedAssetsDir + path.sep)) {
+                        const targetFilePath = fileUrlToFsPath(targetUrl);
+                        if (targetFilePath && isPathInsideDir(targetFilePath, allowedAssetsDir)) {
                             const currentPath = currentUrl && currentUrl.startsWith('file:')
-                                ? path.resolve(decodeURIComponent(new URL(currentUrl).pathname))
+                                ? fileUrlToFsPath(currentUrl)
                                 : '';
-                            if (!currentUrl || currentUrl === 'about:blank' || currentPath.startsWith(allowedAssetsDir + path.sep)) {
+                            if (!currentUrl || currentUrl === 'about:blank' || (currentPath && isPathInsideDir(currentPath, allowedAssetsDir))) {
                                 return;
                             }
                             event.preventDefault();

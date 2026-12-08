@@ -3,6 +3,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { fileUrlToFsPath } = require('../urlUtils');
 
 let allowLocalDocuments = false;
 
@@ -87,13 +88,20 @@ function validateLocalDocumentPath(inputPath) {
 
     let filePath = inputPath.trim();
     if (/^file:\/\//i.test(filePath)) {
-        try {
-            filePath = new URL(filePath).pathname;
-        } catch (_) {
-            filePath = filePath.replace(/^file:\/\//i, '');
+        const converted = fileUrlToFsPath(filePath);
+        if (converted !== null) {
+            filePath = converted;
+        } else {
+            try {
+                filePath = new URL(filePath).pathname;
+            } catch (_) {
+                filePath = filePath.replace(/^file:\/\//i, '');
+            }
         }
     }
-    filePath = filePath.replace(/\\/g, '/');
+    if (process.platform !== 'win32') {
+        filePath = filePath.replace(/\\/g, '/');
+    }
 
     // Decode URL encoding iteratively to neutralise multi-level percent encoding
     let prevPath = '';
@@ -218,8 +226,9 @@ function validateLocalDocumentPath(inputPath) {
 
 function isAllowedLocalDocumentUrl(url) {
     if (!url || typeof url !== 'string') return false;
-    const cleanLower = url.trim().toLowerCase();
-    if (!cleanLower.startsWith('file:') && !url.trim().startsWith('/')) return false;
+    const trimmed = url.trim();
+    const cleanLower = trimmed.toLowerCase();
+    if (!cleanLower.startsWith('file:') && !trimmed.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(trimmed)) return false;
 
     // PDFs are permissible local documents via built-in PDF viewer
     if (isPdfExtension(url)) {
