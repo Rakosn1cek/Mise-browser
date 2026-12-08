@@ -733,21 +733,32 @@ if (!isTrustedSite) {
     }
 }
 
-// Match the Electron identity sent in headers on Google's sign-in pages
-try {
-    if (needsSignInUa) {
-        const signInUserAgent = (guestBootstrap && typeof guestBootstrap.googleSignInUserAgent === 'string')
-            ? guestBootstrap.googleSignInUserAgent
-            : ipcRenderer.sendSync('get-google-signin-user-agent', currentHostname);
-        if (signInUserAgent) {
-            webFrame.executeJavaScript(`(function() {
-                const ua = ${JSON.stringify(signInUserAgent)};
-                Object.defineProperty(navigator, 'userAgent', { get: () => ua, configurable: true });
-                Object.defineProperty(navigator, 'appVersion', { get: () => ua.replace(/^Mozilla\\//, ''), configurable: true });
-            })();`);
-        }
+function applyGoogleAuthNavigatorIdentity() {
+    if (!needsSignInUa) return;
+    let authUa = '';
+    if (guestBootstrap && typeof guestBootstrap.googleSignInUserAgent === 'string') {
+        authUa = guestBootstrap.googleSignInUserAgent;
+    } else {
+        authUa = ipcRenderer.sendSync('get-google-signin-user-agent', currentHostname) || '';
     }
-} catch (e) {}
+    if (!authUa) return;
+
+    const authAppVersion = authUa.replace(/^Mozilla\//, '');
+    const patchScript = `(() => {
+        const nextUa = ${JSON.stringify(authUa)};
+        const nextAppVer = ${JSON.stringify(authAppVersion)};
+        const targetProto = (typeof Navigator !== 'undefined' && Navigator.prototype) ? Navigator.prototype : navigator;
+        Object.defineProperties(targetProto, {
+            userAgent: { get: () => nextUa, configurable: true },
+            appVersion: { get: () => nextAppVer, configurable: true }
+        });
+    })();`;
+    webFrame.executeJavaScript(patchScript);
+}
+
+try {
+    applyGoogleAuthNavigatorIdentity();
+} catch (_) {}
 
 // Forward permitted foreground web notifications to host Notifications Overlay
 try {
