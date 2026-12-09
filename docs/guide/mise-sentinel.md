@@ -106,6 +106,13 @@ The detonation worker has zero filesystem, `child_process`, network, or Electron
 * **Feed Audit Tab**: Inspect every installed signed community rule, its author, creation date, category, false-positive notes, test vectors, and Ed25519 signature. Feeds missing provenance fields or failing Ed25519 verification or anti-rollback checks are rejected.
 * **Submit Rule Candidate**: Manually generate a locally PII-scrubbed JSON bundle (redacting home directory paths, usernames, emails, SSH keys, Bearer tokens, and API keys) and preview it before copying or opening a pre-filled GitHub Issue. Disabled in Private Mode.
 
+### Social Engineering & ClickFix Guard (Sentinel v3)
+Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard`) in **Preferences > Sentinel** for 100% local, zero-telemetry protection against human-targeted deception (safe in Private Mode):
+* **ClickFix Clipboard Guard (`SE-001` to `SE-003`)**: Automatically clears malicious shell or obfuscated commands silently copied by untrusted pages and shows a tamper-proof host-chrome coaching card with **Leave Safely** and a single-use **Copy Anyway** override.
+* **Credential & Lookalike Domain Guard (`SE-004` to `SE-008`)**: Flags Punycode/homoglyph domains, brand or bookmark lookalikes, cross-origin credential form submissions, raw-IP/free-hosting schemes, and first-time login prompts.
+* **BitB & Scareware Trap Detector (`SE-009` to `SE-011`)**: Catches fake OAuth overlays, fullscreen scareware bursts, and deceptive browser update prompts with a one-click **Exit Fullscreen & Close Tab** button.
+* **Download Synergy (`SE-012`)**: Elevates downloads originating from flagged social-engineering pages or using disguised double-extension filenames.
+
 ***
 
 ## 4. Brand & Licensing Notice

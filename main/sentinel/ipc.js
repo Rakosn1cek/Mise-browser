@@ -17,7 +17,12 @@ const SENTINEL_CHANNELS = Object.freeze([
     'sentinel:quarantine-delete',
     'sentinel:confirm-open',
     'sentinel:get-download-report',
-    'sentinel:preflight-local-document'
+    'sentinel:preflight-local-document',
+    'sentinel:inspect-clipboard',
+    'sentinel:allow-clipboard-copy',
+    'sentinel:inspect-credential-context',
+    'sentinel:allow-social-origin',
+    'sentinel:inspect-page-trap'
 ]);
 
 function assertSentinelEnabled(loadBrowserConfig) {
@@ -149,6 +154,60 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
             sentinel: getSentinel(),
             loadBrowserConfig
         });
+    });
+
+    ipcMain.handle('sentinel:inspect-clipboard', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
+        if (!cfg || cfg.sentinel_social_guard !== true) {
+            return { status: 'disabled', action: 'allow', findings: [] };
+        }
+        const guard = require('./socialGuard').getDefaultSocialGuard({
+            scanText: (text, opts) => getSentinel().scanText(text, opts)
+        });
+        return guard.evaluateClipboardWrite(payload);
+    });
+
+    ipcMain.handle('sentinel:allow-clipboard-copy', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const guard = require('./socialGuard').getDefaultSocialGuard({
+            scanText: (text, opts) => getSentinel().scanText(text, opts)
+        });
+        const token = payload && typeof payload.token === 'string' ? payload.token : '';
+        return guard.consumeOverrideAndCopy(token);
+    });
+
+    ipcMain.handle('sentinel:inspect-credential-context', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
+        if (!cfg || cfg.sentinel_social_guard !== true) {
+            return { status: 'disabled', action: 'allow', findings: [] };
+        }
+        const guard = require('./socialGuard').getDefaultSocialGuard({
+            scanText: (text, opts) => getSentinel().scanText(text, opts)
+        });
+        return guard.evaluateCredentialForm(payload);
+    });
+
+    ipcMain.handle('sentinel:allow-social-origin', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const guard = require('./socialGuard').getDefaultSocialGuard({
+            scanText: (text, opts) => getSentinel().scanText(text, opts)
+        });
+        const origin = payload && typeof payload.origin === 'string' ? payload.origin : '';
+        return guard.allowOriginForSession(origin);
+    });
+
+    ipcMain.handle('sentinel:inspect-page-trap', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
+        if (!cfg || cfg.sentinel_social_guard !== true) {
+            return { status: 'disabled', action: 'allow', findings: [] };
+        }
+        const guard = require('./socialGuard').getDefaultSocialGuard({
+            scanText: (text, opts) => getSentinel().scanText(text, opts)
+        });
+        return guard.evaluatePageTrap(payload);
     });
 }
 

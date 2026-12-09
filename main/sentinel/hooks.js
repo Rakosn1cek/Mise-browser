@@ -51,57 +51,121 @@ function sendToMainWindow(getMainWindow, channel, payload) {
     }
 }
 
-function elevateOriginRisk(report, originUrl, threatShield) {
-    if (!report || !originUrl || typeof originUrl !== 'string') return report;
+const DECEPTIVE_DOUBLE_EXT_RE = /\.(?:pdf|docx?|xlsx?|pptx?|txt|rtf|csv|png|jpe?g|gif|webp|mp3|mp4|zip)\.(?:sh|bash|zsh|exe|msi|bat|cmd|ps1|vbs|js|jse|hta|lnk|scr|com|pif|desktop|appimage|run|py)$/i;
+
+function isDeceptiveDoubleExtension(fileName) {
+    if (typeof fileName !== 'string' || !fileName) return false;
+    return DECEPTIVE_DOUBLE_EXT_RE.test(path.basename(fileName.trim()));
+}
+
+function elevateOriginRisk(report, originUrl, threatShield, opts = {}) {
+    if (!report) return report;
 
     let hostname = '';
-    try {
-        hostname = new URL(originUrl).hostname;
-    } catch {
-        return report;
+    if (originUrl && typeof originUrl === 'string') {
+        try {
+            hostname = new URL(originUrl).hostname;
+        } catch {
+            hostname = '';
+        }
     }
 
     const blockedByShield = Boolean(
+        hostname &&
         threatShield &&
         typeof threatShield.shouldBlock === 'function' &&
         threatShield.shouldBlock(originUrl)
     );
-    const rawIpOrigin = isRawIpHost(hostname);
+    const rawIpOrigin = hostname ? isRawIpHost(hostname) : false;
 
-    if (!blockedByShield && !rawIpOrigin) return report;
+    let activeSeFlags = [];
+    if (hostname && typeof opts.getActiveFlagsForOrigin === 'function') {
+        const res = opts.getActiveFlagsForOrigin(hostname);
+        if (Array.isArray(res)) activeSeFlags = res;
+    } else if (hostname && opts.socialGuardEnabled === true) {
+        try {
+            const res = require('./socialGuard').getDefaultSocialGuard().getActiveFlagsForOrigin(hostname);
+            if (Array.isArray(res)) activeSeFlags = res;
+        } catch {}
+    }
 
-    const reason = blockedByShield
-        ? `Download origin host (${hostname}) is flagged by Threat Shield.`
-        : `Download origin uses a raw IP address (${hostname}).`;
+    const doubleExt = isDeceptiveDoubleExtension(opts.fileName || '');
+    const hasSocialLure = activeSeFlags.length > 0 || doubleExt;
+
+    if (!blockedByShield && !rawIpOrigin && !hasSocialLure) return report;
 
     const findings = Array.isArray(report.findings) ? report.findings.slice() : [];
-    findings.push({
-        ruleId: 'SENTINEL-ORIGIN-001',
-        name: blockedByShield ? 'Threat Shield Flagged Download Origin' : 'Raw IP Address Download Origin',
-        category: 'origin-risk',
-        severity: 'High',
-        stage: 'staging',
-        line: 1,
-        explanation: reason,
-        snippet: hostname,
-        suppressed: false
-    });
-
     let verdict = report.verdict || 'clean';
     let score = Number(report.score) || 0;
-    if (verdict === 'clean') {
-        verdict = 'caution';
-        score = Math.max(score, 25);
-    } else if (verdict === 'caution') {
-        verdict = 'danger';
-        score = Math.max(score, 65);
+
+    if (blockedByShield || rawIpOrigin) {
+        const reason = blockedByShield
+            ? `Download origin host (${hostname}) is flagged by Threat Shield.`
+            : `Download origin uses a raw IP address (${hostname}).`;
+        findings.push({
+            ruleId: 'SENTINEL-ORIGIN-001',
+            name: blockedByShield ? 'Threat Shield Flagged Download Origin' : 'Raw IP Address Download Origin',
+            category: 'origin-risk',
+            severity: 'High',
+            stage: 'staging',
+            line: 1,
+            explanation: reason,
+            snippet: hostname,
+            suppressed: false
+        });
+        if (verdict === 'clean') {
+            verdict = 'caution';
+            score = Math.max(score, 25);
+        } else if (verdict === 'caution') {
+            verdict = 'danger';
+            score = Math.max(score, 65);
+        }
     }
+
+    if (hasSocialLure) {
+        const parts = [];
+        if (activeSeFlags.length > 0) {
+            parts.push(`origin (${hostname || 'unknown'}) triggered ${activeSeFlags.join(', ')}`);
+        }
+        if (doubleExt) {
+            parts.push(`filename "${path.basename(opts.fileName)}" uses a disguised double extension`);
+        }
+        findings.push({
+            ruleId: 'SENTINEL-SE-012',
+            name: 'Download Correlated with Social-Engineering Deception',
+            category: 'social-engineering',
+            severity: 'High',
+            stage: 'staging',
+            line: 1,
+            explanation: `Download correlated with social-engineering lure: ${parts.join(' and ')}.`,
+            snippet: doubleExt ? path.basename(opts.fileName) : hostname,
+            suppressed: false
+        });
+        if (verdict === 'clean') {
+            verdict = 'caution';
+            score = Math.max(score, 25);
+        } else if (verdict === 'caution') {
+            verdict = 'danger';
+            score = Math.max(score, 65);
+        }
+    }
+
+    let narrative = report.narrative;
+    try {
+        narrative = require('./narrative').buildAttackNarrative({
+            findings,
+            decodedLayers: report.decodedLayers,
+            stages: report.stages,
+            verdict
+        });
+    } catch {}
 
     return {
         ...report,
         verdict,
         score: Math.min(100, score),
         findings,
+        narrative,
         originElevated: true
     };
 }
@@ -137,7 +201,10 @@ async function handleCompletedDownload({
     });
 
     const rawReport = await sentinel.scanFile(filePath, { fileName: fileName || path.basename(filePath) });
-    const report = elevateOriginRisk(rawReport, originUrl, threatShield);
+    const report = elevateOriginRisk(rawReport, originUrl, threatShield, {
+        fileName: fileName || path.basename(filePath),
+        socialGuardEnabled: cfg.sentinel_social_guard === true
+    });
     const canonical = resolveCanonicalPath(filePath);
 
     let status = report.verdict;
@@ -291,6 +358,7 @@ function resetHooksState() {
 }
 
 module.exports = {
+    isDeceptiveDoubleExtension,
     elevateOriginRisk,
     handleCompletedDownload,
     isOpenGated,

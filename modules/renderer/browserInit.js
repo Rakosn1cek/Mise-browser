@@ -254,6 +254,7 @@ export async function initializeBrowser() {
     initWindowControls(initialCfg);
     state.sentinelEnabled = Boolean(initialCfg && initialCfg.sentinel_enabled === true);
     state.sentinelPreclickPreview = Boolean(initialCfg && initialCfg.sentinel_preclick_preview === true);
+    state.sentinelSocialGuard = Boolean(initialCfg && initialCfg.sentinel_social_guard === true);
     restorePeekFromSession();
 
     const startupBehavior = initialCfg?.startup_behavior || 'restore';

@@ -65,6 +65,7 @@ function getStatus() {
         pkgIntel: Boolean(cfg && cfg.sentinel_pkg_intel === true),
         signedFeeds: Boolean(cfg && cfg.sentinel_signed_feeds === true),
         preclickPreview: Boolean(cfg && cfg.sentinel_preclick_preview === true),
+        socialGuard: Boolean(cfg && cfg.sentinel_social_guard === true),
         mutedRules: Array.isArray(cfg && cfg.sentinel_muted_rules) ? cfg.sentinel_muted_rules.slice() : [],
         worker: workerStats
     };

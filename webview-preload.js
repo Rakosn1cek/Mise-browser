@@ -818,6 +818,374 @@ try {
     }
 } catch (_) {}
 
+// ClickFix & clipboard poisoning guard (active only when Sentinel Social Guard is enabled on untrusted sites)
+try {
+    if (!isTrustedSite && !isFileProtocol && guestBootstrap && guestBootstrap.sentinelSocialGuard === true &&
+        (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
+        const clipBytes = new Uint8Array(12);
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            window.crypto.getRandomValues(clipBytes);
+        } else {
+            for (let i = 0; i < clipBytes.length; i += 1) clipBytes[i] = Math.floor(Math.random() * 256);
+        }
+        const clipEventName = 'mise-se-clip-' + Array.from(clipBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        const clipTimestamps = [];
+
+        window.addEventListener(clipEventName, (evt) => {
+            const now = Date.now();
+            while (clipTimestamps.length > 0 && (now - clipTimestamps[0]) > 10000) {
+                clipTimestamps.shift();
+            }
+            if (clipTimestamps.length >= 6) return;
+            clipTimestamps.push(now);
+
+            const detail = (evt && evt.detail && typeof evt.detail === 'object') ? evt.detail : {};
+            const text = typeof detail.text === 'string' ? detail.text.slice(0, 8192) : '';
+            if (!text) return;
+
+            try {
+                ipcRenderer.sendToHost('sentinel-clipboard-write', {
+                    text,
+                    hasSelection: detail.hasSelection !== false,
+                    method: typeof detail.method === 'string' ? detail.method : 'unknown',
+                    origin: currentHostname,
+                    url: String(window.location.href || '').slice(0, 2048)
+                });
+            } catch (_) {}
+        });
+
+        webFrame.executeJavaScript(`(function() {
+            try {
+                const channel = ${JSON.stringify(clipEventName)};
+                const emitClip = (text, hasSelection, method) => {
+                    try {
+                        if (typeof text !== 'string' || !text) return;
+                        window.dispatchEvent(new CustomEvent(channel, {
+                            detail: {
+                                text: text.slice(0, 8192),
+                                hasSelection: Boolean(hasSelection),
+                                method: method
+                            }
+                        }));
+                    } catch (_) {}
+                };
+
+                const hasVisibleUserSelection = () => {
+                    try {
+                        const sel = window.getSelection ? window.getSelection() : null;
+                        if (sel && String(sel).trim().length > 0) {
+                            const node = sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : (sel.anchorNode && sel.anchorNode.parentElement);
+                            if (node && typeof node.getBoundingClientRect === 'function') {
+                                const rect = node.getBoundingClientRect();
+                                if (rect.width >= 1 && rect.height >= 1) return true;
+                            }
+                        }
+                        const active = document.activeElement;
+                        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+                            const start = Number(active.selectionStart) || 0;
+                            const end = Number(active.selectionEnd) || 0;
+                            if (end > start) {
+                                const rect = active.getBoundingClientRect();
+                                if (rect.width >= 2 && rect.height >= 2) return true;
+                            }
+                        }
+                    } catch (_) {}
+                    return false;
+                };
+
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    const origWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
+                    navigator.clipboard.writeText = new Proxy(navigator.clipboard.writeText, {
+                        apply(target, thisArg, args) {
+                            const text = args && args[0] !== undefined ? String(args[0]) : '';
+                            emitClip(text, hasVisibleUserSelection(), 'clipboard.writeText');
+                            return Reflect.apply(origWriteText, navigator.clipboard, args);
+                        }
+                    });
+                }
+
+                if (typeof document.execCommand === 'function') {
+                    const origExecCommand = document.execCommand;
+                    document.execCommand = new Proxy(origExecCommand, {
+                        apply(target, thisArg, args) {
+                            const cmd = args && args[0] !== undefined ? String(args[0]).toLowerCase() : '';
+                            let captured = '';
+                            let visibleSel = false;
+                            if (cmd === 'copy') {
+                                try {
+                                    visibleSel = hasVisibleUserSelection();
+                                    const active = document.activeElement;
+                                    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+                                        const s = Number(active.selectionStart) || 0;
+                                        const e = Number(active.selectionEnd) || 0;
+                                        if (e > s && typeof active.value === 'string') {
+                                            captured = active.value.slice(s, e);
+                                        }
+                                    }
+                                    if (!captured && window.getSelection) {
+                                        captured = String(window.getSelection() || '');
+                                    }
+                                } catch (_) {}
+                            }
+                            const res = Reflect.apply(target, thisArg, args);
+                            if (cmd === 'copy' && res && captured) {
+                                emitClip(captured, visibleSel, 'execCommand.copy');
+                            }
+                            return res;
+                        }
+                    });
+                }
+            } catch (_) {}
+        })();`);
+
+        const credBytes = new Uint8Array(12);
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            window.crypto.getRandomValues(credBytes);
+        } else {
+            for (let i = 0; i < credBytes.length; i += 1) credBytes[i] = Math.floor(Math.random() * 256);
+        }
+        const credEventName = 'mise-se-cred-' + Array.from(credBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        const credTimestamps = [];
+
+        window.addEventListener(credEventName, (evt) => {
+            const now = Date.now();
+            while (credTimestamps.length > 0 && (now - credTimestamps[0]) > 10000) {
+                credTimestamps.shift();
+            }
+            if (credTimestamps.length >= 6) return;
+            credTimestamps.push(now);
+
+            const detail = (evt && evt.detail && typeof evt.detail === 'object') ? evt.detail : {};
+            const inputKind = typeof detail.inputKind === 'string' ? detail.inputKind : '';
+            if (!inputKind) return;
+
+            try {
+                ipcRenderer.sendToHost('sentinel-credential-context', {
+                    url: String(window.location.href || '').slice(0, 2048),
+                    origin: currentHostname,
+                    formAction: typeof detail.formAction === 'string' ? detail.formAction.slice(0, 2048) : '',
+                    inputKind
+                });
+            } catch (_) {}
+        });
+
+        webFrame.executeJavaScript(`(function() {
+            try {
+                const channel = ${JSON.stringify(credEventName)};
+                const seenForms = new Set();
+
+                const classifyInput = (el) => {
+                    if (!el || el.nodeType !== 1 || el.tagName !== 'INPUT') return '';
+                    const type = String(el.type || '').toLowerCase();
+                    const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
+                    const ident = (String(el.name || '') + ' ' + String(el.id || '')).toLowerCase();
+                    if (type === 'password' || ac.includes('password')) return 'password';
+                    if (ac === 'one-time-code' || /\b(otp|2fa|mfa|totp|verification[_-]?code)\b/.test(ident)) return 'otp';
+                    if (ac.startsWith('cc-') || /\b(card[_-]?number|cvv|cvc|iban)\b/.test(ident)) return 'payment';
+                    return '';
+                };
+
+                const emitCredential = (inputKind, formEl) => {
+                    const formAction = (formEl && formEl.getAttribute) ? String(formEl.getAttribute('action') || '') : '';
+                    const key = inputKind + '|' + formAction;
+                    if (seenForms.has(key)) return;
+                    seenForms.add(key);
+                    try {
+                        window.dispatchEvent(new CustomEvent(channel, {
+                            detail: { inputKind, formAction }
+                        }));
+                    } catch (_) {}
+                };
+
+                document.addEventListener('focusin', (e) => {
+                    const kind = classifyInput(e && e.target);
+                    if (!kind) return;
+                    emitCredential(kind, e.target.form || (e.target.closest ? e.target.closest('form') : null));
+                }, true);
+
+                document.addEventListener('submit', (e) => {
+                    const form = e && e.target;
+                    if (!form || !form.querySelectorAll) return;
+                    const inputs = form.querySelectorAll('input');
+                    for (let i = 0; i < inputs.length; i += 1) {
+                        const kind = classifyInput(inputs[i]);
+                        if (kind) {
+                            emitCredential(kind, form);
+                            break;
+                        }
+                    }
+                }, true);
+            } catch (_) {}
+        })();`);
+
+        const trapBytes = new Uint8Array(12);
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            window.crypto.getRandomValues(trapBytes);
+        } else {
+            for (let i = 0; i < trapBytes.length; i += 1) trapBytes[i] = Math.floor(Math.random() * 256);
+        }
+        const trapEventName = 'mise-se-trap-' + Array.from(trapBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        const trapTimestamps = [];
+
+        window.addEventListener(trapEventName, (evt) => {
+            const now = Date.now();
+            while (trapTimestamps.length > 0 && (now - trapTimestamps[0]) > 10000) {
+                trapTimestamps.shift();
+            }
+            if (trapTimestamps.length >= 6) return;
+            trapTimestamps.push(now);
+
+            const detail = (evt && evt.detail && typeof evt.detail === 'object') ? evt.detail : {};
+            const trapKind = typeof detail.trapKind === 'string' ? detail.trapKind : '';
+            if (!trapKind) return;
+
+            try {
+                ipcRenderer.sendToHost('sentinel-page-trap', {
+                    trapKind,
+                    fakeUrlText: typeof detail.fakeUrlText === 'string' ? detail.fakeUrlText.slice(0, 300) : '',
+                    overlayZIndex: Number(detail.overlayZIndex) || 0,
+                    hasPasswordInput: detail.hasPasswordInput === true,
+                    isFullscreen: detail.isFullscreen === true,
+                    dialogBurstCount: Number(detail.dialogBurstCount) || 0,
+                    notificationBurstCount: Number(detail.notificationBurstCount) || 0,
+                    lureText: typeof detail.lureText === 'string' ? detail.lureText.slice(0, 1000) : '',
+                    hasDownloadCta: detail.hasDownloadCta === true,
+                    origin: currentHostname,
+                    url: String(window.location.href || '').slice(0, 2048)
+                });
+            } catch (_) {}
+        });
+
+        webFrame.executeJavaScript(`(function() {
+            try {
+                const channel = ${JSON.stringify(trapEventName)};
+                const seenTraps = new Set();
+                const dialogTs = [];
+                const notifTs = [];
+
+                const recordBurst = (arr) => {
+                    const now = Date.now();
+                    while (arr.length > 0 && (now - arr[0]) > 8000) arr.shift();
+                    arr.push(now);
+                    return arr.length;
+                };
+
+                const emitTrap = (payload) => {
+                    if (!payload || !payload.trapKind || seenTraps.has(payload.trapKind)) return;
+                    seenTraps.add(payload.trapKind);
+                    try {
+                        window.dispatchEvent(new CustomEvent(channel, { detail: payload }));
+                    } catch (_) {}
+                };
+
+                const findHighOverlay = (startEl) => {
+                    let cur = startEl;
+                    let steps = 0;
+                    while (cur && cur.nodeType === 1 && steps < 12) {
+                        const style = window.getComputedStyle(cur);
+                        const z = parseInt(style.zIndex, 10) || 0;
+                        if ((style.position === 'fixed' || style.position === 'absolute') && z >= 100) {
+                            return { el: cur, zIndex: z };
+                        }
+                        cur = cur.parentElement;
+                        steps += 1;
+                    }
+                    return null;
+                };
+
+                const wrapDialog = (name) => {
+                    if (typeof window[name] !== 'function') return;
+                    const orig = window[name];
+                    window[name] = new Proxy(orig, {
+                        apply(target, thisArg, args) {
+                            const count = recordBurst(dialogTs);
+                            if (document.fullscreenElement && count >= 2) {
+                                emitTrap({
+                                    trapKind: 'scareware',
+                                    isFullscreen: true,
+                                    dialogBurstCount: count,
+                                    notificationBurstCount: notifTs.length,
+                                    lureText: String((document.fullscreenElement.innerText || '')).slice(0, 800)
+                                });
+                            }
+                            return Reflect.apply(target, thisArg, args);
+                        }
+                    });
+                };
+                wrapDialog('alert');
+                wrapDialog('confirm');
+                wrapDialog('prompt');
+
+                if (window.Notification && typeof window.Notification.requestPermission === 'function') {
+                    const origReq = window.Notification.requestPermission.bind(window.Notification);
+                    window.Notification.requestPermission = new Proxy(window.Notification.requestPermission, {
+                        apply(target, thisArg, args) {
+                            const count = recordBurst(notifTs);
+                            if (document.fullscreenElement && count >= 2) {
+                                emitTrap({
+                                    trapKind: 'scareware',
+                                    isFullscreen: true,
+                                    dialogBurstCount: dialogTs.length,
+                                    notificationBurstCount: count,
+                                    lureText: String((document.fullscreenElement.innerText || '')).slice(0, 800)
+                                });
+                            }
+                            return Reflect.apply(origReq, window.Notification, args);
+                        }
+                    });
+                }
+
+                document.addEventListener('fullscreenchange', () => {
+                    if (!document.fullscreenElement) return;
+                    const lureText = String(document.fullscreenElement.innerText || '').slice(0, 800);
+                    if (dialogTs.length >= 2 || notifTs.length >= 2 || lureText.length > 0) {
+                        emitTrap({
+                            trapKind: 'scareware',
+                            isFullscreen: true,
+                            dialogBurstCount: dialogTs.length,
+                            notificationBurstCount: notifTs.length,
+                            lureText
+                        });
+                    }
+                });
+
+                document.addEventListener('focusin', (e) => {
+                    const el = e && e.target;
+                    if (!el || el.tagName !== 'INPUT' || String(el.type || '').toLowerCase() !== 'password') return;
+                    const overlay = findHighOverlay(el);
+                    if (!overlay) return;
+                    const text = String(overlay.el.innerText || '').slice(0, 400);
+                    if (/(?:https?:\\/\\/|accounts\\.google\\.com|login\\.microsoftonline\\.com|appleid\\.apple\\.com)/i.test(text)) {
+                        emitTrap({
+                            trapKind: 'bitb',
+                            fakeUrlText: text,
+                            overlayZIndex: overlay.zIndex,
+                            hasPasswordInput: true
+                        });
+                    }
+                }, true);
+
+                document.addEventListener('click', (e) => {
+                    const target = e && e.target && e.target.closest ? e.target.closest('a, button') : null;
+                    if (!target) return;
+                    const ctaText = String(target.innerText || target.textContent || '');
+                    if (!/\\b(?:update|download|install|continue)\\b/i.test(ctaText)) return;
+                    const overlay = findHighOverlay(target);
+                    const lureText = overlay ? String(overlay.el.innerText || '').slice(0, 800) : ctaText;
+                    if (/\\b(?:update|out of date|font|flash)\\b/i.test(lureText)) {
+                        emitTrap({
+                            trapKind: 'fake-update',
+                            lureText,
+                            overlayZIndex: overlay ? overlay.zIndex : 0,
+                            hasDownloadCta: true
+                        });
+                    }
+                }, true);
+            } catch (_) {}
+        })();`);
+    }
+} catch (_) {}
+
 // Recursively resolve active element across shadow DOM and frame boundaries
 function getDeepActiveElement() {
     let el = document.activeElement;

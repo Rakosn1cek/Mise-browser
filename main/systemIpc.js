@@ -591,6 +591,7 @@ function registerSystemIpc(ipcMain, options = {}) {
                 isTrusted: true,
                 webrtcPolicy: 'default_public_interface_only',
                 googleSignInUserAgent: '',
+                sentinelSocialGuard: false,
                 pdfViewerPath: fsPathToFileUrl(path.join(appDir, 'assets', 'pdfjs', 'viewer.html')),
                 errorPagePath: fsPathToFileUrl(path.join(appDir, 'assets', 'error.html')),
                 newTabUrl: fsPathToFileUrl(path.join(appDir, 'assets', 'newtab.html'))
@@ -599,9 +600,11 @@ function registerSystemIpc(ipcMain, options = {}) {
         }
         const isTrusted = security.isTrustedDomain(cleanHost);
         let webrtcPolicy = 'default_public_interface_only';
+        let sentinelSocialGuard = false;
         if (!isTrusted) {
             const cfg = config.loadBrowserConfig();
             webrtcPolicy = cfg.webrtc_policy || 'default_public_interface_only';
+            sentinelSocialGuard = Boolean(cfg && cfg.sentinel_enabled === true && cfg.sentinel_social_guard === true);
         }
         const googleSignInUserAgent = cleanHost === 'accounts.google.com'
             ? security.getGoogleSignInUserAgent(cleanHost)
@@ -610,6 +613,7 @@ function registerSystemIpc(ipcMain, options = {}) {
             isTrusted,
             webrtcPolicy,
             googleSignInUserAgent,
+            sentinelSocialGuard,
             pdfViewerPath: '',
             errorPagePath: '',
             newTabUrl: ''

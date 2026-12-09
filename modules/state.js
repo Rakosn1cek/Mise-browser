@@ -52,6 +52,7 @@ export const state = {
     translationCardActive: false,
     sentinelEnabled: false,
     sentinelPreclickPreview: false,
+    sentinelSocialGuard: false,
     securityConsoleActive: false,
     taskManagerSelectionIdx: 0,
     notificationsFilter: 'all',

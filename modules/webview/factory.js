@@ -32,10 +32,11 @@ import { handleReaderExportRequest, handleReaderTranslateRequest, updateTabShiel
 import { zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, applyWebviewZoom } from './zoomManager.js';
 import { handleNormalModeAction } from './guestActions.js';
 import { renderWorkspaceUI } from './tabStrip.js';
-import { spawnTabWithUrl, spawnBackgroundTabWithUrl } from './tabOperations.js';
+import { spawnTabWithUrl, spawnBackgroundTabWithUrl, handleTabRemoval } from './tabOperations.js';
 import { resolveWorkspaceVisual } from '../workspaceVisuals.js';
 import { handleNavigation, displayAddressOverlay } from '../navigation.js';
 import { handleTargetUrlHover, cancelSentinelPreclickPreview } from '../overlays/sentinelPreview.js';
+import { showSocialGuardCard } from '../overlays/sentinelSocialGuard.js';
 
 let cachedHinterCode = null;
 let cachedErrorPathname = null;
@@ -634,6 +635,73 @@ export function createWebView(url, currentWS, idx) {
                 } else {
                     spawnTabWithUrl(previewUrl);
                 }
+            }
+        } else if (e.channel === 'sentinel-clipboard-write') {
+            if (!state.sentinelEnabled || !state.sentinelSocialGuard) return;
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
+            if (window.miseAPI && typeof window.miseAPI.sentinelInspectClipboard === 'function') {
+                try {
+                    const result = await window.miseAPI.sentinelInspectClipboard(e.args[0] || {});
+                    if (result && (result.action === 'cleared' || result.action === 'warn')) {
+                        showSocialGuardCard(result, {
+                            onLeave: () => {
+                                try {
+                                    if (webview.canGoBack()) {
+                                        webview.goBack();
+                                    } else {
+                                        webview.loadURL('about:blank').catch(() => {});
+                                    }
+                                } catch (_) {}
+                            }
+                        });
+                    }
+                } catch (_) {}
+            }
+        } else if (e.channel === 'sentinel-credential-context') {
+            if (!state.sentinelEnabled || !state.sentinelSocialGuard) return;
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
+            if (window.miseAPI && typeof window.miseAPI.sentinelInspectCredentialContext === 'function') {
+                try {
+                    const isPrivate = Boolean(currentWS && currentWS.isPrivate === true);
+                    const result = await window.miseAPI.sentinelInspectCredentialContext({
+                        ...(e.args[0] || {}),
+                        isPrivate
+                    });
+                    if (result && (result.action === 'warn' || result.action === 'notice')) {
+                        showSocialGuardCard(result, {
+                            onLeave: () => {
+                                try {
+                                    if (webview.canGoBack()) {
+                                        webview.goBack();
+                                    } else {
+                                        webview.loadURL('about:blank').catch(() => {});
+                                    }
+                                } catch (_) {}
+                            }
+                        });
+                    }
+                } catch (_) {}
+            }
+        } else if (e.channel === 'sentinel-page-trap') {
+            if (!state.sentinelEnabled || !state.sentinelSocialGuard) return;
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
+            if (window.miseAPI && typeof window.miseAPI.sentinelInspectPageTrap === 'function') {
+                try {
+                    const result = await window.miseAPI.sentinelInspectPageTrap(e.args[0] || {});
+                    if (result && result.action === 'escape') {
+                        showSocialGuardCard(result, {
+                            onEscape: () => {
+                                try {
+                                    webview.executeJavaScript('if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});').catch(() => {});
+                                    if (document.fullscreenElement && document.exitFullscreen) {
+                                        document.exitFullscreen().catch(() => {});
+                                    }
+                                } catch (_) {}
+                                handleTabRemoval(liveIdx);
+                            }
+                        });
+                    }
+                } catch (_) {}
             }
         } else if (e.channel === 'normal-mode-action') {
             if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;

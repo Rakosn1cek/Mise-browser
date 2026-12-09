@@ -8,7 +8,8 @@ const NARRATIVE_PHASES = [
     'Remote Fetch',
     'Permission Change or Execution',
     'Persistence or Credential Access',
-    'Anti-Forensics or Exfiltration'
+    'Anti-Forensics or Exfiltration',
+    'Social Engineering or Deception'
 ];
 
 const STAGE_INDEX_BY_STAGE_NAME = {
@@ -110,6 +111,8 @@ function classifyFindingStage(finding) {
     const cat = String(finding.category || '').toLowerCase();
     const stage = String(finding.stage || '').toLowerCase();
 
+    if (ruleId.startsWith('SENTINEL-SE-') || cat === 'social-engineering') return 5;
+
     if (ruleId === 'SENTINEL-KC-001') return 2;
     if (ruleId === 'SENTINEL-KC-002') return 3;
     if (ruleId === 'SENTINEL-KC-003') return 4;
@@ -194,6 +197,22 @@ function buildStageSummary(stageIndex, findings) {
         return 'Accesses sensitive credentials, SSH keys, browser stores, environment secrets, or clipboard data.';
     }
 
+    if (stageIndex === 5) {
+        if (hasRulePrefix(list, ['SENTINEL-SE-001', 'SENTINEL-SE-002', 'SENTINEL-SE-003'])) {
+            return 'Attempts a ClickFix clipboard-poisoning attack by copying a deceptive shell or obfuscated command.';
+        }
+        if (hasRulePrefix(list, ['SENTINEL-SE-004', 'SENTINEL-SE-005', 'SENTINEL-SE-006', 'SENTINEL-SE-007', 'SENTINEL-SE-008'])) {
+            return 'Presents a deceptive, lookalike, or high-risk credential form to harvest passwords or payment details.';
+        }
+        if (hasRulePrefix(list, ['SENTINEL-SE-009', 'SENTINEL-SE-010', 'SENTINEL-SE-011'])) {
+            return 'Uses a fake login overlay, fullscreen scareware trap, or deceptive browser update lure.';
+        }
+        if (hasRulePrefix(list, ['SENTINEL-SE-012'])) {
+            return 'Correlates a download with active social-engineering deception or a disguised double-extension filename.';
+        }
+        return 'Displays social-engineering or human-deception indicators.';
+    }
+
     const hasExfil = list.some((f) => f.category === 'exfiltration' || f.ruleId === 'SENTINEL-SH-007' || f.ruleId === 'SENTINEL-SH-021' || f.ruleId === 'SENTINEL-SH-022' || f.ruleId === 'SENTINEL-KC-003');
     const hasAntiForensics = hasRulePrefix(list, ['SENTINEL-SH-006', 'SENTINEL-SH-010', 'SENTINEL-PS-004']);
     if (hasExfil && hasAntiForensics) {
@@ -261,7 +280,7 @@ function buildAttackNarrative({
     verdict = 'clean'
 } = {}) {
     const list = Array.isArray(findings) ? findings : [];
-    const buckets = [[], [], [], [], []];
+    const buckets = [[], [], [], [], [], []];
     let hasKillChain = false;
 
     for (let i = 0; i < list.length; i += 1) {

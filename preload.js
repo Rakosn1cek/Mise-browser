@@ -213,6 +213,11 @@ contextBridge.exposeInMainWorld('miseAPI', {
     sentinelConfirmOpen: (payload) => ipcRenderer.invoke('sentinel:confirm-open', payload),
     sentinelGetDownloadReport: (payload) => ipcRenderer.invoke('sentinel:get-download-report', payload),
     sentinelPreflightLocalDocument: (payload) => ipcRenderer.invoke('sentinel:preflight-local-document', payload),
+    sentinelInspectClipboard: (payload) => ipcRenderer.invoke('sentinel:inspect-clipboard', payload),
+    sentinelAllowClipboardCopy: (payload) => ipcRenderer.invoke('sentinel:allow-clipboard-copy', payload),
+    sentinelInspectCredentialContext: (payload) => ipcRenderer.invoke('sentinel:inspect-credential-context', payload),
+    sentinelAllowSocialOrigin: (payload) => ipcRenderer.invoke('sentinel:allow-social-origin', payload),
+    sentinelInspectPageTrap: (payload) => ipcRenderer.invoke('sentinel:inspect-page-trap', payload),
     onSentinelDownloadScan: (callback) => ipcRenderer.on('sentinel-download-scan', (_event, data) => callback(data)),
     onSentinelClipboardWarning: (callback) => ipcRenderer.on('sentinel-clipboard-warning', (_event, data) => callback(data)),
     onSentinelOpenBlocked: (callback) => ipcRenderer.on('sentinel-open-blocked', (_event, data) => callback(data))

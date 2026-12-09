@@ -5,6 +5,7 @@ import { state } from '../state.js';
 import { focusActiveWebview } from '../utils.js';
 import { ensureOverlayMounted } from '../templateLoader.js';
 import { cancelSentinelPreclickPreview } from './sentinelPreview.js';
+import { dismissSocialGuardCard } from './sentinelSocialGuard.js';
 
 const SEVERITY_WEIGHTS = { Critical: 60, High: 25, Medium: 10, Low: 5 };
 const CLEAN_MSG = 'No known threats or suspicious patterns detected.';
@@ -731,13 +732,15 @@ const SENTINEL_CHILD_TOGGLES = [
     ['setting-sentinel-hash-reputation', 'sentinel_hash_reputation'],
     ['setting-sentinel-pkg-intel', 'sentinel_pkg_intel'],
     ['setting-sentinel-signed-feeds', 'sentinel_signed_feeds'],
-    ['setting-sentinel-preclick-preview', 'sentinel_preclick_preview']
+    ['setting-sentinel-preclick-preview', 'sentinel_preclick_preview'],
+    ['setting-sentinel-social-guard', 'sentinel_social_guard']
 ];
 
 export function syncSentinelPreferencesUI(cfg = {}) {
     const enabled = cfg.sentinel_enabled === true;
     state.sentinelEnabled = enabled;
     state.sentinelPreclickPreview = cfg.sentinel_preclick_preview === true;
+    state.sentinelSocialGuard = cfg.sentinel_social_guard === true;
     const master = document.getElementById('setting-sentinel-enabled');
     if (master) master.checked = enabled;
 
@@ -766,6 +769,7 @@ export function setupSentinelPreferenceControls() {
             state.sentinelEnabled = enabled;
             if (!enabled) {
                 cancelSentinelPreclickPreview();
+                dismissSocialGuardCard();
             }
             for (let i = 0; i < SENTINEL_CHILD_TOGGLES.length; i += 1) {
                 const el = document.getElementById(SENTINEL_CHILD_TOGGLES[i][0]);
@@ -806,6 +810,11 @@ export function setupSentinelPreferenceControls() {
                 state.sentinelPreclickPreview = el.checked;
                 if (!el.checked) {
                     cancelSentinelPreclickPreview();
+                }
+            } else if (key === 'sentinel_social_guard') {
+                state.sentinelSocialGuard = el.checked;
+                if (!el.checked) {
+                    dismissSocialGuardCard();
                 }
             }
             if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {

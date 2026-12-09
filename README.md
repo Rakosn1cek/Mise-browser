@@ -55,13 +55,13 @@ Pre-built standalone binaries and packages are compiled and published for Linux,
 | :--- | :--- | :--- | :--- | :--- |
 | **Arch Linux** | AUR | x86_64 | [mise-browser-bin](https://aur.archlinux.org/packages/mise-browser-bin) | Native Arch package (`yay -S mise-browser-bin`) |
 <<<<<<< HEAD
-| **Linux** | AppImage | x64 | [Mise.Browser-1.10.0.AppImage](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.0/Mise.Browser-1.10.0.AppImage) | Portable executable (`chmod +x` and run) |
-| **Linux** | tar.gz | x64 | [mise-browser-1.10.0.tar.gz](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.0/mise-browser-1.10.0.tar.gz) | Standalone tarball archive |
-| **macOS** | DMG | Apple Silicon (arm64) | [Mise.Browser-1.10.0-arm64.dmg](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.0/Mise.Browser-1.10.0-arm64.dmg) | Drag and drop installer |
-| **macOS** | ZIP | Apple Silicon (arm64) | [Mise.Browser-1.10.0-arm64-mac.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.0/Mise.Browser-1.10.0-arm64-mac.zip) | Standalone application bundle |
-| **Windows** | Setup EXE | x64 | [Mise.Browser.Setup.1.10.0.exe](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.0/Mise.Browser.Setup.1.10.0.exe) | NSIS desktop installer |
-| **Windows** | Portable ZIP | x64 | [Mise.Browser-1.10.0-win.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.0/Mise.Browser-1.10.0-win.zip) | Extract and run without installation |
-| **Integrity** | Checksums | All | [SHA256SUMS.txt](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.0/SHA256SUMS.txt) | Cryptographic SHA-256 hash list |
+| **Linux** | AppImage | x64 | [Mise.Browser-1.10.1.AppImage](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.1/Mise.Browser-1.10.1.AppImage) | Portable executable (`chmod +x` and run) |
+| **Linux** | tar.gz | x64 | [mise-browser-1.10.1.tar.gz](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.1/mise-browser-1.10.1.tar.gz) | Standalone tarball archive |
+| **macOS** | DMG | Apple Silicon (arm64) | [Mise.Browser-1.10.1-arm64.dmg](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.1/Mise.Browser-1.10.1-arm64.dmg) | Drag and drop installer |
+| **macOS** | ZIP | Apple Silicon (arm64) | [Mise.Browser-1.10.1-arm64-mac.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.1/Mise.Browser-1.10.1-arm64-mac.zip) | Standalone application bundle |
+| **Windows** | Setup EXE | x64 | [Mise.Browser.Setup.1.10.1.exe](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.1/Mise.Browser.Setup.1.10.1.exe) | NSIS desktop installer |
+| **Windows** | Portable ZIP | x64 | [Mise.Browser-1.10.1-win.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.1/Mise.Browser-1.10.1-win.zip) | Extract and run without installation |
+| **Integrity** | Checksums | All | [SHA256SUMS.txt](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.1/SHA256SUMS.txt) | Cryptographic SHA-256 hash list |
 =======
 | **Linux** | AppImage | x64 | [Mise.Browser-1.10.1.AppImage](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.1/Mise.Browser-1.10.1.AppImage) | Portable executable (`chmod +x` and run) |
 | **Linux** | tar.gz | x64 | [mise-browser-1.10.1.tar.gz](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.1/mise-browser-1.10.1.tar.gz) | Standalone tarball archive |

@@ -86,6 +86,7 @@ const DEFAULT_CONFIG = {
     sentinel_pkg_intel: false,
     sentinel_signed_feeds: false,
     sentinel_preclick_preview: false,
+    sentinel_social_guard: false,
     sentinel_muted_rules: []
 };
 
@@ -605,7 +606,8 @@ function validateConfigPatch(patch) {
             case 'sentinel_hash_reputation':
             case 'sentinel_pkg_intel':
             case 'sentinel_signed_feeds':
-            case 'sentinel_preclick_preview': {
+            case 'sentinel_preclick_preview':
+            case 'sentinel_social_guard': {
                 if (typeof val === 'boolean') {
                     clean[key] = val;
                 } else {

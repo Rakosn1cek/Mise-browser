@@ -111,6 +111,13 @@ Static AST rules can be evaded by runtime-concatenated strings (such as `'fe' + 
    * Local usernames, home directory paths (`/home/...`, `/Users/...`, `C:\Users\...`), email addresses, SSH private/public keys, Bearer tokens, and API keys are automatically redacted locally.
    * Inspect the scrubbed JSON preview, then click **Copy Scrubbed JSON** or **Open Pre-Filled GitHub Issue**. (Disabled in Private Mode.)
 
+### H. Social Engineering & ClickFix Guard (Sentinel v3, 100% Local)
+Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard`) in **Preferences > Sentinel** for zero-telemetry, local-only protection against human manipulation:
+* **ClickFix & Clipboard Poisoning Guard (`SENTINEL-SE-001` to `SE-003`)**: Monitors untrusted page clipboard writes (`navigator.clipboard.writeText` and `execCommand('copy')`) and inspects command-like payloads through the Shell AST scanner. Download cradles and obfuscated commands are **auto-cleared** from the clipboard immediately, surfacing a host-chrome coaching card with **Leave Safely** and an explicit single-use **Copy Anyway** override.
+* **Local Credential & Lookalike Domain Guard (`SENTINEL-SE-004` to `SE-008`)**: Evaluates password, OTP, and payment inputs on focus/submit against Punycode/IDN homoglyphs, brand and bookmark lookalikes, cross-origin form actions, raw-IP/free-hosting schemes, and unvisited origins (skipped in Private Mode).
+* **Browser-in-the-Browser (BitB) & Scareware Trap Detector (`SENTINEL-SE-009` to `SE-011`)**: Event-driven detection of fake OAuth overlays, fullscreen dialog/notification scareware bursts, and deceptive browser update lures, offering a one-click **Exit Fullscreen & Close Tab** escape action.
+* **Download Synergy & Narrative (`SENTINEL-SE-012`)**: Correlates downloads from flagged social-engineering origins or disguised double-extension filenames into the Attack Narrative.
+
 ***
 
 ## 4. Detection Rule Families
@@ -127,6 +134,7 @@ Static AST rules can be evaded by runtime-concatenated strings (such as `'fe' + 
 | `SENTINEL-SC-001`..`012` | Supply Chain | npm lifecycle hooks, remote/VCS deps, Python index hijacks, Cargo `build.rs`, typosquatting, non-existent/new packages |
 | `SENTINEL-DYN-001`..`004` | Dynamic Sandbox | Runtime `eval`/`Function`, outbound `fetch`/XHR/WS URLs, DOM/script injection, WASM instantiation |
 | `SENTINEL-KC-001`..`004` | Kill-Chain Correlator | Multi-stage dropper (`KC-001`), stealth persistence (`KC-002`), covert exfiltration (`KC-003`), fetch-and-execute (`KC-004`) |
+| `SENTINEL-SE-001`..`012` | Social Engineering Guard | ClickFix clipboard cradles (`SE-001`..`003`), lookalike/cross-origin credential forms (`SE-004`..`008`), BitB/scareware traps (`SE-009`..`011`), download lure synergy (`SE-012`) |
 | `SENTINEL-AV-*` | Signatures & YARA | EICAR test string, credential path signatures, LOLBin markers |
 
 ***
