@@ -33,7 +33,7 @@ function countBlockingRules(text) {
 }
 
 const THREAT_FEED_URL = 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.medium.txt';
-const MAX_AGE_MS = 12 * 60 * 60 * 1000;
+const MAX_AGE_MS = 4 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 60_000;
 const MAX_FEED_BYTES = 32 * 1024 * 1024;

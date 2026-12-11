@@ -70,7 +70,7 @@ Pressing **Ctrl + Shift + P** activates Private Browsing Mode:
 Mise actively protects your privacy against third-party web trackers:
 
 * **In-Process Request Blocking:** Network requests are filtered locally using Ghostery's block engine to neutralise marketing trackers, ads, and telemetry scripts before packets leave your machine.
-* **Opt-In Local Threat Shield:** When enabled in Preferences (`threat_protection`), requests are checked locally against HaGeZi's Threat Intelligence Feed (`tif.medium.txt`), refreshed every 12 hours with zero outbound URL telemetry.
+* **Local Threat Shield:** Enabled by default (`threat_protection: true`), requests are checked locally against HaGeZi's Threat Intelligence Feed (`tif.medium.txt`), refreshed every 4 hours with zero outbound URL telemetry.
 * **Opt-In URL Tracking Protection:** When enabled in Preferences (`url_tracking_protection`), known marketing and click-tracking query parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`, and domain-scoped tokens) are stripped locally from `GET` navigations, copied links, and shared links whilst exempting Trusted Sites and OAuth/signed URLs.
 * **Opt-In Zero-Trust Translation:** Language translation (`translation_enabled`) is disabled by default and requires acknowledging an explicit operational security confirmation modal before activation. Translation requests run exclusively through host-only IPC, strip `Cookie`, `Referer`, `Origin`, and `User-Agent` headers, block private-IP redirects and HTTPS-to-HTTP downgrades, and never inject third-party scripts or mutate live webpage DOM nodes.
 * **Fingerprint Farbling:** Injects subtle, domain-bound mathematical noise into Canvas, WebGL, and Audio API outputs to disrupt passive browser fingerprinting.

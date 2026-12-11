@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const { DEFAULT_CONFIG, validateConfigPatch } = require('../main/config');
+const { DEFAULT_CONFIG, loadBrowserConfig, validateConfigPatch } = require('../main/config');
 const { createThreatShield, MAX_AGE_MS } = require('../main/threatShield');
 
 assert.equal(
@@ -28,7 +28,27 @@ function buildSyntheticFeed() {
 
 // 1. Config schema and patch validation
 {
-    assert.equal(DEFAULT_CONFIG.threat_protection, false, 'threat_protection must default to false (opt-in)');
+    assert.equal(DEFAULT_CONFIG.threat_protection, true, 'threat_protection must default to true (safe default)');
+    assert.equal(MAX_AGE_MS, 4 * 60 * 60 * 1000, 'Threat Shield MAX_AGE_MS must be 4 hours');
+
+    const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-threat-cfg-'));
+    try {
+        const freshCfgPath = path.join(cfgDir, 'fresh.json');
+        const freshCfg = loadBrowserConfig(cfgDir, freshCfgPath);
+        assert.equal(freshCfg.threat_protection, true, 'Fresh config must default threat_protection to true');
+
+        const explicitFalsePath = path.join(cfgDir, 'explicit-false.json');
+        fs.writeFileSync(explicitFalsePath, JSON.stringify({ threat_protection: false }));
+        const explicitFalseCfg = loadBrowserConfig(cfgDir, explicitFalsePath);
+        assert.equal(explicitFalseCfg.threat_protection, false, 'Existing config with explicit false must preserve false');
+
+        const omittedKeyPath = path.join(cfgDir, 'omitted-key.json');
+        fs.writeFileSync(omittedKeyPath, JSON.stringify({}));
+        const omittedKeyCfg = loadBrowserConfig(cfgDir, omittedKeyPath);
+        assert.equal(omittedKeyCfg.threat_protection, true, 'Existing config omitting threat_protection must default to true');
+    } finally {
+        fs.rmSync(cfgDir, { recursive: true, force: true });
+    }
 
     const valid = validateConfigPatch({ threat_protection: true });
     assert.equal(valid.clean.threat_protection, true, 'Valid boolean threat_protection must pass');
@@ -206,7 +226,7 @@ function buildSyntheticFeed() {
         await staleShield.init({ userDataDir: tmpDir, enabled: true });
         await staleFetchPromise;
         await staleShield.refresh();
-        assert.equal(staleFetchCalled, true, 'Stale cache older than 12 hours must trigger refresh');
+        assert.equal(staleFetchCalled, true, 'Stale cache older than 4 hours must trigger refresh');
 
         console.log('✓ Disk cache persistence, permissions, cold load, and staleness refresh verified');
 
