@@ -66,6 +66,7 @@ function createThreatShield({
     let refreshing = null;
     let timer = null;
     let cacheDir = null;
+    let lastError = null;
     const bypassHosts = new Set();
 
     function getCachePaths() {
@@ -165,8 +166,10 @@ function createThreatShield({
                 engine = FiltersEngine.deserialize(bytes);
             }
             meta = nextMeta;
+            lastError = null;
         } catch (err) {
-            log('Threat shield refresh failed', { error: err?.message || String(err) });
+            lastError = err?.message || String(err);
+            log('Threat shield refresh failed', { error: lastError });
             throw err;
         }
     }
@@ -210,6 +213,7 @@ function createThreatShield({
         }
         enabled = false;
         engine = null;
+        lastError = null;
         stopTimer();
     }
 
@@ -259,11 +263,15 @@ function createThreatShield({
     }
 
     function getStatus() {
+        const stale = enabled && (!meta.updatedAt || (now() - meta.updatedAt > MAX_AGE_MS));
         return {
             enabled,
             ready: Boolean(engine),
+            refreshing: Boolean(refreshing),
+            stale,
             ruleCount: meta.ruleCount,
-            updatedAt: meta.updatedAt
+            updatedAt: meta.updatedAt,
+            lastError
         };
     }
 

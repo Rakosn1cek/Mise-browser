@@ -176,12 +176,19 @@ function buildSyntheticFeed() {
         for (const mode of ['reject', '503', 'tiny']) {
             fetchBehavior = mode;
             await assert.rejects(() => shield.refresh(), `Refresh mode '${mode}' must reject`);
+            const errStatus = shield.getStatus();
+            assert(typeof errStatus.lastError === 'string' && errStatus.lastError.length > 0, `Status lastError must be populated after '${mode}' failure`);
+            assert.equal(errStatus.refreshing, false, 'Status refreshing must be false after rejection');
             assert.equal(
                 shield.shouldBlock({ url: 'https://evil-7.example/x.js', resourceType: 'script' }),
                 true,
                 `Previous active engine must remain intact after '${mode}' failure`
             );
         }
+        fetchBehavior = 'ok';
+        await shield.refresh();
+        assert.equal(shield.getStatus().lastError, null, 'Status lastError must clear after successful refresh');
+        assert.equal(shield.getStatus().stale, false, 'Status stale must be false immediately after refresh');
 
         console.log('✓ Failure isolation and stale-while-error preservation verified');
 
@@ -224,9 +231,11 @@ function buildSyntheticFeed() {
             log: () => {}
         }));
         await staleShield.init({ userDataDir: tmpDir, enabled: true });
+        assert.equal(staleShield.getStatus().stale, true, 'Status stale must be true when updatedAt exceeds MAX_AGE_MS');
         await staleFetchPromise;
         await staleShield.refresh();
         assert.equal(staleFetchCalled, true, 'Stale cache older than 4 hours must trigger refresh');
+        assert.equal(staleShield.getStatus().stale, false, 'Status stale must clear after refresh');
 
         console.log('✓ Disk cache persistence, permissions, cold load, and staleness refresh verified');
 
@@ -295,6 +304,21 @@ function buildSyntheticFeed() {
 
     const prefsHtml = fs.readFileSync(path.join(rootDir, 'templates', 'preferences.html'), 'utf8');
     assert(prefsHtml.includes('setting-threat-protection'), 'templates/preferences.html must contain setting-threat-protection');
+    assert(prefsHtml.includes('setting-threat-refresh-btn'), 'templates/preferences.html must contain setting-threat-refresh-btn');
+
+    const systemIpcSrc = fs.readFileSync(path.join(rootDir, 'main', 'systemIpc.js'), 'utf8');
+    assert(systemIpcSrc.includes("'threat-shield-refresh'"), 'main/systemIpc.js must register threat-shield-refresh');
+
+    const preloadSrc = fs.readFileSync(path.join(rootDir, 'preload.js'), 'utf8');
+    assert(preloadSrc.includes('refreshThreatShield'), 'preload.js must expose refreshThreatShield');
+
+    const threatPrefsSrc = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'threatShieldPrefs.js'), 'utf8');
+    assert(threatPrefsSrc.includes('textContent'), 'modules/overlays/threatShieldPrefs.js must update status using textContent');
+    assert(!threatPrefsSrc.includes('innerHTML'), 'modules/overlays/threatShieldPrefs.js must not use innerHTML');
+    assert(!threatPrefsSrc.includes('--'), 'modules/overlays/threatShieldPrefs.js must not contain double dashes');
+
+    const prefsJsLines = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'preferences.js'), 'utf8').trimEnd().split('\n').length;
+    assert(prefsJsLines < 950, `modules/overlays/preferences.js must remain under 950 lines (currently ${prefsJsLines})`);
 
     const shieldSrc = fs.readFileSync(path.join(rootDir, 'main', 'threatShield.js'), 'utf8');
     assert(!shieldSrc.includes('--'), 'main/threatShield.js must not contain double dashes');

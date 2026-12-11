@@ -1030,6 +1030,23 @@ function registerSystemIpc(ipcMain, options = {}) {
 
     ipcMain.handle('threat-shield-bypass-host', (event, host) => threatShield.allowHostForSession(host));
 
+    ipcMain.handle('threat-shield-refresh', async () => {
+        const current = threatShield.getStatus();
+        if (!current.enabled) {
+            return { success: false, error: 'Threat protection is disabled', status: current };
+        }
+        try {
+            await threatShield.refresh();
+            return { success: true, status: threatShield.getStatus() };
+        } catch (err) {
+            return {
+                success: false,
+                error: err && err.message ? err.message : String(err),
+                status: threatShield.getStatus()
+            };
+        }
+    });
+
     ipcMain.handle('get-workspace-cache-sizes', async (event, workspaces) => {
         return getWorkspaceCacheSizes(workspaces, options.getSessionForContext);
     });

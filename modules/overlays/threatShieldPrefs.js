@@ -1,0 +1,112 @@
+// modules/overlays/threatShieldPrefs.js
+// Preferences UI controller for Malware & Phishing Protection (Threat Shield)
+
+export function formatThreatRelativeTime(updatedAt) {
+    if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) return '';
+    const diffSec = Math.round((updatedAt - Date.now()) / 1000);
+    const rtf = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' });
+    if (Math.abs(diffSec) < 60) return rtf.format(diffSec, 'second');
+    const diffMin = Math.round(diffSec / 60);
+    if (Math.abs(diffMin) < 60) return rtf.format(diffMin, 'minute');
+    const diffHours = Math.round(diffMin / 60);
+    if (Math.abs(diffHours) < 24) return rtf.format(diffHours, 'hour');
+    return rtf.format(Math.round(diffHours / 24), 'day');
+}
+
+function setRefreshButtonState(btn, { visible, disabled, label }) {
+    if (!btn) return;
+    btn.style.display = visible ? '' : 'none';
+    btn.disabled = Boolean(disabled);
+    if (label) btn.textContent = label;
+}
+
+export async function updateThreatProtectionNote(enabled, overrideStatus = null) {
+    const note = document.getElementById('setting-threat-protection-note');
+    const refreshBtn = document.getElementById('setting-threat-refresh-btn');
+    if (!note) return;
+
+    if (!enabled) {
+        note.textContent = '';
+        note.classList.remove('visible');
+        setRefreshButtonState(refreshBtn, { visible: false, disabled: false, label: 'Refresh Now' });
+        return;
+    }
+
+    setRefreshButtonState(refreshBtn, { visible: true, disabled: false, label: 'Refresh Now' });
+    if (!overrideStatus && (!window.miseAPI || typeof window.miseAPI.getThreatShieldStatus !== 'function')) {
+        return;
+    }
+
+    try {
+        const status = overrideStatus || await window.miseAPI.getThreatShieldStatus();
+        if (status && status.refreshing) {
+            note.textContent = 'Refreshing threat feed...';
+            setRefreshButtonState(refreshBtn, { visible: true, disabled: true, label: 'Refreshing...' });
+        } else if (status && status.ready) {
+            const rel = formatThreatRelativeTime(status.updatedAt);
+            const count = typeof status.ruleCount === 'number' ? status.ruleCount.toLocaleString('en-GB') : '0';
+            let text = rel ? `Updated ${rel}, ${count} threat rules` : `${count} threat rules`;
+            if (status.lastError) {
+                text += ' · Last refresh failed (retaining cached rules)';
+            } else if (status.stale) {
+                text += ' · Feed stale, refresh recommended';
+            }
+            note.textContent = text;
+        } else if (status && status.lastError) {
+            note.textContent = 'Threat feed unavailable (last refresh failed)';
+        } else {
+            note.textContent = 'Downloading threat feed...';
+        }
+        note.classList.add('visible');
+    } catch (_) {
+        note.textContent = '';
+        note.classList.remove('visible');
+    }
+}
+
+export async function syncThreatShieldPreferencesUI(cfg) {
+    const threatToggle = document.getElementById('setting-threat-protection');
+    const enabled = Boolean(cfg && cfg.threat_protection === true);
+    if (threatToggle) threatToggle.checked = enabled;
+    await updateThreatProtectionNote(enabled);
+}
+
+export function setupThreatShieldPreferencesListeners() {
+    const threatToggle = document.getElementById('setting-threat-protection');
+    if (threatToggle) {
+        threatToggle.onchange = async () => {
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ threat_protection: threatToggle.checked });
+            }
+            await updateThreatProtectionNote(threatToggle.checked);
+        };
+    }
+
+    const refreshBtn = document.getElementById('setting-threat-refresh-btn');
+    if (refreshBtn) {
+        refreshBtn.onclick = async () => {
+            if (!window.miseAPI || typeof window.miseAPI.refreshThreatShield !== 'function') return;
+            const note = document.getElementById('setting-threat-protection-note');
+            setRefreshButtonState(refreshBtn, { visible: true, disabled: true, label: 'Refreshing...' });
+            if (note) {
+                note.textContent = 'Refreshing threat feed...';
+                note.classList.add('visible');
+            }
+            try {
+                const res = await window.miseAPI.refreshThreatShield();
+                await updateThreatProtectionNote(
+                    Boolean(threatToggle && threatToggle.checked),
+                    res && res.status ? res.status : null
+                );
+            } catch (_) {
+                await updateThreatProtectionNote(Boolean(threatToggle && threatToggle.checked));
+            } finally {
+                setRefreshButtonState(refreshBtn, {
+                    visible: Boolean(threatToggle && threatToggle.checked),
+                    disabled: false,
+                    label: 'Refresh Now'
+                });
+            }
+        };
+    }
+}
