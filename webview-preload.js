@@ -491,10 +491,16 @@ if (!isTrustedSite) {
         }
         hostHash = Math.abs(hostHash);
 
+        const rawUa = String(navigator.userAgent || '');
+        const isWin = /Windows/i.test(rawUa);
+        const isMac = /Macintosh|Mac OS X/i.test(rawUa);
+        const osPlatform = isWin ? 'Win32' : (isMac ? 'MacIntel' : 'Linux x86_64');
+        const osHintPlatform = isWin ? 'Windows' : (isMac ? 'macOS' : 'Linux');
+
         const domainConcurrency = (hostHash % 2 === 0) ? 8 : 12;
         defineNativeGetter(navigator, 'hardwareConcurrency', () => domainConcurrency);
         defineNativeGetter(navigator, 'deviceMemory', () => 8);
-        defineNativeGetter(navigator, 'platform', () => 'Linux x86_64');
+        defineNativeGetter(navigator, 'platform', () => osPlatform);
         defineNativeGetter(navigator, 'language', () => 'en-GB');
         defineNativeGetter(navigator, 'languages', () => Object.freeze(['en-GB', 'en-US', 'en']));
 
@@ -548,7 +554,7 @@ if (!isTrustedSite) {
                     ],
                     mobile: false,
                     model: '',
-                    platform: 'Linux',
+                    platform: osHintPlatform,
                     platformVersion: '',
                     uaFullVersion: chromeFull
                 });
@@ -562,20 +568,20 @@ if (!isTrustedSite) {
                             { brand: 'Not-A.Brand', version: '99' }
                         ],
                         mobile: false,
-                        platform: 'Linux',
+                        platform: osHintPlatform,
                         getHighEntropyValues: highEntropyGetter
                     };
                 }, 'get userAgentData')
             });
         }
 
-        // WebGL spoofing and extension shuffle on prototypes
+        // WebGL debug renderer info suppression and extension shuffle on prototypes
         const spoofWebGlPrototype = (proto) => {
             if (!proto || !proto.getParameter) return;
             const origGetParam = proto.getParameter;
             proto.getParameter = markNative(function getParameter(param) {
-                if (param === 37445 || param === 0x9245) return 'Google Inc. (Intel)';
-                if (param === 37446 || param === 0x9246) return 'ANGLE (Intel, Mesa Intel(R) UHD Graphics 620 (KBL GT2), OpenGL 4.6)';
+                if (param === 37445 || param === 0x9245) return null;
+                if (param === 37446 || param === 0x9246) return null;
                 if (param === 7936 || param === 0x1F00) return 'WebKit';
                 if (param === 7937 || param === 0x1F01) return 'WebKit WebGL';
                 return origGetParam.apply(this, arguments);
@@ -584,10 +590,7 @@ if (!isTrustedSite) {
             const origGetExt = proto.getExtension;
             proto.getExtension = markNative(function getExtension(name) {
                 if (name === 'WEBGL_debug_renderer_info') {
-                    return {
-                        UNMASKED_VENDOR_WEBGL: 37445,
-                        UNMASKED_RENDERER_WEBGL: 37446
-                    };
+                    return null;
                 }
                 return origGetExt.apply(this, arguments);
             }, 'getExtension');
@@ -596,7 +599,7 @@ if (!isTrustedSite) {
             proto.getSupportedExtensions = markNative(function getSupportedExtensions() {
                 const list = origGetSupportedExtensions.apply(this, arguments);
                 if (!list) return list;
-                const shuffled = list.slice();
+                const shuffled = list.filter(ext => ext !== 'WEBGL_debug_renderer_info');
                 let seed = hostHash;
                 for (let i = shuffled.length - 1; i > 0; i--) {
                     seed = (Math.imul(seed, 9301) + 49297) % 233280;

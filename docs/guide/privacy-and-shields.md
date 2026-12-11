@@ -79,7 +79,7 @@ Mise actively protects against passive browser fingerprinting:
 
 - **User Agent Standardisation**: Removes Electron and Mise application tokens from HTTP headers and JavaScript `navigator` properties (`userAgent`, `appVersion`, and `userAgentData` client hints) to present a standard Chromium profile. An exception applies to Google's authentication portal (`accounts.google.com`), which receives Electron's native User-Agent so sign-in succeeds cleanly.
 - **Canvas & WebGL Farbling**: Applies subtle, imperceptible noise to Canvas data exports (`toDataURL`, `toBlob`, `getImageData`) and rotates WebGL extension order. Fingerprinting auditors such as EFF Cover Your Tracks recognise this as a randomised, non-trackable fingerprint.
-- **Hardware Profile Masking**: Standardises `hardwareConcurrency` (8 cores), `deviceMemory` (8 GB), and WebGL unmasked vendor/renderer to a common Brave/Chromium baseline to blend into large anonymity pools.
+- **Hardware Profile Masking**: Standardises `hardwareConcurrency` (8 or 12 cores per domain), `deviceMemory` (8 GB), and OS-matched platform hints, whilst disabling `WEBGL_debug_renderer_info` on untrusted sites (matching Safari, Tor Browser, and hardened Firefox) so zero GPU hardware details are exposed across Windows, macOS, or Linux. Trusted Sites bypass this automatically.
 - **Trusted Domains Exemption**: Any domain added to Trusted Sites automatically bypasses farbling, ensuring sensitive fraud-detection checks (like banking) see consistent device metrics.
 
 ---
