@@ -30,6 +30,7 @@ let popoverBodyEl = null;
 let popoverCloseBtn = null;
 let popoverPrefsBtn = null;
 let lastSecurityUrl = Symbol('uninitialised');
+let lastSecurityUrlValue = '';
 let lastPartitionKey = null;
 let lastPermissionsKey = Symbol('uninitialised');
 let isPermissionsPopoverOpen = false;
@@ -43,6 +44,64 @@ let isHintsModeActive = false;
 let isPassthroughModeActive = false;
 let targetUrlClearTimer = null;
 let currentMode = 'NORMAL';
+
+const MAX_TRACKED_THREAT_TABS = 200;
+const MAX_TRACKED_THREAT_HOSTS = 20;
+const subresourceThreatsByWcId = new Map();
+let unsubscribeThreatSubresourceBlocked = null;
+
+function getActiveWebviewWebContentsId() {
+    try {
+        const currentWS = state?.sessionState?.current_workspace;
+        if (!currentWS || typeof document === 'undefined') return null;
+        const activeListItem = document.querySelector('#TabList li.selected');
+        const currentIdx = activeListItem ? Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem) : 0;
+        const activeWv = state.activeViewsCache?.[currentWS]?.[currentIdx];
+        if (activeWv && typeof activeWv.getWebContentsId === 'function') {
+            return activeWv.getWebContentsId();
+        }
+    } catch (_) {}
+    return null;
+}
+
+export function getSubresourceThreatSummary(webContentsId) {
+    if (typeof webContentsId !== 'number') return { count: 0, hosts: [] };
+    const entry = subresourceThreatsByWcId.get(webContentsId);
+    if (!entry) return { count: 0, hosts: [] };
+    return { count: entry.count, hosts: Array.from(entry.hosts) };
+}
+
+export function recordSubresourceThreatBlock(payload) {
+    if (!payload || typeof payload.webContentsId !== 'number') return;
+    const wcId = payload.webContentsId;
+    let entry = subresourceThreatsByWcId.get(wcId);
+    if (!entry) {
+        if (subresourceThreatsByWcId.size >= MAX_TRACKED_THREAT_TABS) {
+            const oldestKey = subresourceThreatsByWcId.keys().next().value;
+            if (oldestKey !== undefined) subresourceThreatsByWcId.delete(oldestKey);
+        }
+        entry = { count: 0, hosts: new Set() };
+        subresourceThreatsByWcId.set(wcId, entry);
+    }
+    entry.count += 1;
+    if (typeof payload.host === 'string' && payload.host) {
+        const cleanHost = payload.host.trim().toLowerCase().slice(0, 253);
+        if (cleanHost && entry.hosts.size < MAX_TRACKED_THREAT_HOSTS) {
+            entry.hosts.add(cleanHost);
+        }
+    }
+    if (wcId === getActiveWebviewWebContentsId()) {
+        updateSecurityStatus(lastSecurityUrlValue, { force: true, webContentsId: wcId });
+    }
+}
+
+export function clearSubresourceThreatBlocks(webContentsId) {
+    if (typeof webContentsId !== 'number') return;
+    const existed = subresourceThreatsByWcId.delete(webContentsId);
+    if (existed && webContentsId === getActiveWebviewWebContentsId()) {
+        updateSecurityStatus(lastSecurityUrlValue, { force: true, webContentsId });
+    }
+}
 
 export function initStatusBar() {
     statusBarEl = document.getElementById('StatusBar');
@@ -113,6 +172,17 @@ export function initStatusBar() {
         mediaOffloadBadgeEl.addEventListener('click', async (e) => {
             e.stopPropagation();
             await triggerMediaOffloadForActiveTab();
+        });
+    }
+
+    // Subscribe to Threat Shield subresource block alerts (kept strictly in-memory)
+    if (unsubscribeThreatSubresourceBlocked) {
+        unsubscribeThreatSubresourceBlocked();
+        unsubscribeThreatSubresourceBlocked = null;
+    }
+    if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.onThreatSubresourceBlocked === 'function') {
+        unsubscribeThreatSubresourceBlocked = window.miseAPI.onThreatSubresourceBlocked((payload) => {
+            recordSubresourceThreatBlock(payload);
         });
     }
 
@@ -250,8 +320,12 @@ export function setTargetUrl(url, timeoutMs = 0) {
 export function updateSecurityStatus(url, options = {}) {
     if (!securityBadgeEl) securityBadgeEl = document.getElementById('StatusBarSecurity');
     const force = Boolean(options && options.force);
-    if (!securityBadgeEl || (!force && lastSecurityUrl === url)) return;
-    lastSecurityUrl = url;
+    const activeWcId = typeof options.webContentsId === 'number' ? options.webContentsId : getActiveWebviewWebContentsId();
+    const threatSummary = activeWcId !== null ? getSubresourceThreatSummary(activeWcId) : { count: 0, hosts: [] };
+    const securityKey = `${url || ''}::${threatSummary.count}`;
+    if (!securityBadgeEl || (!force && lastSecurityUrl === securityKey)) return;
+    lastSecurityUrl = securityKey;
+    lastSecurityUrlValue = typeof url === 'string' ? url : '';
 
     if (!url || checkIsNewTabUrl(url)) {
         securityBadgeEl.innerHTML = '<i class="fa-solid fa-circle-minus"></i><span class="status-badge-text">BLANK</span>';
@@ -267,6 +341,11 @@ export function updateSecurityStatus(url, options = {}) {
         return;
     }
 
+    let badgeIcon = 'fa-globe';
+    let badgeLabel = 'WEB';
+    let badgeClass = 'status-badge status-badge-security security-neutral';
+    let badgeTitle = url;
+
     try {
         const parsed = new URL(url);
         if (parsed.protocol === 'https:') {
@@ -278,38 +357,56 @@ export function updateSecurityStatus(url, options = {}) {
                 : false;
 
             if (isLocal) {
-                securityBadgeEl.innerHTML = '<i class="fa-solid fa-shield-halved"></i><span class="status-badge-text">LOCAL TLS</span>';
-                securityBadgeEl.className = 'status-badge status-badge-security security-local';
-                securityBadgeEl.title = `Local connection with self-signed certificate | Host: ${parsed.hostname} (Click to inspect certificate)`;
+                badgeIcon = 'fa-shield-halved';
+                badgeLabel = 'LOCAL TLS';
+                badgeClass = 'status-badge status-badge-security security-local';
+                badgeTitle = `Local connection with self-signed certificate | Host: ${parsed.hostname} (Click to inspect certificate)`;
             } else if (isTrustedException) {
-                securityBadgeEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i><span class="status-badge-text">TLS EXCEPTION</span>';
-                securityBadgeEl.className = 'status-badge status-badge-security security-local';
-                securityBadgeEl.title = `Untrusted certificate exception bypassed | Host: ${parsed.host} (Click to inspect certificate)`;
+                badgeIcon = 'fa-triangle-exclamation';
+                badgeLabel = 'TLS EXCEPTION';
+                badgeClass = 'status-badge status-badge-security security-local';
+                badgeTitle = `Untrusted certificate exception bypassed | Host: ${parsed.host} (Click to inspect certificate)`;
             } else {
-                securityBadgeEl.innerHTML = '<i class="fa-solid fa-lock"></i><span class="status-badge-text">HTTPS</span>';
-                securityBadgeEl.className = 'status-badge status-badge-security security-secure';
-                securityBadgeEl.title = `Secure connection (TLS) | Host: ${parsed.hostname} (Click to inspect certificate)`;
+                badgeIcon = 'fa-lock';
+                badgeLabel = 'HTTPS';
+                badgeClass = 'status-badge status-badge-security security-secure';
+                badgeTitle = `Secure connection (TLS) | Host: ${parsed.hostname} (Click to inspect certificate)`;
             }
         } else if (parsed.protocol === 'http:') {
-            securityBadgeEl.innerHTML = '<i class="fa-solid fa-lock-open"></i><span class="status-badge-text">HTTP</span>';
-            securityBadgeEl.className = 'status-badge status-badge-security security-insecure';
-            securityBadgeEl.title = `Insecure connection (HTTP) | Host: ${parsed.hostname} (Click to inspect connection)`;
+            badgeIcon = 'fa-lock-open';
+            badgeLabel = 'HTTP';
+            badgeClass = 'status-badge status-badge-security security-insecure';
+            badgeTitle = `Insecure connection (HTTP) | Host: ${parsed.hostname} (Click to inspect connection)`;
         } else if (parsed.protocol === 'file:') {
-            securityBadgeEl.innerHTML = '<i class="fa-solid fa-file-code"></i><span class="status-badge-text">FILE</span>';
-            securityBadgeEl.className = 'status-badge status-badge-security security-local';
-            securityBadgeEl.title = `Local file: ${parsed.pathname} (Click for details)`;
+            badgeIcon = 'fa-file-code';
+            badgeLabel = 'FILE';
+            badgeClass = 'status-badge status-badge-security security-local';
+            badgeTitle = `Local file: ${parsed.pathname} (Click for details)`;
         } else {
             const proto = parsed.protocol.replace(':', '').toUpperCase();
-            const safeProto = typeof escapeHtml === 'function' ? escapeHtml(proto) : proto;
-            securityBadgeEl.innerHTML = `<i class="fa-solid fa-globe"></i><span class="status-badge-text">${safeProto}</span>`;
-            securityBadgeEl.className = 'status-badge status-badge-security security-neutral';
-            securityBadgeEl.title = `Protocol: ${parsed.protocol} (Click for details)`;
+            badgeLabel = typeof escapeHtml === 'function' ? escapeHtml(proto) : proto;
+            badgeTitle = `Protocol: ${parsed.protocol} (Click for details)`;
         }
     } catch {
-        securityBadgeEl.innerHTML = '<i class="fa-solid fa-globe"></i><span class="status-badge-text">WEB</span>';
-        securityBadgeEl.className = 'status-badge status-badge-security security-neutral';
-        securityBadgeEl.title = url;
+        badgeIcon = 'fa-globe';
+        badgeLabel = 'WEB';
+        badgeClass = 'status-badge status-badge-security security-neutral';
+        badgeTitle = url;
     }
+
+    if (threatSummary.count > 0) {
+        const threatSuffix = `${threatSummary.count} THREAT${threatSummary.count === 1 ? '' : 'S'}`;
+        const hostPreview = threatSummary.hosts.slice(0, 5).join(', ');
+        const hostSuffix = hostPreview ? ` (${hostPreview}${threatSummary.hosts.length > 5 ? ', ...' : ''})` : '';
+        securityBadgeEl.innerHTML = `<i class="fa-solid fa-shield-virus"></i><span class="status-badge-text">${badgeLabel} · ${threatSuffix}</span>`;
+        securityBadgeEl.className = 'status-badge status-badge-security security-insecure';
+        securityBadgeEl.title = `${badgeTitle}\nThreat Shield blocked ${threatSummary.count} malicious subresource${threatSummary.count === 1 ? '' : 's'}${hostSuffix}`;
+        return;
+    }
+
+    securityBadgeEl.innerHTML = `<i class="fa-solid ${badgeIcon}"></i><span class="status-badge-text">${badgeLabel}</span>`;
+    securityBadgeEl.className = badgeClass;
+    securityBadgeEl.title = badgeTitle;
 }
 
 export function updateSecurityBadgeActiveState(isOpen) {

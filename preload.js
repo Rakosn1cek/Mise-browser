@@ -193,6 +193,11 @@ contextBridge.exposeInMainWorld('miseAPI', {
     getThreatShieldStatus: () => ipcRenderer.invoke('get-threat-shield-status'),
     bypassThreatHost: (host) => ipcRenderer.invoke('threat-shield-bypass-host', host),
     refreshThreatShield: () => ipcRenderer.invoke('threat-shield-refresh'),
+    onThreatSubresourceBlocked: (callback) => {
+        const handler = (event, payload) => callback(payload);
+        ipcRenderer.on('threat-shield-subresource-blocked', handler);
+        return () => ipcRenderer.removeListener('threat-shield-subresource-blocked', handler);
+    },
     getMediaOffloadStatus: () => ipcRenderer.invoke('get-media-offload-status'),
     launchMediaOffload: (url) => ipcRenderer.invoke('launch-media-offload', url),
     isCandidateMediaUrl: (url) => ipcRenderer.sendSync('is-candidate-media-url', url),

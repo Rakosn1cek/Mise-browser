@@ -17,6 +17,7 @@ import { isSplitActive, applySplitLayout, getSplitState } from './splitView.js';
 import {
     setTargetUrl,
     updateSecurityStatus,
+    clearSubresourceThreatBlocks,
     updatePermissionsStatus,
     updateQrStatus,
     updateStatusBarFromActiveView,
@@ -299,6 +300,11 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     webview.addEventListener('did-navigate', (e) => {
+        try {
+            if (typeof webview.getWebContentsId === 'function') {
+                clearSubresourceThreatBlocks(webview.getWebContentsId());
+            }
+        } catch (_) {}
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
         webview.__miseDarkKey = null;

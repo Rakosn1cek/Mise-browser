@@ -377,6 +377,14 @@ function buildSyntheticFeed() {
 
     const preloadSrc = fs.readFileSync(path.join(rootDir, 'preload.js'), 'utf8');
     assert(preloadSrc.includes('refreshThreatShield'), 'preload.js must expose refreshThreatShield');
+    assert(preloadSrc.includes('onThreatSubresourceBlocked'), 'preload.js must expose onThreatSubresourceBlocked');
+
+    const statusBarSrc = fs.readFileSync(path.join(rootDir, 'modules', 'statusBar.js'), 'utf8');
+    assert(statusBarSrc.includes('recordSubresourceThreatBlock'), 'modules/statusBar.js must export recordSubresourceThreatBlock');
+    assert(statusBarSrc.includes('clearSubresourceThreatBlocks'), 'modules/statusBar.js must export clearSubresourceThreatBlocks');
+
+    const factorySrc = fs.readFileSync(path.join(rootDir, 'modules', 'webview', 'factory.js'), 'utf8');
+    assert(factorySrc.includes('clearSubresourceThreatBlocks'), 'modules/webview/factory.js must clear subresource threat blocks on navigation');
 
     const threatPrefsSrc = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'threatShieldPrefs.js'), 'utf8');
     assert(threatPrefsSrc.includes('textContent'), 'modules/overlays/threatShieldPrefs.js must update status using textContent');
@@ -504,11 +512,19 @@ function buildSyntheticFeed() {
     assert.equal(loaded2.length, 1);
     assert.equal(new URL(loaded2[0]).searchParams.get('code'), '-20');
 
-    // 7c. Subresource block cancels without navigating the tab
+    // 7c. Subresource block cancels without navigating the tab and notifies hostWebContents
     const loaded3 = [];
+    const subresourceAlerts = [];
     const wc3 = {
+        id: 42,
         isDestroyed: () => false,
         getURL: () => 'https://clean.example/',
+        hostWebContents: {
+            isDestroyed: () => false,
+            send: (channel, payload) => {
+                subresourceAlerts.push({ channel, payload });
+            }
+        },
         loadURL: (u) => {
             loaded3.push(u);
             return Promise.resolve();
@@ -522,6 +538,13 @@ function buildSyntheticFeed() {
     assert.equal(cbRes3?.cancel, true);
     await flushImmediate();
     assert.equal(loaded3.length, 0);
+    assert.equal(subresourceAlerts.length, 1, 'Subresource block must notify hostWebContents');
+    assert.equal(subresourceAlerts[0].channel, 'threat-shield-subresource-blocked');
+    assert.deepEqual(subresourceAlerts[0].payload, {
+        webContentsId: 42,
+        host: 'phish.example',
+        resourceType: 'script'
+    });
 
     // 7d. Guard prevents re-loading error.html if already displaying error.html
     const loaded4 = [];
