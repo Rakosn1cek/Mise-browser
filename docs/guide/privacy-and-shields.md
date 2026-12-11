@@ -35,7 +35,8 @@ Mise includes a **Malware & Phishing Protection** toggle in Preferences (**F1** 
 - **Automatic Background Updates**: When enabled, the threat feed (~5 MB download, ~9 MB memory footprint) refreshes every 4 hours in the background using atomic disk caching (`0o600`), retaining the last working ruleset if a network refresh fails. You can also trigger an immediate update via **Refresh Now** in Preferences, which surfaces stale-feed and refresh-error status inline.
 - **Warning Interstitial & Bypasses**: Blocked pages display a clear **Dangerous site blocked** warning screen (`assets/error.html`). Clicking **Advanced** reveals **Proceed (unsafe)**, which permits that hostname for your current session only. To grant a permanent exception, add the domain to **Trusted Sites**.
 - **Defence in Depth**: Pairs seamlessly with **Quad9** in the DNS-over-HTTPS (DoH) selector to combine DNS-layer domain filtering with full URL and subresource inspection.
-- **Feed Attribution**: Powered by [HaGeZi's Threat Intelligence Feeds](https://github.com/hagezi/dns-blocklists) (`tif.medium.txt`), distributed under the GPL-3.0 licence.
+- **Protection Tiers**: Choose between **Standard** (HaGeZi TIF Medium, low memory footprint) and **Strict** (HaGeZi TIF Full paired with Abuse.ch URLhaus and OpenPhish Community feeds). Each feed is fetched independently with fault isolation so one upstream outage never disables the remaining feeds.
+- **Feed Attribution**: Powered by [HaGeZi's Threat Intelligence Feeds](https://github.com/hagezi/dns-blocklists) (`tif.medium.txt` / `tif.txt`, GPL-3.0), [Abuse.ch URLhaus](https://urlhaus.abuse.ch/) (CC0), and [OpenPhish](https://openphish.com/).
 
 ---
 

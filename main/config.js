@@ -66,6 +66,7 @@ const DEFAULT_CONFIG = {
     filter_lists: { ...DEFAULT_FILTER_LISTS },
     allow_local_documents: false,
     threat_protection: true,
+    threat_shield_tier: 'standard',
     url_tracking_protection: false,
     keep_history: true,
     media_offload_enabled: true,
@@ -101,6 +102,7 @@ const VALID_WEBRTC_POLICIES = new Set([
 const VALID_DOH_PROVIDERS = new Set(['off', 'quad9', 'mullvad', 'cloudflare', 'custom']);
 const VALID_MEDIA_QUALITIES = new Set(['best', '1080p', '720p', '480p']);
 const VALID_TRANSLATION_PROVIDERS = new Set(['libretranslate', 'custom', 'lingva', 'mozhi', 'google_scrubbed']);
+const VALID_THREAT_TIERS = new Set(['standard', 'strict']);
 const TRANSLATION_LANG_REGEX = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 const ALLOWED_THEME_MODES = new Set(['dark', 'light']);
 const THEME_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
@@ -164,6 +166,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             allow_local_certificates: typeof parsed.allow_local_certificates === 'boolean' ? parsed.allow_local_certificates : true,
             allow_local_documents: typeof parsed.allow_local_documents === 'boolean' ? parsed.allow_local_documents : false,
             threat_protection: typeof parsed.threat_protection === 'boolean' ? parsed.threat_protection : true,
+            threat_shield_tier: VALID_THREAT_TIERS.has(parsed.threat_shield_tier) ? parsed.threat_shield_tier : 'standard',
             url_tracking_protection: typeof parsed.url_tracking_protection === 'boolean' ? parsed.url_tracking_protection : false,
             keep_history: typeof parsed.keep_history === 'boolean' ? parsed.keep_history : true,
             smooth_scrolling: typeof parsed.smooth_scrolling === 'boolean' ? parsed.smooth_scrolling : false,
@@ -457,6 +460,15 @@ function validateConfigPatch(patch) {
             case 'translation_enabled':
             case 'translation_warning_acknowledged': {
                 if (typeof val === 'boolean') {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'threat_shield_tier': {
+                if (VALID_THREAT_TIERS.has(val)) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
@@ -807,6 +819,11 @@ function registerConfigIpc(ipcMain, hooks = {}) {
                 before.threat_protection !== merged.threat_protection &&
                 typeof hooks.onThreatProtectionChange === 'function') {
                 hooks.onThreatProtectionChange(merged.threat_protection);
+            }
+            if (Object.hasOwn(payload, 'threat_shield_tier') &&
+                before.threat_shield_tier !== merged.threat_shield_tier &&
+                typeof hooks.onThreatShieldTierChange === 'function') {
+                hooks.onThreatShieldTierChange(merged.threat_shield_tier);
             }
             if (Object.hasOwn(payload, 'url_tracking_protection') &&
                 before.url_tracking_protection !== merged.url_tracking_protection &&

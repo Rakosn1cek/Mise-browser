@@ -62,6 +62,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "allow_local_certificates": true,
     "allow_local_documents": false,
     "threat_protection": true,
+    "threat_shield_tier": "standard",
     "url_tracking_protection": false,
     "keep_history": true,
     "media_offload_enabled": true,
@@ -124,7 +125,8 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`webview_theme`**: Website native theme preference (`dark` or `light`), toggled via the sidebar theme button.
 - **`allow_local_certificates`**: When `true` (default), permits connections to self-signed TLS certificates on private subnets and local endpoints (192.168.*, 10.*, 172.16-31.*, localhost, .local) for home servers, Cockpit, Proxmox, TrueNAS, and routers.
 - **`allow_local_documents`**: When `true`, permits viewing local documents (`.html`, `.htm`, `.xhtml`, `.txt`, `.svg`, `.pdf`) on demand. Kept `false` by default to uphold Zero-Trust local filesystem isolation, restricting access to safe user directories whilst rejecting sensitive system paths (`/etc`, `/proc`, `/sys`), hidden credential stores, and executable scripts.
-- **`threat_protection`**: Local Threat Shield toggle (`true` by default on fresh configurations). When `true`, blocks known phishing, scam, and malware domains across both main-frame navigations and subresources using HaGeZi's Threat Intelligence Feed (`tif.medium.txt`) refreshed every 4 hours. Evaluated 100% locally with zero outbound URL telemetry.
+- **`threat_protection`**: Local Threat Shield toggle (`true` by default on fresh configurations). When `true`, blocks known phishing, scam, and malware domains across both main-frame navigations and subresources using local threat intelligence refreshed every 4 hours. Evaluated 100% locally with zero outbound URL telemetry.
+- **`threat_shield_tier`**: Threat Shield feed tier (`"standard"` or `"strict"`, `"standard"` by default). `"standard"` uses HaGeZi TIF Medium for low memory overhead; `"strict"` combines HaGeZi TIF Full, Abuse.ch URLhaus, and OpenPhish Community with per-feed fault isolation.
 - **`url_tracking_protection`**: Opt-in URL Tracking Protection toggle (`false` by default). When `true`, strips known marketing and click-tracking query parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`, `mc_eid`, `igshid`, and domain-scoped parameters such as YouTube `si`/`pp`/`feature`) locally from `GET` main-frame navigations, copied links, and shared links. Exempts `trusted_domains`, Google authentication hosts, `POST`/subresource requests, and OAuth/signed URLs. Applies immediately without restarting.
 - **`keep_history`**: When `true` (default), records visited `http:` and `https:` page titles and URLs in `history.json` across standard workspaces (never in the `Private` workspace or ephemeral Glance/Share preview windows). When `false`, stops recording future visits whilst preserving existing records for search and address bar autocomplete until deleted or purged manually.
 - **`media_offload_enabled`**: When `true` (default), enables hardware-accelerated video offloading to native `mpv` via `yt-dlp` stream extraction, saving memory and CPU cycles on Linux.

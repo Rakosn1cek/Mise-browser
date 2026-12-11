@@ -29,7 +29,13 @@ function buildSyntheticFeed() {
 // 1. Config schema and patch validation
 {
     assert.equal(DEFAULT_CONFIG.threat_protection, true, 'threat_protection must default to true (safe default)');
+    assert.equal(DEFAULT_CONFIG.threat_shield_tier, 'standard', 'threat_shield_tier must default to standard');
     assert.equal(MAX_AGE_MS, 4 * 60 * 60 * 1000, 'Threat Shield MAX_AGE_MS must be 4 hours');
+
+    const tierValid = validateConfigPatch({ threat_shield_tier: 'strict' });
+    assert.equal(tierValid.clean.threat_shield_tier, 'strict', 'Valid threat_shield_tier must pass');
+    const tierInvalid = validateConfigPatch({ threat_shield_tier: 'extreme' });
+    assert(tierInvalid.rejected.includes('threat_shield_tier'), 'Invalid threat_shield_tier must be rejected');
 
     const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-threat-cfg-'));
     try {
@@ -280,6 +286,62 @@ function buildSyntheticFeed() {
         assert.equal(singleFlightCalls, 1, 'Concurrent refresh() calls must coalesce into one fetch');
 
         console.log('✓ Single-flight refresh coalescing verified');
+
+        // 5b. Multi-feed strict tier compilation, partial failure resilience, and tier switching
+        const strictDir = fs.mkdtempSync(path.join(tmpDir, 'strict-'));
+        const hostsLines = ['# URLhaus synthetic hosts', '127.0.0.1 malware-host.example'];
+        for (let i = 0; i < 120; i += 1) {
+            hostsLines.push(`0.0.0.0 bad-host-${i}.example`);
+        }
+        const hostsText = hostsLines.join('\n');
+
+        const urlLines = ['https://phish-feed.example/login'];
+        for (let i = 0; i < 60; i += 1) {
+            urlLines.push(`https://phish-site-${i}.example/path`);
+        }
+        const urlsText = urlLines.join('\n');
+
+        let urlhausFail = false;
+        const strictShield = register(createThreatShield({
+            fetchImpl: async (url) => {
+                if (url.includes('urlhaus')) {
+                    if (urlhausFail) return { ok: false, status: 503, headers: new Headers(), text: async () => '' };
+                    return { ok: true, status: 200, headers: new Headers(), text: async () => hostsText };
+                }
+                if (url.includes('openphish')) {
+                    return { ok: true, status: 200, headers: new Headers(), text: async () => urlsText };
+                }
+                return { ok: true, status: 200, headers: new Headers(), text: async () => feedText };
+            },
+            now: () => currentNow,
+            log: () => {}
+        }));
+        await strictShield.init({ userDataDir: strictDir, enabled: true, tier: 'strict' });
+        await strictShield.refresh();
+
+        assert.equal(strictShield.shouldBlock({ url: 'https://phish.example/', resourceType: 'mainFrame' }), true, 'Strict tier must block HaGeZi TIF rules');
+        assert.equal(strictShield.shouldBlock({ url: 'https://malware-host.example/drop.exe', resourceType: 'mainFrame' }), true, 'Strict tier must block URLhaus hosts');
+        assert.equal(strictShield.shouldBlock({ url: 'https://phish-feed.example/login', resourceType: 'mainFrame' }), true, 'Strict tier must block OpenPhish URL hosts');
+
+        const strictStatus = strictShield.getStatus();
+        assert.equal(strictStatus.tier, 'strict', 'Status must report strict tier');
+        assert.equal(strictStatus.feeds.length, 3, 'Strict tier must report 3 feed entries');
+        assert.equal(strictStatus.feeds.every((f) => f.ok), true, 'All 3 strict feeds must report ok');
+        assert(fs.existsSync(path.join(strictDir, 'threat_shield_cache_strict.bin')), 'Strict tier must persist to strict cache file');
+
+        urlhausFail = true;
+        await strictShield.refresh();
+        const partialStatus = strictShield.getStatus();
+        assert.equal(partialStatus.feeds.filter((f) => f.ok).length, 2, 'Partial failure must preserve the 2 healthy feeds');
+        assert(typeof partialStatus.lastError === 'string' && partialStatus.lastError.includes('Partial refresh'), 'Partial failure must surface warning in lastError');
+        assert.equal(strictShield.shouldBlock({ url: 'https://phish-feed.example/login', resourceType: 'mainFrame' }), true, 'Healthy feeds must still block after partial failure');
+
+        await strictShield.setTier('standard');
+        assert.equal(strictShield.getStatus().tier, 'standard', 'setTier must switch back to standard');
+        await strictShield.refresh();
+        assert(fs.existsSync(path.join(strictDir, 'threat_shield_cache.bin')), 'Standard tier must persist to standard cache file');
+
+        console.log('✓ Multi-feed strict tier, partial failure isolation, and tier switching verified');
     } finally {
         for (const s of shields) {
             s.shutdown();
@@ -305,6 +367,10 @@ function buildSyntheticFeed() {
     const prefsHtml = fs.readFileSync(path.join(rootDir, 'templates', 'preferences.html'), 'utf8');
     assert(prefsHtml.includes('setting-threat-protection'), 'templates/preferences.html must contain setting-threat-protection');
     assert(prefsHtml.includes('setting-threat-refresh-btn'), 'templates/preferences.html must contain setting-threat-refresh-btn');
+    assert(prefsHtml.includes('setting-threat-tier'), 'templates/preferences.html must contain setting-threat-tier');
+
+    const configSrc = fs.readFileSync(path.join(rootDir, 'main', 'config.js'), 'utf8');
+    assert(configSrc.includes('onThreatShieldTierChange'), 'main/config.js must dispatch onThreatShieldTierChange');
 
     const systemIpcSrc = fs.readFileSync(path.join(rootDir, 'main', 'systemIpc.js'), 'utf8');
     assert(systemIpcSrc.includes("'threat-shield-refresh'"), 'main/systemIpc.js must register threat-shield-refresh');
@@ -325,6 +391,7 @@ function buildSyntheticFeed() {
     assert(!shieldSrc.includes('text.split('), 'main/threatShield.js must scan lines without allocating split arrays');
 
     const mainSrc = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
+    assert(mainSrc.includes('onThreatShieldTierChange'), 'main.js must wire onThreatShieldTierChange');
     const beforeQuitIdx = mainSrc.indexOf("app.on('before-quit'");
     assert(beforeQuitIdx !== -1 && mainSrc.includes('threatShield.shutdown()', beforeQuitIdx), 'main.js must invoke threatShield.shutdown() in before-quit');
 

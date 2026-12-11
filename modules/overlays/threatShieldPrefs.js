@@ -20,9 +20,17 @@ function setRefreshButtonState(btn, { visible, disabled, label }) {
     if (label) btn.textContent = label;
 }
 
+function formatFeedHealthSuffix(status) {
+    if (!status || !Array.isArray(status.feeds) || status.feeds.length <= 1) return '';
+    const okCount = status.feeds.filter((f) => f && f.ok).length;
+    return ` (${okCount}/${status.feeds.length} feeds)`;
+}
+
 export async function updateThreatProtectionNote(enabled, overrideStatus = null) {
     const note = document.getElementById('setting-threat-protection-note');
     const refreshBtn = document.getElementById('setting-threat-refresh-btn');
+    const tierRow = document.getElementById('setting-threat-tier-row');
+    if (tierRow) tierRow.style.display = enabled ? 'flex' : 'none';
     if (!note) return;
 
     if (!enabled) {
@@ -45,9 +53,10 @@ export async function updateThreatProtectionNote(enabled, overrideStatus = null)
         } else if (status && status.ready) {
             const rel = formatThreatRelativeTime(status.updatedAt);
             const count = typeof status.ruleCount === 'number' ? status.ruleCount.toLocaleString('en-GB') : '0';
-            let text = rel ? `Updated ${rel}, ${count} threat rules` : `${count} threat rules`;
+            const feedHealth = formatFeedHealthSuffix(status);
+            let text = rel ? `Updated ${rel}, ${count} threat rules${feedHealth}` : `${count} threat rules${feedHealth}`;
             if (status.lastError) {
-                text += ' · Last refresh failed (retaining cached rules)';
+                text += ` · ${status.lastError}`;
             } else if (status.stale) {
                 text += ' · Feed stale, refresh recommended';
             }
@@ -66,8 +75,10 @@ export async function updateThreatProtectionNote(enabled, overrideStatus = null)
 
 export async function syncThreatShieldPreferencesUI(cfg) {
     const threatToggle = document.getElementById('setting-threat-protection');
+    const tierSelect = document.getElementById('setting-threat-tier');
     const enabled = Boolean(cfg && cfg.threat_protection === true);
     if (threatToggle) threatToggle.checked = enabled;
+    if (tierSelect) tierSelect.value = cfg && cfg.threat_shield_tier === 'strict' ? 'strict' : 'standard';
     await updateThreatProtectionNote(enabled);
 }
 
@@ -79,6 +90,16 @@ export function setupThreatShieldPreferencesListeners() {
                 await window.miseAPI.updateBrowserSettings({ threat_protection: threatToggle.checked });
             }
             await updateThreatProtectionNote(threatToggle.checked);
+        };
+    }
+
+    const tierSelect = document.getElementById('setting-threat-tier');
+    if (tierSelect) {
+        tierSelect.onchange = async () => {
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ threat_shield_tier: tierSelect.value });
+            }
+            await updateThreatProtectionNote(Boolean(threatToggle && threatToggle.checked));
         };
     }
 

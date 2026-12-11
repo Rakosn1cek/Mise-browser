@@ -475,6 +475,13 @@
                                             <span class="toggle-slider"></span>
                                         </label>
                                     </div>
+                                    <div id="setting-threat-tier-row" style="display: none; justify-content: space-between; align-items: center; gap: 12px; width: 100%;">
+                                        <span class="setting-desc" style="margin: 0;">Protection Tier</span>
+                                        <select id="setting-threat-tier" class="settings-select">
+                                            <option value="standard">Standard (HaGeZi TIF Medium, low memory)</option>
+                                            <option value="strict">Strict (HaGeZi TIF Full + URLhaus + OpenPhish)</option>
+                                        </select>
+                                    </div>
                                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;">
                                         <span id="setting-threat-protection-note" class="settings-save-note"></span>
                                         <button type="button" id="setting-threat-refresh-btn" class="settings-action-btn" style="display: none;">Refresh Now</button>
