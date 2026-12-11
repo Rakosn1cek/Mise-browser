@@ -37,6 +37,8 @@ if (gotSingleInstanceLock) {
     const getDohResolver = () => (dohResolverModule ??= require('./main/dohResolver'));
     let threatShieldModule = null;
     const getThreatShield = () => (threatShieldModule ??= require('./main/threatShield')).threatShield;
+    let threatReputationModule = null;
+    const getThreatReputation = () => (threatReputationModule ??= require('./main/threatReputation')).threatReputation;
     let certInspectorModule = null;
     const getCertificateInspector = () => (certInspectorModule ??= require('./main/certificateInspector'));
     let sentinelModule = null;
@@ -387,6 +389,7 @@ if (gotSingleInstanceLock) {
         onAllowLocalDocumentsChange: security.setAllowLocalDocuments,
         onThreatProtectionChange: (on) => getThreatShield().setEnabled(on),
         onThreatShieldTierChange: (tier) => getThreatShield().setTier(tier),
+        onThreatRealtimeLookupChange: (on) => getThreatReputation().setEnabled(on),
         onUrlTrackingProtectionChange: security.setUrlTrackingProtection,
         onKeepHistoryChange: storage.setKeepHistoryEnabled,
         onTrustedCertificatesChange: security.setTrustedCertificates,
@@ -541,6 +544,9 @@ if (gotSingleInstanceLock) {
         security.setUrlTrackingProtection(cfg.url_tracking_protection === true);
         security.setTrustedCertificates(cfg.trusted_certificates || []);
         getThreatShield().init({ userDataDir: app.getPath('userData'), enabled: cfg.threat_protection === true, tier: cfg.threat_shield_tier || 'standard' }).catch(() => {});
+        if (cfg.threat_shield_realtime_lookup === true) {
+            getThreatReputation().setEnabled(true);
+        }
         getDohResolver().applyDoHConfiguration(app, cfg.doh_provider, cfg.doh_custom_url);
         diagnostics.initDiagnostics(cfg);
         if (isCrashRecoveryState()) {

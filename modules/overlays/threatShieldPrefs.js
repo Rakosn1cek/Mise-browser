@@ -28,6 +28,27 @@ function formatFeedHealthSuffix(status) {
 
 export async function updateThreatProtectionNote(enabled, overrideStatus = null) {
     const note = document.getElementById('setting-threat-protection-note');
+    const dohSelect = document.getElementById('setting-doh-provider');
+    if (dohSelect && dohSelect.dataset.quad9HintBound !== '1') {
+        dohSelect.dataset.quad9HintBound = '1';
+        dohSelect.addEventListener('change', () => {
+            syncDohQuad9Hint(dohSelect.value);
+        });
+    }
+
+    const useQuad9Btn = document.getElementById('setting-doh-enable-quad9-btn');
+    if (useQuad9Btn) {
+        useQuad9Btn.onclick = async () => {
+            if (dohSelect) dohSelect.value = 'quad9';
+            const customContainer = document.getElementById('setting-doh-custom-container');
+            if (customContainer) customContainer.style.display = 'none';
+            syncDohQuad9Hint('quad9');
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ doh_provider: 'quad9' });
+            }
+        };
+    }
+
     const refreshBtn = document.getElementById('setting-threat-refresh-btn');
     const tierRow = document.getElementById('setting-threat-tier-row');
     if (tierRow) tierRow.style.display = enabled ? 'flex' : 'none';
@@ -73,12 +94,19 @@ export async function updateThreatProtectionNote(enabled, overrideStatus = null)
     }
 }
 
+export function syncDohQuad9Hint(provider) {
+    const hint = document.getElementById('setting-doh-quad9-hint');
+    if (!hint) return;
+    hint.style.display = (!provider || provider === 'off') ? 'flex' : 'none';
+}
+
 export async function syncThreatShieldPreferencesUI(cfg) {
     const threatToggle = document.getElementById('setting-threat-protection');
     const tierSelect = document.getElementById('setting-threat-tier');
     const enabled = Boolean(cfg && cfg.threat_protection === true);
     if (threatToggle) threatToggle.checked = enabled;
     if (tierSelect) tierSelect.value = cfg && cfg.threat_shield_tier === 'strict' ? 'strict' : 'standard';
+    syncDohQuad9Hint(cfg && cfg.doh_provider);
     await updateThreatProtectionNote(enabled);
 }
 
@@ -100,6 +128,27 @@ export function setupThreatShieldPreferencesListeners() {
                 await window.miseAPI.updateBrowserSettings({ threat_shield_tier: tierSelect.value });
             }
             await updateThreatProtectionNote(Boolean(threatToggle && threatToggle.checked));
+        };
+    }
+
+    const dohSelect = document.getElementById('setting-doh-provider');
+    if (dohSelect && dohSelect.dataset.quad9HintBound !== '1') {
+        dohSelect.dataset.quad9HintBound = '1';
+        dohSelect.addEventListener('change', () => {
+            syncDohQuad9Hint(dohSelect.value);
+        });
+    }
+
+    const useQuad9Btn = document.getElementById('setting-doh-enable-quad9-btn');
+    if (useQuad9Btn) {
+        useQuad9Btn.onclick = async () => {
+            if (dohSelect) dohSelect.value = 'quad9';
+            const customContainer = document.getElementById('setting-doh-custom-container');
+            if (customContainer) customContainer.style.display = 'none';
+            syncDohQuad9Hint('quad9');
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ doh_provider: 'quad9' });
+            }
         };
     }
 

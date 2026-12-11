@@ -9,6 +9,7 @@ const vm = require('node:vm');
 
 const { DEFAULT_CONFIG, loadBrowserConfig, validateConfigPatch } = require('../main/config');
 const { createThreatShield, MAX_AGE_MS } = require('../main/threatShield');
+const { createThreatReputation, canonicaliseTarget, computeUrlHash } = require('../main/threatReputation');
 
 assert.equal(
     require.cache[require.resolve('@ghostery/adblocker-electron')],
@@ -36,6 +37,12 @@ function buildSyntheticFeed() {
     assert.equal(tierValid.clean.threat_shield_tier, 'strict', 'Valid threat_shield_tier must pass');
     const tierInvalid = validateConfigPatch({ threat_shield_tier: 'extreme' });
     assert(tierInvalid.rejected.includes('threat_shield_tier'), 'Invalid threat_shield_tier must be rejected');
+
+    assert.equal(DEFAULT_CONFIG.threat_shield_realtime_lookup, false, 'threat_shield_realtime_lookup must default to false');
+    const rtValid = validateConfigPatch({ threat_shield_realtime_lookup: true });
+    assert.equal(rtValid.clean.threat_shield_realtime_lookup, true, 'Valid boolean threat_shield_realtime_lookup must pass');
+    const rtInvalid = validateConfigPatch({ threat_shield_realtime_lookup: 'yes' });
+    assert(rtInvalid.rejected.includes('threat_shield_realtime_lookup'), 'Non-boolean threat_shield_realtime_lookup must be rejected');
 
     const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-threat-cfg-'));
     try {
@@ -368,6 +375,8 @@ function buildSyntheticFeed() {
     assert(prefsHtml.includes('setting-threat-protection'), 'templates/preferences.html must contain setting-threat-protection');
     assert(prefsHtml.includes('setting-threat-refresh-btn'), 'templates/preferences.html must contain setting-threat-refresh-btn');
     assert(prefsHtml.includes('setting-threat-tier'), 'templates/preferences.html must contain setting-threat-tier');
+    assert(prefsHtml.includes('setting-doh-quad9-hint'), 'templates/preferences.html must contain setting-doh-quad9-hint');
+    assert(prefsHtml.includes('setting-doh-enable-quad9-btn'), 'templates/preferences.html must contain setting-doh-enable-quad9-btn');
 
     const configSrc = fs.readFileSync(path.join(rootDir, 'main', 'config.js'), 'utf8');
     assert(configSrc.includes('onThreatShieldTierChange'), 'main/config.js must dispatch onThreatShieldTierChange');
@@ -398,8 +407,12 @@ function buildSyntheticFeed() {
     assert(!shieldSrc.includes('--'), 'main/threatShield.js must not contain double dashes');
     assert(!shieldSrc.includes('text.split('), 'main/threatShield.js must scan lines without allocating split arrays');
 
+    const repSrc = fs.readFileSync(path.join(rootDir, 'main', 'threatReputation.js'), 'utf8');
+    assert(!repSrc.includes('--'), 'main/threatReputation.js must not contain double dashes');
+
     const mainSrc = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
     assert(mainSrc.includes('onThreatShieldTierChange'), 'main.js must wire onThreatShieldTierChange');
+    assert(mainSrc.includes('onThreatRealtimeLookupChange'), 'main.js must wire onThreatRealtimeLookupChange');
     const beforeQuitIdx = mainSrc.indexOf("app.on('before-quit'");
     assert(beforeQuitIdx !== -1 && mainSrc.includes('threatShield.shutdown()', beforeQuitIdx), 'main.js must invoke threatShield.shutdown() in before-quit');
 
@@ -564,6 +577,54 @@ function buildSyntheticFeed() {
     assert.equal(loaded4.length, 0);
 
     console.log('✓ Security onBeforeRequest error interstitial wiring verified');
+
+    // 8. Opt-in k-anonymity URL reputation lookup (offline verification)
+    let repFetchUrls = [];
+    let repShouldFail = false;
+    const targetCanonical = canonicaliseTarget('https://trojan.example/drop?token=secret#frag');
+    assert.equal(targetCanonical, 'trojan.example/drop', 'Canonicalisation must strip query, fragment, and credentials');
+    const { fullHashHex, prefixHex } = computeUrlHash(targetCanonical);
+    assert.equal(prefixHex.length, 8, '4-byte SHA-256 prefix must be 8 hex chars');
+
+    const rep = createThreatReputation({
+        endpoint: 'https://rep.mise.test/v1/prefixes',
+        fetchImpl: async (url) => {
+            repFetchUrls.push(url);
+            if (repShouldFail) throw new Error('Offline');
+            return {
+                ok: true,
+                status: 200,
+                text: async () => JSON.stringify({ hashes: [fullHashHex] })
+            };
+        }
+    });
+
+    assert.deepEqual(await rep.checkUrl('https://trojan.example/drop'), { blocked: false, reason: 'disabled' });
+    assert.equal(repFetchUrls.length, 0, 'Disabled reputation lookup must make zero network calls');
+
+    rep.setEnabled(true);
+    assert.deepEqual(await rep.checkUrl('https://trojan.example/drop', { isPrivate: true }), { blocked: false, reason: 'private-mode' });
+    assert.deepEqual(await rep.checkUrl('http://127.0.0.1:8080/local'), { blocked: false, reason: 'skipped' });
+    assert.equal(repFetchUrls.length, 0, 'Private mode and local hosts must not trigger remote prefix lookup');
+
+    const hit1 = await rep.checkUrl('https://trojan.example/drop?other=1');
+    assert.equal(hit1.blocked, true);
+    assert.equal(hit1.cached, false);
+    assert.equal(repFetchUrls.length, 1);
+    assert(repFetchUrls[0].endsWith(`?prefix=${prefixHex}`), 'Remote query must send only the 8-char hash prefix');
+    assert(!repFetchUrls[0].includes('trojan.example'), 'Remote query must never contain the hostname or full URL');
+
+    const hit2 = await rep.checkUrl('https://trojan.example/drop');
+    assert.equal(hit2.blocked, true);
+    assert.equal(hit2.cached, true);
+    assert.equal(repFetchUrls.length, 1, 'Second lookup within TTL must hit local prefix cache');
+
+    rep.clearCache();
+    repShouldFail = true;
+    const failOpen = await rep.checkUrl('https://trojan.example/drop');
+    assert.deepEqual(failOpen, { blocked: false, reason: 'fail-open' }, 'Network failure must fail open');
+
+    console.log('✓ Opt-in k-anonymity URL reputation lookup verified');
 }).catch((err) => {
     console.error(err);
     process.exitCode = 1;

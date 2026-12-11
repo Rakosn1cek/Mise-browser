@@ -516,6 +516,10 @@
                                     <div id="setting-doh-custom-container" style="display: none; width: 100%; margin-top: 6px;">
                                         <input type="text" id="setting-doh-custom-url" class="settings-input" placeholder="https://example.com/dns-query" style="width: 100%; box-sizing: border-box; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
                                     </div>
+                                    <div id="setting-doh-quad9-hint" style="display: none; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin-top: 6px; padding: 8px 12px; background: rgba(122, 162, 247, 0.1); border-left: 3px solid var(--accent); border-radius: 4px; font-size: 12px; line-height: 1.4; color: var(--text);">
+                                        <span><strong>Layered Defence Tip:</strong> Enable <strong>Quad9</strong> DNS-over-HTTPS for DNS-level malware blocking alongside Threat Shield.</span>
+                                        <button type="button" id="setting-doh-enable-quad9-btn" class="settings-action-btn" style="white-space: nowrap;">Use Quad9</button>
+                                    </div>
                                     <div class="doh-warning-callout" style="margin-top: 6px; padding: 8px 12px; background: rgba(0, 0, 0, 0.2); border-left: 3px solid var(--accent); border-radius: 4px; font-size: 12px; line-height: 1.4; color: var(--text); opacity: 0.85;">
                                         <i class="fa-solid fa-shield-halved" style="margin-right: 6px; color: var(--accent);"></i>
                                         <strong>Operational Security Advisory:</strong> When enabled, queries travel directly to the selected third party resolver under their independent privacy terms. DoH encrypts domain lookups but does not guarantee anonymity, disguise your origin IP address, or bypass destination IP blocking. Use is at your sole discretion and risk.
