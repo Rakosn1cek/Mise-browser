@@ -1,78 +1,70 @@
 // tests/config-writes.test.js
-// Guards against config.json being read half-written and reset to defaults
+// Verifies atomic config.json persistence, default schema hydration, and corrupt backup recovery
 
-const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
 const config = require('../main/config');
 
-console.log('Running Mise config write safety tests...');
+console.log('Running Mise atomic configuration write tests...');
 
-const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-const configSource = fs.readFileSync(path.join(__dirname, '..', 'main', 'config.js'), 'utf8');
-const atomicFileSource = fs.readFileSync(path.join(__dirname, '..', 'main', 'atomicFile.js'), 'utf8');
+const rootDir = path.join(__dirname, '..');
+const mainCode = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
+const configCode = fs.readFileSync(path.join(rootDir, 'main', 'config.js'), 'utf8');
+const atomicCode = fs.readFileSync(path.join(rootDir, 'main', 'atomicFile.js'), 'utf8');
 
-// 1. Verify that direct un-atomic writes to CONFIG_PATH are prevented
+// 1. Ensure config.json writes route exclusively through writeConfigFile and atomicWriteFileSync
+assert.equal((mainCode + configCode).match(/(writeFileSync|writeFile)\(CONFIG_PATH/g), null);
+assert.match(configCode, /function writeConfigFile\(cfg[\s\S]*?atomicWriteFileSync\(targetPath/);
+assert.match(atomicCode, /function atomicWriteFileSync\(targetPath[\s\S]*?renameSync\(tmpPath, targetPath\)/);
+console.log('✓ Atomic config write routing verified');
+
+// 2. Round-trip atomic write and schema defaults in an isolated temp directory
 {
-    const directWrites = (mainSource + configSource).match(/(writeFileSync|writeFile)\(CONFIG_PATH/g) || [];
-    assert.strictEqual(directWrites.length, 0, 'config.json must only be written through writeConfigFile');
-    assert(/function writeConfigFile\(cfg[\s\S]*?atomicWriteFileSync\(targetPath/.test(configSource), 'writeConfigFile must delegate to atomicWriteFileSync');
-    assert(/function atomicWriteFileSync\(targetPath[\s\S]*?renameSync\(tmpPath, targetPath\)/.test(atomicFileSource), 'atomicWriteFileSync writes a temporary file and renames it into place');
-    console.log('✓ config.json is replaced atomically');
-}
-
-// 2. Functional atomic write verification in a temporary directory
-{
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-config-test-'));
-    const testConfigPath = path.join(tmpDir, 'config.json');
-
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-cfg-rw-'));
+    const cfgPath = path.join(tmpDir, 'config.json');
     try {
-        const testPayload = { theme: 'light', tab_sleep_timeout_minutes: 20 };
-        config.writeConfigFile(testPayload, testConfigPath);
+        config.writeConfigFile({ theme: 'light', tab_sleep_timeout_minutes: 20 }, cfgPath);
+        assert.equal(fs.existsSync(cfgPath), true);
 
-        assert(fs.existsSync(testConfigPath), 'Configuration file must exist after atomic write');
-        const readBack = JSON.parse(fs.readFileSync(testConfigPath, 'utf8'));
-        assert.strictEqual(readBack.theme, 'light');
-        assert.strictEqual(readBack.tab_sleep_timeout_minutes, 20);
+        const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        assert.equal(raw.theme, 'light');
+        assert.equal(raw.tab_sleep_timeout_minutes, 20);
 
-        // Verify loadBrowserConfig fallback and theme colors
-        const loaded = config.loadBrowserConfig(tmpDir, testConfigPath);
-        assert.strictEqual(loaded.theme, 'light');
-        assert.strictEqual(loaded.spellchecker_language, 'en-GB');
-        assert(loaded.theme_colors.dark.accent, 'Must inherit theme colors defaults');
-        console.log('✓ Functional atomic write and schema parsing verified');
+        const hydrated = config.loadBrowserConfig(tmpDir, cfgPath);
+        assert.equal(hydrated.theme, 'light');
+        assert.equal(hydrated.spellchecker_language, 'en-GB');
+        assert.ok(hydrated.theme_colors.dark.accent);
+        console.log('✓ Atomic write round-trip and default schema hydration verified');
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
 }
 
-// 3. Corrupt config handling: loadBrowserConfig returns defaults and preserves corrupt copy
+// 3. Corrupt config recovery preserves a single backup and restores defaults
 {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-config-corrupt-'));
-    const testConfigPath = path.join(tmpDir, 'config.json');
-
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-cfg-corrupt-'));
+    const cfgPath = path.join(tmpDir, 'config.json');
     try {
-        fs.writeFileSync(testConfigPath, '{bad-json-payload', 'utf8');
+        fs.writeFileSync(cfgPath, '{invalid-json', 'utf8');
+        const recovered = config.loadBrowserConfig(tmpDir, cfgPath);
+        assert.equal(recovered.theme, 'dark');
+        assert.equal(recovered.spellchecker_language, 'en-GB');
 
-        const loaded = config.loadBrowserConfig(tmpDir, testConfigPath);
-        assert.strictEqual(loaded.theme, 'dark', 'Must return default config on corrupt file');
-        assert.strictEqual(loaded.spellchecker_language, 'en-GB', 'Must return default spellchecker language');
+        const backups = fs.readdirSync(tmpDir).filter((n) => n.startsWith('config.json.corrupt-'));
+        assert.equal(backups.length, 1);
+        assert.equal(fs.readFileSync(path.join(tmpDir, backups[0]), 'utf8'), '{invalid-json');
 
-        const corruptBackups = fs.readdirSync(tmpDir).filter((name) => name.startsWith('config.json.corrupt-'));
-        assert.strictEqual(corruptBackups.length, 1, 'Corrupt config must leave a .corrupt-* copy');
-        assert.strictEqual(fs.readFileSync(path.join(tmpDir, corruptBackups[0]), 'utf8'), '{bad-json-payload', 'Backup must contain exact corrupt payload');
-
-        // Reading again on unchanged corrupt file must not duplicate backup
-        const loadedAgain = config.loadBrowserConfig(tmpDir, testConfigPath);
-        assert.strictEqual(loadedAgain.theme, 'dark');
-        const corruptBackupsAgain = fs.readdirSync(tmpDir).filter((name) => name.startsWith('config.json.corrupt-'));
-        assert.strictEqual(corruptBackupsAgain.length, 1, 'Repeat load on unchanged corrupt config must not duplicate backup');
-
-        console.log('✓ Corrupt config recovery and backup preservation verified');
+        config.loadBrowserConfig(tmpDir, cfgPath);
+        const backupsAfter = fs.readdirSync(tmpDir).filter((n) => n.startsWith('config.json.corrupt-'));
+        assert.equal(backupsAfter.length, 1);
+        console.log('✓ Corrupt config backup preservation verified');
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
 }
 
-console.log('All config write safety tests passed.\n');
+console.log('All Mise atomic configuration write tests passed.');

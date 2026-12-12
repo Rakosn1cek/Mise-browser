@@ -2,6 +2,8 @@
 // Shared URL sanitisation and local/private host classification helpers
 
 const net = require('node:net');
+const path = require('node:path');
+const { pathToFileURL, fileURLToPath } = require('node:url');
 
 const HTTP_SCHEME_RE = /^https?:\/\//i;
 const SENSITIVE_PARAM_RE = /^(access_token|id_token|refresh_token|auth_token|oauth_token|token|auth|code|password|passwd|pwd|secret|api_key|apikey|client_secret|cvv|cvc|card_number|pin|otp|session_id|sid|jwt|bearer)$/i;
@@ -106,7 +108,89 @@ function isLocalOrPrivateHost(hostname) {
     return false;
 }
 
+/**
+ * Converts a local filesystem path into a canonical file:// URL.
+ */
+function fsPathToFileUrl(filePath, { platform = process.platform } = {}) {
+    if (!filePath || typeof filePath !== 'string') return '';
+    if (platform === process.platform) {
+        return pathToFileURL(path.resolve(filePath)).href;
+    }
+    if (platform === 'win32') {
+        const resolved = path.win32.resolve(filePath);
+        const forward = resolved.replace(/\\/g, '/').replace(/^\/+/, '');
+        const segments = forward.split('/');
+        const encoded = segments.map((seg, idx) => (idx === 0 && /^[A-Za-z]:$/.test(seg) ? seg : encodeURIComponent(seg)));
+        return 'file:///' + encoded.join('/');
+    }
+    const resolved = path.posix.resolve(filePath);
+    return 'file://' + resolved.split('/').map(encodeURIComponent).join('/');
+}
+
+/**
+ * Converts a file:// URL into a resolved local filesystem path, or null if invalid.
+ */
+function fileUrlToFsPath(fileUrl, { platform = process.platform } = {}) {
+    if (!fileUrl || typeof fileUrl !== 'string') return null;
+    try {
+        const parsed = new URL(fileUrl);
+        if (parsed.protocol !== 'file:') return null;
+        if (platform === process.platform) {
+            return path.resolve(fileURLToPath(parsed));
+        }
+        if (parsed.hostname && parsed.hostname.toLowerCase() !== 'localhost') {
+            return null;
+        }
+        if (platform === 'win32') {
+            let pathname = parsed.pathname || '';
+            pathname = pathname.replace(/^\/([A-Za-z]:(?:\/|$))/, '$1');
+            const decoded = decodeURIComponent(pathname);
+            return path.win32.resolve(decoded.replace(/\//g, '\\'));
+        }
+        return path.posix.resolve(decodeURIComponent(parsed.pathname || '/'));
+    } catch (_) {
+        return null;
+    }
+}
+
+/**
+ * Checks whether targetPath resides strictly inside baseDir.
+ */
+function isPathInsideDir(targetPath, baseDir, { platform = process.platform } = {}) {
+    if (!targetPath || !baseDir || typeof targetPath !== 'string' || typeof baseDir !== 'string') {
+        return false;
+    }
+    const p = platform === 'win32' ? path.win32 : path.posix;
+    const resolvedTarget = p.resolve(targetPath);
+    const resolvedBase = p.resolve(baseDir);
+    const prefix = resolvedBase.endsWith(p.sep) ? resolvedBase : resolvedBase + p.sep;
+    if (platform === 'win32') {
+        return resolvedTarget.toLowerCase().startsWith(prefix.toLowerCase());
+    }
+    return resolvedTarget.startsWith(prefix);
+}
+
+/**
+ * Compares two filesystem paths for equality using platform case sensitivity rules.
+ */
+function isSameFsPath(pathA, pathB, { platform = process.platform } = {}) {
+    if (!pathA || !pathB || typeof pathA !== 'string' || typeof pathB !== 'string') {
+        return false;
+    }
+    const p = platform === 'win32' ? path.win32 : path.posix;
+    const resolvedA = p.resolve(pathA);
+    const resolvedB = p.resolve(pathB);
+    if (platform === 'win32') {
+        return resolvedA.toLowerCase() === resolvedB.toLowerCase();
+    }
+    return resolvedA === resolvedB;
+}
+
 module.exports = {
     scrubSensitiveUrl,
-    isLocalOrPrivateHost
+    isLocalOrPrivateHost,
+    fsPathToFileUrl,
+    fileUrlToFsPath,
+    isPathInsideDir,
+    isSameFsPath
 };

@@ -10,6 +10,7 @@ import { toggleTabAudioMute } from './audioManager.js';
 import { updateTabShieldStatus, attachShieldToggleListener } from './tabLifecycle.js';
 import { switchTabFocus, togglePinTab } from './tabOperations.js';
 import { createWebView } from './factory.js';
+import { isPeekModalActive, closePeekModal, isPeekPrivatePartition } from '../overlays/peekModal.js';
 
 export function getWorkspaceBadgeText(wsName) {
     if (!wsName) return '1';
@@ -30,6 +31,10 @@ export function getFaviconUrl(_urlStr) {
 export function renderWorkspaceUI(targetTabToFocus = null) {
     const currentWS = state.sessionState.current_workspace;
     const isPrivateWS = getWorkspacePartition(currentWS) === 'MisePrivateProfile';
+    const isPrivateContext = isPrivateWS || Boolean(state.globalPrivateModeActive);
+    if (isPeekModalActive() && isPeekPrivatePartition() !== isPrivateContext) {
+        closePeekModal();
+    }
     if (typeof document !== 'undefined' && document.body) {
         document.body.classList.toggle('workspace-private', isPrivateWS);
     }

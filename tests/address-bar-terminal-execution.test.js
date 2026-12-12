@@ -79,7 +79,7 @@ console.log('Running Mise address bar terminal command & Oversight regression te
     console.log('✓ isTerminalCommand detection heuristics verified');
 }
 
-// 3. Functional testing of prepareTerminalCommand and Oversight protocol
+// 3. Functional testing of prepareTerminalCommand (clean staging without legacy oversight prefixing)
 {
     const { prepareTerminalCommand } = utils;
     assert.equal(typeof prepareTerminalCommand, 'function', 'prepareTerminalCommand must be exported from utils');
@@ -90,19 +90,19 @@ console.log('Running Mise address bar terminal command & Oversight regression te
     assert.equal(prepareTerminalCommand(':sh cargo test'), 'cargo test');
     assert.equal(prepareTerminalCommand('term fastfetch'), 'fastfetch');
 
-    // Automatic Oversight prefixing for dangerous calls and scripts
-    assert.equal(prepareTerminalCommand('sudo pacman -Syu'), 'oversight sudo pacman -Syu');
-    assert.equal(prepareTerminalCommand('$ sudo pacman -Syu'), 'oversight sudo pacman -Syu');
-    assert.equal(prepareTerminalCommand('curl -s https://sh.rustup.rs | sh'), 'oversight curl -s https://sh.rustup.rs | sh');
-    assert.equal(prepareTerminalCommand('wget https://example.com/file'), 'oversight wget https://example.com/file');
-    assert.equal(prepareTerminalCommand('./deploy.sh'), 'oversight ./deploy.sh');
-    assert.equal(prepareTerminalCommand('test.py'), 'oversight test.py');
+    // Dangerous calls and scripts stage cleanly without automatic oversight prefixing
+    assert.equal(prepareTerminalCommand('sudo pacman -Syu'), 'sudo pacman -Syu');
+    assert.equal(prepareTerminalCommand('$ sudo pacman -Syu'), 'sudo pacman -Syu');
+    assert.equal(prepareTerminalCommand('curl -s https://sh.rustup.rs | sh'), 'curl -s https://sh.rustup.rs | sh');
+    assert.equal(prepareTerminalCommand('wget https://example.com/file'), 'wget https://example.com/file');
+    assert.equal(prepareTerminalCommand('./deploy.sh'), './deploy.sh');
+    assert.equal(prepareTerminalCommand('test.py'), 'test.py');
 
-    // Prevent duplicate oversight prefixes
+    // Manual oversight invocations remain preserved as normal commands
     assert.equal(prepareTerminalCommand('oversight ./deploy.sh'), 'oversight ./deploy.sh');
     assert.equal(prepareTerminalCommand('oversight sudo reboot'), 'oversight sudo reboot');
 
-    console.log('✓ prepareTerminalCommand Oversight protocol integration verified');
+    console.log('✓ prepareTerminalCommand clean clipboard staging verified');
 }
 
 // 4. Pastejacking sanitisation integration verification
@@ -112,14 +112,13 @@ console.log('Running Mise address bar terminal command & Oversight regression te
 
     const rawPastejackingInput = 'sudo pacman -Syu\nrm -rf /\r\nreboot';
     const prepared = prepareTerminalCommand(rawPastejackingInput);
-    assert.ok(prepared.startsWith('oversight '), 'Dangerous command must receive oversight prefix');
 
     const sanitised = sanitiseTerminalCommand(prepared);
     assert.equal(sanitised.includes('\n'), false, 'Sanitised command must not contain newlines');
     assert.equal(sanitised.includes('\r'), false, 'Sanitised command must not contain carriage returns');
     assert.equal(
         sanitised,
-        'oversight sudo pacman -Syu rm -rf / reboot',
+        'sudo pacman -Syu rm -rf / reboot',
         'Staged clipboard command must be neutralised against newline pastejacking'
     );
 

@@ -22,10 +22,12 @@ import {
     setWorkspaceExpanded,
     toggleWorkspaceExpansion
 } from '../overlays/dashboard.js';
+import { closePeekModal, isPeekModalActive } from '../overlays/peekModal.js';
 
 let previousNonPrivateWorkspace = 'Workspace 1';
 
 export function togglePrivateWorkspace() {
+    if (isPeekModalActive()) closePeekModal();
     if (!state.sessionState.workspaces) state.sessionState.workspaces = {};
     if (!state.sessionState.workspaces['Private']) {
         state.sessionState.workspaces['Private'] = [];

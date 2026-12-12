@@ -6,6 +6,7 @@ const keybinds = require('../keybinds');
 const config = require('./config');
 const { loadBrowserConfig } = config;
 const { buildSettingsSubmenu, openSettingsMenu } = require('./contextMenus');
+const { fsPathToFileUrl, fileUrlToFsPath, isSameFsPath } = require('./urlUtils');
 
 let userContentModule = null;
 function getUserContent() {
@@ -72,7 +73,7 @@ function extractUrlsFromArgs(argv) {
         } else {
             try {
                 if (fs.existsSync(arg) && fs.statSync(arg).isFile() && !arg.endsWith('.js') && !arg.endsWith('.json')) {
-                    urls.push('file://' + path.resolve(arg));
+                    urls.push(fsPathToFileUrl(arg));
                 }
             } catch (e) {}
         }
@@ -218,15 +219,10 @@ function createMainWindow(options = {}) {
     const appIndexPath = path.resolve(appDir, 'index.html');
     mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
         let isAppIndex = false;
-        try {
-            const parsed = new URL(navigationUrl);
-            if (parsed.protocol === 'file:') {
-                const targetFilePath = path.resolve(decodeURIComponent(parsed.pathname));
-                if (targetFilePath === appIndexPath) {
-                    isAppIndex = true;
-                }
-            }
-        } catch (e) {}
+        const targetFilePath = fileUrlToFsPath(navigationUrl);
+        if (targetFilePath && isSameFsPath(targetFilePath, appIndexPath)) {
+            isAppIndex = true;
+        }
 
         if (isAppIndex) return;
 

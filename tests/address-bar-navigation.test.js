@@ -214,7 +214,7 @@ async function runFunctionalTests() {
     });
     assert.equal(executedTerminalCommand, 'ls -la', 'Entering terminal command must trigger executeTerminalCommand without prefix');
 
-    // Test G: Enter key triggers Oversight prefix for dangerous syscalls
+    // Test G: Enter key stages dangerous syscalls cleanly without legacy oversight prefix
     executedTerminalCommand = null;
     mockAddressBar.value = 'sudo pacman -Syu';
     mockState.addressSelectionIdx = -1;
@@ -222,7 +222,7 @@ async function runFunctionalTests() {
         key: 'Enter',
         preventDefault: () => {}
     });
-    assert.equal(executedTerminalCommand, 'oversight sudo pacman -Syu', 'Dangerous system commands must be prefixed with oversight');
+    assert.equal(executedTerminalCommand, 'sudo pacman -Syu', 'Dangerous system commands must stage cleanly without legacy oversight prefix');
 
     // Test H: Selecting a Terminal suggestion executes the command
     executedTerminalCommand = null;

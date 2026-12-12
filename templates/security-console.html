@@ -1,0 +1,96 @@
+<div id="SecurityConsoleOverlay" class="overlay-backdrop sentinel-overlay" tabindex="-1" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="SentinelConsoleTitle">
+    <div class="sentinel-console-modal">
+        <div class="sentinel-console-header">
+            <div class="sentinel-header-title">
+                <i class="fa-solid fa-shield-halved"></i>
+                <h2 id="SentinelConsoleTitle">Mise Sentinel Security Console</h2>
+            </div>
+            <div class="sentinel-tabs" role="tablist">
+                <button type="button" class="sentinel-tab-btn active" id="SentinelTabBtnScanner" data-tab="scanner" role="tab" aria-selected="true">Scanner</button>
+                <button type="button" class="sentinel-tab-btn" id="SentinelTabBtnReport" data-tab="report" role="tab" aria-selected="false">Report</button>
+                <button type="button" class="sentinel-tab-btn" id="SentinelTabBtnQuarantine" data-tab="quarantine" role="tab" aria-selected="false">Quarantine Vault</button>
+                <button type="button" class="sentinel-tab-btn" id="SentinelTabBtnFeeds" data-tab="feeds" role="tab" aria-selected="false">Feed Audit</button>
+            </div>
+            <button type="button" class="sentinel-close-btn" id="SentinelCloseBtn" title="Close (Esc / q)">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="sentinel-console-body">
+            <section id="SentinelPanelScanner" class="sentinel-panel active" role="tabpanel">
+                <div class="sentinel-form-row">
+                    <label for="SentinelRemoteUrlInput">Remote Script URL (GitHub, GitLab, Codeberg, Gist)</label>
+                    <div class="sentinel-input-group">
+                        <input type="url" id="SentinelRemoteUrlInput" class="sentinel-input" placeholder="https://github.com/org/repo/blob/main/install.sh">
+                        <button type="button" id="SentinelScanUrlBtn" class="sentinel-btn primary">Scan URL</button>
+                    </div>
+                </div>
+                <div class="sentinel-form-row">
+                    <label for="SentinelFileNameInput">Filename Hint (for profile detection)</label>
+                    <input type="text" id="SentinelFileNameInput" class="sentinel-input" placeholder="install.sh" value="snippet.sh">
+                </div>
+                <div class="sentinel-form-row sentinel-grow">
+                    <label for="SentinelScriptInput">Paste Script or Payload (Ctrl+Enter to scan)</label>
+                    <textarea id="SentinelScriptInput" class="sentinel-textarea" rows="10" placeholder="#!/bin/sh&#10;Paste script contents for AST and deobfuscation analysis..."></textarea>
+                </div>
+                <div class="sentinel-actions-bar">
+                    <span id="SentinelScannerStatus" class="sentinel-status-text"></span>
+                    <div style="display: flex; gap: 8px;">
+                        <button type="button" id="SentinelDetonateBtn" class="sentinel-btn">Detonate in Sandbox</button>
+                        <button type="button" id="SentinelScanScriptBtn" class="sentinel-btn primary">Scan Script</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="SentinelPanelReport" class="sentinel-panel" role="tabpanel" style="display: none;">
+                <div id="SentinelVerdictBanner" class="sentinel-verdict-banner clean">
+                    <span id="SentinelVerdictBadge" class="sentinel-verdict-badge">CLEAN</span>
+                    <span id="SentinelVerdictMessage" class="sentinel-verdict-msg">No scan report loaded yet.</span>
+                    <span id="SentinelVerdictScore" class="sentinel-verdict-score">0 / 100</span>
+                </div>
+                <div id="SentinelReportMeta" class="sentinel-report-meta"></div>
+                <div id="SentinelNarrativeCard" class="sentinel-narrative-card" style="display: none;"></div>
+                <div class="sentinel-report-toolbar">
+                    <span class="sentinel-shortcut-hint">Keys: j/k navigate, s suppress rule, l toggle decoded layers, q/Esc close</span>
+                    <button type="button" id="SentinelToggleLayersBtn" class="sentinel-btn">Decoded Layers (l)</button>
+                </div>
+                <div class="sentinel-report-split">
+                    <div id="SentinelFindingsList" class="sentinel-findings-list"></div>
+                    <div id="SentinelFindingDetail" class="sentinel-finding-detail"></div>
+                </div>
+                <div id="SentinelDecodedLayers" class="sentinel-decoded-layers" style="display: none;"></div>
+            </section>
+
+            <section id="SentinelPanelQuarantine" class="sentinel-panel" role="tabpanel" style="display: none;">
+                <div class="sentinel-quarantine-toolbar">
+                    <span id="SentinelQuarantineStatus" class="sentinel-status-text">Vault entries stored with 0o600 permissions.</span>
+                    <button type="button" id="SentinelRefreshQuarantineBtn" class="sentinel-btn">Refresh</button>
+                </div>
+                <div id="SentinelQuarantineList" class="sentinel-quarantine-list"></div>
+            </section>
+
+            <section id="SentinelPanelFeeds" class="sentinel-panel" role="tabpanel" style="display: none;">
+                <div class="sentinel-quarantine-toolbar">
+                    <span id="SentinelFeedStatus" class="sentinel-status-text">Signed community feeds are off by default (Ed25519 verified).</span>
+                    <button type="button" id="SentinelRefreshFeedsBtn" class="sentinel-btn">Refresh Audit</button>
+                </div>
+                <div id="SentinelFeedRulesList" class="sentinel-quarantine-list"></div>
+
+                <div id="SentinelCandidateSection" class="sentinel-form-row" style="margin-top: 8px;">
+                    <label for="SentinelCandidateDesc">Submit Rule Candidate (Manual, PII-Scrubbed Local Export)</label>
+                    <input type="text" id="SentinelCandidateDesc" class="sentinel-input" placeholder="Describe the suspicious pattern or false negative...">
+                    <textarea id="SentinelCandidateSample" class="sentinel-textarea" rows="3" placeholder="Optional sample snippet (home paths, usernames, emails, SSH keys, and tokens are scrubbed)..."></textarea>
+                    <div class="sentinel-actions-bar">
+                        <span id="SentinelCandidateStatus" class="sentinel-status-text"></span>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button type="button" id="SentinelPreviewCandidateBtn" class="sentinel-btn">Preview Scrubbed Candidate</button>
+                            <button type="button" id="SentinelCopyCandidateBtn" class="sentinel-btn" disabled>Copy Scrubbed JSON</button>
+                            <button type="button" id="SentinelOpenIssueBtn" class="sentinel-btn primary" disabled>Open Pre-Filled GitHub Issue</button>
+                        </div>
+                    </div>
+                    <pre id="SentinelCandidatePreview" class="sentinel-input" style="display: none; max-height: 180px; overflow-y: auto;"></pre>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

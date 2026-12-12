@@ -5,7 +5,7 @@ export default defineConfig({
   description: 'Keyboard-first, container-isolated web browser for fanless Linux systems',
   base: '/Mise-browser/',
   head: [
-    ['link', { rel: 'icon', href: '/Mise-browser/logo.png?v=1.10.2' }],
+    ['link', { rel: 'icon', href: '/Mise-browser/logo.png?v=1.11.0' }],
     ['link', { rel: 'me', href: 'https://mastodon.social/@misebrowser' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'Mise Browser' }],
@@ -21,11 +21,12 @@ export default defineConfig({
     ['meta', { name: 'twitter:image', content: 'https://rakosn1cek.github.io/Mise-browser/og-image.png?v=1.0.2' }]
   ],
   themeConfig: {
-    logo: '/logo.png?v=1.10.2',
+    logo: '/logo.png?v=1.11.0',
     siteTitle: 'Mise Browser',
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Features', link: '/guide/navigation' },
+      { text: 'Sentinel', link: '/guide/mise-sentinel' },
       { text: 'Scripts', link: '/guide/community-scripts' },
       { text: 'Blog', link: '/blog/' },
       { text: 'Policies', link: '/guide/privacy-policy' },
@@ -76,7 +77,8 @@ export default defineConfig({
           { text: 'Privacy & Trusted Sites', link: '/guide/privacy-and-shields' },
           { text: 'External Password Managers', link: '/guide/password-managers' },
           { text: 'Notes, Bookmarks & Quickmarks', link: '/guide/notes-and-bookmarks' },
-          { text: 'Terminal Security & Oversight', link: '/guide/terminal-oversight' },
+          { text: 'Terminal Security & Mise Sentinel', link: '/guide/terminal-oversight' },
+          { text: 'Mise Sentinel Security Suite', link: '/guide/mise-sentinel' },
           { text: 'User Scripts & Styles', link: '/guide/user-scripts-and-styles' },
           { text: 'Community Scripts', link: '/guide/community-scripts' },
           { text: 'Benchmarking & Resources', link: '/guide/benchmarks' }

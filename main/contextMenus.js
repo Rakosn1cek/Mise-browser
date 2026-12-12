@@ -342,6 +342,24 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
                 clipboard.writeText(cleanUrl(params.linkURL));
             }
         }));
+        const sentinelCfg = (typeof options.loadConfig === 'function' ? options.loadConfig() : loadBrowserConfig()) || {};
+        if (sentinelCfg && sentinelCfg.sentinel_enabled === true) {
+            try {
+                const parsedLink = new URL(params.linkURL);
+                const { ALLOWED_RAW_HOSTS } = require('./sentinel/remote');
+                if (parsedLink.protocol === 'https:' && ALLOWED_RAW_HOSTS.has(parsedLink.hostname.toLowerCase())) {
+                    menu.append(new MenuItem({
+                        label: 'Scan Link with Mise Sentinel',
+                        click: () => {
+                            const win = resolveWindowLocal();
+                            if (win && (typeof win.isDestroyed !== 'function' || !win.isDestroyed()) && win.webContents) {
+                                win.webContents.send('master-shortcut', 'sentinel-scan-url', params.linkURL);
+                            }
+                        }
+                    }));
+                }
+            } catch (_) {}
+        }
     }
 
     if (params.isEditable) {

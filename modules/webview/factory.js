@@ -17,6 +17,7 @@ import { isSplitActive, applySplitLayout, getSplitState } from './splitView.js';
 import {
     setTargetUrl,
     updateSecurityStatus,
+    clearSubresourceThreatBlocks,
     updatePermissionsStatus,
     updateQrStatus,
     updateStatusBarFromActiveView,
@@ -32,9 +33,11 @@ import { handleReaderExportRequest, handleReaderTranslateRequest, updateTabShiel
 import { zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, applyWebviewZoom } from './zoomManager.js';
 import { handleNormalModeAction } from './guestActions.js';
 import { renderWorkspaceUI } from './tabStrip.js';
-import { spawnTabWithUrl, spawnBackgroundTabWithUrl } from './tabOperations.js';
+import { spawnTabWithUrl, spawnBackgroundTabWithUrl, handleTabRemoval } from './tabOperations.js';
 import { resolveWorkspaceVisual } from '../workspaceVisuals.js';
 import { handleNavigation, displayAddressOverlay } from '../navigation.js';
+import { handleTargetUrlHover, cancelSentinelPreclickPreview } from '../overlays/sentinelPreview.js';
+import { showSocialGuardCard } from '../overlays/sentinelSocialGuard.js';
 
 let cachedHinterCode = null;
 let cachedErrorPathname = null;
@@ -86,6 +89,9 @@ function getLiveTabIndex(webview, wsName) {
 export function destroyGuestWebview(webview) {
     if (!webview) return;
     webview.__miseDestroyed = true;
+    if (typeof cancelSentinelPreclickPreview === 'function') {
+        cancelSentinelPreclickPreview();
+    }
 
     try {
         if (webview.ownerDocument?.activeElement === webview || (typeof document !== 'undefined' && document.activeElement === webview)) {
@@ -176,6 +182,7 @@ export function createWebView(url, currentWS, idx) {
     const listenerOptions = { signal: abortController.signal };
 
     webview.addEventListener('will-navigate', (e) => {
+        cancelSentinelPreclickPreview();
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
         if (isPdfUrl(e.url)) {
@@ -293,6 +300,11 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     webview.addEventListener('did-navigate', (e) => {
+        try {
+            if (typeof webview.getWebContentsId === 'function') {
+                clearSubresourceThreatBlocks(webview.getWebContentsId());
+            }
+        } catch (_) {}
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
         webview.__miseDarkKey = null;
@@ -464,6 +476,7 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     webview.addEventListener('did-start-loading', () => {
+        cancelSentinelPreclickPreview();
         webview.style.opacity = '1';
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
@@ -567,7 +580,11 @@ export function createWebView(url, currentWS, idx) {
         const currentSelectedIdx = activeListItem ? Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem) : -1;
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (state.sessionState.current_workspace === currentWS && (liveIdx === currentSelectedIdx || isSplitActive(currentWS))) {
-            setTargetUrl(e.url || '');
+            const targetUrl = e.url || '';
+            setTargetUrl(targetUrl);
+            const part = webview.getAttribute('partition') || getWorkspacePartition(currentWS);
+            const isPrivate = part === 'MisePrivateProfile' || currentWS === 'Private' || !!state.globalPrivateModeActive;
+            handleTargetUrlHover(targetUrl, { isPrivate, partition: part });
         }
     }, listenerOptions);
 
@@ -624,6 +641,73 @@ export function createWebView(url, currentWS, idx) {
                 } else {
                     spawnTabWithUrl(previewUrl);
                 }
+            }
+        } else if (e.channel === 'sentinel-clipboard-write') {
+            if (!state.sentinelEnabled || !state.sentinelSocialGuard) return;
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
+            if (window.miseAPI && typeof window.miseAPI.sentinelInspectClipboard === 'function') {
+                try {
+                    const result = await window.miseAPI.sentinelInspectClipboard(e.args[0] || {});
+                    if (result && (result.action === 'cleared' || result.action === 'warn')) {
+                        showSocialGuardCard(result, {
+                            onLeave: () => {
+                                try {
+                                    if (webview.canGoBack()) {
+                                        webview.goBack();
+                                    } else {
+                                        webview.loadURL('about:blank').catch(() => {});
+                                    }
+                                } catch (_) {}
+                            }
+                        });
+                    }
+                } catch (_) {}
+            }
+        } else if (e.channel === 'sentinel-credential-context') {
+            if (!state.sentinelEnabled || !state.sentinelSocialGuard) return;
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
+            if (window.miseAPI && typeof window.miseAPI.sentinelInspectCredentialContext === 'function') {
+                try {
+                    const isPrivate = Boolean(currentWS && currentWS.isPrivate === true);
+                    const result = await window.miseAPI.sentinelInspectCredentialContext({
+                        ...(e.args[0] || {}),
+                        isPrivate
+                    });
+                    if (result && (result.action === 'warn' || result.action === 'notice')) {
+                        showSocialGuardCard(result, {
+                            onLeave: () => {
+                                try {
+                                    if (webview.canGoBack()) {
+                                        webview.goBack();
+                                    } else {
+                                        webview.loadURL('about:blank').catch(() => {});
+                                    }
+                                } catch (_) {}
+                            }
+                        });
+                    }
+                } catch (_) {}
+            }
+        } else if (e.channel === 'sentinel-page-trap') {
+            if (!state.sentinelEnabled || !state.sentinelSocialGuard) return;
+            if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;
+            if (window.miseAPI && typeof window.miseAPI.sentinelInspectPageTrap === 'function') {
+                try {
+                    const result = await window.miseAPI.sentinelInspectPageTrap(e.args[0] || {});
+                    if (result && result.action === 'escape') {
+                        showSocialGuardCard(result, {
+                            onEscape: () => {
+                                try {
+                                    webview.executeJavaScript('if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});').catch(() => {});
+                                    if (document.fullscreenElement && document.exitFullscreen) {
+                                        document.exitFullscreen().catch(() => {});
+                                    }
+                                } catch (_) {}
+                                handleTabRemoval(liveIdx);
+                            }
+                        });
+                    }
+                } catch (_) {}
             }
         } else if (e.channel === 'normal-mode-action') {
             if (!isActiveWebviewContext(webview, currentWS, liveIdx)) return;

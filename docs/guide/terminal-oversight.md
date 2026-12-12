@@ -1,6 +1,9 @@
-# Terminal Security & Oversight
+# Terminal Security & Mise Sentinel
 
-Mise includes a clipboard-mediated terminal handshake designed to protect users from malicious web scripts, hidden pastejacking commands, and unverified remote code execution.
+Mise includes an air-gapped, clipboard-mediated terminal handshake designed to protect users from malicious web scripts, hidden pastejacking commands, and unverified remote code execution.
+
+> [!NOTE]
+> **Transition from Oversight to Mise Sentinel**: Earlier versions of Mise automatically prefixed high-risk terminal commands with `oversight` for use with an external Rust CLI tool. Mise now replaces that workflow with **Mise Sentinel** (`main/sentinel/*`), a local-only static analyser and AST script scanner that inspects downloads, pastes, and gist links against known attack patterns before they touch disk with zero telemetry (disabled by default until enabled in Preferences). High-risk commands now stage cleanly onto your clipboard without requiring an external `oversight` binary, whilst users who still invoke `oversight` manually can continue to do so as a standard terminal command.
 
 ***
 
@@ -22,9 +25,8 @@ When you select a script or run command within Mise:
    ```
 
 2. **Decoupled Clipboard Staging**:
-   - Rather than executing the script directly in a background shell process or passing it blindly to a child process, Mise stages the command onto your system clipboard.
+   - Rather than executing the script directly in a background shell process or passing it blindly to a child process, Mise stages the command cleanly onto your system clipboard.
    - To eliminate clipboard pastejacking risks where newline characters trigger immediate command execution upon pasting into a shell, Mise sanitises all terminal command strings via `security.sanitiseTerminalCommand`. All line breaks (`\r\n`, `\n`, `\r`) and null bytes are neutralised into spaces, trailing whitespace is trimmed, and payload length is bounded to 4096 characters.
-   - If risky patterns are detected, Mise prefixes the staged clipboard text with `oversight` to trigger the external scanner if present.
    - Mise then spawns a fresh, unmanaged, empty terminal instance.
 
 3. **Manual Execution**:
@@ -33,28 +35,21 @@ When you select a script or run command within Mise:
 
 ***
 
-## Standalone Oversight Utility (Optional)
+## Native Mise Sentinel Security Suite
 
-The Command & Script security scanner and interactive pager used in this workflow is an independent external utility created by the same author:
+For full step-by-step instructions, configuration options, keyboard shortcuts, and rule families, see the dedicated [Mise Sentinel Security Suite Guide](/guide/mise-sentinel).
 
-* Repository: [https://github.com/Rakosn1cek/oversight](https://github.com/Rakosn1cek/oversight)
+**Mise Sentinel** is Mise's native, local-first security engine running inside an isolated `worker_threads` worker that tears down automatically after 60 seconds of idle time (and incurs zero memory or CPU cost when disabled):
 
-### Important: Optional Tool & User Responsibility
-
-Oversight is **strictly optional** and is **not bundled** into the Mise Browser application package:
-
-* **With Oversight Installed**: When you paste and execute a command prefixed with `oversight`, the tool intercepts the command, analyses Shannon entropy for obfuscated payloads, checks for CVE vulnerabilities via the OSV.dev database, and renders an interactive TUI pager allowing line-by-line inspection before confirming execution.
-* **Without Oversight Installed (Running at Your Own Risk)**: If you choose not to install the standalone Oversight tool, any commands staged to the clipboard and executed in the terminal will run without safety checks, warnings, or heuristic auditing. You execute them entirely at your own risk.
-
-### Installation & Integration
-
-If you wish to enable active security scanning and paging:
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Rakosn1cek/oversight.git
-   ```
-2. Build and place the `oversight` executable within your system `PATH` (e.g. `~/.local/bin/` or `/usr/local/bin/`).
+* **Signature & Hash Core**: Linear-time Aho-Corasick byte/YARA-subset matching and streaming SHA-256 hash lookup.
+* **Full AST Script Scanner & Deobfuscator**: Structural AST analysis for JavaScript (`acorn` lazy-loaded strictly inside the worker), Shell, PowerShell, and Python, paired with UTF-8 Shannon entropy checks, bounded recursive static deobfuscation, and multi-stage kill-chain scoring.
+* **Binary, Document & Container Dissectors**: Inspects ELF/PE/Mach-O/AppImage headers, `.desktop` and `.lnk` shortcuts, polyglots, PDF JavaScript/actions, OLE2/OOXML macros, HTML smuggling, and ZIP/TAR/GZIP/DEB/RPM archives.
+* **Active Quarantine Vault**: Moves flagged files atomically into `0o700`/`0o600` storage with POSIX executable bits stripped, whilst keeping Private Mode (`MisePrivateProfile`) strictly in-memory with zero disk writes.
+* **Pre-Click Risk Preview (Opt-In)**: When `sentinel_preclick_preview` is enabled in Preferences (`Sentinel`), hovering over a raw or blob link on `github.com`, `raw.githubusercontent.com`, `gitlab.com`, `codeberg.org`, `gist.github.com`, `gist.githubusercontent.com`, or `pastebin.com` for 300 ms triggers a bounded (256 KiB cap), rate-limited (6 requests per minute per host, 10-minute LRU cache) scan and renders a floating risk pill in the trusted host chrome with severity, rule IDs, a 1-line summary, and one-click Security Console inspection. Unconditionally disabled in Private Mode (`MisePrivateProfile`).
+* **Supply-Chain & Package-Install Defence**: Inspects `package.json` lifecycle hooks (`preinstall`, `install`, `postinstall`, `prepare`, `preuninstall`) and remote/override dependencies, `requirements.txt` custom index overrides and direct URL/editable paths, `Cargo.toml` external `git`/`path` dependencies and custom `build.rs` overrides, local Damerau-Levenshtein and confusable-character typosquatting across npm/PyPI/crates.io, optional opt-in registry existence/age checks (`sentinel_pkg_intel`, disabled in Private Mode), and `node_modules/` smuggling inside ZIP/TAR/TGZ archives.
+* **Explainable Attack-Narrative View**: Deterministically translates kill-chain findings (`KC-001`..`KC-004`) and rule hits into a plain-English 3 to 5 stage story at the top of the Security Console Report pane (and inside Pre-Click Risk Preview tooltips), complete with clickable evidence badges that jump directly to the matched rule and line, plus a human-readable Decoded Layers progression.
+* **Sandboxed Dynamic Detonation**: On flagged obfuscated payloads or explicit **"Detonate in Sandbox"** clicks in the Security Console, spawns an ephemeral, zero-dependency `worker_threads` + hermetic `node:vm` sandbox capped at 32 MB / 8 MB V8 heap limits and a hard 1.5 s kill timer with zero filesystem, `child_process`, network, or IPC access. Captures runtime `eval`/`Function` assembly (`DYN-001`), outbound `fetch`/`XHR`/`WebSocket` URLs (`DYN-002`), DOM/script injection (`DYN-003`), and WebAssembly instantiation (`DYN-004`), feeding extracted strings back into static scanning and kill-chain correlation.
+* **Community Rule Intelligence Network**: Enforces Ed25519 signatures and full rule provenance metadata (`id`, `author`, `createdAt`, `description`, `category`, `falsePositiveNotes`, `testVectors`, `signature`) for signed rule feeds, exposes a **"Feed Audit"** tab in the Security Console, and provides a manual, Private-Mode-blocked **"Submit Rule Candidate"** local PII-scrubbing exporter (redacting home directories, usernames, emails, SSH keys, and API/Bearer tokens before copying JSON or opening a pre-filled GitHub Issue).
 
 ***
 
@@ -65,7 +60,6 @@ You can trigger terminal command execution from either primary interface:
 1. **Status Bar Address Bar (`Ctrl + L` / `o`)**:
    - Type commands directly (e.g. `pacman -Syu`, `btop`, `git status`).
    - Use explicit shell prefixes: `$ ls -la`, `> btop`, `:sh cargo check`, or `term fastfetch`.
-   - Scripts and high-risk commands automatically receive the `oversight` prefix.
    - Live upward suggestions display a `Run in terminal` option with a dedicated terminal indicator badge.
 2. **Command Palette (`Ctrl + P` / `:`)**:
    - Any query not matching an internal Mise command displays a `Run in terminal` fallback action.

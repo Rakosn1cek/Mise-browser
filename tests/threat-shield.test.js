@@ -7,8 +7,9 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const { DEFAULT_CONFIG, validateConfigPatch } = require('../main/config');
+const { DEFAULT_CONFIG, loadBrowserConfig, validateConfigPatch } = require('../main/config');
 const { createThreatShield, MAX_AGE_MS } = require('../main/threatShield');
+const { createThreatReputation, canonicaliseTarget, computeUrlHash } = require('../main/threatReputation');
 
 assert.equal(
     require.cache[require.resolve('@ghostery/adblocker-electron')],
@@ -28,7 +29,39 @@ function buildSyntheticFeed() {
 
 // 1. Config schema and patch validation
 {
-    assert.equal(DEFAULT_CONFIG.threat_protection, false, 'threat_protection must default to false (opt-in)');
+    assert.equal(DEFAULT_CONFIG.threat_protection, true, 'threat_protection must default to true (safe default)');
+    assert.equal(DEFAULT_CONFIG.threat_shield_tier, 'standard', 'threat_shield_tier must default to standard');
+    assert.equal(MAX_AGE_MS, 4 * 60 * 60 * 1000, 'Threat Shield MAX_AGE_MS must be 4 hours');
+
+    const tierValid = validateConfigPatch({ threat_shield_tier: 'strict' });
+    assert.equal(tierValid.clean.threat_shield_tier, 'strict', 'Valid threat_shield_tier must pass');
+    const tierInvalid = validateConfigPatch({ threat_shield_tier: 'extreme' });
+    assert(tierInvalid.rejected.includes('threat_shield_tier'), 'Invalid threat_shield_tier must be rejected');
+
+    assert.equal(DEFAULT_CONFIG.threat_shield_realtime_lookup, false, 'threat_shield_realtime_lookup must default to false');
+    const rtValid = validateConfigPatch({ threat_shield_realtime_lookup: true });
+    assert.equal(rtValid.clean.threat_shield_realtime_lookup, true, 'Valid boolean threat_shield_realtime_lookup must pass');
+    const rtInvalid = validateConfigPatch({ threat_shield_realtime_lookup: 'yes' });
+    assert(rtInvalid.rejected.includes('threat_shield_realtime_lookup'), 'Non-boolean threat_shield_realtime_lookup must be rejected');
+
+    const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-threat-cfg-'));
+    try {
+        const freshCfgPath = path.join(cfgDir, 'fresh.json');
+        const freshCfg = loadBrowserConfig(cfgDir, freshCfgPath);
+        assert.equal(freshCfg.threat_protection, true, 'Fresh config must default threat_protection to true');
+
+        const explicitFalsePath = path.join(cfgDir, 'explicit-false.json');
+        fs.writeFileSync(explicitFalsePath, JSON.stringify({ threat_protection: false }));
+        const explicitFalseCfg = loadBrowserConfig(cfgDir, explicitFalsePath);
+        assert.equal(explicitFalseCfg.threat_protection, false, 'Existing config with explicit false must preserve false');
+
+        const omittedKeyPath = path.join(cfgDir, 'omitted-key.json');
+        fs.writeFileSync(omittedKeyPath, JSON.stringify({}));
+        const omittedKeyCfg = loadBrowserConfig(cfgDir, omittedKeyPath);
+        assert.equal(omittedKeyCfg.threat_protection, true, 'Existing config omitting threat_protection must default to true');
+    } finally {
+        fs.rmSync(cfgDir, { recursive: true, force: true });
+    }
 
     const valid = validateConfigPatch({ threat_protection: true });
     assert.equal(valid.clean.threat_protection, true, 'Valid boolean threat_protection must pass');
@@ -156,12 +189,19 @@ function buildSyntheticFeed() {
         for (const mode of ['reject', '503', 'tiny']) {
             fetchBehavior = mode;
             await assert.rejects(() => shield.refresh(), `Refresh mode '${mode}' must reject`);
+            const errStatus = shield.getStatus();
+            assert(typeof errStatus.lastError === 'string' && errStatus.lastError.length > 0, `Status lastError must be populated after '${mode}' failure`);
+            assert.equal(errStatus.refreshing, false, 'Status refreshing must be false after rejection');
             assert.equal(
                 shield.shouldBlock({ url: 'https://evil-7.example/x.js', resourceType: 'script' }),
                 true,
                 `Previous active engine must remain intact after '${mode}' failure`
             );
         }
+        fetchBehavior = 'ok';
+        await shield.refresh();
+        assert.equal(shield.getStatus().lastError, null, 'Status lastError must clear after successful refresh');
+        assert.equal(shield.getStatus().stale, false, 'Status stale must be false immediately after refresh');
 
         console.log('✓ Failure isolation and stale-while-error preservation verified');
 
@@ -204,9 +244,11 @@ function buildSyntheticFeed() {
             log: () => {}
         }));
         await staleShield.init({ userDataDir: tmpDir, enabled: true });
+        assert.equal(staleShield.getStatus().stale, true, 'Status stale must be true when updatedAt exceeds MAX_AGE_MS');
         await staleFetchPromise;
         await staleShield.refresh();
-        assert.equal(staleFetchCalled, true, 'Stale cache older than 12 hours must trigger refresh');
+        assert.equal(staleFetchCalled, true, 'Stale cache older than 4 hours must trigger refresh');
+        assert.equal(staleShield.getStatus().stale, false, 'Status stale must clear after refresh');
 
         console.log('✓ Disk cache persistence, permissions, cold load, and staleness refresh verified');
 
@@ -251,6 +293,62 @@ function buildSyntheticFeed() {
         assert.equal(singleFlightCalls, 1, 'Concurrent refresh() calls must coalesce into one fetch');
 
         console.log('✓ Single-flight refresh coalescing verified');
+
+        // 5b. Multi-feed strict tier compilation, partial failure resilience, and tier switching
+        const strictDir = fs.mkdtempSync(path.join(tmpDir, 'strict-'));
+        const hostsLines = ['# URLhaus synthetic hosts', '127.0.0.1 malware-host.example'];
+        for (let i = 0; i < 120; i += 1) {
+            hostsLines.push(`0.0.0.0 bad-host-${i}.example`);
+        }
+        const hostsText = hostsLines.join('\n');
+
+        const urlLines = ['https://phish-feed.example/login'];
+        for (let i = 0; i < 60; i += 1) {
+            urlLines.push(`https://phish-site-${i}.example/path`);
+        }
+        const urlsText = urlLines.join('\n');
+
+        let urlhausFail = false;
+        const strictShield = register(createThreatShield({
+            fetchImpl: async (url) => {
+                if (url.includes('urlhaus')) {
+                    if (urlhausFail) return { ok: false, status: 503, headers: new Headers(), text: async () => '' };
+                    return { ok: true, status: 200, headers: new Headers(), text: async () => hostsText };
+                }
+                if (url.includes('openphish')) {
+                    return { ok: true, status: 200, headers: new Headers(), text: async () => urlsText };
+                }
+                return { ok: true, status: 200, headers: new Headers(), text: async () => feedText };
+            },
+            now: () => currentNow,
+            log: () => {}
+        }));
+        await strictShield.init({ userDataDir: strictDir, enabled: true, tier: 'strict' });
+        await strictShield.refresh();
+
+        assert.equal(strictShield.shouldBlock({ url: 'https://phish.example/', resourceType: 'mainFrame' }), true, 'Strict tier must block HaGeZi TIF rules');
+        assert.equal(strictShield.shouldBlock({ url: 'https://malware-host.example/drop.exe', resourceType: 'mainFrame' }), true, 'Strict tier must block URLhaus hosts');
+        assert.equal(strictShield.shouldBlock({ url: 'https://phish-feed.example/login', resourceType: 'mainFrame' }), true, 'Strict tier must block OpenPhish URL hosts');
+
+        const strictStatus = strictShield.getStatus();
+        assert.equal(strictStatus.tier, 'strict', 'Status must report strict tier');
+        assert.equal(strictStatus.feeds.length, 3, 'Strict tier must report 3 feed entries');
+        assert.equal(strictStatus.feeds.every((f) => f.ok), true, 'All 3 strict feeds must report ok');
+        assert(fs.existsSync(path.join(strictDir, 'threat_shield_cache_strict.bin')), 'Strict tier must persist to strict cache file');
+
+        urlhausFail = true;
+        await strictShield.refresh();
+        const partialStatus = strictShield.getStatus();
+        assert.equal(partialStatus.feeds.filter((f) => f.ok).length, 2, 'Partial failure must preserve the 2 healthy feeds');
+        assert(typeof partialStatus.lastError === 'string' && partialStatus.lastError.includes('Partial refresh'), 'Partial failure must surface warning in lastError');
+        assert.equal(strictShield.shouldBlock({ url: 'https://phish-feed.example/login', resourceType: 'mainFrame' }), true, 'Healthy feeds must still block after partial failure');
+
+        await strictShield.setTier('standard');
+        assert.equal(strictShield.getStatus().tier, 'standard', 'setTier must switch back to standard');
+        await strictShield.refresh();
+        assert(fs.existsSync(path.join(strictDir, 'threat_shield_cache.bin')), 'Standard tier must persist to standard cache file');
+
+        console.log('✓ Multi-feed strict tier, partial failure isolation, and tier switching verified');
     } finally {
         for (const s of shields) {
             s.shutdown();
@@ -275,12 +373,46 @@ function buildSyntheticFeed() {
 
     const prefsHtml = fs.readFileSync(path.join(rootDir, 'templates', 'preferences.html'), 'utf8');
     assert(prefsHtml.includes('setting-threat-protection'), 'templates/preferences.html must contain setting-threat-protection');
+    assert(prefsHtml.includes('setting-threat-refresh-btn'), 'templates/preferences.html must contain setting-threat-refresh-btn');
+    assert(prefsHtml.includes('setting-threat-tier'), 'templates/preferences.html must contain setting-threat-tier');
+    assert(prefsHtml.includes('setting-doh-quad9-hint'), 'templates/preferences.html must contain setting-doh-quad9-hint');
+    assert(prefsHtml.includes('setting-doh-enable-quad9-btn'), 'templates/preferences.html must contain setting-doh-enable-quad9-btn');
+
+    const configSrc = fs.readFileSync(path.join(rootDir, 'main', 'config.js'), 'utf8');
+    assert(configSrc.includes('onThreatShieldTierChange'), 'main/config.js must dispatch onThreatShieldTierChange');
+
+    const systemIpcSrc = fs.readFileSync(path.join(rootDir, 'main', 'systemIpc.js'), 'utf8');
+    assert(systemIpcSrc.includes("'threat-shield-refresh'"), 'main/systemIpc.js must register threat-shield-refresh');
+
+    const preloadSrc = fs.readFileSync(path.join(rootDir, 'preload.js'), 'utf8');
+    assert(preloadSrc.includes('refreshThreatShield'), 'preload.js must expose refreshThreatShield');
+    assert(preloadSrc.includes('onThreatSubresourceBlocked'), 'preload.js must expose onThreatSubresourceBlocked');
+
+    const statusBarSrc = fs.readFileSync(path.join(rootDir, 'modules', 'statusBar.js'), 'utf8');
+    assert(statusBarSrc.includes('recordSubresourceThreatBlock'), 'modules/statusBar.js must export recordSubresourceThreatBlock');
+    assert(statusBarSrc.includes('clearSubresourceThreatBlocks'), 'modules/statusBar.js must export clearSubresourceThreatBlocks');
+
+    const factorySrc = fs.readFileSync(path.join(rootDir, 'modules', 'webview', 'factory.js'), 'utf8');
+    assert(factorySrc.includes('clearSubresourceThreatBlocks'), 'modules/webview/factory.js must clear subresource threat blocks on navigation');
+
+    const threatPrefsSrc = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'threatShieldPrefs.js'), 'utf8');
+    assert(threatPrefsSrc.includes('textContent'), 'modules/overlays/threatShieldPrefs.js must update status using textContent');
+    assert(!threatPrefsSrc.includes('innerHTML'), 'modules/overlays/threatShieldPrefs.js must not use innerHTML');
+    assert(!threatPrefsSrc.includes('--'), 'modules/overlays/threatShieldPrefs.js must not contain double dashes');
+
+    const prefsJsLines = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'preferences.js'), 'utf8').trimEnd().split('\n').length;
+    assert(prefsJsLines < 950, `modules/overlays/preferences.js must remain under 950 lines (currently ${prefsJsLines})`);
 
     const shieldSrc = fs.readFileSync(path.join(rootDir, 'main', 'threatShield.js'), 'utf8');
     assert(!shieldSrc.includes('--'), 'main/threatShield.js must not contain double dashes');
     assert(!shieldSrc.includes('text.split('), 'main/threatShield.js must scan lines without allocating split arrays');
 
+    const repSrc = fs.readFileSync(path.join(rootDir, 'main', 'threatReputation.js'), 'utf8');
+    assert(!repSrc.includes('--'), 'main/threatReputation.js must not contain double dashes');
+
     const mainSrc = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
+    assert(mainSrc.includes('onThreatShieldTierChange'), 'main.js must wire onThreatShieldTierChange');
+    assert(mainSrc.includes('onThreatRealtimeLookupChange'), 'main.js must wire onThreatRealtimeLookupChange');
     const beforeQuitIdx = mainSrc.indexOf("app.on('before-quit'");
     assert(beforeQuitIdx !== -1 && mainSrc.includes('threatShield.shutdown()', beforeQuitIdx), 'main.js must invoke threatShield.shutdown() in before-quit');
 
@@ -393,11 +525,19 @@ function buildSyntheticFeed() {
     assert.equal(loaded2.length, 1);
     assert.equal(new URL(loaded2[0]).searchParams.get('code'), '-20');
 
-    // 7c. Subresource block cancels without navigating the tab
+    // 7c. Subresource block cancels without navigating the tab and notifies hostWebContents
     const loaded3 = [];
+    const subresourceAlerts = [];
     const wc3 = {
+        id: 42,
         isDestroyed: () => false,
         getURL: () => 'https://clean.example/',
+        hostWebContents: {
+            isDestroyed: () => false,
+            send: (channel, payload) => {
+                subresourceAlerts.push({ channel, payload });
+            }
+        },
         loadURL: (u) => {
             loaded3.push(u);
             return Promise.resolve();
@@ -411,6 +551,13 @@ function buildSyntheticFeed() {
     assert.equal(cbRes3?.cancel, true);
     await flushImmediate();
     assert.equal(loaded3.length, 0);
+    assert.equal(subresourceAlerts.length, 1, 'Subresource block must notify hostWebContents');
+    assert.equal(subresourceAlerts[0].channel, 'threat-shield-subresource-blocked');
+    assert.deepEqual(subresourceAlerts[0].payload, {
+        webContentsId: 42,
+        host: 'phish.example',
+        resourceType: 'script'
+    });
 
     // 7d. Guard prevents re-loading error.html if already displaying error.html
     const loaded4 = [];
@@ -430,6 +577,54 @@ function buildSyntheticFeed() {
     assert.equal(loaded4.length, 0);
 
     console.log('✓ Security onBeforeRequest error interstitial wiring verified');
+
+    // 8. Opt-in k-anonymity URL reputation lookup (offline verification)
+    let repFetchUrls = [];
+    let repShouldFail = false;
+    const targetCanonical = canonicaliseTarget('https://trojan.example/drop?token=secret#frag');
+    assert.equal(targetCanonical, 'trojan.example/drop', 'Canonicalisation must strip query, fragment, and credentials');
+    const { fullHashHex, prefixHex } = computeUrlHash(targetCanonical);
+    assert.equal(prefixHex.length, 8, '4-byte SHA-256 prefix must be 8 hex chars');
+
+    const rep = createThreatReputation({
+        endpoint: 'https://rep.mise.test/v1/prefixes',
+        fetchImpl: async (url) => {
+            repFetchUrls.push(url);
+            if (repShouldFail) throw new Error('Offline');
+            return {
+                ok: true,
+                status: 200,
+                text: async () => JSON.stringify({ hashes: [fullHashHex] })
+            };
+        }
+    });
+
+    assert.deepEqual(await rep.checkUrl('https://trojan.example/drop'), { blocked: false, reason: 'disabled' });
+    assert.equal(repFetchUrls.length, 0, 'Disabled reputation lookup must make zero network calls');
+
+    rep.setEnabled(true);
+    assert.deepEqual(await rep.checkUrl('https://trojan.example/drop', { isPrivate: true }), { blocked: false, reason: 'private-mode' });
+    assert.deepEqual(await rep.checkUrl('http://127.0.0.1:8080/local'), { blocked: false, reason: 'skipped' });
+    assert.equal(repFetchUrls.length, 0, 'Private mode and local hosts must not trigger remote prefix lookup');
+
+    const hit1 = await rep.checkUrl('https://trojan.example/drop?other=1');
+    assert.equal(hit1.blocked, true);
+    assert.equal(hit1.cached, false);
+    assert.equal(repFetchUrls.length, 1);
+    assert(repFetchUrls[0].endsWith(`?prefix=${prefixHex}`), 'Remote query must send only the 8-char hash prefix');
+    assert(!repFetchUrls[0].includes('trojan.example'), 'Remote query must never contain the hostname or full URL');
+
+    const hit2 = await rep.checkUrl('https://trojan.example/drop');
+    assert.equal(hit2.blocked, true);
+    assert.equal(hit2.cached, true);
+    assert.equal(repFetchUrls.length, 1, 'Second lookup within TTL must hit local prefix cache');
+
+    rep.clearCache();
+    repShouldFail = true;
+    const failOpen = await rep.checkUrl('https://trojan.example/drop');
+    assert.deepEqual(failOpen, { blocked: false, reason: 'fail-open' }, 'Network failure must fail open');
+
+    console.log('✓ Opt-in k-anonymity URL reputation lookup verified');
 }).catch((err) => {
     console.error(err);
     process.exitCode = 1;

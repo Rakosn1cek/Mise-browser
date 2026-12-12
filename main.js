@@ -37,8 +37,12 @@ if (gotSingleInstanceLock) {
     const getDohResolver = () => (dohResolverModule ??= require('./main/dohResolver'));
     let threatShieldModule = null;
     const getThreatShield = () => (threatShieldModule ??= require('./main/threatShield')).threatShield;
+    let threatReputationModule = null;
+    const getThreatReputation = () => (threatReputationModule ??= require('./main/threatReputation')).threatReputation;
     let certInspectorModule = null;
     const getCertificateInspector = () => (certInspectorModule ??= require('./main/certificateInspector'));
+    let sentinelModule = null;
+    const getSentinel = () => (sentinelModule ??= require('./main/sentinel/index'));
 
     installIpcGuard(ipcMain, {
         getMainWindow,
@@ -384,6 +388,8 @@ if (gotSingleInstanceLock) {
         onAllowLocalCertificatesChange: security.setAllowLocalCertificates,
         onAllowLocalDocumentsChange: security.setAllowLocalDocuments,
         onThreatProtectionChange: (on) => getThreatShield().setEnabled(on),
+        onThreatShieldTierChange: (tier) => getThreatShield().setTier(tier),
+        onThreatRealtimeLookupChange: (on) => getThreatReputation().setEnabled(on),
         onUrlTrackingProtectionChange: security.setUrlTrackingProtection,
         onKeepHistoryChange: storage.setKeepHistoryEnabled,
         onTrustedCertificatesChange: security.setTrustedCertificates,
@@ -410,7 +416,8 @@ if (gotSingleInstanceLock) {
         sendNotification: sendSystemNotification,
         areNotificationsEnabled: () => globalNotificationsEnabled,
         getSessionForContext,
-        readCurrentSession
+        readCurrentSession,
+        getSentinel
     });
 
     // Register session persistence and crash recovery IPC channels
@@ -520,6 +527,7 @@ if (gotSingleInstanceLock) {
     app.on('before-quit', (event) => {
         if (memoryWatcherTimer) { clearInterval(memoryWatcherTimer); memoryWatcherTimer = null; }
         if (threatShieldModule) threatShieldModule.threatShield.shutdown();
+        if (sentinelModule) sentinelModule.shutdown();
         markSentinelState(true);
         flushSessionToDisk();
         flushHistoryToDisk();
@@ -535,7 +543,10 @@ if (gotSingleInstanceLock) {
         security.setAllowLocalDocuments(cfg.allow_local_documents === true);
         security.setUrlTrackingProtection(cfg.url_tracking_protection === true);
         security.setTrustedCertificates(cfg.trusted_certificates || []);
-        getThreatShield().init({ userDataDir: app.getPath('userData'), enabled: cfg.threat_protection === true }).catch(() => {});
+        getThreatShield().init({ userDataDir: app.getPath('userData'), enabled: cfg.threat_protection === true, tier: cfg.threat_shield_tier || 'standard' }).catch(() => {});
+        if (cfg.threat_shield_realtime_lookup === true) {
+            getThreatReputation().setEnabled(true);
+        }
         getDohResolver().applyDoHConfiguration(app, cfg.doh_provider, cfg.doh_custom_url);
         diagnostics.initDiagnostics(cfg);
         if (isCrashRecoveryState()) {

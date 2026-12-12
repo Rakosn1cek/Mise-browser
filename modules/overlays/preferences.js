@@ -11,6 +11,8 @@ import { normalizeEmailHandler, launchEmailComposer } from '../emailHandler.js';
 import { initKeybindEditor } from './keybindEditor.js';
 import { setupPermissionVaultListeners } from './permissions.js';
 import { syncTranslationPreferencesUI, setupTranslationPreferencesListeners } from './translationPrefs.js';
+import { syncThreatShieldPreferencesUI, setupThreatShieldPreferencesListeners } from './threatShieldPrefs.js';
+import { syncSentinelPreferencesUI, setupSentinelPreferenceControls } from './securityConsole.js';
 export { syncVisualSettingsInputs };
 
 let preferencesActive = false;
@@ -25,49 +27,13 @@ export function returnFocusToWebview() {
     if (
         state.paletteActive || state.dashboardActive || state.preferencesActive ||
         state.historyActive || state.notesActive || state.bookmarksActive ||
-        state.diagnosticsActive || state.notificationsActive || state.taskManagerActive
+        state.diagnosticsActive || state.notificationsActive || state.taskManagerActive ||
+        state.securityConsoleActive
     ) {
         return;
     }
     window.miseAllowWebviewFocus = true;
     focusActiveWebview();
-}
-
-function formatThreatRelativeTime(updatedAt) {
-    if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) return '';
-    const diffSec = Math.round((updatedAt - Date.now()) / 1000);
-    const rtf = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' });
-    if (Math.abs(diffSec) < 60) return rtf.format(diffSec, 'second');
-    const diffMin = Math.round(diffSec / 60);
-    if (Math.abs(diffMin) < 60) return rtf.format(diffMin, 'minute');
-    const diffHours = Math.round(diffMin / 60);
-    if (Math.abs(diffHours) < 24) return rtf.format(diffHours, 'hour');
-    return rtf.format(Math.round(diffHours / 24), 'day');
-}
-
-async function updateThreatProtectionNote(enabled) {
-    const note = document.getElementById('setting-threat-protection-note');
-    if (!note) return;
-    if (!enabled) {
-        note.textContent = '';
-        note.classList.remove('visible');
-        return;
-    }
-    if (!window.miseAPI || typeof window.miseAPI.getThreatShieldStatus !== 'function') return;
-    try {
-        const status = await window.miseAPI.getThreatShieldStatus();
-        if (status && status.ready) {
-            const rel = formatThreatRelativeTime(status.updatedAt);
-            const count = typeof status.ruleCount === 'number' ? status.ruleCount.toLocaleString('en-GB') : '0';
-            note.textContent = rel ? `Updated ${rel}, ${count} threat rules` : `${count} threat rules`;
-        } else {
-            note.textContent = 'Downloading threat feed...';
-        }
-        note.classList.add('visible');
-    } catch (_) {
-        note.textContent = '';
-        note.classList.remove('visible');
-    }
 }
 
 async function syncVersionBadge() {
@@ -210,13 +176,13 @@ export async function syncPreferencesUI(customConfig = null) {
             const allowLocalDocsToggle = document.getElementById('setting-allow-local-documents');
             if (allowLocalDocsToggle) allowLocalDocsToggle.checked = !!cfg.allow_local_documents;
 
-            setCheckboxState('setting-threat-protection', cfg.threat_protection === true);
-            await updateThreatProtectionNote(cfg.threat_protection === true);
+            await syncThreatShieldPreferencesUI(cfg);
             setCheckboxState('setting-url-tracking-protection', cfg.url_tracking_protection === true);
             setCheckboxState('setting-keep-history-toggle', cfg.keep_history !== false);
             state.keepHistory = cfg.keep_history !== false;
             setCheckboxState('setting-clear-cache-on-close', cfg.clear_cache_on_close === true);
             syncTranslationPreferencesUI(cfg);
+            syncSentinelPreferencesUI(cfg);
 
             setFieldValue('setting-trusted-certificates', Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates.join('\n') : '');
             setFieldValue('setting-notes-command', cfg.external_notes_command || '');
@@ -533,6 +499,7 @@ export function setupPreferencesListeners() {
     setupSearchEnginePreferencesListeners();
     setupPermissionVaultListeners();
     setupTranslationPreferencesListeners();
+    setupSentinelPreferenceControls();
 
     const bindMergedSetting = (id, key, getVal) => {
         const el = document.getElementById(id);
@@ -773,15 +740,7 @@ export function setupPreferencesListeners() {
         };
     }
 
-    const threatToggle = document.getElementById('setting-threat-protection');
-    if (threatToggle) {
-        threatToggle.onchange = async () => {
-            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
-                await window.miseAPI.updateBrowserSettings({ threat_protection: threatToggle.checked });
-            }
-            await updateThreatProtectionNote(threatToggle.checked);
-        };
-    }
+    setupThreatShieldPreferencesListeners();
 
     const keepHistoryToggle = document.getElementById('setting-keep-history-toggle');
     if (keepHistoryToggle) {
@@ -905,13 +864,19 @@ export async function togglePreferencesView() {
     }
     if (!overlay) return;
 
-    preferencesActive = !preferencesActive;
+    preferencesActive = !(preferencesActive && overlay.style.display !== 'none');
     state.preferencesActive = preferencesActive;
+    const prefsBtn = document.getElementById('preferences-btn');
+    if (prefsBtn) {
+        prefsBtn.classList.toggle('active', preferencesActive);
+        prefsBtn.setAttribute('aria-expanded', preferencesActive ? 'true' : 'false');
+    }
     if (preferencesActive) {
         if (state.paletteActive && typeof window.toggleCommandPaletteView === 'function') {
             window.toggleCommandPaletteView();
         }
         if (state.taskManagerActive && typeof window.closeTaskManagerOverlay === 'function') window.closeTaskManagerOverlay();
+        if (state.securityConsoleActive && typeof window.closeSecurityConsole === 'function') window.closeSecurityConsole({ restoreFocus: false });
         const dash = document.getElementById('DashboardOverlay');
         if (state.dashboardActive && dash) dash.style.display = 'none';
 

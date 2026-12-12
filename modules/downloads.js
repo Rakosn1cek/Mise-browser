@@ -412,6 +412,81 @@ export function handleDownloadDone(data) {
     }
 }
 
+export function handleSentinelDownloadScan(data) {
+    if (!data || !data.downloadId) return;
+    const card = document.getElementById(`download-card-${data.downloadId}`);
+    if (!card) return;
+
+    let chipRow = card.querySelector('.sentinel-download-chip-row');
+    if (!chipRow) {
+        chipRow = document.createElement('div');
+        chipRow.className = 'sentinel-download-chip-row';
+        card.appendChild(chipRow);
+    }
+    while (chipRow.firstChild) chipRow.removeChild(chipRow.firstChild);
+
+    const status = String(data.status || 'scanning').toLowerCase();
+    const labelMap = {
+        scanning: 'Scanning',
+        clean: 'Clean',
+        caution: 'Caution',
+        danger: 'Danger',
+        quarantined: 'Quarantined'
+    };
+
+    const chip = document.createElement('span');
+    chip.className = `sentinel-chip ${status}`;
+    chip.textContent = labelMap[status] || status;
+    chipRow.appendChild(chip);
+
+    if (data.report) {
+        const reportBtn = document.createElement('button');
+        reportBtn.type = 'button';
+        reportBtn.className = 'sentinel-chip-btn';
+        reportBtn.textContent = 'Open Report';
+        reportBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (typeof window.openSecurityConsole === 'function') {
+                window.openSecurityConsole({ report: data.report, tab: 'report' });
+            }
+        });
+        chipRow.appendChild(reportBtn);
+    }
+
+    if (status === 'danger' && data.filePath) {
+        const openAnywayBtn = document.createElement('button');
+        openAnywayBtn.type = 'button';
+        openAnywayBtn.className = 'sentinel-chip-btn danger';
+        openAnywayBtn.textContent = 'Open Anyway';
+        openAnywayBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const ok = typeof window.confirm === 'function'
+                ? window.confirm(`Mise Sentinel flagged "${data.filename || data.filePath}" as Danger. Open anyway?`)
+                : true;
+            if (!ok) return;
+            if (window.miseAPI && typeof window.miseAPI.sentinelConfirmOpen === 'function') {
+                await window.miseAPI.sentinelConfirmOpen({ filePath: data.filePath });
+            }
+            if (window.miseAPI && typeof window.miseAPI.openDownload === 'function') {
+                window.miseAPI.openDownload(data.filePath);
+            }
+        });
+        chipRow.appendChild(openAnywayBtn);
+    }
+}
+
+export function handleSentinelOpenBlocked(data) {
+    addNotificationItem({
+        id: `sentinel-blocked-${Date.now()}`,
+        category: 'security',
+        title: 'Mise Sentinel Blocked Opening',
+        message: (data && data.filePath) ? data.filePath.split('/').pop() : 'Dangerous download',
+        details: 'Confirm inside Download Shelf or Security Console before opening.',
+        timestamp: Date.now(),
+        icon: 'fa-solid fa-shield-halved'
+    });
+}
+
 export function initDownloadShelf() {
     const clearBtn = document.getElementById('ClearDownloadsBtn');
     const closeBtn = document.getElementById('CloseDownloadsBtn');
@@ -437,6 +512,12 @@ export function initDownloadShelf() {
         }
         if (typeof window.miseAPI.onDownloadDone === 'function') {
             window.miseAPI.onDownloadDone((data) => handleDownloadDone(data));
+        }
+        if (typeof window.miseAPI.onSentinelDownloadScan === 'function') {
+            window.miseAPI.onSentinelDownloadScan((data) => handleSentinelDownloadScan(data));
+        }
+        if (typeof window.miseAPI.onSentinelOpenBlocked === 'function') {
+            window.miseAPI.onSentinelOpenBlocked((data) => handleSentinelOpenBlocked(data));
         }
     }
 }

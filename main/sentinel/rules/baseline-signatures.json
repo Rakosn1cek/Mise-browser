@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "rules": [
+    {
+      "id": "SENTINEL-AV-001",
+      "name": "EICAR Standard Anti-Virus Test File",
+      "category": "test-signature",
+      "severity": "Critical",
+      "fileTypes": ["any"],
+      "strings": {
+        "$eicar": {
+          "type": "ascii",
+          "value": "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+        }
+      },
+      "condition": "$eicar",
+      "explanation": "Standard EICAR antivirus test string used to verify signature engine detection.",
+      "reference": "https://www.eicar.org/download-anti-virus-testfile/",
+      "mitigation": "Safe to delete if created for scanner verification."
+    }
+  ]
+}

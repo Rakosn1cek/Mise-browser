@@ -15,7 +15,7 @@ export const defaultOverlayIds = [
     'BookmarksOverlay', 'BookmarkSearchInput', 'HistoryOverlay',
     'HistorySearchInput', 'NotesOverlay', 'NotesTextArea',
     'DashboardOverlay', 'ShareModalOverlay', 'PeekModalOverlay',
-    'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'CertificateModalOverlay', 'TaskManagerOverlay', 'ReminderAlertOverlay', 'TranslationCardOverlay'
+    'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'CertificateModalOverlay', 'TaskManagerOverlay', 'ReminderAlertOverlay', 'TranslationCardOverlay', 'SecurityConsoleOverlay'
 ];
 
 export function applySidebarMode(autoCollapse) {
@@ -120,8 +120,8 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                 if (selectedTab) selectedTab.focus();
             } else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) {
                 e.preventDefault();
-                const notiBtn = document.getElementById('noti-toggle-btn') || document.getElementById('pin-sidebar-btn');
-                if (notiBtn) notiBtn.focus();
+                const lastBottomBtn = document.getElementById('preferences-btn') || document.getElementById('noti-toggle-btn') || document.getElementById('pin-sidebar-btn');
+                if (lastBottomBtn) lastBottomBtn.focus();
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 const sidebar = document.getElementById('Sidebar');
@@ -131,13 +131,13 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
         });
     });
 
-    const bottomButtons = ['pin-sidebar-btn', 'reader-view-btn', 'dark-reader-btn', 'theme-toggle-btn', 'noti-toggle-btn'];
+    const bottomButtons = ['pin-sidebar-btn', 'reader-view-btn', 'dark-reader-btn', 'theme-toggle-btn', 'noti-toggle-btn', 'preferences-btn'];
     bottomButtons.forEach((id, idx) => {
         const btn = document.getElementById(id);
         if (!btn) return;
 
         btn.addEventListener('keydown', (e) => {
-            if (state.dashboardActive || state.bookmarksActive || state.paletteActive || state.preferencesActive || state.historyActive || state.notesActive || state.taskManagerActive) return;
+            if (state.dashboardActive || state.bookmarksActive || state.paletteActive || state.preferencesActive || state.historyActive || state.notesActive || state.taskManagerActive || state.securityConsoleActive) return;
             if (e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey && idx < bottomButtons.length - 1)) {
                 e.preventDefault();
                 const nextBtn = document.getElementById(bottomButtons[idx + 1]);
@@ -171,7 +171,7 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
     const tabListContainer = document.getElementById('TabList');
     if (tabListContainer) {
         tabListContainer.addEventListener('keydown', (e) => {
-            if (state.dashboardActive || state.bookmarksActive || state.paletteActive || state.preferencesActive || state.historyActive || state.notesActive || state.taskManagerActive) return;
+            if (state.dashboardActive || state.bookmarksActive || state.paletteActive || state.preferencesActive || state.historyActive || state.notesActive || state.taskManagerActive || state.securityConsoleActive) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
                 const sidebar = document.getElementById('Sidebar');
@@ -299,7 +299,7 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
     if (sidebar) {
         sidebar.addEventListener('focusout', (e) => {
             if (e.relatedTarget && !sidebar.contains(e.relatedTarget)) {
-                if (state.dashboardActive || state.paletteActive || state.preferencesActive || state.bookmarksActive || state.historyActive || state.notesActive || state.diagnosticsActive || state.taskManagerActive) return;
+                if (state.dashboardActive || state.paletteActive || state.preferencesActive || state.bookmarksActive || state.historyActive || state.notesActive || state.diagnosticsActive || state.taskManagerActive || state.securityConsoleActive) return;
 
                 for (const id of overlayIds) {
                     const el = document.getElementById(id);
@@ -340,5 +340,14 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                 .then((enabled) => applyGlobalNotificationsButtonState(enabled))
                 .catch(() => {});
         }
+    }
+
+    const prefsBtn = document.getElementById('preferences-btn');
+    if (prefsBtn) {
+        prefsBtn.addEventListener('click', () => {
+            if (typeof window.togglePreferencesView === 'function') {
+                window.togglePreferencesView();
+            }
+        });
     }
 }

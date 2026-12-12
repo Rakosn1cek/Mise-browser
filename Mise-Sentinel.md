@@ -1,0 +1,156 @@
+# Mise Sentinel Security Suite
+
+**Mise Sentinel** is Mise Browser's opt-in, local-only static analysis module. It statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated `worker_threads` worker, with **zero CPU or RAM cost when disabled**.
+
+> [!NOTE]
+> **Honest Threat Model**: Mise Sentinel runs 100% locally by default and never claims a file is guaranteed "safe". Clean scans report `"No known threats or suspicious patterns detected."` Optional online checks are disabled by default and unconditionally blocked in Private Mode (`MisePrivateProfile`).
+
+***
+
+## 1. Enabling & Configuring Mise Sentinel
+
+Mise Sentinel is **disabled by default** so users who do not need it pay zero resource cost.
+
+1. Open Preferences (`Ctrl + H` or `?`).
+2. Select the **Sentinel** tab.
+3. Toggle **Mise Sentinel Security Suite** on.
+4. Optionally enable any child capabilities:
+
+| Config Key (`config.json`) | Default | Description | Private Mode Behaviour |
+| :--- | :--- | :--- | :--- |
+| `sentinel_enabled` | `false` | Master switch for the worker-isolated Sentinel engine and UI | Allowed (local-only) |
+| `sentinel_auto_quarantine` | `false` | Automatically moves `Danger` downloads into `0o600` quarantine storage | In-memory only (zero disk writes) |
+| `sentinel_os_av_enabled` | `false` | Requests a second opinion from installed ClamAV, Defender, or Gatekeeper | Allowed (local OS binary) |
+| `sentinel_hash_reputation` | `false` | Opt-in SHA-256 hash-only lookup against CIRCL hashlookup / MalwareBazaar | **Unconditionally disabled** |
+| `sentinel_pkg_intel` | `false` | Opt-in OSV.dev, AUR, and npm/PyPI/crates.io package existence & age checks | **Unconditionally disabled** |
+| `sentinel_signed_feeds` | `false` | Opt-in Ed25519-signed community rule & hash feed updates | **Unconditionally disabled** |
+| `sentinel_preclick_preview` | `false` | Opt-in 300 ms hover-intent risk preview pill on supported code hosts | **Unconditionally disabled** |
+| `sentinel_social_guard` | `false` | Opt-in local-only Social Engineering & ClickFix clipboard, BitB, and lookalike domain guard | Allowed (local-only) |
+| `sentinel_muted_rules` | `[]` | Array of rule IDs muted by the user (toggled with `s` in the Report view) | Shared read-only |
+
+***
+
+## 2. Opening the Security Console
+
+You can launch the **Mise Sentinel Security Console** in four ways:
+
+1. **Command Palette**: Press `Ctrl + P` (or `:`) and search `Open Mise Sentinel Security Console`, `Open Mise Sentinel Quarantine Vault`, or `Scan Clipboard with Mise Sentinel`.
+2. **Preferences**: Under **Sentinel -> Mise Sentinel Security Suite**, click **Open Security Console** or **Open Quarantine Vault**.
+3. **Link Context Menu**: Right-click any HTTPS link on a supported code host (`github.com`, `raw.githubusercontent.com`, `gitlab.com`, `codeberg.org`, `gist.github.com`, `gist.githubusercontent.com`, `pastebin.com`) and select **Scan Link with Mise Sentinel**.
+4. **Download & Alert Chips**: Click **Open Report** on any scanned download chip, **Inspect** on a clipboard alert notification, or **Inspect in Security Console** on a Pre-Click Risk Preview pill.
+
+***
+
+## 3. Core Workflows & Instructions
+
+### A. Scanning Pasted Scripts & Remote URLs
+1. Open the Security Console to the **Scanner** tab.
+2. To scan a remote script or manifest, paste an HTTPS link from GitHub, GitLab, Codeberg, Gist, or Pastebin into **Remote Script URL** and click **Scan URL** (or press `Enter`). Blob URLs are automatically rewritten to raw endpoints with SSRF guards and a 2 MiB cap.
+3. To scan a local snippet, paste the text into **Paste Script or Payload**, optionally set **Filename Hint** (e.g. `install.sh`, `package.json`, `requirements.txt`, `Cargo.toml`, `loader.py`), and click **Scan Script** (or press `Ctrl + Enter`).
+
+### B. Pre-Click Risk Preview (Shift Detection Left)
+When **Pre-Click Risk Preview on Hover** (`sentinel_preclick_preview`) is enabled:
+1. Hover your pointer over a raw, blob, or paste link on `github.com`, `raw.githubusercontent.com`, `gitlab.com`, `codeberg.org`, `gist.github.com`, `gist.githubusercontent.com`, or `pastebin.com` for **300 ms**.
+2. Casual pass-throughs under 300 ms, scrolling, pressing `Escape`, or navigating immediately cancel the preview with zero network requests.
+3. Sentinel fetches at most **256 KiB** (enforcing 6 requests/minute per host, 1 in-flight request at a time, and a 10-minute in-memory LRU cache) and renders a floating risk pill in the trusted host chrome showing:
+   * Severity badge (`Clean`, `Notice`, `Suspicious`, or `Danger`).
+   * Triggered rule IDs (such as `SH-001`, `SH-008`, `SC-001`).
+   * A 1-line Attack Narrative summary.
+   * A one-click **Inspect in Security Console** button.
+
+### C. Reading the Explainable Attack-Narrative View
+In the **Report** tab, Sentinel presents:
+* **Verdict Banner**: Overall verdict (`CLEAN`, `CAUTION`, `DANGER`) and risk score (`0` to `100`).
+* **Attack Narrative Card**: Groups active findings into up to 5 plain-English stages:
+  1. `Staging or Obfuscation`
+  2. `Remote Fetch`
+  3. `Permission Change or Execution`
+  4. `Persistence or Credential Access`
+  5. `Anti-Forensics or Exfiltration`
+* **Clickable Evidence Badges**: Click any rule badge (for example `SH-008 L3`) on a narrative step to jump directly to and highlight that finding in the list.
+* **Decoded Layers Story**: Shows how multi-layer obfuscated payloads unwrap step-by-step (for example `Layer 1 (base64) -> a command fetching a remote payload`).
+
+#### Report Keyboard Shortcuts
+| Key | Action |
+| :--- | :--- |
+| `j` / `ArrowDown` | Select next finding |
+| `k` / `ArrowUp` | Select previous finding |
+| `s` | Mute or unmute (suppress) the selected rule ID |
+| `l` | Toggle the **Decoded Layers** panel |
+| `q` / `Escape` | Close the Security Console |
+
+### D. Supply-Chain & Package-Install Defence
+Sentinel automatically inspects package manifests whether pasted into the Scanner, previewed on hover, or smuggled inside an archive:
+* **`package.json`**: Audits `preinstall`, `install`, `postinstall`, `prepare`, `preuninstall`, `prepublish`, and `prepublishOnly` hooks through the Shell AST scanner (`SC-001`, `SC-002`, `SC-004`), flags remote URL/VCS/local dependencies (`SC-003`) and `overrides`/`resolutions` URLs (`SC-004`).
+* **`requirements.txt`**: Flags direct URLs and VCS links (`SC-005`), editable/local filesystem paths (`SC-006`), and custom package index overrides such as `--extra-index-url` or `--trusted-host` (`SC-007`).
+* **`Cargo.toml`**: Flags external `git` and non-workspace `path` dependencies (`SC-008`) and custom `build.rs` build script overrides (`SC-009`).
+* **Local Typosquatting Detector**: Uses Damerau-Levenshtein edit distance (1 to 2) and confusable-character normalisation against bundled top-package catalogues for npm, PyPI, and crates.io (`SC-010`).
+* **Archive `node_modules/` Smuggling**: Inspects ZIP, TAR, and TGZ containers for bundled `node_modules/` directories (`ARC-004`), nested `package.json` lifecycle hooks, and embedded native binaries or install scripts (`ARC-005`).
+* **Opt-In Registry Intelligence (`sentinel_pkg_intel`)**: When explicitly enabled (and never in Private Mode), checks `registry.npmjs.org`, `pypi.org`, and `crates.io` to flag non-existent ("hallucinated") packages (`SC-011`) or newly published packages under 7 days old (`SC-012`).
+
+### E. Sandboxed Dynamic Detonation
+Static AST rules can be evaded by runtime-concatenated strings (such as `'fe' + 'tch'`). To inspect a suspicious script dynamically:
+1. Paste or load the script in the **Scanner** tab and click **Detonate in Sandbox**.
+2. Sentinel spawns an ephemeral `worker_threads` worker with a hermetic null-prototype `node:vm` context, frozen prototype intrinsics, strict V8 heap limits (`32 MB` old generation, `8 MB` young generation), and a hard **1.5 s** wall-clock kill timer (`worker.terminate()`).
+3. The sandbox has zero filesystem, `child_process`, network, or Electron IPC access. Instrumented stubs record:
+   * `SENTINEL-DYN-001`: Runtime `eval`, `Function`, or string timer assembly.
+   * `SENTINEL-DYN-002`: Attempted outbound `fetch`, `XMLHttpRequest`, `WebSocket`, or `navigator.sendBeacon` URLs.
+   * `SENTINEL-DYN-003`: Runtime DOM/script injection (`document.write`, `createElement('script')`), Blob synthesis, or ActiveX/WScript calls.
+   * `SENTINEL-DYN-004`: Runtime `WebAssembly` compilation or instantiation.
+4. Extracted runtime strings and URLs are fed back into static scanning and correlated into the Attack Narrative.
+
+### F. Active Quarantine Vault
+1. Downloads flagged as `Danger` with **Auto-Quarantine** enabled are atomically moved to `~/.config/mise-browser/quarantine/` with `0o700`/`0o600` permissions and executable bits stripped.
+2. In **Private Mode** (`MisePrivateProfile`), quarantine stays strictly in memory with zero disk writes.
+3. Open the **Quarantine Vault** tab to **Inspect Report**, **Restore to Downloads** (with explicit confirmation), or **Delete Permanently**.
+4. Attempting to open a `Danger` download from the download shelf requires explicit confirmation via **Open Anyway**.
+
+### G. Community Rule Intelligence Network (Feed Audit & Candidate Export)
+1. Open the **Feed Audit** tab in the Security Console to inspect every locally installed signed community rule alongside its full provenance metadata (`id`, `author`, `createdAt`, `description`, `category`, `falsePositiveNotes`, `testVectors`, and `signature`).
+2. Signed feed updates require a valid Ed25519 signature, monotonically increasing version (anti-rollback), valid rule provenance on every rule, and are blocked in Private Mode.
+3. To share a new pattern manually, fill in the **Submit Rule Candidate** form and click **Preview Scrubbed Candidate**:
+   * Local usernames, home directory paths (`/home/...`, `/Users/...`, `C:\Users\...`), email addresses, SSH private/public keys, Bearer tokens, and API keys are automatically redacted locally.
+   * Inspect the scrubbed JSON preview, then click **Copy Scrubbed JSON** or **Open Pre-Filled GitHub Issue**. (Disabled in Private Mode.)
+
+### H. Social Engineering & ClickFix Guard (Sentinel v3, 100% Local)
+Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard`) in **Preferences > Sentinel** for zero-telemetry, local-only protection against human manipulation:
+* **ClickFix & Clipboard Poisoning Guard (`SENTINEL-SE-001` to `SE-003`)**: Monitors untrusted page clipboard writes (`navigator.clipboard.writeText` and `execCommand('copy')`) and inspects command-like payloads through the Shell AST scanner. Download cradles and obfuscated commands are **auto-cleared** from the clipboard immediately, surfacing a host-chrome coaching card with **Leave Safely** and an explicit single-use **Copy Anyway** override.
+* **Local Credential & Lookalike Domain Guard (`SENTINEL-SE-004` to `SE-008`)**: Evaluates password, OTP, and payment inputs on focus/submit against Punycode/IDN homoglyphs, brand and bookmark lookalikes, cross-origin form actions, raw-IP/free-hosting schemes, and unvisited origins (skipped in Private Mode).
+* **Browser-in-the-Browser (BitB) & Scareware Trap Detector (`SENTINEL-SE-009` to `SE-011`)**: Event-driven detection of fake OAuth overlays, fullscreen dialog/notification scareware bursts, and deceptive browser update lures, offering a one-click **Exit Fullscreen & Close Tab** escape action.
+* **Download Synergy & Narrative (`SENTINEL-SE-012`)**: Correlates downloads from flagged social-engineering origins or disguised double-extension filenames into the Attack Narrative.
+
+***
+
+## 4. Detection Rule Families
+
+| Prefix | Domain | Examples |
+| :--- | :--- | :--- |
+| `SENTINEL-SH-001`..`023` | Shell AST | Piped `curl \| sh`, reverse shells, persistence in `~/.bashrc`, credential access, DNS exfiltration |
+| `SENTINEL-JS-001`..`007` | JavaScript AST | Obfuscated `eval`/`Function`, dynamic timers, clipboard theft |
+| `SENTINEL-PS-001`..`006` | PowerShell AST | `-EncodedCommand`, hidden windows, Defender tampering, `certutil` LOLBin, Run-key persistence |
+| `SENTINEL-PY-001`..`004` | Python AST | Base64 `exec`, dynamic network fetch-and-exec |
+| `SENTINEL-DOC-*` | Document Dissectors | HTML smuggling (`HTML-001`), comment payloads (`HTML-002`), HTA (`HTA-001`), SVG scripts (`SVG-001`), PDF `/JS` & `/Launch`, OLE2/OOXML macros |
+| `SENTINEL-BIN-*` | Binary Dissectors | ELF/PE/Mach-O magic mismatch (`BIN-001`), `.desktop`/`.lnk` shortcuts, RTL/double-extension spoofing (`BIN-005`, `BIN-006`), polyglots (`BIN-007`) |
+| `SENTINEL-ARC-*` | Archive Dissectors | Zip Slip (`ARC-001`), encrypted entries (`ARC-002`), zip bombs (`ARC-003`), scripts & `node_modules/` (`ARC-004`), nesting limits & `node_modules/` binaries/hooks (`ARC-005`) |
+| `SENTINEL-SC-001`..`012` | Supply Chain | npm lifecycle hooks, remote/VCS deps, Python index hijacks, Cargo `build.rs`, typosquatting, non-existent/new packages |
+| `SENTINEL-DYN-001`..`004` | Dynamic Sandbox | Runtime `eval`/`Function`, outbound `fetch`/XHR/WS URLs, DOM/script injection, WASM instantiation |
+| `SENTINEL-KC-001`..`004` | Kill-Chain Correlator | Multi-stage dropper (`KC-001`), stealth persistence (`KC-002`), covert exfiltration (`KC-003`), fetch-and-execute (`KC-004`) |
+| `SENTINEL-SE-001`..`012` | Social Engineering Guard | ClickFix clipboard cradles (`SE-001`..`003`), lookalike/cross-origin credential forms (`SE-004`..`008`), BitB/scareware traps (`SE-009`..`011`), download lure synergy (`SE-012`) |
+| `SENTINEL-AV-*` | Signatures & YARA | EICAR test string, credential path signatures, LOLBin markers |
+
+***
+
+## 5. Architecture & Isolation Summary
+
+* **Lazy Worker Pool** (`main/sentinel/workerPool.js`): Spawns the analysis worker only on first scan and tears it down automatically after 60 seconds of idle time.
+* **Host-Only IPC** (`main/sentinel/ipc.js`, `main/ipcGuard.js`): Every `sentinel:*` IPC channel is restricted to the trusted host browser frame and rejected from guest webviews.
+* **Safe UI Rendering** (`modules/overlays/securityConsole.js`, `modules/overlays/sentinelPreview.js`): All Security Console views and Pre-Click Risk Preview pills render strictly via `document.createElement` and `textContent` with zero `innerHTML`.
+* **Gate G6 Isolation Boundary**: Only `main/sentinel/detonation/sandboxWorker.js` imports `node:vm`, confined inside a disposable `worker_threads` worker with strict V8 heap limits and hard wall-clock termination.
+
+***
+
+## 6. Licensing, Signed Feeds & Brand Notice
+
+* **Engine vs. Signed Feed Model**: The Mise Sentinel scanning engine in this repository is licensed under GPLv3 ([LICENSE](LICENSE)). Curated threat signatures and kill-chain scoring rules are distributed separately as Ed25519-signed rule feeds bundled into official releases.
+* **Brand & Naming Notice**: Consistent with Section 7 of GPLv3, the code licence does not grant permission to use the **"Mise Sentinel"** or **"Mise Browser"** names or project branding on modified forks or unofficial distributions. Forks must rebrand and use separate update and feed endpoints.
+* **Rule Contributions**: External rule candidates and engine contributions are accepted under the [Contributor Licence Agreement](CLA.md).

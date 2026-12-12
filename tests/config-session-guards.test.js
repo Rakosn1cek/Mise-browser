@@ -351,6 +351,23 @@ const sessionStore = require('../main/sessionStore');
                 active_tabs: { 'Workspace 1': 1 }
             }), true, 'Valid active_tabs payload must be accepted');
 
+            // 10f-2: Valid glance object accepted; malformed glance rejected
+            assert.strictEqual(await saveSessionHandler(null, {
+                current_workspace: 'Workspace 1',
+                workspaces: { 'Workspace 1': ['https://duckduckgo.com'] },
+                glance: { open: true, url: 'https://example.com', mode: 'normal', geometry: { left: 10, top: 20, width: 600, height: 400 } }
+            }), true, 'Valid glance session payload must be accepted');
+            assert.strictEqual(await saveSessionHandler(null, {
+                current_workspace: 'Workspace 1',
+                workspaces: { 'Workspace 1': ['https://duckduckgo.com'] },
+                glance: 'invalid-glance'
+            }), false, 'Non-object glance payload must be rejected');
+            assert.strictEqual(await saveSessionHandler(null, {
+                current_workspace: 'Workspace 1',
+                workspaces: { 'Workspace 1': ['https://duckduckgo.com'] },
+                glance: { open: true, url: 'https://example.com', mode: 'bogus', geometry: null }
+            }), false, 'Invalid glance mode must be rejected');
+
             // 10g: Oversized session payload (> 5 MB) rejected
             const largeTabList = [];
             for (let i = 0; i < 600; i++) {

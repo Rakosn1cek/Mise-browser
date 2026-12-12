@@ -1,6 +1,7 @@
 // modules/overlays/commands/toolsCommands.js
 // Command Palette definitions for Tools & Notes and User Scripts & Styles
 
+import { state } from '../../state.js';
 import { toggleBookmarksOverlay, promptQuickmark, addCurrentPageToBookmarks } from '../bookmarks.js';
 
 export const TOOLS_COMMANDS = [
@@ -281,6 +282,44 @@ export const TOOLS_COMMANDS = [
         actionId: 'toggle-reader-view',
         keywords: ['reader', 'view', 'read', 'article', 'distill', 'clean', 'typography', 'book'],
         action: () => window.toggleReaderViewOnActiveTab && window.toggleReaderViewOnActiveTab()
+    },
+    {
+        id: 'open-security-console',
+        title: 'Open Mise Sentinel Security Console',
+        desc: 'Inspect scripts, remote URLs, AST reports, and Quarantine Vault',
+        details: 'Opens the Mise Sentinel terminal-style Security Console for on-demand script analysis and report inspection.',
+        category: 'Tools & Notes',
+        icon: 'fa-solid fa-shield-halved',
+        keywords: ['sentinel', 'security', 'antivirus', 'scan', 'ast', 'console'],
+        isVisible: () => Boolean(state.sentinelEnabled),
+        action: () => window.openSecurityConsole && window.openSecurityConsole({ tab: 'scanner' })
+    },
+    {
+        id: 'open-quarantine-vault',
+        title: 'Open Mise Sentinel Quarantine Vault',
+        desc: 'Inspect, restore, or permanently delete quarantined downloads',
+        details: 'Opens the Quarantine Vault tab inside the Mise Sentinel Security Console.',
+        category: 'Tools & Notes',
+        icon: 'fa-solid fa-vault',
+        keywords: ['sentinel', 'quarantine', 'vault', 'restore', 'delete'],
+        isVisible: () => Boolean(state.sentinelEnabled),
+        action: () => window.openQuarantineVault && window.openQuarantineVault()
+    },
+    {
+        id: 'scan-clipboard-sentinel',
+        title: 'Scan Clipboard with Mise Sentinel',
+        desc: 'Run AST script analysis on current clipboard contents',
+        details: 'Reads clipboard text and opens the Mise Sentinel Security Console with the AST and deobfuscation report.',
+        category: 'Tools & Notes',
+        icon: 'fa-solid fa-clipboard-check',
+        keywords: ['sentinel', 'clipboard', 'pastejacking', 'scan'],
+        isVisible: () => Boolean(state.sentinelEnabled),
+        action: async () => {
+            if (navigator.clipboard && typeof navigator.clipboard.readText === 'function' && window.openSecurityConsole) {
+                const text = await navigator.clipboard.readText().catch(() => '');
+                window.openSecurityConsole({ text });
+            }
+        }
     },
 
     // User Scripts & Styles

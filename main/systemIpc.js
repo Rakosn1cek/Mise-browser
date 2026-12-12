@@ -7,6 +7,7 @@ const security = require('../security');
 const config = require('./config');
 const { threatShield } = require('./threatShield');
 const { isPrivateSession } = require('./sessionUtils');
+const { fsPathToFileUrl, fileUrlToFsPath } = require('./urlUtils');
 
 let mediaOffloadModule = null;
 function getMediaOffload() {
@@ -538,6 +539,7 @@ function registerSystemIpc(ipcMain, options = {}) {
     };
 
     getUpdater().setMainWindowGetter(resolveWindow);
+    require('./sentinel/ipc').registerSentinelIpc(ipcMain, { getSentinel: options.getSentinel, loadBrowserConfig: config.loadBrowserConfig });
 
     const sendNotification = (title, body) => {
         if (options && typeof options.sendNotification === 'function') {
@@ -557,7 +559,7 @@ function registerSystemIpc(ipcMain, options = {}) {
     });
 
     ipcMain.on('get-pdf-viewer-path', (event) => {
-        event.returnValue = 'file://' + path.join(appDir, 'assets', 'pdfjs', 'viewer.html');
+        event.returnValue = fsPathToFileUrl(path.join(appDir, 'assets', 'pdfjs', 'viewer.html'));
     });
 
     ipcMain.on('get-pdf-viewer-url', (event, targetUrl) => {
@@ -565,19 +567,19 @@ function registerSystemIpc(ipcMain, options = {}) {
     });
 
     ipcMain.on('get-whats-new-path', (event) => {
-        event.returnValue = 'file://' + path.join(appDir, 'assets', 'whats-new.html');
+        event.returnValue = fsPathToFileUrl(path.join(appDir, 'assets', 'whats-new.html'));
     });
 
     ipcMain.on('get-welcome-path', (event) => {
-        event.returnValue = 'file://' + path.join(appDir, 'assets', 'welcome.html');
+        event.returnValue = fsPathToFileUrl(path.join(appDir, 'assets', 'welcome.html'));
     });
 
     ipcMain.on('get-new-tab-url', (event) => {
-        event.returnValue = 'file://' + path.join(appDir, 'assets', 'newtab.html');
+        event.returnValue = fsPathToFileUrl(path.join(appDir, 'assets', 'newtab.html'));
     });
 
     ipcMain.on('get-error-page-path', (event) => {
-        event.returnValue = 'file://' + path.join(appDir, 'assets', 'error.html');
+        event.returnValue = fsPathToFileUrl(path.join(appDir, 'assets', 'error.html'));
     });
 
     ipcMain.on('get-guest-bootstrap-config', (event, payload) => {
@@ -589,17 +591,20 @@ function registerSystemIpc(ipcMain, options = {}) {
                 isTrusted: true,
                 webrtcPolicy: 'default_public_interface_only',
                 googleSignInUserAgent: '',
-                pdfViewerPath: 'file://' + path.join(appDir, 'assets', 'pdfjs', 'viewer.html'),
-                errorPagePath: 'file://' + path.join(appDir, 'assets', 'error.html'),
-                newTabUrl: 'file://' + path.join(appDir, 'assets', 'newtab.html')
+                sentinelSocialGuard: false,
+                pdfViewerPath: fsPathToFileUrl(path.join(appDir, 'assets', 'pdfjs', 'viewer.html')),
+                errorPagePath: fsPathToFileUrl(path.join(appDir, 'assets', 'error.html')),
+                newTabUrl: fsPathToFileUrl(path.join(appDir, 'assets', 'newtab.html'))
             };
             return;
         }
         const isTrusted = security.isTrustedDomain(cleanHost);
         let webrtcPolicy = 'default_public_interface_only';
+        let sentinelSocialGuard = false;
         if (!isTrusted) {
             const cfg = config.loadBrowserConfig();
             webrtcPolicy = cfg.webrtc_policy || 'default_public_interface_only';
+            sentinelSocialGuard = Boolean(cfg && cfg.sentinel_enabled === true && cfg.sentinel_social_guard === true);
         }
         const googleSignInUserAgent = cleanHost === 'accounts.google.com'
             ? security.getGoogleSignInUserAgent(cleanHost)
@@ -608,6 +613,7 @@ function registerSystemIpc(ipcMain, options = {}) {
             isTrusted,
             webrtcPolicy,
             googleSignInUserAgent,
+            sentinelSocialGuard,
             pdfViewerPath: '',
             errorPagePath: '',
             newTabUrl: ''
@@ -624,17 +630,11 @@ function registerSystemIpc(ipcMain, options = {}) {
         const resolvedPdfPath = security.validatePdfAccess(token, sourceUrl, event.sender ? event.sender.getURL() : '', senderId);
 
         if (sourceUrl.startsWith('file://') || sourceUrl.startsWith('/')) {
-            let filePath = sourceUrl;
-            if (sourceUrl.startsWith('file://')) {
-                try {
-                    filePath = new URL(sourceUrl).pathname;
-                } catch (e) {
-                    filePath = sourceUrl.replace(/^file:\/\//, '');
-                }
-            }
-            filePath = decodeURIComponent(filePath);
+            const filePath = sourceUrl.startsWith('file://')
+                ? (fileUrlToFsPath(sourceUrl) || '')
+                : sourceUrl;
             const safePath = resolvedPdfPath || filePath;
-            if (!fs.existsSync(safePath)) {
+            if (!safePath || !fs.existsSync(safePath)) {
                 throw new Error(`Local file not found: ${safePath}`);
             }
             const data = await fs.promises.readFile(safePath);
@@ -702,8 +702,7 @@ function registerSystemIpc(ipcMain, options = {}) {
                 }
                 await fs.promises.writeFile(filePath, buf);
             } else if (url && (url.startsWith('file://') || url.startsWith('/'))) {
-                let srcPath = url.startsWith('file://') ? new URL(url).pathname : url;
-                srcPath = decodeURIComponent(srcPath);
+                const srcPath = url.startsWith('file://') ? (fileUrlToFsPath(url) || '') : url;
                 await fs.promises.copyFile(resolvedPdfPath || srcPath, filePath);
             } else if (url && (url.startsWith('http://') || url.startsWith('https://'))) {
                 const netFetch = (callerSession && callerSession.net && typeof callerSession.net.fetch === 'function')
@@ -777,6 +776,16 @@ function registerSystemIpc(ipcMain, options = {}) {
         if (!sanitised) return;
 
         clipboard.writeText(sanitised);
+
+        const cfg = config.loadBrowserConfig();
+        if (cfg && cfg.sentinel_enabled === true && typeof options.getSentinel === 'function') {
+            require('./sentinel/hooks').inspectStagedTerminalCommand(sanitised, {
+                getMainWindow: resolveWindow,
+                sendNotification,
+                sentinel: options.getSentinel(),
+                loadBrowserConfig: config.loadBrowserConfig
+            }).catch(() => {});
+        }
 
         const platform = process.platform;
         if (platform === 'linux') {
@@ -1020,6 +1029,23 @@ function registerSystemIpc(ipcMain, options = {}) {
     ipcMain.handle('get-threat-shield-status', () => threatShield.getStatus());
 
     ipcMain.handle('threat-shield-bypass-host', (event, host) => threatShield.allowHostForSession(host));
+
+    ipcMain.handle('threat-shield-refresh', async () => {
+        const current = threatShield.getStatus();
+        if (!current.enabled) {
+            return { success: false, error: 'Threat protection is disabled', status: current };
+        }
+        try {
+            await threatShield.refresh();
+            return { success: true, status: threatShield.getStatus() };
+        } catch (err) {
+            return {
+                success: false,
+                error: err && err.message ? err.message : String(err),
+                status: threatShield.getStatus()
+            };
+        }
+    });
 
     ipcMain.handle('get-workspace-cache-sizes', async (event, workspaces) => {
         return getWorkspaceCacheSizes(workspaces, options.getSessionForContext);

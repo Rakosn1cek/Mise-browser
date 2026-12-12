@@ -531,7 +531,7 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
 
 .bottom-theme-layout {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
     margin-top: auto;
@@ -560,7 +560,8 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
 }
 
 #reader-view-btn.active,
-#dark-reader-btn.active {
+#dark-reader-btn.active,
+#preferences-btn.active {
     color: var(--accent);
     border-color: var(--accent);
 }

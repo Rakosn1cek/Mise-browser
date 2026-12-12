@@ -32,8 +32,112 @@ function countBlockingRules(text) {
     return ruleCount;
 }
 
+const HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const IGNORED_HOSTS = new Set(['localhost', 'localhost.localdomain', 'local', 'broadcasthost', '0.0.0.0', '127.0.0.1', '::1']);
+
+function extractHostsRules(text) {
+    const hosts = new Set();
+    let start = 0;
+    const len = text.length;
+    while (start < len) {
+        const nl = text.indexOf('\n', start);
+        const end = nl === -1 ? len : nl;
+        let line = text.slice(start, end).trim();
+        start = nl === -1 ? len : nl + 1;
+        if (!line || line.charCodeAt(0) === 35) continue;
+        const hashIdx = line.indexOf('#');
+        if (hashIdx !== -1) line = line.slice(0, hashIdx).trim();
+        if (!line) continue;
+
+        let sp = 0;
+        while (sp < line.length && line.charCodeAt(sp) > 32) sp += 1;
+        while (sp < line.length && line.charCodeAt(sp) <= 32) sp += 1;
+        if (sp >= line.length) continue;
+
+        let endHost = sp;
+        while (endHost < line.length && line.charCodeAt(endHost) > 32) endHost += 1;
+        const host = line.slice(sp, endHost).toLowerCase();
+        if (!host || IGNORED_HOSTS.has(host) || !HOSTNAME_RE.test(host)) continue;
+        hosts.add(host);
+    }
+    if (hosts.size === 0) return { text: '', ruleCount: 0 };
+    const rules = [];
+    for (const host of hosts) {
+        rules.push(`||${host}^`);
+    }
+    return { text: rules.join('\n'), ruleCount: hosts.size };
+}
+
+function extractUrlFeedRules(text) {
+    const hosts = new Set();
+    let start = 0;
+    const len = text.length;
+    while (start < len) {
+        const nl = text.indexOf('\n', start);
+        const end = nl === -1 ? len : nl;
+        const line = text.slice(start, end).trim();
+        start = nl === -1 ? len : nl + 1;
+        if (!line || line.charCodeAt(0) === 35) continue;
+        try {
+            const parsed = new URL(line);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
+            const host = parsed.hostname.toLowerCase();
+            if (!host || IGNORED_HOSTS.has(host) || !HOSTNAME_RE.test(host)) continue;
+            hosts.add(host);
+        } catch (_) {}
+    }
+    if (hosts.size === 0) return { text: '', ruleCount: 0 };
+    const rules = [];
+    for (const host of hosts) {
+        rules.push(`||${host}^`);
+    }
+    return { text: rules.join('\n'), ruleCount: hosts.size };
+}
+
+function normaliseFeedText(rawText, format = 'adblock') {
+    if (format === 'hosts') return extractHostsRules(rawText);
+    if (format === 'urls') return extractUrlFeedRules(rawText);
+    return { text: rawText, ruleCount: countBlockingRules(rawText) };
+}
+
 const THREAT_FEED_URL = 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.medium.txt';
-const MAX_AGE_MS = 12 * 60 * 60 * 1000;
+const THREAT_TIERS = {
+    standard: [
+        {
+            id: 'hagezi-tif-medium',
+            name: 'HaGeZi TIF Medium',
+            url: THREAT_FEED_URL,
+            format: 'adblock',
+            minRules: 1000
+        }
+    ],
+    strict: [
+        {
+            id: 'hagezi-tif-full',
+            name: 'HaGeZi TIF Full',
+            url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.txt',
+            format: 'adblock',
+            minRules: 1000
+        },
+        {
+            id: 'urlhaus-hostfile',
+            name: 'Abuse.ch URLhaus',
+            url: 'https://urlhaus.abuse.ch/downloads/hostfile/',
+            format: 'hosts',
+            minRules: 100
+        },
+        {
+            id: 'openphish',
+            name: 'OpenPhish Community',
+            url: 'https://openphish.com/feed.txt',
+            format: 'urls',
+            minRules: 50
+        }
+    ]
+};
+const VALID_THREAT_TIERS = new Set(Object.keys(THREAT_TIERS));
+
+const MAX_AGE_MS = 4 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 60_000;
 const MAX_FEED_BYTES = 32 * 1024 * 1024;
@@ -41,6 +145,8 @@ const MIN_RULES = 1000;
 
 const CACHE_FILENAME = 'threat_shield_cache.bin';
 const META_FILENAME = 'threat_shield_meta.json';
+const STRICT_CACHE_FILENAME = 'threat_shield_cache_strict.bin';
+const STRICT_META_FILENAME = 'threat_shield_meta_strict.json';
 
 function defaultLog(msg, data) {
     try {
@@ -54,6 +160,10 @@ async function unlinkIfExists(targetPath) {
     } catch (_) {}
 }
 
+function normaliseTier(value) {
+    return VALID_THREAT_TIERS.has(value) ? value : 'standard';
+}
+
 function createThreatShield({
     fetchImpl = globalThis.fetch,
     compile = (lists) => require('../adblocker-build').compileEngine(lists, undefined, { loadCosmeticFilters: false }),
@@ -61,23 +171,31 @@ function createThreatShield({
     log = defaultLog
 } = {}) {
     let enabled = false;
+    let tier = 'standard';
     let engine = null;
-    let meta = { updatedAt: null, ruleCount: 0 };
+    let meta = { updatedAt: null, ruleCount: 0, tier: 'standard', feeds: [] };
     let refreshing = null;
     let timer = null;
     let cacheDir = null;
+    let lastError = null;
     const bypassHosts = new Set();
 
-    function getCachePaths() {
+    function getCachePaths(targetTier = tier) {
         if (!cacheDir) return null;
+        if (targetTier === 'strict') {
+            return {
+                binPath: path.join(cacheDir, STRICT_CACHE_FILENAME),
+                metaPath: path.join(cacheDir, STRICT_META_FILENAME)
+            };
+        }
         return {
             binPath: path.join(cacheDir, CACHE_FILENAME),
             metaPath: path.join(cacheDir, META_FILENAME)
         };
     }
 
-    async function loadFromCache() {
-        const paths = getCachePaths();
+    async function loadFromCache(targetTier = tier) {
+        const paths = getCachePaths(targetTier);
         if (!paths) return;
         try {
             const [binBuf, metaRaw] = await Promise.all([
@@ -87,72 +205,130 @@ function createThreatShield({
             const parsedMeta = JSON.parse(metaRaw);
             const { FiltersEngine } = ensureAdblockerLoaded();
             const loadedEngine = FiltersEngine.deserialize(binBuf);
-            if (!enabled) return;
+            if (!enabled || targetTier !== tier) return;
             engine = loadedEngine;
             meta = {
                 updatedAt: typeof parsedMeta?.updatedAt === 'number' ? parsedMeta.updatedAt : null,
-                ruleCount: typeof parsedMeta?.ruleCount === 'number' ? parsedMeta.ruleCount : 0
+                ruleCount: typeof parsedMeta?.ruleCount === 'number' ? parsedMeta.ruleCount : 0,
+                tier: targetTier,
+                feeds: Array.isArray(parsedMeta?.feeds) ? parsedMeta.feeds : []
             };
         } catch (err) {
             if (err && err.code !== 'ENOENT') {
                 await Promise.all([unlinkIfExists(paths.binPath), unlinkIfExists(paths.metaPath)]);
             }
-            engine = null;
-            meta = { updatedAt: null, ruleCount: 0 };
+            if (targetTier === tier) {
+                engine = null;
+                meta = { updatedAt: null, ruleCount: 0, tier: targetTier, feeds: [] };
+            }
         }
     }
 
-    async function doRefresh() {
+    async function readResponseText(res) {
+        const contentLength = Number(res.headers?.get?.('content-length'));
+        if (Number.isFinite(contentLength) && contentLength > MAX_FEED_BYTES) {
+            throw new Error(`Threat feed content-length exceeds limit (${contentLength} bytes)`);
+        }
+        if (res.body && typeof res.body.getReader === 'function') {
+            const reader = res.body.getReader();
+            const chunks = [];
+            let total = 0;
+            try {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
+                    total += chunk.byteLength;
+                    if (total > MAX_FEED_BYTES) {
+                        await reader.cancel().catch(() => {});
+                        throw new Error('Threat feed payload exceeds maximum allowed size');
+                    }
+                    chunks.push(chunk);
+                }
+            } finally {
+                if (typeof reader.releaseLock === 'function') {
+                    try { reader.releaseLock(); } catch (_) {}
+                }
+            }
+            return Buffer.concat(chunks, total).toString('utf8');
+        }
+        const text = await res.text();
+        if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > MAX_FEED_BYTES) {
+            throw new Error('Threat feed payload exceeds maximum allowed size');
+        }
+        return text;
+    }
+
+    async function fetchFeed(feedDef) {
+        const res = await fetchImpl(feedDef.url, {
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+        });
+        if (!res || !res.ok) {
+            throw new Error(`HTTP ${res?.status ?? 'unknown'}`);
+        }
+        const rawText = await readResponseText(res);
+        const normalised = normaliseFeedText(rawText, feedDef.format);
+        const minRules = typeof feedDef.minRules === 'number' ? feedDef.minRules : MIN_RULES;
+        if (normalised.ruleCount < minRules) {
+            throw new Error(`Insufficient rules (${normalised.ruleCount})`);
+        }
+        return {
+            id: feedDef.id,
+            name: feedDef.name,
+            text: normalised.text,
+            ruleCount: normalised.ruleCount
+        };
+    }
+
+    async function doRefresh(targetTier = tier) {
         try {
-            const res = await fetchImpl(THREAT_FEED_URL, {
-                signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
-            });
-            if (!res || !res.ok) {
-                throw new Error(`Threat feed HTTP error: ${res?.status ?? 'unknown'}`);
-            }
-            const contentLength = Number(res.headers?.get?.('content-length'));
-            if (Number.isFinite(contentLength) && contentLength > MAX_FEED_BYTES) {
-                throw new Error(`Threat feed content-length exceeds limit (${contentLength} bytes)`);
-            }
-            let text = '';
-            if (res.body && typeof res.body.getReader === 'function') {
-                const reader = res.body.getReader();
-                const chunks = [];
-                let total = 0;
-                try {
-                    while (true) {
-                        const { done, value } = await reader.read();
-                        if (done) break;
-                        const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
-                        total += chunk.byteLength;
-                        if (total > MAX_FEED_BYTES) {
-                            await reader.cancel().catch(() => {});
-                            throw new Error('Threat feed payload exceeds maximum allowed size');
-                        }
-                        chunks.push(chunk);
-                    }
-                } finally {
-                    if (typeof reader.releaseLock === 'function') {
-                        try { reader.releaseLock(); } catch (_) {}
-                    }
-                }
-                text = Buffer.concat(chunks, total).toString('utf8');
-            } else {
-                text = await res.text();
-                if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > MAX_FEED_BYTES) {
-                    throw new Error('Threat feed payload exceeds maximum allowed size');
-                }
-            }
-
-            const ruleCount = countBlockingRules(text);
-            if (ruleCount < MIN_RULES) {
-                throw new Error(`Threat feed rejected due to insufficient rules (${ruleCount})`);
-            }
-
-            const bytes = await compile([text]);
+            const feedDefs = THREAT_TIERS[targetTier] || THREAT_TIERS.standard;
+            const settled = await Promise.allSettled(feedDefs.map((f) => fetchFeed(f)));
             const updatedAt = now();
-            const nextMeta = { updatedAt, ruleCount };
-            const paths = getCachePaths();
+            const validTexts = [];
+            const feedStatuses = [];
+            const failedNames = [];
+            let totalRules = 0;
+
+            for (let i = 0; i < feedDefs.length; i += 1) {
+                const def = feedDefs[i];
+                const outcome = settled[i];
+                if (outcome.status === 'fulfilled') {
+                    validTexts.push(outcome.value.text);
+                    totalRules += outcome.value.ruleCount;
+                    feedStatuses.push({
+                        id: def.id,
+                        name: def.name,
+                        ok: true,
+                        ruleCount: outcome.value.ruleCount,
+                        updatedAt,
+                        error: null
+                    });
+                } else {
+                    const errMsg = outcome.reason?.message || String(outcome.reason);
+                    failedNames.push(def.name);
+                    feedStatuses.push({
+                        id: def.id,
+                        name: def.name,
+                        ok: false,
+                        ruleCount: 0,
+                        updatedAt: null,
+                        error: errMsg
+                    });
+                }
+            }
+
+            if (validTexts.length === 0) {
+                if (targetTier === tier) {
+                    meta = { ...meta, feeds: feedStatuses };
+                }
+                const firstErr = feedStatuses[0]?.error || 'All threat feeds failed';
+                throw new Error(feedDefs.length === 1 ? `Threat feed failed: ${firstErr}` : `All threat feeds failed (${firstErr})`);
+            }
+
+            const bytes = await compile(validTexts);
+            const nextMeta = { updatedAt, ruleCount: totalRules, tier: targetTier, feeds: feedStatuses };
+            const paths = getCachePaths(targetTier);
             if (paths) {
                 await Promise.all([
                     atomicWriteFile(paths.binPath, bytes, { dirMode: 0o700 }),
@@ -160,19 +336,24 @@ function createThreatShield({
                 ]);
             }
 
-            if (enabled) {
+            if (enabled && targetTier === tier) {
                 const { FiltersEngine } = ensureAdblockerLoaded();
                 engine = FiltersEngine.deserialize(bytes);
+                meta = nextMeta;
+                lastError = failedNames.length > 0
+                    ? `Partial refresh: ${failedNames.join(', ')} failed`
+                    : null;
             }
-            meta = nextMeta;
         } catch (err) {
-            log('Threat shield refresh failed', { error: err?.message || String(err) });
+            lastError = err?.message || String(err);
+            log('Threat shield refresh failed', { error: lastError, tier: targetTier });
             throw err;
         }
     }
 
     function refresh() {
-        refreshing ??= doRefresh().finally(() => {
+        const targetTier = tier;
+        refreshing ??= doRefresh(targetTier).finally(() => {
             refreshing = null;
         });
         return refreshing;
@@ -197,7 +378,7 @@ function createThreatShield({
         if (on) {
             enabled = true;
             if (!engine) {
-                await loadFromCache();
+                await loadFromCache(tier);
             }
             if (!enabled) return;
             stopTimer();
@@ -210,11 +391,30 @@ function createThreatShield({
         }
         enabled = false;
         engine = null;
+        lastError = null;
         stopTimer();
     }
 
-    async function init({ userDataDir, enabled: initialEnabled = false } = {}) {
+    async function setTier(nextTier) {
+        const cleanTier = normaliseTier(nextTier);
+        if (cleanTier === tier) return;
+        tier = cleanTier;
+        refreshing = null;
+        engine = null;
+        lastError = null;
+        meta = { updatedAt: null, ruleCount: 0, tier: cleanTier, feeds: [] };
+        if (enabled) {
+            await loadFromCache(cleanTier);
+            if (enabled && tier === cleanTier) {
+                checkFreshness();
+            }
+        }
+    }
+
+    async function init({ userDataDir, enabled: initialEnabled = false, tier: initialTier = 'standard' } = {}) {
         cacheDir = userDataDir || null;
+        tier = normaliseTier(initialTier);
+        meta = { updatedAt: null, ruleCount: 0, tier, feeds: [] };
         await setEnabled(initialEnabled);
     }
 
@@ -259,11 +459,17 @@ function createThreatShield({
     }
 
     function getStatus() {
+        const stale = enabled && (!meta.updatedAt || (now() - meta.updatedAt > MAX_AGE_MS));
         return {
             enabled,
             ready: Boolean(engine),
+            refreshing: Boolean(refreshing),
+            stale,
+            tier,
             ruleCount: meta.ruleCount,
-            updatedAt: meta.updatedAt
+            updatedAt: meta.updatedAt,
+            lastError,
+            feeds: Array.isArray(meta.feeds) ? meta.feeds.map((f) => ({ ...f })) : []
         };
     }
 
@@ -274,6 +480,7 @@ function createThreatShield({
     return {
         init,
         setEnabled,
+        setTier,
         checkFreshness,
         refresh,
         shouldBlock,
@@ -287,6 +494,8 @@ const threatShield = createThreatShield();
 
 module.exports = {
     THREAT_FEED_URL,
+    THREAT_TIERS,
+    VALID_THREAT_TIERS,
     MAX_AGE_MS,
     CHECK_INTERVAL_MS,
     FETCH_TIMEOUT_MS,

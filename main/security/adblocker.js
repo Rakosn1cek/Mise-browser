@@ -19,6 +19,7 @@ const { getTrustedDomains, isUserTrustedDomain, onTrustedDomainsChange } = requi
 const { GOOGLE_GLIF_URL_RE, extractWrappedMediaUrl, isTrustedPageRequest } = require('./requestHeaders');
 const { PDF_VIEWER_PREFIX, mintPdfViewerUrl } = require('./pdfBridge');
 const { maybeCleanNavigationUrl } = require('./urlTracking');
+const { fsPathToFileUrl } = require('../urlUtils');
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const ERROR_PAGE_PATH = path.join(ROOT_DIR, 'assets', 'error.html');
@@ -163,7 +164,7 @@ function buildErrorPageUrl(targetUrl, errorCode, errorDesc) {
         code: String(errorCode || ''),
         desc: String(errorDesc || '')
     });
-    return `file://${ERROR_PAGE_PATH}?${query.toString()}`;
+    return `${fsPathToFileUrl(ERROR_PAGE_PATH)}?${query.toString()}`;
 }
 
 function resolveRequestWebContents(details) {
@@ -203,8 +204,8 @@ function attachNetworkHandlers(targetSession) {
         // (handlers attach once adblocker initialisation resolves).
         if (getThreatShield().shouldBlock(details, { isTrustedHost: isUserTrustedDomain, getRequest: getParsedRequest })) {
             callback({ cancel: true });
+            const targetWc = resolveRequestWebContents(details);
             if (details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') {
-                const targetWc = resolveRequestWebContents(details);
                 if (targetWc && (typeof targetWc.isDestroyed !== 'function' || !targetWc.isDestroyed())) {
                     const errorPageUrl = buildErrorPageUrl(url, -20, 'ERR_BLOCKED_BY_CLIENT');
                     setImmediate(() => {
@@ -213,6 +214,23 @@ function attachNetworkHandlers(targetSession) {
                         if (cur.startsWith('file:') && cur.includes('error.html')) return;
                         Promise.resolve(targetWc.loadURL(errorPageUrl)).catch(() => {});
                     });
+                }
+            } else {
+                const hostWc = targetWc && targetWc.hostWebContents ? targetWc.hostWebContents : null;
+                if (hostWc && typeof hostWc.send === 'function' && (typeof hostWc.isDestroyed !== 'function' || !hostWc.isDestroyed())) {
+                    let blockedHost = '';
+                    try {
+                        const reqHost = getParsedRequest()?.hostname;
+                        blockedHost = String(reqHost || new URL(url).hostname || '').toLowerCase().slice(0, 253);
+                    } catch (_) {}
+                    const wcId = typeof targetWc.id === 'number' ? targetWc.id : details.webContentsId;
+                    if (typeof wcId === 'number') {
+                        hostWc.send('threat-shield-subresource-blocked', {
+                            webContentsId: wcId,
+                            host: blockedHost,
+                            resourceType: String(details.resourceType || 'other')
+                        });
+                    }
                 }
             }
             return;

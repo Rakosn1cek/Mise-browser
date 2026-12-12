@@ -83,7 +83,7 @@ export function renderPaletteInspector(cmd) {
     }
 
     if (cmd.id === 'terminal-fallback') {
-        card.innerHTML = `<div class="palette-inspector-hero"><div class="palette-inspector-icon"><i class="fa-solid fa-terminal"></i></div><div class="palette-inspector-heading"><h2 class="palette-inspector-title">Terminal Oversight</h2><span class="palette-inspector-badge">Air-Gapped Shell</span></div></div>${buildInspectorSection('Command', `<p class="palette-inspector-text">${escapeHtml(cmd.title)}</p>`)}${buildInspectorSection('Architecture', `<p class="palette-inspector-text">${escapeHtml(cmd.details || cmd.desc)}</p>`)}${buildInspectorSection('Workflow Tip', `<div class="palette-inspector-tip">${escapeHtml(cmd.tip || 'Press Enter to execute in external terminal.')}</div>`)}<button type="button" class="palette-inspector-execute-btn" id="PaletteInspectorExecuteBtn"><i class="fa-solid fa-play"></i><span>Execute Terminal Command</span></button>`;
+        card.innerHTML = `<div class="palette-inspector-hero"><div class="palette-inspector-icon"><i class="fa-solid fa-terminal"></i></div><div class="palette-inspector-heading"><h2 class="palette-inspector-title">Terminal Handshake</h2><span class="palette-inspector-badge">Air-Gapped Shell</span></div></div>${buildInspectorSection('Command', `<p class="palette-inspector-text">${escapeHtml(cmd.title)}</p>`)}${buildInspectorSection('Architecture', `<p class="palette-inspector-text">${escapeHtml(cmd.details || cmd.desc)}</p>`)}${buildInspectorSection('Workflow Tip', `<div class="palette-inspector-tip">${escapeHtml(cmd.tip || 'Press Enter to execute in external terminal.')}</div>`)}<button type="button" class="palette-inspector-execute-btn" id="PaletteInspectorExecuteBtn"><i class="fa-solid fa-play"></i><span>Execute Terminal Command</span></button>`;
     } else {
         const shortcutHtml = formatShortcutBadges(getCommandShortcut(cmd));
         const categoryName = cmd.category || cmd.displayCategory || 'General';
@@ -110,9 +110,10 @@ export function filterPaletteCommands(filterText) {
 
     listContainer.innerHTML = '';
 
+    const visibleCommands = COMMAND_DEFINITIONS.filter(cmd => typeof cmd.isVisible !== 'function' || cmd.isVisible());
     const candidateCommands = activeCategoryFilter === 'all'
-        ? COMMAND_DEFINITIONS
-        : COMMAND_DEFINITIONS.filter(cmd => cmd.category === activeCategoryFilter);
+        ? visibleCommands
+        : visibleCommands.filter(cmd => cmd.category === activeCategoryFilter);
 
     const matches = [];
     if (!search) {
@@ -144,9 +145,9 @@ export function filterPaletteCommands(filterText) {
                 id: 'terminal-fallback',
                 title: `Run in terminal: "${filterText}"`,
                 desc: 'Pass command to air-gapped terminal protocol on Enter',
-                details: 'Executes this input string in your external desktop terminal via the isolated oversight security protocol.',
+                details: 'Executes this input string in your external desktop terminal via the air-gapped clipboard handshake.',
                 tip: 'Press Enter or click Execute to copy and invoke the terminal command.',
-                displayCategory: 'Terminal Oversight',
+                displayCategory: 'Terminal Handshake',
                 category: 'Terminal',
                 icon: 'fa-solid fa-terminal',
                 shortcut: 'Enter',

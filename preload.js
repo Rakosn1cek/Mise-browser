@@ -192,12 +192,40 @@ contextBridge.exposeInMainWorld('miseAPI', {
     refreshFilterLists: () => ipcRenderer.invoke('refresh-filter-lists'),
     getThreatShieldStatus: () => ipcRenderer.invoke('get-threat-shield-status'),
     bypassThreatHost: (host) => ipcRenderer.invoke('threat-shield-bypass-host', host),
+    refreshThreatShield: () => ipcRenderer.invoke('threat-shield-refresh'),
+    onThreatSubresourceBlocked: (callback) => {
+        const handler = (event, payload) => callback(payload);
+        ipcRenderer.on('threat-shield-subresource-blocked', handler);
+        return () => ipcRenderer.removeListener('threat-shield-subresource-blocked', handler);
+    },
     getMediaOffloadStatus: () => ipcRenderer.invoke('get-media-offload-status'),
     launchMediaOffload: (url) => ipcRenderer.invoke('launch-media-offload', url),
     isCandidateMediaUrl: (url) => ipcRenderer.sendSync('is-candidate-media-url', url),
     getTaskManagerMetrics: (options) => ipcRenderer.invoke('get-task-manager-metrics', options),
     translateText: (text, targetLang) => ipcRenderer.invoke('mise:translate-text', { text, targetLang }),
     getTranslationConfig: () => ipcRenderer.invoke('mise:get-translation-config'),
-    fetchPartitionFavicon: (url, partition) => ipcRenderer.invoke('fetch-partition-favicon', { url, partition })
+    fetchPartitionFavicon: (url, partition) => ipcRenderer.invoke('fetch-partition-favicon', { url, partition }),
+    sentinelGetStatus: () => ipcRenderer.invoke('sentinel:get-status'),
+    sentinelScanText: (payload) => ipcRenderer.invoke('sentinel:scan-text', payload),
+    sentinelDetonateText: (payload) => ipcRenderer.invoke('sentinel:detonate-text', payload),
+    sentinelGetFeedAudit: () => ipcRenderer.invoke('sentinel:feed-audit'),
+    sentinelBuildRuleCandidate: (payload) => ipcRenderer.invoke('sentinel:build-rule-candidate', payload),
+    sentinelScanFile: (payload) => ipcRenderer.invoke('sentinel:scan-file', payload),
+    sentinelScanRemoteUrl: (payload) => ipcRenderer.invoke('sentinel:scan-remote-url', payload),
+    sentinelPreviewUrl: (payload) => ipcRenderer.invoke('sentinel:preview-url', payload),
+    sentinelListQuarantine: () => ipcRenderer.invoke('sentinel:quarantine-list'),
+    sentinelRestoreQuarantine: (payload) => ipcRenderer.invoke('sentinel:quarantine-restore', payload),
+    sentinelDeleteQuarantine: (payload) => ipcRenderer.invoke('sentinel:quarantine-delete', payload),
+    sentinelConfirmOpen: (payload) => ipcRenderer.invoke('sentinel:confirm-open', payload),
+    sentinelGetDownloadReport: (payload) => ipcRenderer.invoke('sentinel:get-download-report', payload),
+    sentinelPreflightLocalDocument: (payload) => ipcRenderer.invoke('sentinel:preflight-local-document', payload),
+    sentinelInspectClipboard: (payload) => ipcRenderer.invoke('sentinel:inspect-clipboard', payload),
+    sentinelAllowClipboardCopy: (payload) => ipcRenderer.invoke('sentinel:allow-clipboard-copy', payload),
+    sentinelInspectCredentialContext: (payload) => ipcRenderer.invoke('sentinel:inspect-credential-context', payload),
+    sentinelAllowSocialOrigin: (payload) => ipcRenderer.invoke('sentinel:allow-social-origin', payload),
+    sentinelInspectPageTrap: (payload) => ipcRenderer.invoke('sentinel:inspect-page-trap', payload),
+    onSentinelDownloadScan: (callback) => ipcRenderer.on('sentinel-download-scan', (_event, data) => callback(data)),
+    onSentinelClipboardWarning: (callback) => ipcRenderer.on('sentinel-clipboard-warning', (_event, data) => callback(data)),
+    onSentinelOpenBlocked: (callback) => ipcRenderer.on('sentinel-open-blocked', (_event, data) => callback(data))
 });
 

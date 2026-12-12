@@ -1,0 +1,517 @@
+/* Mise Sentinel Security Console & Download Chips */
+
+#SecurityConsoleOverlay,
+.sentinel-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2000;
+    background-color: color-mix(in srgb, var(--bg-main) var(--overlay-opacity, 100%), transparent);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    outline: none;
+}
+
+body.overlay-translucent:not(.no-gpu) #SecurityConsoleOverlay {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+.sentinel-console-modal {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    flex: 1;
+    min-height: 0;
+    background: transparent;
+    color: var(--text);
+    border: none;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+.sentinel-console-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+}
+
+.sentinel-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent);
+}
+
+.sentinel-header-title h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.sentinel-tabs {
+    display: flex;
+    gap: 6px;
+}
+
+.sentinel-tab-btn,
+.sentinel-btn {
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.sentinel-tab-btn:hover:not(:disabled),
+.sentinel-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--selected);
+    color: var(--accent);
+}
+
+.sentinel-tab-btn:disabled,
+.sentinel-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.sentinel-tab-btn.active,
+.sentinel-btn.primary {
+    background: var(--accent);
+    color: var(--bg-main);
+    border-color: var(--accent);
+    font-weight: 600;
+}
+
+.sentinel-tab-btn.active:hover:not(:disabled),
+.sentinel-btn.primary:hover:not(:disabled) {
+    background: var(--accent);
+    color: var(--bg-main);
+    border-color: var(--accent);
+    filter: brightness(1.06);
+}
+
+.sentinel-close-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--text);
+    opacity: 0.85;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px 8px;
+    transition: opacity 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.sentinel-close-btn:hover {
+    opacity: 1;
+    color: var(--accent);
+    border-color: var(--border);
+}
+
+.sentinel-console-body {
+    padding: 18px 24px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.sentinel-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+}
+
+.sentinel-grow {
+    flex: 1;
+    min-height: 0;
+}
+
+.sentinel-grow .sentinel-textarea {
+    flex: 1;
+    min-height: 220px;
+    resize: none;
+}
+
+.sentinel-form-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sentinel-form-row label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    opacity: 0.9;
+}
+
+.sentinel-input-group {
+    display: flex;
+    gap: 8px;
+}
+
+.sentinel-input,
+.sentinel-textarea {
+    width: 100%;
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    box-sizing: border-box;
+    transition: border-color 0.12s ease;
+}
+
+.sentinel-input:focus,
+.sentinel-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.sentinel-input::placeholder,
+.sentinel-textarea::placeholder {
+    color: color-mix(in srgb, var(--text) 65%, transparent);
+    opacity: 1;
+}
+
+.sentinel-actions-bar,
+.sentinel-quarantine-toolbar,
+.sentinel-report-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.sentinel-status-text,
+.sentinel-shortcut-hint {
+    font-size: 12px;
+    color: color-mix(in srgb, var(--text) 82%, transparent);
+    line-height: 1.45;
+}
+
+.sentinel-verdict-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-sidebar);
+    color: var(--text);
+}
+
+.sentinel-verdict-banner.clean { border-color: #9ece6a; }
+.sentinel-verdict-banner.caution { border-color: #e0af68; }
+.sentinel-verdict-banner.danger { border-color: #f7768e; }
+
+.sentinel-verdict-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--selected);
+    color: var(--text);
+}
+
+.sentinel-verdict-msg {
+    flex: 1;
+    font-size: 12px;
+}
+
+.sentinel-verdict-score {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.sentinel-report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 8px 12px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 11.5px;
+    color: color-mix(in srgb, var(--text) 85%, transparent);
+}
+
+.sentinel-detail-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    margin: 10px 0 3px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.sentinel-report-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+}
+
+.sentinel-findings-list,
+.sentinel-finding-detail,
+.sentinel-quarantine-list,
+.sentinel-decoded-layers {
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.sentinel-decoded-layers {
+    max-height: 260px;
+}
+
+.sentinel-finding-detail pre,
+.sentinel-decoded-layers pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.sentinel-finding-row {
+    padding: 8px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    margin-bottom: 6px;
+    font-size: 12px;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.sentinel-finding-row:hover {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.sentinel-finding-row.selected {
+    background: var(--selected);
+    border-color: var(--accent);
+}
+
+.sentinel-finding-row.suppressed {
+    opacity: 0.55;
+    text-decoration: line-through;
+}
+
+.sentinel-quarantine-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+}
+
+.sentinel-quarantine-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.sentinel-download-chip-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+}
+
+.sentinel-chip {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--selected);
+    color: var(--text);
+}
+
+.sentinel-chip.scanning {
+    background: color-mix(in srgb, var(--accent) 22%, var(--bg-sidebar));
+    color: var(--accent);
+}
+
+.sentinel-chip.clean {
+    background: color-mix(in srgb, #9ece6a 18%, var(--bg-sidebar));
+    color: #9ece6a;
+}
+
+.sentinel-chip.caution {
+    background: color-mix(in srgb, #e0af68 18%, var(--bg-sidebar));
+    color: #e0af68;
+}
+
+.sentinel-chip.danger,
+.sentinel-chip.quarantined {
+    background: color-mix(in srgb, #f7768e 18%, var(--bg-sidebar));
+    color: #f7768e;
+}
+
+.sentinel-chip-btn {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg-sidebar);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.sentinel-chip-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.sentinel-chip-btn.danger {
+    border-color: #f7768e;
+    color: #f7768e;
+}
+
+.sentinel-narrative-card {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--bg-sidebar);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.sentinel-narrative-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sentinel-narrative-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.sentinel-narrative-kc-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, #f7768e 18%, var(--bg-sidebar));
+    color: #f7768e;
+}
+
+.sentinel-narrative-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sentinel-narrative-step {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 12px;
+}
+
+.sentinel-narrative-phase {
+    font-weight: 700;
+    color: var(--text);
+}
+
+.sentinel-narrative-summary {
+    color: color-mix(in srgb, var(--text) 85%, transparent);
+    flex: 1;
+    min-width: 220px;
+}
+
+.sentinel-narrative-evidence {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.sentinel-evidence-badge {
+    font-size: 10px;
+    font-family: inherit;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.sentinel-evidence-badge:hover {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.sentinel-decoded-story {
+    font-size: 11.5px;
+    color: color-mix(in srgb, var(--text) 85%, transparent);
+    border-top: 1px dashed var(--border);
+    padding-top: 6px;
+}
+
+/* Light-mode semantic contrast adjustments */
+body.light-mode .sentinel-verdict-banner.clean { border-color: #2f7a3e; }
+body.light-mode .sentinel-verdict-banner.caution { border-color: #a66a00; }
+body.light-mode .sentinel-verdict-banner.danger { border-color: #b4233c; }
+
+body.light-mode .sentinel-chip.clean {
+    background: #dcefdc;
+    color: #1f5c2b;
+}
+
+body.light-mode .sentinel-chip.caution {
+    background: #f5e6c8;
+    color: #805000;
+}
+
+body.light-mode .sentinel-chip.danger,
+body.light-mode .sentinel-chip.quarantined,
+body.light-mode .sentinel-narrative-kc-badge {
+    background: #f8dce2;
+    color: #96192f;
+}
+
+body.light-mode .sentinel-chip-btn.danger {
+    border-color: #b4233c;
+    color: #b4233c;
+}
+
+body.light-mode .sentinel-narrative-card {
+    background: var(--bg-sidebar);
+    border-color: var(--border);
+}

@@ -6,7 +6,7 @@ hero:
   text: Keyboard-First, Isolated Web Browser
   tagline: Engineered for fanless Linux and focused workflows. True tab hibernation, side-by-side dual split view, isolated multi-account containers, and zero mouse dependency.
   image:
-    src: /logo.png?v=1.10.2
+    src: /logo.png?v=1.11.0
     alt: Mise Browser Logo
   actions:
     - theme: brand
@@ -26,9 +26,9 @@ features:
   - title: Mouse-Free Navigation
     details: Full Vim-inspired link hints (f), quickmark speed-dial (go), status bar omnibar, and an interactive in-app Keybind Editor synced to keybinds.json.
   - title: Native Privacy Shields
-    details: Built-in Ghostery request filtering, opt-in local Threat Shield (HaGeZi TIF), URL Tracking Protection, zero-trust translation, DNS-over-HTTPS, WebRTC leak controls, and an interactive X.509 Site Certificate Inspector (Ctrl + Shift + K).
-  - title: Clipboard-Mediated Oversight
-    details: Web commands and script executions stage safely onto your system clipboard. External terminal scanning tools like Oversight can inspect actions before execution.
+    details: Built-in Ghostery request filtering, local Threat Shield (enabled by default with Standard and Strict tiers), URL Tracking Protection, zero-trust translation, DNS-over-HTTPS, WebRTC leak controls, and an interactive X.509 Site Certificate Inspector (Ctrl + Shift + K).
+  - title: Mise Sentinel & Terminal Handshake
+    details: Air-gapped clipboard command staging paired with opt-in Mise Sentinel, a local-only static analyser for downloads, pastes, and gist links with zero telemetry, replacing external Oversight prefixing.
   - title: User Scripts & Styles Engine
     details: Native injection of local .user.js and .user.css files without extension overhead. Automatic file watching and live hot-reloading keep workflows fluid.
   - title: Notes, Reminders & Tools

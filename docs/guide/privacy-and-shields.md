@@ -28,14 +28,15 @@ All filter list fetching and compilation execute asynchronously off-thread in wo
 
 ## Malware & Phishing Protection (Threat Shield)
 
-Mise includes an opt-in **Malware & Phishing Protection** toggle in Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**:
+Mise includes a **Malware & Phishing Protection** toggle in Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**:
 
-- **Off by Default**: Disabled out of the box (`threat_protection: false`), consuming zero memory and making zero background requests until enabled.
+- **Enabled by Default**: Active out of the box (`threat_protection: true`) on fresh configurations, whilst remaining toggleable in Preferences (existing configs with explicit `false` are preserved).
 - **100% Local Matching**: Unlike cloud lookup APIs, Mise evaluates both top-level page navigations and subresource requests locally on your device using network-only filter matching (without cosmetic DOM parsing overhead). No visited URLs, prefixes, or browsing timestamps are ever transmitted to external servers.
-- **Automatic Background Updates**: When enabled, the threat feed (~5 MB download, ~9 MB memory footprint) refreshes every 12 hours in the background using atomic disk caching (`0o600`), retaining the last working ruleset if a network refresh fails.
-- **Warning Interstitial & Bypasses**: Blocked pages display a clear **Dangerous site blocked** warning screen (`assets/error.html`). Clicking **Advanced** reveals **Proceed (unsafe)**, which permits that hostname for your current session only. To grant a permanent exception, add the domain to **Trusted Sites**.
-- **Defence in Depth**: Pairs seamlessly with **Quad9** in the DNS-over-HTTPS (DoH) selector to combine DNS-layer domain filtering with full URL and subresource inspection.
-- **Feed Attribution**: Powered by [HaGeZi's Threat Intelligence Feeds](https://github.com/hagezi/dns-blocklists) (`tif.medium.txt`), distributed under the GPL-3.0 licence.
+- **Automatic Background Updates**: When enabled, the threat feed (~5 MB download, ~9 MB memory footprint) refreshes every 4 hours in the background using atomic disk caching (`0o600`), retaining the last working ruleset if a network refresh fails. You can also trigger an immediate update via **Refresh Now** in Preferences, which surfaces stale-feed and refresh-error status inline.
+- **Warning Interstitial & Subresource Alerts**: Blocked top-level pages display a clear **Dangerous site blocked** warning screen (`assets/error.html`). Clicking **Advanced** reveals **Proceed (unsafe)**, which permits that hostname for your current session only. To grant a permanent exception, add the domain to **Trusted Sites**. When a page attempts to load blocked malicious subresources (scripts, frames, or XHR), `#StatusBarSecurity` surfaces a live per-tab threat count (`N THREAT(S)`) strictly in memory with zero disk persistence.
+- **Defence in Depth**: Pairs seamlessly with **Quad9** in the DNS-over-HTTPS (DoH) selector to combine DNS-layer domain filtering with full URL and subresource inspection (Preferences displays a quick **Use Quad9** tip whenever DoH is set to **Off**). Also includes an opt-in k-anonymity hash-prefix reputation check (`threat_shield_realtime_lookup: false` by default, querying only 4-byte SHA-256 prefixes with offline fail-open and Private mode isolation).
+- **Protection Tiers**: Choose between **Standard** (HaGeZi TIF Medium, low memory footprint) and **Strict** (HaGeZi TIF Full paired with Abuse.ch URLhaus and OpenPhish Community feeds). Each feed is fetched independently with fault isolation so one upstream outage never disables the remaining feeds.
+- **Feed Attribution**: Powered by [HaGeZi's Threat Intelligence Feeds](https://github.com/hagezi/dns-blocklists) (`tif.medium.txt` / `tif.txt`, GPL-3.0), [Abuse.ch URLhaus](https://urlhaus.abuse.ch/) (CC0), and [OpenPhish](https://openphish.com/).
 
 ---
 
@@ -76,9 +77,9 @@ For volatile browsing sessions where no trace should remain:
 
 Mise actively protects against passive browser fingerprinting:
 
-- **User Agent Standardisation**: Strips internal Electron and Mise application tokens from HTTP headers and JavaScript `navigator` properties (`userAgent`, `appVersion`, and `userAgentData` client hints), matching a clean Chromium release. The one exception is Google's sign-in page (`accounts.google.com`), which receives Electron's own User-Agent, because Google refuses sign-in from the standardised profile.
+- **User Agent Standardisation**: Removes Electron and Mise application tokens from HTTP headers and JavaScript `navigator` properties (`userAgent`, `appVersion`, and `userAgentData` client hints) to present a standard Chromium profile. An exception applies to Google's authentication portal (`accounts.google.com`), which receives Electron's native User-Agent so sign-in succeeds cleanly.
 - **Canvas & WebGL Farbling**: Applies subtle, imperceptible noise to Canvas data exports (`toDataURL`, `toBlob`, `getImageData`) and rotates WebGL extension order. Fingerprinting auditors such as EFF Cover Your Tracks recognise this as a randomised, non-trackable fingerprint.
-- **Hardware Profile Masking**: Standardises `hardwareConcurrency` (8 cores), `deviceMemory` (8 GB), and WebGL unmasked vendor/renderer to a common Brave/Chromium baseline to blend into large anonymity pools.
+- **Hardware Profile Masking**: Standardises `hardwareConcurrency` (8 or 12 cores per domain), `deviceMemory` (8 GB), and OS-matched platform hints, whilst disabling `WEBGL_debug_renderer_info` on untrusted sites (matching Safari, Tor Browser, and hardened Firefox) so zero GPU hardware details are exposed across Windows, macOS, or Linux. Trusted Sites bypass this automatically.
 - **Trusted Domains Exemption**: Any domain added to Trusted Sites automatically bypasses farbling, ensuring sensitive fraud-detection checks (like banking) see consistent device metrics.
 
 ---

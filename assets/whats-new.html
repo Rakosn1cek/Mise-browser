@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-    <title>What's New in Mise v1.10.2</title>
+    <title>What's New in Mise v1.11.0</title>
     <link rel="icon" type="image/png" href="icons/Mise-logo48.png">
     <style>
         :root {
@@ -258,80 +258,56 @@
             </div>
             <div class="title-group">
                 <img src="icons/Mise-logo48.png" alt="Mise Logo">
-                <h1>What's New in Mise v1.10.2</h1>
+                <h1>What's New in Mise v1.11.0</h1>
             </div>
-            <p class="subtitle">The v1.10.0 Notes &amp; Reminders, Zero-Trust Translation, Keybind Editor, URL Tracking Protection, Fanless Performance &amp; Security Hardening Milestone: Local-first Notes &amp; Reminders manager with selection clipping, opt-in zero-trust selection and Reader View translation, interactive in-app Keybind Editor, opt-in URL Tracking Protection, workspace disk cache inspection and purge on close, background link tab preference, async storage queues and network hot-path optimisations, deep sandbox and SSRF hardening, and Electron v45.6.1 (Chromium 156).</p>
+            <p class="subtitle">The v1.11.0 Mise Sentinel, Threat Shield &amp; Glance Refinement Milestone: Opt-in Mise Sentinel local static analyser (zero telemetry), Threat Shield enabled by default with Standard and Strict multi-feed tiers and status bar subresource counter, movable floating Glance preview window, sidebar Preferences gear button, WebGL renderer info masking on untrusted sites, Windows packaging fixes, and Electron v45.7.0.</p>
         </header>
 
         <section class="feature-card">
-            <h2 class="feature-title">Local-First Notes &amp; Reminders Manager</h2>
+            <h2 class="feature-title">Mise Sentinel (Opt-In Local Static Analyser)</h2>
             <p class="feature-desc">
-                The Notes overlay (<kbd>Ctrl + N</kbd>) is now a full multi-file Markdown Notes and local Reminders manager backed strictly by plain files under <code>~/.config/mise-browser/</code>.
+                Disabled by default for zero idle CPU or RAM cost, <strong>Mise Sentinel</strong> statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated <code>worker_threads</code> worker. Clean scans report <em>&ldquo;No known threats or suspicious patterns detected.&rdquo;</em>
             </p>
             <ul class="feature-points">
-                <li><strong>Directory-Backed Notes &amp; Automatic Migration:</strong> Create, preview, edit, and filter multiple Markdown notes under <code>notes/</code> (automatically migrating legacy <code>notes.md</code> into <code>Quick Notes.md</code>) with improved light mode contrast and external editor support.</li>
-                <li><strong>Local Scheduled Reminders:</strong> Schedule reminders stored locally in <code>reminders/</code> with a lightweight main-process scheduler, desktop alerts, Notifications overlay logging, and a centred persistent reminder alert modal.</li>
-                <li><strong>Instant Selection Clipping:</strong> Highlight any passage on a web page and press <kbd>Ctrl + Shift + C</kbd> (or right-click and choose <strong>Save to Notes</strong>) to open it directly in a fresh Markdown note with source citation.</li>
+                <li><strong>Explainable Attack Narrative &amp; Decoded Layers:</strong> Translates kill-chain and AST script findings into plain-English stages with clickable evidence badges and step-by-step obfuscation unwrapping (toggle with <kbd>l</kbd>).</li>
+                <li><strong>Supply-Chain &amp; Pre-Click Preview:</strong> Inspects <code>package.json</code>, <code>requirements.txt</code>, <code>Cargo.toml</code>, typosquats, and <code>node_modules/</code> archive smuggling, with opt-in 300 ms hover-intent previews on supported code hosts.</li>
+                <li><strong>Hermetic Detonation Sandbox &amp; Quarantine Vault:</strong> Runs dynamic inspection in a 32 MB / 1.5 s isolated <code>node:vm</code> worker with zero filesystem or network access, and isolates flagged downloads into <code>0o600</code> quarantine storage (in-memory only in Private Mode).</li>
+                <li><strong>Social Engineering Guard &amp; Signed Rule Feeds:</strong> Opt-in local ClickFix clipboard, lookalike domain, and BitB/scareware trap guard (<code>sentinel_social_guard</code>), paired with Ed25519-signed feed verification, a Feed Audit tab, and local PII-scrubbed rule candidate export.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Opt-In Zero-Trust Translation (Selection &amp; Reader View)</h2>
+            <h2 class="feature-title">Threat Shield by Default, Strict Tier &amp; Status Bar Counter</h2>
             <p class="feature-desc">
-                Translate highlighted web text or distilled Reader View articles on demand without mutating live webpage DOM nodes or injecting third-party scripts.
+                Local network-layer protection against known phishing and malware hosts is now active out of the box on fresh configurations with zero outbound URL telemetry.
             </p>
             <ul class="feature-points">
-                <li><strong>Disabled by Default with OpSec Gate:</strong> Translation remains off until you enable it in Preferences and acknowledge the operational security confirmation modal.</li>
-                <li><strong>Anchored Selection Card &amp; Reader View Support:</strong> Right-click selected text to open a floating translation card anchored near the highlight, or translate full distilled Reader View articles cleanly.</li>
-                <li><strong>Scrubbed Host-Only Transport:</strong> Supports self-hosted LibreTranslate, custom endpoints, Lingva, Mozhi, and scrubbed Google providers via host-only IPC, stripping <code>Cookie</code>, <code>Referer</code>, <code>Origin</code>, and <code>User-Agent</code> headers whilst blocking private-IP redirects and protocol downgrades.</li>
+                <li><strong>Enabled by Default &amp; 4-Hour Refresh:</strong> Fresh profiles enable Threat Shield automatically with background refreshes every 4 hours and a manual <strong>Refresh Now</strong> control in Preferences (<kbd>Ctrl + H</kbd>).</li>
+                <li><strong>Standard &amp; Strict Multi-Feed Tiers:</strong> Choose between Standard (HaGeZi TIF Medium) and Strict (HaGeZi TIF Full, Abuse.ch URLhaus, and OpenPhish Community with per-feed fault isolation).</li>
+                <li><strong>Status Bar Counter &amp; Defence in Depth:</strong> Blocked subresources surface an ephemeral per-tab warning count on the status bar security badge, paired with a quick Quad9 DoH tip and opt-in k-anonymity 4-byte SHA-256 prefix reputation checks.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Interactive In-App Keybind Editor</h2>
+            <h2 class="feature-title">Movable Floating Glance Window &amp; Sidebar Preferences Button</h2>
             <p class="feature-desc">
-                Customise browser shortcuts directly inside Preferences (<kbd>Ctrl + H</kbd>) under the new <strong>Keybinds</strong> tab without editing JSON by hand.
+                Refined spatial workflows for previewing links and reaching browser settings quickly.
             </p>
             <ul class="feature-points">
-                <li><strong>Live Chord Recording &amp; Conflict Resolution:</strong> Click any shortcut badge to record a replacement chord, bind up to 8 chords per action, and resolve conflicts inline with one click.</li>
-                <li><strong>Instant Persistence &amp; Hot-Reload:</strong> Changes save atomically to <code>keybinds.json</code> (<code>0600</code>) and update global shortcuts, the Command Palette, and Help badges immediately without restarting.</li>
+                <li><strong>Movable Floating Glance Mini Window:</strong> Tab Peek (<kbd>Shift + Click</kbd> or <kbd>gh</kbd>) now opens as a draggable, resizable floating mini window with minimise-to-pill and maximise controls, dismissing cleanly on <kbd>Escape</kbd> or promoting to a tab with <kbd>Ctrl + Enter</kbd>.</li>
+                <li><strong>Sidebar Preferences Gear Button:</strong> A dedicated Preferences button in the sidebar bottom utility row provides one-click access to settings alongside <kbd>Ctrl + H</kbd> and <kbd>F1</kbd>.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">URL Tracking Protection, Workspace Cache &amp; Background Link Tabs</h2>
+            <h2 class="feature-title">Privacy Hardening, Packaging &amp; Runtime</h2>
             <p class="feature-desc">
-                Practical privacy and workflow refinements across navigation, containers, and resource management.
+                Targeted fingerprint reduction, cross-platform packaging improvements, and upstream runtime updates.
             </p>
             <ul class="feature-points">
-                <li><strong>Opt-In URL Tracking Protection:</strong> Enable in Preferences (<strong>Privacy &amp; Protection</strong>) to strip marketing and click-tracking parameters (<code>utm_*</code>, <code>fbclid</code>, <code>gclid</code>, <code>msclkid</code>, and domain-scoped tokens) on <code>GET</code> navigations and copy/share actions whilst exempting Trusted Sites and OAuth or signed URLs.</li>
-                <li><strong>Workspace Disk Cache Inspector &amp; Purge on Close:</strong> Inspect per-workspace disk cache sizes and clear individual container caches inside the Task Manager (<kbd>Ctrl + Shift + T</kbd>), or enable optional automatic cache purging on exit in Preferences.</li>
-                <li><strong>Open Link Tabs in Background:</strong> Configure whether link-spawned tabs switch focus immediately or open quietly in the background via the new Preferences toggle.</li>
-            </ul>
-        </section>
-
-        <section class="feature-card">
-            <h2 class="feature-title">Fanless Performance, Async Storage &amp; Modular Architecture</h2>
-            <p class="feature-desc">
-                Engineered for cooler, quieter, and snappier browsing on fanless Linux laptops and low-resource hardware.
-            </p>
-            <ul class="feature-points">
-                <li><strong>Compositing, Idle Timers &amp; Adaptive Engine Controls:</strong> Optimised compositing layers, coalesced idle/clock/reminder timers, and refined adaptive engine controls reduce background CPU wakeups.</li>
-                <li><strong>Network Hot-Path &amp; Worker Filter Fetching:</strong> Optimised the <code>webRequest</code> hot-path, moved adblocker filter fetching into the worker thread, and consolidated guest bootstrap IPC.</li>
-                <li><strong>Async Storage Queues &amp; Leak Fixes:</strong> Moved session, history, bookmarks, notes, downloads, and userscript storage writes to async debounced queues with clean shutdown flushes, deferred startup tasks, and resolved renderer listener leaks.</li>
-                <li><strong>Modular Command Palette &amp; Preferences:</strong> Split the Command Palette, Command Catalog (3 domain modules), Preferences, Email Handler, and WebRTC Controller into focused ES modules.</li>
-            </ul>
-        </section>
-
-        <section class="feature-card">
-            <h2 class="feature-title">Deep Sandbox, Network Security Hardening &amp; Engine Upgrade</h2>
-            <p class="feature-desc">
-                Comprehensive defence-in-depth hardening across userscripts, internal pages, network transports, permissions, and Private mode.
-            </p>
-            <ul class="feature-points">
-                <li><strong>Sandbox &amp; Bridge Hardening:</strong> Prototype-isolated userscript bridges with granular <code>@grant</code> checks and Private-mode exclusion, canonical internal-page CSP and bridge scoping (<code>viewer.html</code>, <code>error.html</code>, <code>newtab.html</code>), hardened Reader View sanitisation, and strict TLS validation in live certificate probes.</li>
-                <li><strong>Network, Permission &amp; Private Isolation:</strong> Expanded SSRF IP blocklists with DNS-pinned sockets and streaming byte caps, per-origin Permission Vault scoping (<code>scheme + host + port</code> with IPv6 support), and a complete Private Profile (<code>MisePrivateProfile</code>) isolation audit.</li>
-                <li><strong>Engine &amp; Test Coverage:</strong> Updated to <strong>Electron v45.6.1</strong> (<strong>Chromium 156</strong>), patched upstream dependencies (<code>cross-spawn</code>, <code>minimatch</code>, <code>tar</code>), and expanded automated verification to <strong>116 test suites</strong>.</li>
+                <li><strong>WebGL Renderer Masking:</strong> Disables <code>WEBGL_debug_renderer_info</code> on untrusted sites (exempting Trusted Sites) so GPU hardware strings are not exposed to fingerprinting scripts.</li>
+                <li><strong>Windows Packaging &amp; Project Governance:</strong> Canonical <code>file://</code> URL handling on Windows, portable ZIP release target, Contributor Licence Agreement (CLA), and GPLv3 Section 7 brand notice.</li>
+                <li><strong>Engine &amp; Verification:</strong> Updated to <strong>Electron v45.7.0</strong> and expanded automated verification to <strong>127 test suites</strong>.</li>
             </ul>
         </section>
 

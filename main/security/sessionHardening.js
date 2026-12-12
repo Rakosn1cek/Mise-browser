@@ -6,6 +6,7 @@ const { session } = require('electron');
 const { isPrivateSession } = require('../sessionUtils');
 const { isTrustedDomain } = require('./trustedDomains');
 const { isAllowedLocalDocumentUrl } = require('./localDocuments');
+const { fileUrlToFsPath, isPathInsideDir } = require('../urlUtils');
 
 const ALLOWED_ASSETS_DIR = path.resolve(__dirname, '..', '..', 'assets');
 const HTTP_URL_FILTER = { urls: ['http://*/*', 'https://*/*'] };
@@ -166,8 +167,8 @@ function prepareWebviewAttach(webPreferences, params, options) {
                 if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
                     // Permitted remote web origin
                 } else if (parsed.protocol === 'file:') {
-                    const targetFilePath = path.resolve(decodeURIComponent(parsed.pathname));
-                    const isBundledAsset = targetFilePath.startsWith(ALLOWED_ASSETS_DIR + path.sep);
+                    const targetFilePath = fileUrlToFsPath(src);
+                    const isBundledAsset = Boolean(targetFilePath && isPathInsideDir(targetFilePath, ALLOWED_ASSETS_DIR));
                     if (!isBundledAsset && !isAllowedLocalDocumentUrl(src)) {
                         return { allowed: false, reason: 'src' };
                     }

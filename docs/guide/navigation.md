@@ -21,20 +21,22 @@ The link hinter script is injected directly upon guest page readiness and operat
 
 ## Ephemeral Tab Peek ("Glance")
 
-Mise features a transient link preview modal ("Glance") inspired by the preview workflows in Zen and Arc, but engineered with zero background memory residue:
+Mise features a floating, non-modal link preview window ("Glance") inspired by the preview workflows in Zen and Arc, engineered with zero background memory residue when closed:
 
 1. **Triggering Glance**:
    - **Shift + Click**: Hold `Shift` and click any hyperlink on a webpage to preview it immediately.
-   - **Vim Hint Sequence (`gh`)**: Press `g` followed by `h` within 500ms in NORMAL mode (or press `Ctrl + G`) to display purple link hints (`#bb9af7`). Typing a hint code opens the target link in the Peek preview frame.
-2. **Transient Isolation**:
-   - Spawns a floating modal frame over the active webview without creating a permanent tab in the tab list.
+   - **Vim Hint Sequence (`gh`)**: Press `g` followed by `h` within 500ms in NORMAL mode (or press `Ctrl + G`) to display purple link hints (`#bb9af7`). Typing a hint code opens the target link in the Glance window.
+2. **Floating Mini Browser**:
+   - Opens as a movable, resizable floating window inside Mise, keeping the underlying page interactive and persisting across tab switches.
+   - Drag the header to move it, drag the bottom-right grip to resize it, or double-click the header (or use the header buttons) to **Minimise** to a slim bottom-right pill or **Maximise** to the content area. Clicking the minimised pill restores Glance, and media continues playing whilst minimised.
+   - Includes **Back**, **Forward**, and **Reload** controls, and remembers its open state (for non-private workspaces), mode, and last size/position across restarts (whilst private previews never persist to disk).
    - Runs in the current workspace container partition, sharing authentication state without leaking session data.
-3. **Instant Dismissal**:
-   - Press **Escape** or click the close button to unmount the preview frame immediately.
+3. **Dismissal & Isolation**:
+   - Pressing **Escape** in the main page leaves Glance open; pressing **Escape** whilst Glance is focused, clicking the close button, or switching across the **Private** workspace boundary unmounts the preview frame immediately.
    - Invokes guest webview destruction to halt all media, abort event listeners, and detach DOM nodes completely, releasing memory back to the operating system.
    - Keyboard focus returns directly to the underlying page without intermediate clicks.
 4. **Promotion to Permanent Tab**:
-   - Press **Ctrl + Enter** or click **Open in Tab** to convert the transient preview into a permanent tab within your active workspace.
+   - Press **Ctrl + Enter** (when Glance is focused) or click **Open in Tab** to convert the preview into a permanent tab within your active workspace.
 
 ---
 
@@ -58,7 +60,7 @@ Press **Ctrl + L** or **o** at any time to focus the centered address bar fixed 
 - **Direct Calculator**: Type any arithmetic expression (e.g. `240 * 1.2`, `15% of 200`, `sqrt(144)`) to compute the answer live in the upward dropdown menu. Press **Enter** to copy the answer to your clipboard, or press the **Down Arrow** or **Tab** to put the result into the address bar and continue calculating.
 - **DuckDuckGo Bangs**: Type any DuckDuckGo bang (e.g. `!w Arch Linux`, `!gh MiseBrowser`, `!yt ambient`) to route directly to thousands of external search destinations.
 - **Workspace Switching**: Type `ws` followed by a workspace name (e.g. `ws work`) to switch workspaces instantly from the address bar.
-- **Terminal Execution & Oversight**: Type terminal commands directly (e.g. `pacman -Syu`, `btop`, `git status`) or with explicit prefixes (`$`, `>`, `:sh`, `term`). High-risk system calls (`sudo`, `curl`, `wget`) and script files (`.sh`, `.py`, etc.) are automatically formatted with the `oversight` prefix for scanning, copied safely to your clipboard, and an external terminal is spawned for deliberate pasting.
+- **Terminal Execution Handshake**: Type terminal commands directly (e.g. `pacman -Syu`, `btop`, `git status`) or with explicit prefixes (`$`, `>`, `:sh`, `term`). High-risk system calls (`sudo`, `curl`, `wget`) and script files (`.sh`, `.py`, etc.) are sanitised against pastejacking, staged cleanly onto your clipboard (replacing the legacy `oversight` auto-prefix as Mise transitions to native **Mise Sentinel**), and an external terminal is spawned for deliberate pasting.
 - **Local File Containment**: Entering local file paths (starting with `/` or `file://`) is strictly restricted to valid PDF documents, automatically mediating them through the offline PDF viewer. Navigation to arbitrary local file paths is blocked with a status bar alert to protect system security.
 - **Site Certificate Inspection (`Ctrl + Shift + K`)**: The wide address bar stays clean and uncluttered; click the connection security badge (`HTTPS`, `LOCAL TLS`, `TLS EXCEPTION`, `HTTP`) on the right side of the status bar or press **Ctrl + Shift + K** to inspect the site's X.509 certificate, issuer chain, and live TLS state.
 - Press **Escape** to blur the address bar, dismiss suggestions, and return focus directly to the active web page.

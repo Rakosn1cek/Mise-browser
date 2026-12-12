@@ -1,0 +1,200 @@
+/* Mise Sentinel v3 Social Guard Host-Chrome Coaching Card */
+
+.sentinel-social-guard-card {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 1600;
+    width: 420px;
+    max-width: calc(100% - 28px);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
+    color: var(--text);
+    border: 1px solid #f7768e;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.sentinel-social-guard-card.warning {
+    border-color: #e0af68;
+}
+
+.sentinel-social-guard-card.notice {
+    border-color: var(--accent);
+}
+
+body.overlay-translucent:not(.no-gpu) .sentinel-social-guard-card {
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+.sentinel-sg-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sentinel-sg-badge {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.sentinel-sg-badge.blocked {
+    background: color-mix(in srgb, #f7768e 20%, var(--bg-sidebar));
+    color: #f7768e;
+}
+
+.sentinel-sg-badge.warning {
+    background: color-mix(in srgb, #e0af68 20%, var(--bg-sidebar));
+    color: #e0af68;
+}
+
+.sentinel-sg-badge.notice {
+    background: color-mix(in srgb, var(--accent) 22%, var(--bg-sidebar));
+    color: var(--accent);
+}
+
+.sentinel-sg-origin {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    opacity: 0.85;
+}
+
+.sentinel-sg-close {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    opacity: 0.8;
+    cursor: pointer;
+    padding: 0 4px;
+    font-size: 15px;
+    line-height: 1;
+}
+
+.sentinel-sg-close:hover {
+    opacity: 1;
+    color: var(--accent);
+}
+
+.sentinel-sg-summary {
+    font-size: 12px;
+}
+
+.sentinel-sg-rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.sentinel-sg-rule-tag {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, #f7768e 14%, transparent);
+    border: 1px solid color-mix(in srgb, #f7768e 35%, transparent);
+    color: #f7768e;
+}
+
+.sentinel-sg-preview {
+    margin: 0;
+    padding: 8px;
+    max-height: 92px;
+    overflow: auto;
+    border-radius: 6px;
+    background: var(--bg-main, #1a1b26);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.sentinel-sg-status {
+    font-size: 11px;
+    color: #9ece6a;
+}
+
+.sentinel-sg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sentinel-sg-btn {
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--selected);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.sentinel-sg-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #16161e;
+    font-weight: 700;
+}
+
+.sentinel-sg-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+body.light-mode .sentinel-social-guard-card {
+    border-color: #b4233c;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+}
+
+body.light-mode .sentinel-social-guard-card.warning {
+    border-color: #a66a00;
+}
+
+body.light-mode .sentinel-social-guard-card.notice {
+    border-color: #2d5aa8;
+}
+
+body.light-mode .sentinel-sg-badge.blocked {
+    background: #f8dce2;
+    color: #96192f;
+}
+
+body.light-mode .sentinel-sg-badge.warning {
+    background: #f5e6c8;
+    color: #805000;
+}
+
+body.light-mode .sentinel-sg-badge.notice {
+    background: #dde7f8;
+    color: #1d4487;
+}
+
+body.light-mode .sentinel-sg-rule-tag {
+    background: #f8dce2;
+    border-color: #d98294;
+    color: #96192f;
+}
+
+body.light-mode .sentinel-sg-status {
+    color: #1f5c2b;
+}
+
+body.light-mode .sentinel-sg-btn.primary {
+    color: #ffffff;
+}

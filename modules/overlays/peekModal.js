@@ -1,20 +1,48 @@
 // modules/overlays/peekModal.js
-// Ephemeral Tab Peek ("Glance") modal overlay manager
+// Ephemeral Tab Peek ("Glance") floating preview manager
 
 import { state } from '../state.js';
 import { getWorkspacePartition, focusActiveWebview, isSafeTabUrl } from '../utils.js';
-import { destroyGuestWebview } from '../webview.js';
+import { destroyGuestWebview, renderWorkspaceUI } from '../webview.js';
 import { mountOverlaySync, ensureOverlayMounted } from '../templateLoader.js';
+import { attachGlanceWindow, showGlanceWindow, hideGlanceWindow, toggleGlanceMinimise, getGlanceMode, getGlanceGeometry } from './glanceWindow.js';
 
 let activeEscListener = null;
 let currentPeekUrl = null;
+let currentPeekPartition = null;
+
+function persistGlanceSessionState(openOverride = null) {
+    if (!state || !state.sessionState) return;
+    const geom = (typeof getGlanceGeometry === 'function' ? getGlanceGeometry() : null)
+        || state.sessionState.glance?.geometry
+        || null;
+    const isOpen = openOverride !== null ? openOverride : isPeekModalActive();
+    if (!isOpen || isPeekPrivatePartition() || !currentPeekUrl || !isSafeTabUrl(currentPeekUrl)) {
+        state.sessionState.glance = { open: false, url: null, mode: 'normal', geometry: geom };
+    } else {
+        const currentMode = typeof getGlanceMode === 'function' ? getGlanceMode() : 'normal';
+        state.sessionState.glance = {
+            open: true,
+            url: currentPeekUrl,
+            mode: currentMode,
+            geometry: geom
+        };
+    }
+    if (window.miseAPI && typeof window.miseAPI.saveSession === 'function') {
+        window.miseAPI.saveSession(state.sessionState);
+    }
+}
+
+export function isPeekPrivatePartition() {
+    return currentPeekPartition === 'MisePrivateProfile';
+}
 
 export function isPeekModalActive() {
     const overlay = document.getElementById('PeekModalOverlay');
     return !!(overlay && overlay.style.display !== 'none');
 }
 
-export function openPeekModal(targetUrl) {
+export function openPeekModal(targetUrl, options = {}) {
     let overlay = document.getElementById('PeekModalOverlay');
     if (!overlay) {
         if (typeof mountOverlaySync === 'function') {
@@ -23,7 +51,7 @@ export function openPeekModal(targetUrl) {
         if (!overlay && typeof ensureOverlayMounted === 'function') {
             ensureOverlayMounted('PeekModalOverlay', 'peek-modal', 'body').then((mounted) => {
                 if (mounted && targetUrl) {
-                    openPeekModal(targetUrl);
+                    openPeekModal(targetUrl, options);
                 }
             }).catch((err) => {
                 console.error('[PeekModal] Failed to mount PeekModalOverlay:', err);
@@ -51,12 +79,11 @@ export function openPeekModal(targetUrl) {
     webview.style.display = 'flex';
     webview.style.flex = '1';
 
-    if (state && state.globalPrivateModeActive) {
-        webview.setAttribute('partition', 'MisePrivateProfile');
-    } else {
-        const currentWS = state?.sessionState?.current_workspace;
-        webview.setAttribute('partition', getWorkspacePartition(currentWS));
-    }
+    const partition = (state && state.globalPrivateModeActive)
+        ? 'MisePrivateProfile'
+        : getWorkspacePartition(state?.sessionState?.current_workspace);
+    currentPeekPartition = partition;
+    webview.setAttribute('partition', partition);
 
     if (window.miseAPI && typeof window.miseAPI.getWebviewPreloadPath === 'function') {
         const preloadPath = window.miseAPI.getWebviewPreloadPath();
@@ -90,7 +117,21 @@ export function openPeekModal(targetUrl) {
         }
     }, listenerOptions);
 
+    const armGlanceGuest = () => {
+        if (typeof webview.send === 'function') {
+            try { webview.send('set-glance-preview', true); } catch (_) {}
+        }
+    };
+
+    webview.addEventListener('dom-ready', () => {
+        armGlanceGuest();
+        if (overlay.contains?.(document.activeElement) && typeof webview.focus === 'function') {
+            try { webview.focus(); } catch (_) {}
+        }
+    }, listenerOptions);
+
     webview.addEventListener('did-navigate', (e) => {
+        armGlanceGuest();
         if (e.url && isSafeTabUrl(e.url)) {
             currentPeekUrl = e.url;
             if (urlEl) {
@@ -102,12 +143,33 @@ export function openPeekModal(targetUrl) {
                     urlEl.textContent = e.url;
                 }
             }
+            persistGlanceSessionState(true);
+        }
+    }, listenerOptions);
+
+    webview.addEventListener('did-navigate-in-page', (e) => {
+        if (e.isMainFrame && e.url && isSafeTabUrl(e.url)) {
+            currentPeekUrl = e.url;
+            if (urlEl) {
+                try {
+                    const parsed = new URL(e.url);
+                    urlEl.textContent = parsed.hostname;
+                    urlEl.title = e.url;
+                } catch (_) {
+                    urlEl.textContent = e.url;
+                }
+            }
+            persistGlanceSessionState(true);
         }
     }, listenerOptions);
 
     webview.addEventListener('ipc-message', (e) => {
-        if (e.channel === 'normal-mode-action' && e.args && e.args[0] === 'escape') {
-            closePeekModal();
+        if (e.channel === 'normal-mode-action' && e.args) {
+            if (e.args[0] === 'escape') {
+                closePeekModal();
+            } else if (e.args[0] === 'promote-peek') {
+                promotePeekToTab();
+            }
         }
     }, listenerOptions);
 
@@ -116,6 +178,18 @@ export function openPeekModal(targetUrl) {
     }
     container.appendChild(webview);
     overlay.style.display = 'flex';
+    const win = overlay.querySelector?.('.peek-modal-window');
+    if (win) {
+        showGlanceWindow(win, {
+            initialGeometry: options.initialGeometry || state?.sessionState?.glance?.geometry || null,
+            initialMode: options.initialMode || null,
+            onStateChange: () => persistGlanceSessionState()
+        });
+    }
+    if (!options.preserveFocus && win && typeof win.focus === 'function') {
+        win.focus();
+    }
+    persistGlanceSessionState(true);
 
     if (activeEscListener) {
         window.removeEventListener('keydown', activeEscListener);
@@ -123,6 +197,7 @@ export function openPeekModal(targetUrl) {
     }
 
     activeEscListener = (e) => {
+        if (!overlay.contains?.(document.activeElement)) return;
         if (e.key === 'Escape') {
             e.preventDefault();
             closePeekModal();
@@ -143,11 +218,42 @@ export function openPeekModal(targetUrl) {
         promoteBtn.onclick = () => promotePeekToTab();
     }
 
-    overlay.onclick = (e) => {
-        if (e.target === overlay) {
-            closePeekModal();
-        }
-    };
+    const backBtn = document.getElementById('PeekBackBtn');
+    if (backBtn) {
+        backBtn.onclick = () => {
+            const wv = container.querySelector('webview');
+            if (!wv) return;
+            try { if (wv.canGoBack()) wv.goBack(); } catch (_) {}
+        };
+    }
+
+    const forwardBtn = document.getElementById('PeekForwardBtn');
+    if (forwardBtn) {
+        forwardBtn.onclick = () => {
+            const wv = container.querySelector('webview');
+            if (!wv) return;
+            try { if (wv.canGoForward()) wv.goForward(); } catch (_) {}
+        };
+    }
+
+    const reloadBtn = document.getElementById('PeekReloadBtn');
+    if (reloadBtn) {
+        reloadBtn.onclick = () => {
+            const wv = container.querySelector('webview');
+            if (!wv) return;
+            try { wv.reload(); } catch (_) {}
+        };
+    }
+
+    const minBtn = document.getElementById('MinimisePeekModalBtn');
+    if (minBtn) {
+        minBtn.onclick = () => {
+            toggleGlanceMinimise();
+            if (getGlanceMode() === 'minimised') {
+                focusActiveWebview();
+            }
+        };
+    }
 }
 
 export function closePeekModal() {
@@ -155,6 +261,11 @@ export function closePeekModal() {
     const container = document.getElementById('PeekModalWebviewContainer');
     if (!overlay) return;
 
+    const geom = (typeof getGlanceGeometry === 'function' ? getGlanceGeometry() : null)
+        || state?.sessionState?.glance?.geometry
+        || null;
+
+    hideGlanceWindow();
     overlay.style.display = 'none';
 
     if (container) {
@@ -171,7 +282,30 @@ export function closePeekModal() {
     }
 
     currentPeekUrl = null;
+    currentPeekPartition = null;
+    if (state && state.sessionState) {
+        state.sessionState.glance = { open: false, url: null, mode: 'normal', geometry: geom };
+        if (window.miseAPI && typeof window.miseAPI.saveSession === 'function') {
+            window.miseAPI.saveSession(state.sessionState);
+        }
+    }
     focusActiveWebview();
+}
+
+export function restorePeekFromSession() {
+    const saved = state?.sessionState?.glance;
+    if (!saved || saved.open !== true || !isSafeTabUrl(saved.url)) {
+        return false;
+    }
+    if (state.globalPrivateModeActive || getWorkspacePartition(state?.sessionState?.current_workspace) === 'MisePrivateProfile') {
+        return false;
+    }
+    openPeekModal(saved.url, {
+        initialMode: saved.mode,
+        initialGeometry: saved.geometry,
+        preserveFocus: saved.mode === 'minimised'
+    });
+    return true;
 }
 
 export function promotePeekToTab() {
@@ -195,13 +329,27 @@ export function promotePeekToTab() {
     }
 
     const newIdx = state.sessionState.workspaces[currentWS].length - 1;
+    if (state.tabSleepStates) {
+        if (!state.tabSleepStates[currentWS]) state.tabSleepStates[currentWS] = [];
+        state.tabSleepStates[currentWS][newIdx] = null;
+    }
+    if (state.tabActivityTimestamps) {
+        if (!state.tabActivityTimestamps[currentWS]) state.tabActivityTimestamps[currentWS] = [];
+        state.tabActivityTimestamps[currentWS][newIdx] = Date.now();
+    }
+    if (state.tabMediaAudible) {
+        if (!state.tabMediaAudible[currentWS]) state.tabMediaAudible[currentWS] = [];
+        state.tabMediaAudible[currentWS][newIdx] = false;
+    }
     if (!state.tabPinned) state.tabPinned = {};
     if (!state.tabPinned[currentWS]) state.tabPinned[currentWS] = [];
     state.tabPinned[currentWS][newIdx] = false;
 
     closePeekModal();
 
-    if (typeof window.renderWorkspaceUI === 'function') {
+    if (typeof renderWorkspaceUI === 'function') {
+        renderWorkspaceUI(newIdx);
+    } else if (typeof window.renderWorkspaceUI === 'function') {
         window.renderWorkspaceUI(newIdx);
     }
 }

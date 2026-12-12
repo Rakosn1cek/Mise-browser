@@ -285,8 +285,8 @@ async function runTests() {
         function OrigToBlob() {}
         function OrigGetImageData() { return { data: new Uint8ClampedArray(16) }; }
         function OrigGetParam() { return 'native'; }
-        function OrigGetExt() { return null; }
-        function OrigGetSupportedExt() { return ['EXT_a', 'EXT_b']; }
+        function OrigGetExt(name) { return name === 'WEBGL_debug_renderer_info' ? { UNMASKED_VENDOR_WEBGL: 37445, UNMASKED_RENDERER_WEBGL: 37446 } : {}; }
+        function OrigGetSupportedExt() { return ['EXT_a', 'WEBGL_debug_renderer_info', 'EXT_b']; }
         function OrigGetChannelData() { return new Float32Array(200); }
         function OrigResolvedOptions() { return { timeZone: 'America/New_York' }; }
 
@@ -326,7 +326,53 @@ async function runTests() {
         assert.strictEqual(maskedStrings.getChannelData, 'function getChannelData() { [native code] }');
         assert.strictEqual(maskedStrings.fnToStringSelf, 'function toString() { [native code] }');
 
-        console.log('✓ HIGH-04: Native function masking, global flag removal, and timezone consistency verified');
+        const runInjectedFor = (hostname, userAgent) => {
+            const ctx = {
+                window: { location: { hostname } },
+                navigator: {
+                    userAgent,
+                    plugins: [{ description: 'PDF Plugin' }],
+                    userAgentData: { brands: [] }
+                },
+                HTMLCanvasElement: { prototype: { toDataURL: OrigToDataURL, toBlob: OrigToBlob } },
+                CanvasRenderingContext2D: { prototype: { getImageData: OrigGetImageData } },
+                WebGLRenderingContext: { prototype: { getParameter: OrigGetParam, getExtension: OrigGetExt, getSupportedExtensions: OrigGetSupportedExt } },
+                AudioBuffer: { prototype: { getChannelData: OrigGetChannelData } },
+                Intl: { DateTimeFormat: { prototype: { resolvedOptions: OrigResolvedOptions } } }
+            };
+            ctx.window = Object.assign(ctx.window, { navigator: ctx.navigator });
+            vm.createContext(ctx);
+            vm.runInContext(injectedCode, ctx);
+            return ctx;
+        };
+
+        const linuxCyt = runInjectedFor('coveryourtracks.eff.org', 'Mozilla/5.0 (X11; Linux x86_64) Chrome/132.0.1.2');
+        assert.strictEqual(linuxCyt.WebGLRenderingContext.prototype.getExtension('WEBGL_debug_renderer_info'), null);
+        assert.strictEqual(
+            linuxCyt.WebGLRenderingContext.prototype.getSupportedExtensions().includes('WEBGL_debug_renderer_info'),
+            false,
+            'Expected WEBGL_debug_renderer_info stripped from getSupportedExtensions'
+        );
+        assert.strictEqual(linuxCyt.WebGLRenderingContext.prototype.getParameter(37445), null);
+        assert.strictEqual(linuxCyt.WebGLRenderingContext.prototype.getParameter(37446), null);
+        assert.strictEqual(linuxCyt.WebGLRenderingContext.prototype.getParameter(7936), 'WebKit');
+        assert.strictEqual(linuxCyt.WebGLRenderingContext.prototype.getParameter(7937), 'WebKit WebGL');
+        assert.strictEqual(linuxCyt.navigator.platform, 'Linux x86_64');
+        assert.strictEqual(linuxCyt.navigator.userAgentData.platform, 'Linux');
+
+        const winCtx = runInjectedFor('coveryourtracks.eff.org', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/132.0.1.2');
+        assert.strictEqual(winCtx.navigator.platform, 'Win32');
+        assert.strictEqual(winCtx.navigator.userAgentData.platform, 'Windows');
+        assert.strictEqual(winCtx.WebGLRenderingContext.prototype.getExtension('WEBGL_debug_renderer_info'), null);
+        assert.strictEqual(winCtx.WebGLRenderingContext.prototype.getParameter(37446), null);
+
+        const macCtx = runInjectedFor('coveryourtracks.eff.org', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/132.0.1.2');
+        assert.strictEqual(macCtx.navigator.platform, 'MacIntel');
+        assert.strictEqual(macCtx.navigator.userAgentData.platform, 'macOS');
+        assert.strictEqual(macCtx.WebGLRenderingContext.prototype.getExtension('WEBGL_debug_renderer_info'), null);
+        assert.strictEqual(macCtx.WebGLRenderingContext.prototype.getParameter(37446), null);
+
+        console.log('✓ HIGH-04: Native function masking, global flag removal, timezone consistency, and WebGL debug info suppression verified');
     }
 
     // HIGH-05: Subframe trusted_certificates guard, ephemeral public MITM exceptions, and TLS EXCEPTION badge

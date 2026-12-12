@@ -40,3 +40,8 @@ screenshots/
 # Local maintenance scripts
 scripts/update-aur.zsh
 scripts/resources.zsh
+
+# Private signed Sentinel rule feed and local test corpora
+main/sentinel/rules/sentinel-feed.json
+main/sentinel/rules/sentinel-feed.sig
+Sentinel-test-files/

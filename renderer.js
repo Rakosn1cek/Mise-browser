@@ -32,7 +32,7 @@ export { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, focusSideba
 
 export const overlayIds = [
     'PaletteInput', 'PaletteList', 'PreferencesOverlay', 'BookmarksOverlay', 'BookmarkSearchInput', 'HistoryOverlay', 'HistorySearchInput',
-    'NotesOverlay', 'NotesTextArea', 'DashboardOverlay', 'ShareModalOverlay', 'PeekModalOverlay', 'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'CertificateModalOverlay', 'TaskManagerOverlay', 'ReminderAlertOverlay', 'TranslationCardOverlay'
+    'NotesOverlay', 'NotesTextArea', 'DashboardOverlay', 'ShareModalOverlay', 'PeekModalOverlay', 'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'CertificateModalOverlay', 'TaskManagerOverlay', 'ReminderAlertOverlay', 'TranslationCardOverlay', 'SecurityConsoleOverlay'
 ];
 
 export function triggerLinkHints() { dispatchHintMode(); }
@@ -229,7 +229,7 @@ if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
             case 'hibernate-inactive-tabs': hibernateInactiveTabs(); break;
             case 'toggle-notifications': window.toggleNotificationsOverlay?.(); break; case 'toggle-task-manager': window.toggleTaskManagerOverlay?.(); break;
             case 'zoom-in': zoomInActiveTab(); break; case 'zoom-out': zoomOutActiveTab(); break; case 'zoom-reset': zoomResetActiveTab(); break;
-            case 'play-in-mpv': triggerMediaOffloadForActiveTab(); break; case 'pause-media-offload-tab': pauseActiveTabMedia(); break; case 'send-to-mobile': window.toggleQrModal?.(args[0], args[1]); break; case 'inspect-site-certificate': window.toggleCertificateModal?.(); break; case 'translate-selection': window.openSelectionTranslation?.(args[0]); break;
+            case 'play-in-mpv': triggerMediaOffloadForActiveTab(); break; case 'pause-media-offload-tab': pauseActiveTabMedia(); break; case 'send-to-mobile': window.toggleQrModal?.(args[0], args[1]); break; case 'inspect-site-certificate': window.toggleCertificateModal?.(); break; case 'translate-selection': window.openSelectionTranslation?.(args[0]); break; case 'sentinel-scan-url': window.openSecurityConsole?.({ remoteUrl: args[0] }); break;
         }
     });
 }
