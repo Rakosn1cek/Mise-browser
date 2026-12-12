@@ -84,6 +84,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "sentinel_pkg_intel": false,
     "sentinel_signed_feeds": false,
     "sentinel_preclick_preview": false,
+    "sentinel_social_guard": false,
     "sentinel_muted_rules": [],
     "trusted_certificates": [],
     "filter_lists": {
@@ -142,6 +143,15 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`translation_target_language`**: Target ISO language code for translations (defaults to `en`).
 - **`translation_api_key`**: Optional API key string (maximum 256 characters) sent in the JSON payload to protected LibreTranslate or custom compatible servers.
 - **`translation_warning_acknowledged`**: Boolean recording whether the user has acknowledged the translation operational security notice (`false` by default).
+- **`sentinel_enabled`**: Opt-in master switch for **Mise Sentinel** (`false` by default). When enabled, statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated worker thread.
+- **`sentinel_auto_quarantine`**: Automatically moves `Danger` downloads into `0o600` quarantine storage under `~/.config/mise-browser/quarantine/` (`false` by default; in-memory only in `MisePrivateProfile`).
+- **`sentinel_os_av_enabled`**: Requests an optional local second opinion from an installed host OS scanner such as ClamAV, Defender, or Gatekeeper (`false` by default).
+- **`sentinel_hash_reputation`**: Opt-in SHA-256 hash-only lookup against CIRCL hashlookup / MalwareBazaar (`false` by default; unconditionally disabled in `MisePrivateProfile`).
+- **`sentinel_pkg_intel`**: Opt-in package existence and age lookup against npm, PyPI, crates.io, and OSV.dev (`false` by default; unconditionally disabled in `MisePrivateProfile`).
+- **`sentinel_signed_feeds`**: Opt-in Ed25519-signed community rule and hash feed updates (`false` by default; unconditionally disabled in `MisePrivateProfile`).
+- **`sentinel_preclick_preview`**: Opt-in 300 ms hover-intent risk preview pill on supported code hosts (`false` by default; unconditionally disabled in `MisePrivateProfile`).
+- **`sentinel_social_guard`**: Opt-in local-only Social Engineering & ClickFix clipboard, BitB, and lookalike domain guard (`false` by default; allowed in `MisePrivateProfile`).
+- **`sentinel_muted_rules`**: Array of Sentinel rule IDs muted by the user (`[]` by default).
 - **`trusted_certificates`**: Array of host and port endpoints explicitly permitted to bypass TLS certificate verification (e.g. `["192.168.1.61:9090"]`).
 - **`filter_lists`**: Object configuring active adblocking and tracker filter list subscriptions:
   - **`easylist`**: Enables core EasyList ad and banner blocking rules (default: `true`).

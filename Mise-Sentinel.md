@@ -1,6 +1,6 @@
 # Mise Sentinel Security Suite
 
-**Mise Sentinel** is Mise Browser's native, local-first security and malware-analysis suite. It inspects scripts, downloads, clipboard terminal commands, package manifests, documents, binaries, and archives directly on your machine inside an isolated `worker_threads` worker, with **zero CPU or RAM cost when disabled**.
+**Mise Sentinel** is Mise Browser's opt-in, local-only static analysis module. It statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated `worker_threads` worker, with **zero CPU or RAM cost when disabled**.
 
 > [!NOTE]
 > **Honest Threat Model**: Mise Sentinel runs 100% locally by default and never claims a file is guaranteed "safe". Clean scans report `"No known threats or suspicious patterns detected."` Optional online checks are disabled by default and unconditionally blocked in Private Mode (`MisePrivateProfile`).
@@ -25,6 +25,7 @@ Mise Sentinel is **disabled by default** so users who do not need it pay zero re
 | `sentinel_pkg_intel` | `false` | Opt-in OSV.dev, AUR, and npm/PyPI/crates.io package existence & age checks | **Unconditionally disabled** |
 | `sentinel_signed_feeds` | `false` | Opt-in Ed25519-signed community rule & hash feed updates | **Unconditionally disabled** |
 | `sentinel_preclick_preview` | `false` | Opt-in 300 ms hover-intent risk preview pill on supported code hosts | **Unconditionally disabled** |
+| `sentinel_social_guard` | `false` | Opt-in local-only Social Engineering & ClickFix clipboard, BitB, and lookalike domain guard | Allowed (local-only) |
 | `sentinel_muted_rules` | `[]` | Array of rule IDs muted by the user (toggled with `s` in the Report view) | Shared read-only |
 
 ***

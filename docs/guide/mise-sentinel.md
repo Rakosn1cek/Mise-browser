@@ -1,6 +1,6 @@
 # Mise Sentinel Security Suite
 
-**Mise Sentinel** is Mise Browser's native, local-first security and malware-analysis suite. It analyses scripts, downloads, clipboard terminal commands, package manifests, documents, binaries, and archives directly on your machine inside an isolated `worker_threads` worker, with **zero CPU or RAM overhead when disabled**.
+**Mise Sentinel** is Mise Browser's opt-in, local-only static analysis module. It statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated `worker_threads` worker, with **zero CPU or RAM overhead when disabled**.
 
 ::: info HONEST THREAT MODEL
 Mise Sentinel runs **100% locally by default** and never claims a file is guaranteed "safe". Clean scans report `"No known threats or suspicious patterns detected."` All optional network features are off by default and **unconditionally disabled in Private Mode** (`MisePrivateProfile`).
@@ -26,6 +26,7 @@ Mise Sentinel is **disabled by default** so users who do not need active payload
 | **Package Vulnerability & Registry Intel** | `sentinel_pkg_intel` | `false` | **Disabled** |
 | **Signed Rule & Hash Feed Updates** | `sentinel_signed_feeds` | `false` | **Disabled** |
 | **Pre-Click Risk Preview on Hover** | `sentinel_preclick_preview` | `false` | **Disabled** |
+| **Social Engineering & ClickFix Guard** | `sentinel_social_guard` | `false` | Allowed (local-only) |
 
 See [Configuration Files](/reference/configuration) for full JSON schema details.
 

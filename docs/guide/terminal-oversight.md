@@ -3,7 +3,7 @@
 Mise includes an air-gapped, clipboard-mediated terminal handshake designed to protect users from malicious web scripts, hidden pastejacking commands, and unverified remote code execution.
 
 > [!NOTE]
-> **Transition from Oversight to Mise Sentinel**: Earlier versions of Mise automatically prefixed high-risk terminal commands with `oversight` for use with an external Rust CLI tool. Mise now replaces that workflow with **Mise Sentinel** (`main/sentinel/*`), a native, zero-telemetry antivirus and full AST script scanner built directly into the browser (disabled by default until enabled in Preferences). High-risk commands now stage cleanly onto your clipboard without requiring an external `oversight` binary, whilst users who still invoke `oversight` manually can continue to do so as a standard terminal command.
+> **Transition from Oversight to Mise Sentinel**: Earlier versions of Mise automatically prefixed high-risk terminal commands with `oversight` for use with an external Rust CLI tool. Mise now replaces that workflow with **Mise Sentinel** (`main/sentinel/*`), a local-only static analyser and AST script scanner that inspects downloads, pastes, and gist links against known attack patterns before they touch disk with zero telemetry (disabled by default until enabled in Preferences). High-risk commands now stage cleanly onto your clipboard without requiring an external `oversight` binary, whilst users who still invoke `oversight` manually can continue to do so as a standard terminal command.
 
 ***
 

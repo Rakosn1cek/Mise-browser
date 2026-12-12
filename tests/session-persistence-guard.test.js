@@ -55,7 +55,7 @@ console.log('Running Mise session persistence guard and snapshot rotation tests.
     // Check did-navigate listener block
     const didNavIdx = factorySource.indexOf("webview.addEventListener('did-navigate'");
     assert(didNavIdx !== -1, 'did-navigate listener must exist');
-    const didNavBlock = factorySource.slice(didNavIdx, didNavIdx + 800);
+    const didNavBlock = factorySource.slice(didNavIdx, didNavIdx + 1200);
     assert(didNavBlock.includes('if (isPersistableTabUrl(cleanUrl))'), 'did-navigate must guard session write with isPersistableTabUrl');
 
     // Check did-navigate-in-page listener block
