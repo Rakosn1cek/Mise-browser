@@ -419,6 +419,10 @@ function analyseJsAst(code) {
     return { parsed: true, findings, extractedPayloads, stages };
 }
 
+function isHtmlTagBoundary(ch) {
+    return ch === '>' || ch === '/' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f';
+}
+
 function extractHtmlScripts(htmlText) {
     const findings = [];
     const extractedPayloads = [];
@@ -429,12 +433,47 @@ function extractHtmlScripts(htmlText) {
         return { parsed: false, findings, extractedPayloads, stages };
     }
 
-    const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-    let m;
-    while ((m = scriptRe.exec(htmlText)) !== null) {
-        const body = m[1];
+    // ASCII-only lowercasing preserves 1-to-1 UTF-16 string indices.
+    const lower = htmlText.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+    let pos = 0;
+
+    while (pos < lower.length) {
+        const openStart = lower.indexOf('<script', pos);
+        if (openStart === -1) break;
+
+        const afterOpen = lower[openStart + 7];
+        if (!afterOpen || !isHtmlTagBoundary(afterOpen)) {
+            pos = openStart + 7;
+            continue;
+        }
+
+        const openEnd = lower.indexOf('>', openStart + 7);
+        if (openEnd === -1) break;
+
+        let closeTagStart = -1;
+        let closeTagEnd = -1;
+        let closeSearch = openEnd + 1;
+        while (closeSearch < lower.length) {
+            const candidate = lower.indexOf('</script', closeSearch);
+            if (candidate === -1) break;
+            const afterClose = lower[candidate + 8];
+            if (afterClose && isHtmlTagBoundary(afterClose)) {
+                const gt = lower.indexOf('>', candidate + 8);
+                if (gt !== -1) {
+                    closeTagStart = candidate;
+                    closeTagEnd = gt;
+                }
+                break;
+            }
+            closeSearch = candidate + 8;
+        }
+        if (closeTagStart === -1) break;
+
+        const body = htmlText.slice(openEnd + 1, closeTagStart);
+        pos = closeTagEnd + 1;
         if (!body || !body.trim()) continue;
-        const baseLine = htmlText.slice(0, m.index).split(/\r?\n/).length - 1;
+
+        const baseLine = htmlText.slice(0, openStart).split(/\r?\n/).length - 1;
         const res = analyseJsAst(body);
         if (res.parsed) parsedAny = true;
 

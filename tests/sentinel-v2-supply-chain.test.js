@@ -172,19 +172,20 @@ async function main() {
 
     const mockFetch = async (url) => {
         fetchCalls += 1;
-        if (url.includes('hallucinated')) {
+        const parsed = new URL(url);
+        if (parsed.pathname.includes('hallucinated')) {
             return { ok: false, status: 404, json: async () => ({}) };
         }
-        if (url.includes('brand-new-npm')) {
+        if (parsed.pathname.includes('brand-new-npm')) {
             return { ok: true, status: 200, json: async () => ({ time: { created: recentIso } }) };
         }
-        if (url.includes('brand-new-pypi')) {
+        if (parsed.pathname.includes('brand-new-pypi')) {
             return { ok: true, status: 200, json: async () => ({ releases: { '0.1.0': [{ upload_time_iso_8601: recentIso }] } }) };
         }
-        if (url.includes('brand-new-crate')) {
+        if (parsed.pathname.includes('brand-new-crate')) {
             return { ok: true, status: 200, json: async () => ({ crate: { created_at: recentIso } }) };
         }
-        if (url.includes('registry.npmjs.org')) {
+        if (parsed.hostname === 'registry.npmjs.org') {
             return { ok: true, status: 200, json: async () => ({ time: { created: oldIso } }) };
         }
         return { ok: false, status: 500, json: async () => ({}) };
