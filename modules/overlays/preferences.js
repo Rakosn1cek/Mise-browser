@@ -866,6 +866,11 @@ export async function togglePreferencesView() {
 
     preferencesActive = !(preferencesActive && overlay.style.display !== 'none');
     state.preferencesActive = preferencesActive;
+    const prefsBtn = document.getElementById('preferences-btn');
+    if (prefsBtn) {
+        prefsBtn.classList.toggle('active', preferencesActive);
+        prefsBtn.setAttribute('aria-expanded', preferencesActive ? 'true' : 'false');
+    }
     if (preferencesActive) {
         if (state.paletteActive && typeof window.toggleCommandPaletteView === 'function') {
             window.toggleCommandPaletteView();

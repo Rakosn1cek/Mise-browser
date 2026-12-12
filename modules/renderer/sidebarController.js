@@ -120,8 +120,8 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                 if (selectedTab) selectedTab.focus();
             } else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) {
                 e.preventDefault();
-                const notiBtn = document.getElementById('noti-toggle-btn') || document.getElementById('pin-sidebar-btn');
-                if (notiBtn) notiBtn.focus();
+                const lastBottomBtn = document.getElementById('preferences-btn') || document.getElementById('noti-toggle-btn') || document.getElementById('pin-sidebar-btn');
+                if (lastBottomBtn) lastBottomBtn.focus();
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 const sidebar = document.getElementById('Sidebar');
@@ -131,7 +131,7 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
         });
     });
 
-    const bottomButtons = ['pin-sidebar-btn', 'reader-view-btn', 'dark-reader-btn', 'theme-toggle-btn', 'noti-toggle-btn'];
+    const bottomButtons = ['pin-sidebar-btn', 'reader-view-btn', 'dark-reader-btn', 'theme-toggle-btn', 'noti-toggle-btn', 'preferences-btn'];
     bottomButtons.forEach((id, idx) => {
         const btn = document.getElementById(id);
         if (!btn) return;
@@ -340,5 +340,14 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                 .then((enabled) => applyGlobalNotificationsButtonState(enabled))
                 .catch(() => {});
         }
+    }
+
+    const prefsBtn = document.getElementById('preferences-btn');
+    if (prefsBtn) {
+        prefsBtn.addEventListener('click', () => {
+            if (typeof window.togglePreferencesView === 'function') {
+                window.togglePreferencesView();
+            }
+        });
     }
 }

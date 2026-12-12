@@ -43,4 +43,4 @@ Once launched, Mise presents a clean, distraction-free window:
 - Press **Ctrl + T** to open a new tab featuring the offline Zen Bento New Tab Deck with live workspace telemetry, quick actions, and search bang shortcuts.
 - Press **Ctrl + F** to activate the Link Hints overlay and navigate links using your keyboard.
 - Press **Ctrl + P** to bring up the Command Palette for quick access to all browser functions.
-- Press **F1** or **Ctrl + H** to view Preferences and customise settings.
+- Press **F1**, **Ctrl + H**, or click the gear icon in the sidebar bottom row to view Preferences and customise settings.
