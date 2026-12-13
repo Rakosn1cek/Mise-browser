@@ -3,12 +3,12 @@
 > An efficient, keyboard-first, and container-isolated web browser engineered specifically for low-resource and fanless Linux hardware.
 
 [![Latest Release](https://img.shields.io/github/v/release/Rakosn1cek/Mise-browser?logo=github&label=release)](https://github.com/Rakosn1cek/Mise-browser/releases/latest)
-[![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://rakosn1cek.github.io/Mise-browser/)
+[![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://misebrowser.com/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 Named after the Czech word for *"mission"*, Mise leverages the Chromium rendering engine wrapped inside a streamlined Electron framework to minimise system overhead while delivering a fast, isolated web experience without mouse dependency.
 
-📖 **Official Documentation**: [https://rakosn1cek.github.io/Mise-browser/](https://rakosn1cek.github.io/Mise-browser/)  
+📖 **Official Documentation**: [https://misebrowser.com/](https://misebrowser.com/)  
 📦 **Download Packages (v1.11.0)**: [GitHub Releases](https://github.com/Rakosn1cek/Mise-browser/releases/latest) • [AUR Package](https://aur.archlinux.org/packages/mise-browser-bin) • [Direct Package Links](#downloads)
 
 ![Mise Browser Dual-Split View](docs/public/screenshots/split-view.webp)
@@ -55,13 +55,13 @@ Pre-built standalone binaries and packages are compiled and published for Linux,
 | :--- | :--- | :--- | :--- | :--- |
 | **Arch Linux** | AUR | x86_64 | [mise-browser-bin](https://aur.archlinux.org/packages/mise-browser-bin) | Native Arch package (`yay -S mise-browser-bin`) |
 <<<<<<< HEAD
-| **Linux** | AppImage | x64 | [Mise.Browser-1.10.2.AppImage](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.2/Mise.Browser-1.10.2.AppImage) | Portable executable (`chmod +x` and run) |
-| **Linux** | tar.gz | x64 | [mise-browser-1.10.2.tar.gz](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.2/mise-browser-1.10.2.tar.gz) | Standalone tarball archive |
-| **macOS** | DMG | Apple Silicon (arm64) | [Mise.Browser-1.10.2-arm64.dmg](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.2/Mise.Browser-1.10.2-arm64.dmg) | Drag and drop installer |
-| **macOS** | ZIP | Apple Silicon (arm64) | [Mise.Browser-1.10.2-arm64-mac.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.2/Mise.Browser-1.10.2-arm64-mac.zip) | Standalone application bundle |
-| **Windows** | Setup EXE | x64 | [Mise.Browser.Setup.1.10.2.exe](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.2/Mise.Browser.Setup.1.10.2.exe) | NSIS desktop installer |
-| **Windows** | Portable ZIP | x64 | [Mise.Browser-1.10.2-win.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.2/Mise.Browser-1.10.2-win.zip) | Extract and run without installation |
-| **Integrity** | Checksums | All | [SHA256SUMS.txt](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.10.2/SHA256SUMS.txt) | Cryptographic SHA-256 hash list |
+| **Linux** | AppImage | x64 | [Mise.Browser-1.11.0.AppImage](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.11.0/Mise.Browser-1.11.0.AppImage) | Portable executable (`chmod +x` and run) |
+| **Linux** | tar.gz | x64 | [mise-browser-1.11.0.tar.gz](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.11.0/mise-browser-1.11.0.tar.gz) | Standalone tarball archive |
+| **macOS** | DMG | Apple Silicon (arm64) | [Mise.Browser-1.11.0-arm64.dmg](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.11.0/Mise.Browser-1.11.0-arm64.dmg) | Drag and drop installer |
+| **macOS** | ZIP | Apple Silicon (arm64) | [Mise.Browser-1.11.0-arm64-mac.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.11.0/Mise.Browser-1.11.0-arm64-mac.zip) | Standalone application bundle |
+| **Windows** | Setup EXE | x64 | [Mise.Browser.Setup.1.11.0.exe](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.11.0/Mise.Browser.Setup.1.11.0.exe) | NSIS desktop installer |
+| **Windows** | Portable ZIP | x64 | [Mise.Browser-1.11.0-win.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.11.0/Mise.Browser-1.11.0-win.zip) | Extract and run without installation |
+| **Integrity** | Checksums | All | [SHA256SUMS.txt](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.11.0/SHA256SUMS.txt) | Cryptographic SHA-256 hash list |
 =======
 | **Linux** | AppImage | x64 | [Mise.Browser-1.11.0.AppImage](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.11.0/Mise.Browser-1.11.0.AppImage) | Portable executable (`chmod +x` and run) |
 | **Linux** | tar.gz | x64 | [mise-browser-1.11.0.tar.gz](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.11.0/mise-browser-1.11.0.tar.gz) | Standalone tarball archive |
@@ -97,7 +97,7 @@ Download `SHA256SUMS.txt` into the same folder as your downloaded package and ru
 sha256sum -c SHA256SUMS.txt
 ```
 
-For full installation guides and platform configurations, visit the [Installation Guide](https://rakosn1cek.github.io/Mise-browser/guide/installation).
+For full installation guides and platform configurations, visit the [Installation Guide](https://misebrowser.com/guide/installation).
 
 ***
 
@@ -135,15 +135,15 @@ On Linux systems, you can also launch directly using the helper script:
 
 Comprehensive user guides and configuration references are hosted on the GitHub Pages site:
 
-* [Getting Started & Philosophy](https://rakosn1cek.github.io/Mise-browser/guide/getting-started)
-* [Mouse-Free Navigation & Link Hints](https://rakosn1cek.github.io/Mise-browser/guide/navigation)
-* [Workspaces & Multi-Account Containers](https://rakosn1cek.github.io/Mise-browser/guide/workspaces-and-containers)
-* [True Tab Hibernation Guide](https://rakosn1cek.github.io/Mise-browser/guide/tab-hibernation)
-* [Local User Scripts & Styles Guide](https://rakosn1cek.github.io/Mise-browser/guide/user-scripts-and-styles)
-* [Terminal Security & Mise Sentinel](https://rakosn1cek.github.io/Mise-browser/guide/terminal-oversight)
-* [Mise Sentinel Security Suite Guide](https://rakosn1cek.github.io/Mise-browser/guide/mise-sentinel) ([Mise-Sentinel.md](Mise-Sentinel.md))
-* [Keyboard Shortcuts Reference](https://rakosn1cek.github.io/Mise-browser/reference/keybinds)
-* [Configuration Files Reference](https://rakosn1cek.github.io/Mise-browser/reference/configuration)
+* [Getting Started & Philosophy](https://misebrowser.com/guide/getting-started)
+* [Mouse-Free Navigation & Link Hints](https://misebrowser.com/guide/navigation)
+* [Workspaces & Multi-Account Containers](https://misebrowser.com/guide/workspaces-and-containers)
+* [True Tab Hibernation Guide](https://misebrowser.com/guide/tab-hibernation)
+* [Local User Scripts & Styles Guide](https://misebrowser.com/guide/user-scripts-and-styles)
+* [Terminal Security & Mise Sentinel](https://misebrowser.com/guide/terminal-oversight)
+* [Mise Sentinel Security Suite Guide](https://misebrowser.com/guide/mise-sentinel) ([Mise-Sentinel.md](Mise-Sentinel.md))
+* [Keyboard Shortcuts Reference](https://misebrowser.com/reference/keybinds)
+* [Configuration Files Reference](https://misebrowser.com/reference/configuration)
 
 ***
 
@@ -151,7 +151,7 @@ Comprehensive user guides and configuration references are hosted on the GitHub 
 
 Mise never executes shell commands directly or automatically in the background. When terminal operations are triggered, commands are sanitised and copied cleanly to the system clipboard and an empty, unmanaged terminal emulator is spawned.
 
-Opt-in static analysis is provided natively by **Mise Sentinel** (`main/sentinel/*`): it statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry), running inside an isolated `worker_threads` worker with zero idle overhead when disabled. See [Mise-Sentinel.md](Mise-Sentinel.md) or the [Mise Sentinel Security Suite Guide](https://rakosn1cek.github.io/Mise-browser/guide/mise-sentinel) for complete usage instructions.
+Opt-in static analysis is provided natively by **Mise Sentinel** (`main/sentinel/*`): it statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry), running inside an isolated `worker_threads` worker with zero idle overhead when disabled. See [Mise-Sentinel.md](Mise-Sentinel.md) or the [Mise Sentinel Security Suite Guide](https://misebrowser.com/guide/mise-sentinel) for complete usage instructions.
 
 * **Migration from Oversight**: Earlier Mise releases automatically prefixed high-risk commands with `oversight` for the optional external [Oversight](https://github.com/Rakosn1cek/oversight) Rust CLI. Automatic `oversight` prefixing has been removed to avoid collisions with Mise Sentinel and allow clean clipboard staging; users who still have Oversight installed can continue to invoke `oversight ...` manually.
 

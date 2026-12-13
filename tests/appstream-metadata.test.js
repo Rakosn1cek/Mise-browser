@@ -52,7 +52,7 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
     assert(metainfoContent.includes('<launchable type="desktop-id">mise-browser.desktop</launchable>'), 'Launchable ID must link to mise-browser.desktop');
 
     // Mandatory URLs
-    assert(metainfoContent.includes('<url type="homepage">https://rakosn1cek.github.io/Mise-browser/</url>'), 'Homepage URL must point to official docs');
+    assert(metainfoContent.includes('<url type="homepage">https://misebrowser.com/</url>'), 'Homepage URL must point to official docs');
     assert(metainfoContent.includes('<url type="bugtracker">https://github.com/Rakosn1cek/Mise-browser/issues</url>'), 'Bugtracker URL must be present');
     assert(metainfoContent.includes('<url type="vcs-browser">https://github.com/Rakosn1cek/Mise-browser</url>'), 'VCS repository URL must be present');
 

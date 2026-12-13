@@ -3,22 +3,22 @@ import { defineConfig } from 'vitepress';
 export default defineConfig({
   title: 'Mise Browser',
   description: 'Keyboard-first, container-isolated web browser for fanless Linux systems',
-  base: '/Mise-browser/',
+  base: '/',
   head: [
-    ['link', { rel: 'icon', href: '/Mise-browser/logo.png?v=1.11.0' }],
+    ['link', { rel: 'icon', href: '/logo.png?v=1.11.0' }],
     ['link', { rel: 'me', href: 'https://mastodon.social/@misebrowser' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'Mise Browser' }],
     ['meta', { property: 'og:title', content: 'Mise Browser' }],
     ['meta', { property: 'og:description', content: 'An efficient, keyboard-first, and container-isolated web browser engineered specifically for low-resource and fanless Linux hardware.' }],
-    ['meta', { property: 'og:image', content: 'https://rakosn1cek.github.io/Mise-browser/og-image.png?v=1.0.2' }],
+    ['meta', { property: 'og:image', content: 'https://misebrowser.com/og-image.png?v=1.0.2' }],
     ['meta', { property: 'og:image:width', content: '1280' }],
     ['meta', { property: 'og:image:height', content: '640' }],
-    ['meta', { property: 'og:url', content: 'https://rakosn1cek.github.io/Mise-browser/' }],
+    ['meta', { property: 'og:url', content: 'https://misebrowser.com/' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:title', content: 'Mise Browser' }],
     ['meta', { name: 'twitter:description', content: 'An efficient, keyboard-first, and container-isolated web browser engineered specifically for low-resource and fanless Linux hardware.' }],
-    ['meta', { name: 'twitter:image', content: 'https://rakosn1cek.github.io/Mise-browser/og-image.png?v=1.0.2' }]
+    ['meta', { name: 'twitter:image', content: 'https://misebrowser.com/og-image.png?v=1.0.2' }]
   ],
   themeConfig: {
     logo: '/logo.png?v=1.11.0',

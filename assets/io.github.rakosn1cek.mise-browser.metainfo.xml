@@ -19,11 +19,11 @@
     </ul>
   </description>
   <launchable type="desktop-id">mise-browser.desktop</launchable>
-  <url type="homepage">https://rakosn1cek.github.io/Mise-browser/</url>
+  <url type="homepage">https://misebrowser.com/</url>
   <url type="bugtracker">https://github.com/Rakosn1cek/Mise-browser/issues</url>
   <url type="vcs-browser">https://github.com/Rakosn1cek/Mise-browser</url>
-  <url type="help">https://rakosn1cek.github.io/Mise-browser/guide/getting-started.html</url>
-  <url type="faq">https://rakosn1cek.github.io/Mise-browser/guide/installation.html</url>
+  <url type="help">https://misebrowser.com/guide/getting-started.html</url>
+  <url type="faq">https://misebrowser.com/guide/installation.html</url>
   <developer id="io.github.rakosn1cek">
     <name>Rakosn1cek</name>
   </developer>
