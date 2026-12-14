@@ -12,7 +12,7 @@ console.log('Running Mise address bar terminal command & Oversight regression te
 // 1. Static code verification of navigation.js and systemIpc.js
 {
     const navSource = fs.readFileSync(path.join(__dirname, '../modules/navigation.js'), 'utf8');
-    const systemIpcSource = fs.readFileSync(path.join(__dirname, '../main/systemIpc.js'), 'utf8');
+    const systemIpcSource = fs.readFileSync(path.join(__dirname, '../main/systemIpc/systemToolsIpc.js'), 'utf8');
 
     assert.ok(
         navSource.includes('executeAddressBarTerminalCommand'),

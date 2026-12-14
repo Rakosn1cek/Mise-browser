@@ -48,7 +48,7 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 
 // 2. Verify IPC wiring for welcome path across main and preload
 {
-    const systemIpcPath = path.join(rootDir, 'main', 'systemIpc.js');
+    const systemIpcPath = path.join(rootDir, 'main', 'systemIpc', 'guestAssetsIpc.js');
     const targetContent = fs.existsSync(systemIpcPath)
         ? fs.readFileSync(systemIpcPath, 'utf8')
         : fs.readFileSync(mainPath, 'utf8');

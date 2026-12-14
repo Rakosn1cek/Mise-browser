@@ -10,7 +10,7 @@ console.log('Running Mise terminal command pastejacking sanitisation regression 
 
 // 1. Static code inspection of terminal command IPC listener
 {
-    const systemIpcPath = path.join(__dirname, '../main/systemIpc.js');
+    const systemIpcPath = path.join(__dirname, '../main/systemIpc/systemToolsIpc.js');
     const targetSource = fs.existsSync(systemIpcPath)
         ? fs.readFileSync(systemIpcPath, 'utf8')
         : fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');

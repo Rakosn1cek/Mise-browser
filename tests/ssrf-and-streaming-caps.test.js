@@ -187,7 +187,7 @@ async function testAdblockerAndThreatShield() {
     const shieldSrc = fs.readFileSync(path.join(__dirname, '..', 'main', 'threatShield.js'), 'utf8');
     assert(shieldSrc.includes('MAX_BYPASS_HOSTS = 500') && shieldSrc.includes('bypassHosts.size >= MAX_BYPASS_HOSTS'), 'Threat Shield bypassHosts must be capped at 500 entries');
 
-    const systemIpcSrc = fs.readFileSync(path.join(__dirname, '..', 'main', 'systemIpc.js'), 'utf8');
+    const systemIpcSrc = fs.readFileSync(path.join(__dirname, '..', 'main', 'systemIpc', 'pdfIpc.js'), 'utf8');
     assert(systemIpcSrc.includes('readResponseBufferWithLimit'), 'systemIpc.js must stream-cap PDF fetches');
     assert(systemIpcSrc.includes('path.basename(String(suggestedName'), 'systemIpc.js save-pdf-file must sanitise suggestedName');
     console.log('✓ adblocker-build.js redirect guard, Threat Shield bypassHosts cap, and PDF streaming/basename checks verified');

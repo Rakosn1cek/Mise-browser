@@ -381,7 +381,7 @@ function buildSyntheticFeed() {
     const configSrc = fs.readFileSync(path.join(rootDir, 'main', 'config.js'), 'utf8');
     assert(configSrc.includes('onThreatShieldTierChange'), 'main/config.js must dispatch onThreatShieldTierChange');
 
-    const systemIpcSrc = fs.readFileSync(path.join(rootDir, 'main', 'systemIpc.js'), 'utf8');
+    const systemIpcSrc = fs.readFileSync(path.join(rootDir, 'main', 'systemIpc', 'securityIpc.js'), 'utf8');
     assert(systemIpcSrc.includes("'threat-shield-refresh'"), 'main/systemIpc.js must register threat-shield-refresh');
 
     const preloadSrc = fs.readFileSync(path.join(rootDir, 'preload.js'), 'utf8');

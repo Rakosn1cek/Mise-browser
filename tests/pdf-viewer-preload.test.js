@@ -33,7 +33,7 @@ console.log('Running Mise PDF viewer preload capability matching regression test
 
 // 2. Verify get-pdf-viewer-path IPC handler registration
 {
-    const systemIpcPath = path.join(__dirname, '../main/systemIpc.js');
+    const systemIpcPath = path.join(__dirname, '../main/systemIpc/guestAssetsIpc.js');
     const targetSource = fs.existsSync(systemIpcPath)
         ? fs.readFileSync(systemIpcPath, 'utf8')
         : fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');

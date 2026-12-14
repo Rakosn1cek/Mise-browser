@@ -114,11 +114,11 @@ async function runTests() {
                 'Expected validatePdfAccess to return canonicalised target path for allowed PDF'
             );
 
-            // Verify systemIpc read-pdf-data consumes canonical resolvedPdfPath
-            const systemIpcSrc = fs.readFileSync(path.join(REPO_ROOT, 'main/systemIpc.js'), 'utf8');
-            assert.ok(systemIpcSrc.includes('const resolvedPdfPath = security.validatePdfAccess'), 'Expected systemIpc to capture canonical path from validatePdfAccess');
+            // Verify pdfIpc read-pdf-data consumes canonical resolvedPdfPath
+            const systemIpcSrc = fs.readFileSync(path.join(REPO_ROOT, 'main/systemIpc/pdfIpc.js'), 'utf8');
+            assert.ok(systemIpcSrc.includes('const resolvedPdfPath = security.validatePdfAccess'), 'Expected pdfIpc to capture canonical path from validatePdfAccess');
             assert.ok(systemIpcSrc.includes('readFile(safePath)'), 'Expected read-pdf-data to read canonicalised path');
-            assert.ok(systemIpcSrc.includes('copyFile(resolvedPdfPath || srcPath'), 'Expected save-pdf-file to copy canonicalised path');
+            assert.ok(systemIpcSrc.includes('copyFile(resolvedPdfPath,'), 'Expected save-pdf-file to copy canonicalised path');
 
             console.log('✓ MED-01: PDF symlink traversal guard and canonical path enforcement verified');
         }

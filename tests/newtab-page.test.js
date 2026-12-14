@@ -176,7 +176,7 @@ const allowedAssetsDir = path.join(rootDir, 'assets');
 
 // 3. Verify IPC registration, preload exposure, and webview/statusBar/navigation integration
 {
-    const systemIpcSource = fs.readFileSync(path.join(rootDir, 'main', 'systemIpc.js'), 'utf8');
+    const systemIpcSource = fs.readFileSync(path.join(rootDir, 'main', 'systemIpc', 'guestAssetsIpc.js'), 'utf8');
     const preloadSource = fs.readFileSync(path.join(rootDir, 'preload.js'), 'utf8');
     const webviewPreloadSource = fs.readFileSync(path.join(rootDir, 'webview-preload.js'), 'utf8');
     const webviewSource = fs.readFileSync(path.join(rootDir, 'modules', 'webview.js'), 'utf8');

@@ -84,7 +84,7 @@ const config = require('../main/config.js');
     );
 
     // F. System IPC registration
-    const systemIpcSource = fs.readFileSync(path.join(__dirname, '../main/systemIpc.js'), 'utf8');
+    const systemIpcSource = fs.readFileSync(path.join(__dirname, '../main/systemIpc/securityIpc.js'), 'utf8');
     assert(
         systemIpcSource.includes("ipcMain.on('validate-local-document-path'"),
         'systemIpc.js must register validate-local-document-path listener'

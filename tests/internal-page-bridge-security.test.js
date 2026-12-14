@@ -11,7 +11,7 @@ const rootDir = path.resolve(__dirname, '..');
 
 // 1. Verify get-error-page-path and get-new-tab-url in systemIpc.js and GUEST_CHANNELS
 {
-    const systemIpcSrc = fs.readFileSync(path.join(rootDir, 'main', 'systemIpc.js'), 'utf8');
+    const systemIpcSrc = fs.readFileSync(path.join(rootDir, 'main', 'systemIpc', 'guestAssetsIpc.js'), 'utf8');
     const { GUEST_CHANNELS } = require('../main/ipcGuard.js');
 
     assert(systemIpcSrc.includes("ipcMain.on('get-error-page-path'"), 'systemIpc.js must register get-error-page-path');

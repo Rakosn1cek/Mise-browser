@@ -398,7 +398,11 @@ async function runTests() {
 
         // Verify trust-certificate-host persists only local/private hosts
         const systemIpcPath = path.join(REPO_ROOT, 'main/systemIpc.js');
+        const systemIpcSubdir = path.join(REPO_ROOT, 'main', 'systemIpc') + path.sep;
         delete require.cache[systemIpcPath];
+        for (const k of Object.keys(require.cache)) {
+            if (k.startsWith(systemIpcSubdir)) delete require.cache[k];
+        }
         const originalLoad = Module._load;
         const handlers = {};
         const syncHandlers = {};
@@ -418,7 +422,7 @@ async function runTests() {
 
         Module._load = function (request) {
             if (request === 'electron') return mockElectron;
-            if (request === './config') {
+            if (request === './config' || request === '../config') {
                 return {
                     loadBrowserConfig: () => ({ trusted_certificates: [...inMemTrusted] }),
                     updateBrowserConfig: (patch) => {

@@ -95,7 +95,8 @@ const mainFile = path.join(__dirname, '../main.js');
 {
     const mainContent = fs.readFileSync(mainFile, 'utf8');
     const policyContent = fs.readFileSync(path.join(mainDir, 'webContentsPolicy.js'), 'utf8');
-    const systemContent = fs.readFileSync(path.join(mainDir, 'systemIpc.js'), 'utf8');
+    const systemToolsContent = fs.readFileSync(path.join(mainDir, 'systemIpc', 'systemToolsIpc.js'), 'utf8');
+    const pdfIpcContent = fs.readFileSync(path.join(mainDir, 'systemIpc', 'pdfIpc.js'), 'utf8');
     const windowContent = fs.readFileSync(path.join(mainDir, 'windowManager.js'), 'utf8');
 
     // Partition boundary validation
@@ -111,8 +112,8 @@ const mainFile = path.join(__dirname, '../main.js');
     assert(mainContent.includes('security.isSafeTabUrl'), 'main.js must guard external URL dispatch with isSafeTabUrl');
 
     // Terminal command sanitisation and PDF access validation
-    assert(systemContent.includes('security.sanitiseTerminalCommand'), 'systemIpc must sanitise terminal commands');
-    assert(systemContent.includes('security.validatePdfAccess'), 'systemIpc must validate PDF access tokens');
+    assert(systemToolsContent.includes('security.sanitiseTerminalCommand'), 'systemToolsIpc must sanitise terminal commands');
+    assert(pdfIpcContent.includes('security.validatePdfAccess'), 'pdfIpc must validate PDF access tokens');
 
     // Single instance lock and Wayland desktop identity
     assert(mainContent.includes('const gotSingleInstanceLock = app.requestSingleInstanceLock();'), 'main.js must acquire single instance lock');

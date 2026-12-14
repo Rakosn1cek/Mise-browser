@@ -146,6 +146,7 @@ async function runTests() {
                     p === securityFile ||
                     p === adblockerPkg ||
                     p === systemIpcFile ||
+                    p.startsWith(path.join(rootDir, 'main', 'systemIpc') + path.sep) ||
                     p === mediaOffloadFile ||
                     p === translationFile ||
                     p === certInspectorFile ||
@@ -254,7 +255,11 @@ async function runTests() {
         // 6. Functional fetch-partition-favicon tests (caps, magic-byte sniffing, nativeImage 32x32 downscale, SVG/HTML/Private rejection)
         {
             const systemIpcFile = require.resolve('../main/systemIpc.js');
+            const systemIpcSubdir = path.join(rootDir, 'main', 'systemIpc') + path.sep;
             delete require.cache[systemIpcFile];
+            for (const p of Object.keys(require.cache)) {
+                if (p.startsWith(systemIpcSubdir)) delete require.cache[p];
+            }
 
             const handlers = new Map();
             const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -332,6 +337,9 @@ async function runTests() {
             } finally {
                 restore();
                 delete require.cache[systemIpcFile];
+                for (const p of Object.keys(require.cache)) {
+                    if (p.startsWith(systemIpcSubdir)) delete require.cache[p];
+                }
             }
             console.log('✓ Functional fetch-partition-favicon caps, magic-byte sniffing, downscaling, and isolation verified');
         }

@@ -88,7 +88,7 @@ console.log('Running Mise translation disabled-by-default security guard tests..
     {
         assert(!GUEST_CHANNELS.includes('mise:translate-text'), 'mise:translate-text must not be in GUEST_CHANNELS');
         assert(!GUEST_CHANNELS.includes('mise:get-translation-config'), 'mise:get-translation-config must not be in GUEST_CHANNELS');
-        const systemIpcSrc = fs.readFileSync(path.join(__dirname, '../main/systemIpc.js'), 'utf8');
+        const systemIpcSrc = fs.readFileSync(path.join(__dirname, '../main/systemIpc/translationIpc.js'), 'utf8');
         assert(systemIpcSrc.includes("'mise:translate-text'"), 'systemIpc must register mise:translate-text');
         assert(systemIpcSrc.includes("'mise:get-translation-config'"), 'systemIpc must register mise:get-translation-config');
         console.log('✓ Host-only IPC channel isolation verified');
