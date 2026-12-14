@@ -27,10 +27,7 @@ const config = require('../main/config');
 const { GUEST_CHANNELS } = require('../main/ipcGuard');
 const { SENTINEL_CHANNELS, registerSentinelIpc } = require('../main/sentinel/ipc');
 const sentinel = require('../main/sentinel/index');
-<<<<<<< HEAD
-=======
 const { extractHtmlScripts } = require('../main/sentinel/scripts/ast/jsAst');
->>>>>>> main
 
 async function main() {
     // 1. Validate Sentinel config keys and defaults
@@ -122,8 +119,6 @@ async function main() {
         assert.ok(clipRes.findings.some((f) => f.ruleId === 'SENTINEL-JS-007'));
         const svgRes = await sentinel.scanText('<svg xmlns="http://www.w3.org/2000/svg"><script>console.log(1)</script></svg>', { fileName: 'img.svg' });
         assert.ok(svgRes.findings.some((f) => f.ruleId === 'SENTINEL-DOC-SVG-001'));
-<<<<<<< HEAD
-=======
 
         // Non-standard HTML script end tags must still be extracted and analysed
         const spacedEndRes = extractHtmlScripts('<script>eval("x")</script >');
@@ -132,7 +127,6 @@ async function main() {
         const attrEndRes = extractHtmlScripts('<script>eval("x")</script\t\n bar>');
         assert.equal(attrEndRes.parsed, true);
         assert.ok(attrEndRes.findings.length > 0);
->>>>>>> main
     } finally {
         await sentinel.shutdown();
         config.loadBrowserConfig = origLoadCfg;

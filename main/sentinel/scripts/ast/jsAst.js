@@ -419,13 +419,9 @@ function analyseJsAst(code) {
     return { parsed: true, findings, extractedPayloads, stages };
 }
 
-<<<<<<< HEAD
-=======
 function isHtmlTagBoundary(ch) {
     return ch === '>' || ch === '/' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f';
 }
-
->>>>>>> main
 function extractHtmlScripts(htmlText) {
     const findings = [];
     const extractedPayloads = [];
@@ -436,14 +432,6 @@ function extractHtmlScripts(htmlText) {
         return { parsed: false, findings, extractedPayloads, stages };
     }
 
-<<<<<<< HEAD
-    const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-    let m;
-    while ((m = scriptRe.exec(htmlText)) !== null) {
-        const body = m[1];
-        if (!body || !body.trim()) continue;
-        const baseLine = htmlText.slice(0, m.index).split(/\r?\n/).length - 1;
-=======
     // ASCII-only lowercasing preserves 1-to-1 UTF-16 string indices.
     const lower = htmlText.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
     let pos = 0;
@@ -485,7 +473,6 @@ function extractHtmlScripts(htmlText) {
         if (!body || !body.trim()) continue;
 
         const baseLine = htmlText.slice(0, openStart).split(/\r?\n/).length - 1;
->>>>>>> main
         const res = analyseJsAst(body);
         if (res.parsed) parsedAny = true;
 
