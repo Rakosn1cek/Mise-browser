@@ -204,7 +204,7 @@ function openSettingsMenu(targetWindow) {
     if (!win || win.isDestroyed()) return;
     const cfg = loadBrowserConfig();
     const menu = Menu.buildFromTemplate(buildSettingsSubmenu(cfg, { getMainWindow: () => win }));
-    menu.popup({ window: win, x: 14, y: 14 });
+    menu.popup({ window: win, x: 0, y: 0 });
 }
 
 function buildWebviewContextMenu(params, webContents, options = {}) {

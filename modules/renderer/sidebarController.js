@@ -276,23 +276,10 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
     }
 
     window.addEventListener('keydown', (e) => {
-        if (e.key === 'Control' && !document.body.classList.contains('show-tab-badges')) {
-            document.body.classList.add('show-tab-badges');
-        }
         if (e.shiftKey && e.key === 'Escape') {
             e.preventDefault();
             togglePassthroughMode();
         }
-    });
-
-    window.addEventListener('keyup', (e) => {
-        if (e.key === 'Control') {
-            document.body.classList.remove('show-tab-badges');
-        }
-    });
-
-    window.addEventListener('blur', () => {
-        document.body.classList.remove('show-tab-badges');
     });
 
     const sidebar = document.getElementById('Sidebar');

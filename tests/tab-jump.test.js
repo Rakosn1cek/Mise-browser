@@ -2,6 +2,8 @@
 // Automated verification for direct tab jumping boundary calculations and consolidated keybind mappings
 
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const keybinds = require('../keybinds.js');
 
 console.log('Running Mise direct tab jumping and cursor navigation regression tests...');
@@ -67,6 +69,19 @@ console.log('Running Mise direct tab jumping and cursor navigation regression te
     assert.strictEqual(computeTargetIdx(9, 10), 8, 'Tab 9 maps to 9th tab (index 8) when 10 tabs exist');
 
     console.log('✓ Tab index boundary and fallback calculations verified');
+}
+
+// 5. Verify tab index badges are scoped strictly to #TabList focus
+{
+    const sidebarCss = fs.readFileSync(path.join(__dirname, '..', 'styles', 'sidebar.css'), 'utf8');
+    const sidebarController = fs.readFileSync(path.join(__dirname, '..', 'modules', 'renderer', 'sidebarController.js'), 'utf8');
+
+    assert(sidebarCss.includes('#TabList:focus-within .tab-index-badge'), 'styles/sidebar.css must scope .tab-index-badge to #TabList:focus-within');
+    assert(!sidebarCss.includes('#Sidebar:focus-within .tab-index-badge'), 'styles/sidebar.css must not show .tab-index-badge on #Sidebar:focus-within');
+    assert(!sidebarCss.includes('body.show-tab-badges'), 'styles/sidebar.css must not use body.show-tab-badges');
+    assert(!sidebarController.includes('show-tab-badges'), 'sidebarController.js must not toggle show-tab-badges');
+
+    console.log('✓ Verified tab index badges are scoped strictly to #TabList focus');
 }
 
 console.log('\nAll direct tab jumping & cursor navigation tests passed successfully!');

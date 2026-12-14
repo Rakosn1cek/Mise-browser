@@ -476,16 +476,13 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
-#Sidebar:focus-within .tab-index-badge,
-body.show-tab-badges .tab-index-badge {
+#TabList:focus-within .tab-index-badge {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
 }
 
-#Sidebar:focus-within .tab-index-badge ~ .tab-favicon,
-body.show-tab-badges .tab-index-badge ~ .tab-favicon,
-#Sidebar:focus-within .tab-index-badge ~ .tab-fallback-icon,
-body.show-tab-badges .tab-index-badge ~ .tab-fallback-icon {
+#TabList:focus-within .tab-index-badge ~ .tab-favicon,
+#TabList:focus-within .tab-index-badge ~ .tab-fallback-icon {
     opacity: 0.15;
 }
 
