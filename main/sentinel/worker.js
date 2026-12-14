@@ -38,6 +38,19 @@ const CATEGORY_MITIGATIONS = {
     'supply-chain': 'Inspect package lifecycle hooks, external URLs, and package names before running npm, pip, or cargo install.'
 };
 
+const RULE_MITIGATIONS = {
+    'SENTINEL-KC-004': 'This pattern is common in build and installer scripts. Verify that every download URL points to a trusted source before running.'
+};
+
+function resolveMitigation(finding) {
+    if (finding && finding.mitigation) return finding.mitigation;
+    const ruleId = finding && finding.ruleId;
+    if (ruleId && Object.hasOwn(RULE_MITIGATIONS, ruleId)) return RULE_MITIGATIONS[ruleId];
+    const cat = finding && finding.category;
+    if (cat && Object.hasOwn(CATEGORY_MITIGATIONS, cat)) return CATEGORY_MITIGATIONS[cat];
+    return 'Review the flagged evidence carefully before opening or executing this file.';
+}
+
 let cachedScanner = null;
 
 function getDefaultScanner() {
@@ -95,7 +108,7 @@ function applySuppressionAndScore(findings, mutedRules) {
         const raw = findings[i];
         const f = raw.mitigation
             ? raw
-            : { ...raw, mitigation: CATEGORY_MITIGATIONS[raw.category] || 'Review the flagged evidence carefully before opening or executing this file.' };
+            : { ...raw, mitigation: resolveMitigation(raw) };
         const isMuted = Boolean(f.ruleId && mutedSet.has(f.ruleId));
         if (isMuted) {
             annotatedFindings.push({ ...f, suppressed: true });
@@ -114,7 +127,7 @@ function applySuppressionAndScore(findings, mutedRules) {
     for (let i = 0; i < kc.findings.length; i += 1) {
         const kf = kc.findings[i];
         if (kf.ruleId && kf.ruleId.startsWith('SENTINEL-KC-') && !finalFindings.some((x) => x.ruleId === kf.ruleId)) {
-            finalFindings.push({ ...kf, suppressed: false });
+            finalFindings.push({ ...kf, mitigation: resolveMitigation(kf), suppressed: false });
         }
     }
 

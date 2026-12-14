@@ -236,10 +236,19 @@ function renderNarrativeCard(report) {
         cardEl.appendChild(stepsEl);
     }
 
-    if (decodedSteps.length > 0 && narrative.decodedStory.chainSummary) {
+    if (decodedSteps.length > 0) {
         const storyEl = makeTextEl('div', 'sentinel-decoded-story');
-        storyEl.appendChild(makeTextEl('span', 'sentinel-detail-section-label', 'Decoded Layers Story: '));
-        storyEl.appendChild(makeTextEl('span', '', narrative.decodedStory.chainSummary));
+        storyEl.appendChild(makeTextEl('span', 'sentinel-detail-section-label', 'Decoded Layers Story'));
+        const listEl = makeTextEl('div', 'sentinel-decoded-story-list');
+        for (let i = 0; i < decodedSteps.length; i += 1) {
+            const dStep = decodedSteps[i];
+            const isNested = Number(dStep.depth) > 1;
+            const itemText = isNested ? `-> ${dStep.summary}` : dStep.summary;
+            listEl.appendChild(
+                makeTextEl('div', `sentinel-decoded-story-item${isNested ? ' nested' : ''}`, itemText)
+            );
+        }
+        storyEl.appendChild(listEl);
         cardEl.appendChild(storyEl);
     }
 

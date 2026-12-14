@@ -66,8 +66,8 @@ When you open a scan report in the **Report** tab:
 
 1. **Verdict Banner**: Displays `CLEAN`, `CAUTION`, or `DANGER` alongside the `0` to `100` risk score.
 2. **Attack Narrative Card**: Translates findings into up to 5 plain-English stages (`Staging or Obfuscation`, `Remote Fetch`, `Permission Change or Execution`, `Persistence or Credential Access`, `Anti-Forensics or Exfiltration`).
-3. **Evidence Badges**: Click any rule badge (for example `SH-008 L3`) in a narrative step to jump directly to and highlight that finding in the findings list.
-4. **Decoded Layers Story**: Toggle **Decoded Layers (`l`)** to inspect each unwrapped obfuscation layer alongside a plain-English progression summary.
+3. **Evidence Badges**: Click any rule badge (for example `SH-008 L3`) in a narrative step to jump directly to and highlight that finding in the findings list. Kill-chain findings also list the concrete contributing rule IDs, line numbers, and matched script lines under **Matched Evidence**.
+4. **Decoded Layers Story**: Lists each unwrapped obfuscation layer on its own line with its encoding method, source line, byte size, and plain-English summary (indenting nested `->` layers only when one payload decodes inside another). Toggle **Decoded Layers (`l`)** to inspect the decoded text.
 
 | Key | Action in Report View |
 | :--- | :--- |

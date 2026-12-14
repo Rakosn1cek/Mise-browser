@@ -15,16 +15,47 @@ function sha256Hex(str) {
 
 function isPlausibleText(str) {
     if (typeof str !== 'string' || str.length < 4) return false;
-    let printable = 0;
+    if (str.includes('\uFFFD')) return false;
+    let asciiPrintable = 0;
+    let nonAsciiValid = 0;
     const len = Math.min(str.length, 4096);
     for (let i = 0; i < len; i += 1) {
         const code = str.charCodeAt(i);
         if (code === 0) return false;
-        if ((code >= 0x20 && code <= 0x7E) || code === 0x09 || code === 0x0A || code === 0x0D || code >= 0xA0) {
-            printable += 1;
+        if ((code < 0x20 && code !== 0x09 && code !== 0x0A && code !== 0x0D) || (code >= 0x7F && code <= 0x9F)) {
+            return false;
+        }
+        if ((code >= 0x20 && code <= 0x7E) || code === 0x09 || code === 0x0A || code === 0x0D) {
+            asciiPrintable += 1;
+        } else if (code >= 0xA0) {
+            nonAsciiValid += 1;
         }
     }
-    return (printable / len) >= 0.85;
+    return ((asciiPrintable + nonAsciiValid) / len) >= 0.90 && (asciiPrintable / len) >= 0.75;
+}
+
+function lineNumberAt(text, index) {
+    let line = 1;
+    for (let i = 0; i < index; i += 1) {
+        if (text.charCodeAt(i) === 0x0A) line += 1;
+    }
+    return line;
+}
+
+function looksLikePathOrUrl(token, text, matchIndex) {
+    if (token.startsWith('/')) return true;
+    if (matchIndex > 0) {
+        const prev = text[matchIndex - 1];
+        if (prev === '/' || prev === '.' || prev === '-' || prev === '_') return true;
+        if (matchIndex >= 3 && text.slice(matchIndex - 3, matchIndex) === '://') return true;
+    }
+    if (token.includes('/') && !token.includes('+') && !token.endsWith('=')) {
+        const slashCount = (token.match(/\//g) || []).length;
+        if (slashCount >= 2 && /(?:^|\/)[a-z][a-z0-9]{1,}\/[a-z][a-z0-9]{1,}/.test(token)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function decodeBase64(raw, utf16le = false) {
@@ -98,10 +129,11 @@ function extractCandidates(text, hints) {
     let m;
     let count = 0;
     while ((m = b64Re.exec(text)) !== null && count < 32) {
+        if (looksLikePathOrUrl(m[0], text, m.index)) continue;
         count += 1;
         const decoded = decodeBase64(m[0], false);
         if (decoded) {
-            candidates.push({ method: 'base64', decoded, line: 1 });
+            candidates.push({ method: 'base64', decoded, line: lineNumberAt(text, m.index) });
         }
     }
 
@@ -112,7 +144,7 @@ function extractCandidates(text, hints) {
         count += 1;
         const decoded = decodeHexString(m[0]);
         if (decoded) {
-            candidates.push({ method: 'hex', decoded, line: 1 });
+            candidates.push({ method: 'hex', decoded, line: lineNumberAt(text, m.index) });
         }
     }
 
@@ -141,7 +173,7 @@ function deobfuscateLayers(text, hints = [], { maxDepth = MAX_DEPTH } = {}) {
     const effectiveMaxDepth = Math.min(Math.max(1, maxDepth), MAX_DEPTH);
     const seen = new Set([sha256Hex(text)]);
     const layers = [];
-    const queue = [{ content: text, depth: 0, hints }];
+    const queue = [{ content: text, depth: 0, hints, parentIndex: null, line: 1 }];
     let totalBytes = 0;
     let truncated = false;
 
@@ -165,15 +197,24 @@ function deobfuscateLayers(text, hints = [], { maxDepth = MAX_DEPTH } = {}) {
 
             totalBytes += byteLen;
             const nextDepth = current.depth + 1;
+            const layerIdx = layers.length;
+            const layerLine = current.depth === 0 ? (cand.line || 1) : current.line;
             layers.push({
                 depth: nextDepth,
                 method: cand.method,
-                line: cand.line,
+                line: layerLine,
+                parentIndex: current.parentIndex,
                 text: cand.decoded
             });
 
             if (nextDepth < effectiveMaxDepth) {
-                queue.push({ content: cand.decoded, depth: nextDepth, hints: [] });
+                queue.push({
+                    content: cand.decoded,
+                    depth: nextDepth,
+                    hints: [],
+                    parentIndex: layerIdx,
+                    line: layerLine
+                });
             } else {
                 truncated = true;
             }

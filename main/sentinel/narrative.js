@@ -33,6 +33,7 @@ const REMOTE_FETCH_RULES = new Set([
     'SENTINEL-SC-005',
     'SENTINEL-SC-007',
     'SENTINEL-SC-008',
+    'SENTINEL-SH-024',
     'SENTINEL-DYN-002'
 ]);
 
@@ -161,6 +162,9 @@ function buildStageSummary(stageIndex, findings) {
         if (hasRulePrefix(list, ['SENTINEL-SH-008', 'SENTINEL-SH-012'])) {
             return 'Fetches a remote binary or payload into a temporary or hidden local path.';
         }
+        if (hasRulePrefix(list, ['SENTINEL-SH-024']) && !hasRulePrefix(list, ['SENTINEL-SH-001', 'SENTINEL-SH-008', 'SENTINEL-SH-012'])) {
+            return 'Downloads a remote file to a local path via curl or wget (common in build and installer scripts; verify the source URL).';
+        }
         if (hasRulePrefix(list, ['SENTINEL-SC-003', 'SENTINEL-SC-005', 'SENTINEL-SC-007', 'SENTINEL-SC-008'])) {
             return 'Pulls package code from an external URL, VCS repository, or custom package index.';
         }
@@ -168,6 +172,9 @@ function buildStageSummary(stageIndex, findings) {
     }
 
     if (stageIndex === 2) {
+        if (hasRulePrefix(list, ['SENTINEL-KC-004']) && !hasRulePrefix(list, ['SENTINEL-KC-001'])) {
+            return 'Downloads a remote file and marks it executable (common installer or build pattern; verify the download source).';
+        }
         const parts = [];
         if (hasRulePrefix(list, ['SENTINEL-SH-004'])) {
             parts.push('marks the dropped file executable (chmod +x)');
@@ -224,9 +231,39 @@ function buildStageSummary(stageIndex, findings) {
     return 'Attempts anti-forensics or defence evasion by clearing history, removing itself, or disabling protections.';
 }
 
+function formatMethodLabel(method) {
+    const map = {
+        base64: 'Base64',
+        'utf16le-base64': 'UTF-16LE Base64',
+        hex: 'Hex',
+        'hex-escapes': 'Hex Escapes',
+        'octal-escapes': 'Octal Escapes',
+        'html-comment-base64': 'HTML Comment Base64',
+        fromCharCode: 'fromCharCode'
+    };
+    return map[method] || String(method || 'Decoded');
+}
+
+function isBinaryOrGarbled(text) {
+    if (!text) return false;
+    if (text.includes('\uFFFD')) return true;
+    let nonPrintable = 0;
+    const sampleLen = Math.min(text.length, 1024);
+    for (let i = 0; i < sampleLen; i += 1) {
+        const code = text.charCodeAt(i);
+        if ((code < 0x20 && code !== 0x09 && code !== 0x0A && code !== 0x0D) || (code >= 0x7F && code <= 0x9F)) {
+            nonPrintable += 1;
+        }
+    }
+    return (nonPrintable / sampleLen) > 0.15;
+}
+
 function describeDecodedContent(text) {
     const raw = String(text || '').trim();
     if (!raw) return 'empty content';
+    if (isBinaryOrGarbled(raw)) {
+        return 'binary or non-text data';
+    }
     if (/(?:curl|wget|Invoke-WebRequest|urllib\.request|fetch\()/i.test(raw)) {
         return 'a command fetching a remote payload';
     }
@@ -239,37 +276,72 @@ function describeDecodedContent(text) {
     if (/https?:\/\//i.test(raw)) {
         return 'content referencing an external URL';
     }
-    return `${raw.slice(0, 48).replace(/\s+/g, ' ')}${raw.length > 48 ? '...' : ''}`;
+    const clean = raw.replace(/[\x00-\x1F\x7F-\x9F]/g, ' ').replace(/\s+/g, ' ').trim();
+    return `readable text ("${clean.slice(0, 48)}${clean.length > 48 ? '...' : ''}")`;
 }
 
 function buildDecodedLayersStory(decodedLayers) {
     const layers = Array.isArray(decodedLayers) ? decodedLayers : [];
     const steps = [];
-    const chainParts = [];
+    const descriptions = [];
 
     for (let i = 0; i < layers.length; i += 1) {
         const layer = layers[i] || {};
         const depth = layer.depth || (i + 1);
         const method = layer.method || 'decoded';
+        const prettyMethod = formatMethodLabel(method);
         const line = Number(layer.line) || 1;
         const text = String(layer.text || '');
         const byteLength = Buffer.byteLength(text, 'utf8');
+        const parentIndex = typeof layer.parentIndex === 'number' ? layer.parentIndex : null;
         const what = describeDecodedContent(text);
-        const summary = `Layer ${depth} (${method}): Decoded ${byteLength} bytes revealing ${what}`;
+        const summary = `Layer ${depth} (${prettyMethod}, Line ${line}): ${byteLength} B, ${what}`;
+        const preview = what === 'binary or non-text data'
+            ? '[binary or non-text data]'
+            : text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\uFFFD]/g, '').slice(0, 140);
+
+        descriptions.push(what);
         steps.push({
             depth,
             method,
             line,
             byteLength,
+            parentIndex,
             summary,
-            preview: text.slice(0, 140)
+            preview
         });
-        chainParts.push(`Layer ${depth} (${method}) -> ${what}`);
+    }
+
+    const hasChild = new Set();
+    for (let i = 0; i < steps.length; i += 1) {
+        const pIdx = steps[i].parentIndex;
+        if (pIdx !== null && pIdx >= 0 && pIdx < steps.length && pIdx !== i) {
+            hasChild.add(pIdx);
+        }
+    }
+
+    const chains = [];
+    for (let i = 0; i < steps.length; i += 1) {
+        if (hasChild.has(i)) continue;
+        const pathIndices = [];
+        const visited = new Set();
+        let cur = i;
+        while (cur !== null && cur >= 0 && cur < steps.length && !visited.has(cur)) {
+            visited.add(cur);
+            pathIndices.unshift(cur);
+            cur = steps[cur].parentIndex;
+        }
+        const parts = pathIndices.map((idx, pos) => {
+            const s = steps[idx];
+            const label = `Layer ${s.depth} (${formatMethodLabel(s.method)})`;
+            return pos === pathIndices.length - 1 ? `${label}: ${descriptions[idx]}` : label;
+        });
+        chains.push(parts.join(' -> '));
     }
 
     return {
         steps,
-        chainSummary: chainParts.join(' -> ')
+        chainSummary: chains.join(' | ')
     };
 }
 
@@ -286,7 +358,7 @@ function buildAttackNarrative({
     for (let i = 0; i < list.length; i += 1) {
         const f = list[i];
         if (!f || f.suppressed) continue;
-        if (String(f.ruleId || '').startsWith('SENTINEL-KC-')) {
+        if (String(f.ruleId || '').startsWith('SENTINEL-KC-') && (f.severity === 'High' || f.severity === 'Critical')) {
             hasKillChain = true;
         }
         const idx = classifyFindingStage(f);

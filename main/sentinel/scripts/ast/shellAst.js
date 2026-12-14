@@ -685,7 +685,16 @@ function analyseShellAst(code) {
                         snippet: words.join(' ').slice(0, 120)
                     });
                 } else if (fetchOutputFlag) {
-                    stages.add('staging');
+                    addFinding({
+                        ruleId: 'SENTINEL-SH-024',
+                        name: 'Remote File Download (curl/wget)',
+                        category: 'downloader',
+                        severity: 'Low',
+                        stage: 'staging',
+                        line: cmdLine,
+                        explanation: 'Downloads a remote file to a local path using curl or wget.',
+                        snippet: words.join(' ').slice(0, 120)
+                    });
                 }
             }
             if (rootPathHit) {

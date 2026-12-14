@@ -46,7 +46,29 @@ function asciiShannonEntropy(str) {
     return entropy;
 }
 
-function scanHighEntropyLines(text, { threshold = 5.2, minBytes = 64, skipMinifiedLength = 0 } = {}) {
+function hasHighEntropyToken(line, threshold, minTokenBytes) {
+    const tokens = line.split(/\s+/);
+    for (let i = 0; i < tokens.length; i += 1) {
+        const cleaned = tokens[i].replace(/^['"`(\[]+|['"`)\];,\\]+$/g, '');
+        if (cleaned.length < minTokenBytes) continue;
+        let h = asciiShannonEntropy(cleaned);
+        if (h === -1) {
+            const bytes = Buffer.from(cleaned, 'utf8');
+            if (bytes.length < minTokenBytes) continue;
+            h = shannonEntropy(bytes);
+        }
+        if (h > threshold) return true;
+    }
+    return false;
+}
+
+function scanHighEntropyLines(text, {
+    threshold = 5.2,
+    minBytes = 64,
+    skipMinifiedLength = 0,
+    minTokenBytes = 40,
+    wholeLineFallbackThreshold = 5.65
+} = {}) {
     const findings = [];
     if (typeof text !== 'string' || !text) return findings;
 
@@ -69,6 +91,9 @@ function scanHighEntropyLines(text, { threshold = 5.2, minBytes = 64, skipMinifi
         }
 
         if (h > threshold) {
+            if (/\s/.test(trimmed) && h <= wholeLineFallbackThreshold && !hasHighEntropyToken(trimmed, threshold, minTokenBytes)) {
+                continue;
+            }
             findings.push({
                 ruleId: 'SENTINEL-ENTROPY-001',
                 name: 'High-Entropy Obfuscated Line',

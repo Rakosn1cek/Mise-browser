@@ -75,6 +75,33 @@ function matchesCombination(combo, stageSet) {
     return true;
 }
 
+function buildKillChainEvidence(findings, combo) {
+    const allowedStages = new Set([
+        ...(Array.isArray(combo.requiresAll) ? combo.requiresAll : []),
+        ...(Array.isArray(combo.requiresAny) ? combo.requiresAny : [])
+    ]);
+    const lines = [];
+    const seen = new Set();
+
+    for (let i = 0; i < findings.length; i += 1) {
+        const f = findings[i];
+        if (!f || f.suppressed) continue;
+        if (String(f.ruleId || '').startsWith('SENTINEL-KC-')) continue;
+        if (allowedStages.size > 0 && !allowedStages.has(f.stage)) continue;
+
+        const lineNum = Number(f.line) || 1;
+        const key = `${f.ruleId}|${lineNum}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        const rawSnippet = String(f.snippet || f.name || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+        lines.push(`[${f.stage || 'stage'}] L${lineNum} ${f.ruleId}: ${rawSnippet}`);
+        if (lines.length >= 6) break;
+    }
+
+    return lines.length > 0 ? lines.join('\n') : (combo.snippet || '');
+}
+
 function evaluateKillChain(findings, stages, opts = {}) {
     const allFindings = Array.isArray(findings) ? findings.slice() : [];
     const stageSet = stages instanceof Set ? stages : new Set(stages || []);
@@ -83,6 +110,7 @@ function evaluateKillChain(findings, stages, opts = {}) {
     for (let i = 0; i < cfg.combinations.length; i += 1) {
         const combo = cfg.combinations[i];
         if (!matchesCombination(combo, stageSet)) continue;
+        const evidenceSnippet = buildKillChainEvidence(allFindings, combo);
         allFindings.push({
             ruleId: combo.ruleId,
             name: combo.name,
@@ -91,7 +119,7 @@ function evaluateKillChain(findings, stages, opts = {}) {
             stage: combo.stage || 'execution',
             line: 1,
             explanation: combo.explanation || '',
-            snippet: combo.snippet || ''
+            snippet: evidenceSnippet
         });
     }
 
