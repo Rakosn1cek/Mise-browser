@@ -4,44 +4,63 @@ layout: home
 hero:
   name: Mise Browser
   text: Keyboard-First, Isolated Web Browser
-  tagline: Engineered for fanless Linux and focused workflows. True tab hibernation, side-by-side dual split view, isolated multi-account containers, and zero mouse dependency.
+  tagline: Cross-platform browsing built for speed, strict container isolation, and zero telemetry. True tab hibernation, dual-split view, Vim-grade keyboard control, and Mise Sentinel local threat analysis.
   image:
     src: /logo.png?v=1.11.0
     alt: Mise Browser Logo
   actions:
     - theme: brand
+      text: Download Mise
+      link: /downloads
+    - theme: alt
+      text: Explore Mise Sentinel
+      link: /guide/mise-sentinel
+    - theme: alt
       text: Get Started
       link: /guide/getting-started
-    - theme: alt
-      text: View on GitHub
-      link: https://github.com/Rakosn1cek/Mise-browser
 
 features:
-  - title: True Tab Hibernation
-    details: Inactive background tabs detach entirely from memory across all workspaces. Live scroll positions and navigation history restore smoothly upon selection.
-  - title: Dual-Split View
-    details: Browse two pages side-by-side with customisable partition ratios. Swap panes, open links directly into split view, or toggle seamlessly via keyboard shortcuts.
+  - title: Mise Sentinel Security Suite
+    details: Opt-in local-only static and dynamic payload analyser for downloads, pasted commands, and remote scripts with ClickFix social engineering defence, pre-click link previews, and an isolated Quarantine Vault.
   - title: Multi-Account Containers
-    details: Every workspace runs inside an isolated persistent Chromium partition with custom accent colours and glyph badges. Audit stored cookie counts per workspace and purge containers on demand with zero cross-contamination.
-  - title: Mouse-Free Navigation
-    details: Full Vim-inspired link hints (f), quickmark speed-dial (go), status bar omnibar, and an interactive in-app Keybind Editor synced to keybinds.json.
-  - title: Native Privacy Shields
-    details: Built-in Ghostery request filtering, local Threat Shield (enabled by default with Standard and Strict tiers), URL Tracking Protection, zero-trust translation, DNS-over-HTTPS, WebRTC leak controls, and an interactive X.509 Site Certificate Inspector (Ctrl + Shift + K).
-  - title: Mise Sentinel & Terminal Handshake
-    details: Air-gapped clipboard command staging paired with opt-in Mise Sentinel, a local-only static analyser for downloads, pastes, and gist links with zero telemetry, replacing external Oversight prefixing.
-  - title: User Scripts & Styles Engine
-    details: Native injection of local .user.js and .user.css files without extension overhead. Automatic file watching and live hot-reloading keep workflows fluid.
-  - title: Notes, Reminders & Tools
-    details: Local-first Markdown Notes & Reminders manager (Ctrl + N) with selection clipping (Ctrl + Shift + C), actionable history overlay (Ctrl + Shift + H), and structured bookmarks built right into the interface.
-  - title: Distro-Agnostic & Zero Telemetry
-    details: Distro-agnostic AppImage, Deb, RPM, and Arch packaging. Zero telemetry, zero usage tracking, and anonymous GitHub release notifications for effortless updates.
+    details: Every workspace runs inside an isolated persistent Chromium partition with custom accent colours and glyph badges. Audit stored cookie counts and purge containers on demand with zero cross-contamination.
+  - title: True Tab Hibernation
+    details: Idle background tabs detach entirely from DOM memory across all workspaces, terminating idle renderer processes whilst restoring live scroll positions and navigation history on demand.
+  - title: Keyboard-First & Modal Control
+    details: Full Vim NORMAL mode, ergonomic Link Hints (f), Glance tab peeks (gh), #TabList direct jumping (1 to 9), status bar omnibar, and an interactive Keybind Editor synced to keybinds.json.
+  - title: Dual-Split View & Built-in Tools
+    details: Side-by-side or stacked split panes, native Reader View, local-first Markdown Notes & Reminders (Ctrl + N), actionable History, and a live Task Manager with zero extension bloat.
+  - title: Native Privacy Shields & Zero Telemetry
+    details: Built-in Ghostery request filtering, local Threat Shield, URL Tracking Protection, DNS-over-HTTPS, WebRTC leak controls, X.509 Site Certificate Inspector (Ctrl + Shift + K), and zero cloud sync.
 ---
+
+<div class="sentinel-spotlight">
+  <div class="sentinel-spotlight-copy">
+    <span class="spotlight-badge">NEW IN v1.11.0</span>
+    <h2>Mise Sentinel: Local-Only Threat Analysis</h2>
+    <p>Modern attacks target the human and the shell, not just the browser sandbox. <strong>Mise Sentinel</strong> inspects downloads, pasted shell snippets, package manifests (<code>package.json</code>, <code>requirements.txt</code>, <code>Cargo.toml</code>), and remote raw scripts inside an isolated worker thread with zero telemetry and zero idle cost when disabled.</p>
+    <ul>
+      <li><strong>Explainable Attack Narratives</strong>: Plain-English kill-chain stages and decoded obfuscation layers instead of cryptic hex dumps.</li>
+      <li><strong>ClickFix &amp; Social Engineering Guard</strong>: Intercepts silent clipboard hijacking, lookalike domains, and deceptive overlays locally.</li>
+      <li><strong>Sandboxed Dynamic Detonation</strong>: Executes obfuscated snippets inside a hardened, time-bounded VM with zero filesystem or network access.</li>
+    </ul>
+    <div class="dl-actions">
+      <a class="dl-btn dl-btn-primary" href="/guide/mise-sentinel">Read the Sentinel Guide</a>
+      <a class="dl-btn" href="/releases">See v1.11.0 Release Notes</a>
+    </div>
+  </div>
+  <div class="sentinel-spotlight-media">
+    <img src="/screenshots/sentinel-console.webp" alt="Mise Sentinel Security Console" />
+  </div>
+</div>
+
+***
 
 ![Mise Browser Dual-Split View](/screenshots/split-view.webp)
 
 ## Why Mise Browser?
 
-Most modern web browsers consume gigabytes of memory, leak telemetry continuously, and expect a pointing device for every interaction. Named after the Czech word for *"mission"* (pronounced *mee-seh*), **Mise** takes a fundamentally different path: it treats web navigation as an intentional, keyboard-centric, distraction-free environment designed to respect both your hardware and your privacy.
+Most modern browsers consume gigabytes of RAM, phone home with continuous telemetry, and force pointing-device workflows for everyday tasks. Named after the Czech word for *"mission"* (pronounced *mee-seh*), **Mise** treats web navigation as an intentional, keyboard-centric, isolated environment across **Linux**, **Windows**, and **macOS**.
 
 ::: tip ARCHITECTURAL PILLARS
 * **Memory Conservation:** Idle tabs detach from DOM memory. Twenty tabs take the RAM footprint of two.
@@ -51,7 +70,7 @@ Most modern web browsers consume gigabytes of memory, leak telemetry continuousl
 * **Zero Cloud Dependence:** No remote telemetry, no forced account sync, and zero phone-home profiling.
 :::
 
----
+***
 
 ## Fast-Track Navigation
 
@@ -64,7 +83,8 @@ Keep your hands on the home row. Every major workflow is reachable via concise, 
 | `/` | Find in Page | Search page text with match counter and Vim n/N navigation |
 | `Ctrl + Shift + S` | Dual Split | Toggle side-by-side split screen view |
 | `Ctrl + \` | Swap Panes | Swap active page and split page positions |
-| `1` to `9` (sidebar) | Tab Jump | Jump directly to numbered tabs in the active workspace |
+| `s` then `1` to `9` | Tab Jump | Focus `#TabList` and jump directly to numbered tabs |
+| `Ctrl + Tab` | Focus Nav Bar | Focus sidebar navigation buttons without showing tab badges |
 | `Ctrl + Shift + W` | Workspace Dashboard | Visualise, transfer tabs, and manage isolated containers |
 | `Ctrl + Shift + T` | Task Manager | Inspect live per-tab CPU and PSS/RSS/USS memory usage |
 | `Ctrl + Shift + K` | Certificate Inspector | Inspect X.509 site certificate chain and live TLS state |
@@ -73,15 +93,20 @@ Keep your hands on the home row. Every major workflow is reachable via concise, 
 | `Ctrl + Shift + H` | History Overlay | Search, reopen, delete, or purge visited history records |
 | `Ctrl + N` | Notes & Reminders | Open local-first Markdown Notes & Reminders manager |
 | `Ctrl + Shift + P` | Private Window | Open zero-trace volatile browsing container |
-| `Ctrl + H` / `?` | Preferences | Adjust hardware flags, sleep timeouts, and site shields |
+| `Ctrl + H` / `?` | Preferences | Adjust hardware flags, sleep timeouts, Sentinel, and site shields |
 
----
+***
 
-## Quick Start on Linux
+## Cross-Platform Downloads
 
-### Arch Linux (AUR)
+Mise Browser publishes pre-built standalone packages for **Linux** (AppImage, Tarball, Arch AUR), **Windows** (NSIS Setup `.exe` & Portable ZIP), and **macOS** (Apple Silicon & Intel DMG/ZIP).
 
-Install directly via your preferred AUR helper:
+<div class="dl-actions" style="margin: 16px 0 20px 0;">
+  <a class="dl-btn dl-btn-primary" href="/downloads">Go to Downloads Page</a>
+  <a class="dl-btn" href="/guide/installation">Installation &amp; Setup Guide</a>
+</div>
+
+For Arch Linux users via AUR:
 
 ```bash
 yay -S mise-browser-bin
@@ -89,45 +114,26 @@ yay -S mise-browser-bin
 paru -S mise-browser-bin
 ```
 
-### Standalone AppImage
-
-Download the self-contained Linux AppImage from GitHub Releases and run directly on any distribution:
-
-```bash
-# Make executable and launch
-chmod +x Mise-*.AppImage
-./Mise-*.AppImage
-```
-
-You can also compile directly from source:
-
-```bash
-# Clone and run from source
-git clone https://github.com/Rakosn1cek/Mise-browser.git
-cd Mise-browser
-npm install
-npm start
-```
-
----
+***
 
 ## Built with Modern Open-Source Foundations
 
-Mise combines the battle-tested rendering speed of Chromium and Electron with custom modular subsystems written in vanilla JavaScript:
+Mise combines the rendering speed of Chromium and Electron with custom modular subsystems written in vanilla JavaScript:
 
 * **Ghostery Network Engine:** Local request filtering without third-party extension overhead.
 * **safeStorage Encryption:** Linux `libsecret`, macOS Keychain, and Windows DPAPI hardware-backed encryption for persistent cookies.
 * **inotify Live Reloading:** Instant injection and live reloading of local `.user.js` and `.user.css` user customisations.
-* **Atomic Session Recovery:** Atomic POSIX file swaps and rolling backup journals protect session state against sudden kernel panics or power outages.
+* **Atomic Session Recovery:** Atomic POSIX file swaps and rolling backup journals protect session state against sudden power loss.
 * **Debounced Persistence:** Asynchronous disk flushing to prevent main-process stutter on single-page web applications.
 
----
+***
 
-## Community & Fediverse
+## Community & Social
 
+* [X.com (@MiseBrowser)](https://x.com/MiseBrowser)
+* [Mastodon (@misebrowser@mastodon.social)](https://mastodon.social/@misebrowser)
+* [Reddit (r/mise_browser)](https://www.reddit.com/r/mise_browser/)
 * [Matrix Community (#mise-browser:matrix.org)](https://matrix.to/#/#mise-browser:matrix.org)
 * [Discord Community](https://discord.gg/zR4H7PNWJu)
-* [Email Developer (rakosn1cek@zohomail.eu)](mailto:rakosn1cek@zohomail.eu?subject=%5BMise%20Browser%20Feedback%5D)
 * [GitHub Discussions & Source](https://github.com/Rakosn1cek/Mise-browser)
-* [Reddit (r/mise_browser)](https://www.reddit.com/r/mise_browser/)
-* <a rel="me" href="https://mastodon.social/@misebrowser">Mastodon (@misebrowser@mastodon.social)</a>
+* [Email Developer (rakosn1cek@zohomail.eu)](mailto:rakosn1cek@zohomail.eu?subject=%5BMise%20Browser%20Feedback%5D)

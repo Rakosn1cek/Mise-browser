@@ -11,6 +11,7 @@ const readmePath = path.join(rootDir, 'README.md');
 const whatsNewPath = path.join(rootDir, 'assets', 'whats-new.html');
 const vitepressConfigPath = path.join(rootDir, 'docs', '.vitepress', 'config.mjs');
 const docsIndexPath = path.join(rootDir, 'docs', 'index.md');
+const docsDownloadsPath = path.join(rootDir, 'docs', 'downloads.md');
 const metainfoPath = path.join(rootDir, 'assets', 'io.github.rakosn1cek.mise-browser.metainfo.xml');
 
 if (!fs.existsSync(pkgPath)) {
@@ -148,7 +149,66 @@ if (fs.existsSync(docsIndexPath)) {
     console.log('✓ docs/index.md logo cache version updated');
 }
 
-// 5. Synchronise assets/io.github.rakosn1cek.mise-browser.metainfo.xml release version
+// 5. Synchronise docs/downloads.md release version and direct asset links
+if (fs.existsSync(docsDownloadsPath)) {
+    let downloadsMd = fs.readFileSync(docsDownloadsPath, 'utf8');
+    downloadsMd = downloadsMd.replace(
+        /\*\*Latest Release: v[0-9a-zA-Z.-]+\*\*/g,
+        `**Latest Release: v${version}**`
+    );
+    downloadsMd = downloadsMd.replace(
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+\.AppImage/g,
+        `/download/v${version}/Mise.Browser-${version}.AppImage`
+    );
+    downloadsMd = downloadsMd.replace(
+        /\/download\/v[0-9a-zA-Z.-]+\/mise-browser-[0-9a-zA-Z.-]+\.tar\.gz/g,
+        `/download/v${version}/mise-browser-${version}.tar.gz`
+    );
+    downloadsMd = downloadsMd.replace(
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser\.Setup\.[0-9a-zA-Z.-]+\.exe/g,
+        `/download/v${version}/Mise.Browser.Setup.${version}.exe`
+    );
+    downloadsMd = downloadsMd.replace(
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+-win\.zip/g,
+        `/download/v${version}/Mise.Browser-${version}-win.zip`
+    );
+    downloadsMd = downloadsMd.replace(
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+-arm64\.dmg/g,
+        `/download/v${version}/Mise.Browser-${version}-arm64.dmg`
+    );
+    downloadsMd = downloadsMd.replace(
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+-arm64-mac\.zip/g,
+        `/download/v${version}/Mise.Browser-${version}-arm64-mac.zip`
+    );
+    downloadsMd = downloadsMd.replace(
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+\.dmg/g,
+        `/download/v${version}/Mise.Browser-${version}.dmg`
+    );
+    downloadsMd = downloadsMd.replace(
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+-mac\.zip/g,
+        `/download/v${version}/Mise.Browser-${version}-mac.zip`
+    );
+    downloadsMd = downloadsMd.replace(
+        /\/download\/v[0-9a-zA-Z.-]+\/SHA256SUMS\.txt/g,
+        `/download/v${version}/SHA256SUMS.txt`
+    );
+    downloadsMd = downloadsMd.replace(
+        /Mise\.Browser\.Setup\.[0-9a-zA-Z.-]+\.exe/g,
+        `Mise.Browser.Setup.${version}.exe`
+    );
+    downloadsMd = downloadsMd.replace(
+        /Mise\.Browser-[0-9a-zA-Z.-]+-win\.zip/g,
+        `Mise.Browser-${version}-win.zip`
+    );
+    downloadsMd = downloadsMd.replace(
+        /Mise\.Browser-[0-9a-zA-Z.-]+\.AppImage/g,
+        `Mise.Browser-${version}.AppImage`
+    );
+    fs.writeFileSync(docsDownloadsPath, downloadsMd, 'utf8');
+    console.log('✓ docs/downloads.md version and direct download links updated');
+}
+
+// 6. Synchronise assets/io.github.rakosn1cek.mise-browser.metainfo.xml release version
 if (fs.existsSync(metainfoPath)) {
     let metainfo = fs.readFileSync(metainfoPath, 'utf8');
     if (!metainfo.includes(`version="${version}"`)) {

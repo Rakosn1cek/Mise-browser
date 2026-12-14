@@ -10,7 +10,7 @@ let historySearchRequestId = 0;
 export function toggleHistoryOverlay() {
     let overlay = document.getElementById('HistoryOverlay');
     if (!overlay && typeof mountOverlaySync === 'function') {
-        overlay = mountOverlaySync('HistoryOverlay', 'history', 'body');
+        overlay = mountOverlaySync('HistoryOverlay', 'history', '#webview-container');
         if (overlay) setupHistoryOverlayListeners();
     }
     const input = document.getElementById('HistorySearchInput');

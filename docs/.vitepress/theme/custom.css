@@ -82,3 +82,112 @@
   display: table;
   width: 100%;
 }
+
+/* Mise Sentinel spotlight showcase */
+.sentinel-spotlight {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 28px;
+  align-items: center;
+  margin: 36px 0 28px 0;
+  padding: 24px;
+  border-radius: 10px;
+  border: 1px solid var(--vp-c-border);
+  background-color: var(--vp-c-bg-alt);
+}
+
+.sentinel-spotlight h2 {
+  margin-top: 8px !important;
+  border-top: none !important;
+  padding-top: 0 !important;
+}
+
+.spotlight-badge {
+  display: inline-block;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  border: 1px solid var(--vp-c-brand-1);
+}
+
+.sentinel-spotlight-media img {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--vp-c-border);
+}
+
+/* Cross-platform download cards & action buttons */
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.download-card {
+  padding: 18px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--vp-c-border);
+  background-color: var(--vp-c-bg-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.download-card h3 {
+  margin: 0 !important;
+}
+
+.download-card p {
+  margin: 0 !important;
+  font-size: 0.92rem;
+  color: var(--vp-c-text-2);
+}
+
+.dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.dl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none !important;
+  border: 1px solid var(--vp-c-border);
+  background-color: var(--vp-c-bg-elv);
+  color: var(--vp-c-text-1) !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dl-btn:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.dl-btn-primary {
+  background-color: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+  color: #16161e !important;
+}
+
+.dl-btn-primary:hover {
+  background-color: var(--vp-c-brand-2);
+  border-color: var(--vp-c-brand-2);
+}
+
+@media (max-width: 860px) {
+  .sentinel-spotlight {
+    grid-template-columns: 1fr;
+  }
+}

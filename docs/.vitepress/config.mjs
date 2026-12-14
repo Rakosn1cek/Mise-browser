@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress';
 
 export default defineConfig({
   title: 'Mise Browser',
-  description: 'Keyboard-first, container-isolated web browser for fanless Linux systems',
+  description: 'Keyboard-first, container-isolated web browser with Mise Sentinel local security analysis',
   base: '/',
   head: [
     ['link', { rel: 'icon', href: '/logo.png?v=1.11.0' }],
@@ -10,14 +10,14 @@ export default defineConfig({
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'Mise Browser' }],
     ['meta', { property: 'og:title', content: 'Mise Browser' }],
-    ['meta', { property: 'og:description', content: 'An efficient, keyboard-first, and container-isolated web browser engineered specifically for low-resource and fanless Linux hardware.' }],
+    ['meta', { property: 'og:description', content: 'A cross-platform, keyboard-first, container-isolated web browser with true tab hibernation, built-in privacy shields, and Mise Sentinel local threat analysis.' }],
     ['meta', { property: 'og:image', content: 'https://misebrowser.com/og-image.png?v=1.0.2' }],
     ['meta', { property: 'og:image:width', content: '1280' }],
     ['meta', { property: 'og:image:height', content: '640' }],
     ['meta', { property: 'og:url', content: 'https://misebrowser.com/' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:title', content: 'Mise Browser' }],
-    ['meta', { name: 'twitter:description', content: 'An efficient, keyboard-first, and container-isolated web browser engineered specifically for low-resource and fanless Linux hardware.' }],
+    ['meta', { name: 'twitter:description', content: 'A cross-platform, keyboard-first, container-isolated web browser with true tab hibernation, built-in privacy shields, and Mise Sentinel local threat analysis.' }],
     ['meta', { name: 'twitter:image', content: 'https://misebrowser.com/og-image.png?v=1.0.2' }]
   ],
   themeConfig: {
@@ -25,13 +25,12 @@ export default defineConfig({
     siteTitle: 'Mise Browser',
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
+      { text: 'Downloads', link: '/downloads' },
       { text: 'Features', link: '/guide/navigation' },
       { text: 'Sentinel', link: '/guide/mise-sentinel' },
-      { text: 'Scripts', link: '/guide/community-scripts' },
+      { text: 'Releases', link: '/releases' },
       { text: 'Blog', link: '/blog/' },
-      { text: 'Policies', link: '/guide/privacy-policy' },
-      { text: 'Reference', link: '/reference/keybinds' },
-      { text: 'GitHub', link: 'https://github.com/Rakosn1cek/Mise-browser' }
+      { text: 'Reference', link: '/reference/keybinds' }
     ],
     sidebar: [
       {
@@ -65,13 +64,18 @@ export default defineConfig({
         text: 'Getting Started',
         items: [
           { text: 'Overview & Philosophy', link: '/guide/getting-started' },
-          { text: 'Installation & Setup', link: '/guide/installation' }
+          { text: 'Downloads', link: '/downloads' },
+          { text: 'Installation & Setup', link: '/guide/installation' },
+          { text: 'Releases', link: '/releases' }
         ]
       },
       {
         text: 'Core Features',
         items: [
-          { text: 'Mouse-Free Navigation', link: '/guide/navigation' },
+          { text: 'Keyboard & Modal Navigation', link: '/guide/navigation' },
+          { text: 'Address Bar, Search & Calculator', link: '/guide/address-bar-and-search' },
+          { text: 'Layout, Tabs & Split View', link: '/guide/layout-and-tabs' },
+          { text: 'Built-in Tools & Overlays', link: '/guide/tools-and-overlays' },
           { text: 'Workspaces & Containers', link: '/guide/workspaces-and-containers' },
           { text: 'True Tab Hibernation', link: '/guide/tab-hibernation' },
           { text: 'Privacy & Trusted Sites', link: '/guide/privacy-and-shields' },
@@ -106,11 +110,12 @@ export default defineConfig({
     },
     socialLinks: [
       { icon: 'github', link: 'https://github.com/Rakosn1cek/Mise-browser' },
+      { icon: 'x', link: 'https://x.com/MiseBrowser' },
       { icon: 'mastodon', link: 'https://mastodon.social/@misebrowser' },
       { icon: 'reddit', link: 'https://www.reddit.com/r/mise_browser/' }
     ],
     footer: {
-      message: 'Released under the GNU General Public Licence v3.0. • Follow on <a rel="me" href="https://mastodon.social/@misebrowser" target="_blank">Mastodon</a> • Discuss on <a href="https://www.reddit.com/r/mise_browser/" target="_blank">Reddit</a>',
+      message: 'Released under the GNU General Public Licence v3.0. • Follow on <a href="https://x.com/MiseBrowser" target="_blank">X.com</a> • Follow on <a rel="me" href="https://mastodon.social/@misebrowser" target="_blank">Mastodon</a> • Discuss on <a href="https://www.reddit.com/r/mise_browser/" target="_blank">Reddit</a>',
       copyright: 'Copyright © 2026 Mise Browser Project'
     }
   }

@@ -10,6 +10,8 @@ Mise Sentinel runs **100% locally by default** and never claims a file is guaran
 
 ## 1. Enabling & Configuring Mise Sentinel
 
+![Mise Sentinel Preferences Settings](/screenshots/sentinel-settings.webp)
+
 Mise Sentinel is **disabled by default** so users who do not need active payload inspection pay zero resource cost.
 
 1. Open **Preferences** (`Ctrl + H` or `?`).
@@ -33,6 +35,8 @@ See [Configuration Files](/reference/configuration) for full JSON schema details
 ***
 
 ## 2. Opening the Security Console
+
+![Mise Sentinel Security Console](/screenshots/sentinel-console.webp)
 
 You can open the **Mise Sentinel Security Console** from anywhere in Mise Browser:
 
@@ -62,6 +66,9 @@ The Pre-Click Risk Preview pill is driven by Electron's `update-target-url` even
 :::
 
 ### Explainable Attack-Narrative View & Decoded Layers Story
+
+![Mise Sentinel Script Scan Report Example](/screenshots/sentinel-script-scan-example.webp)
+
 When you open a scan report in the **Report** tab:
 
 1. **Verdict Banner**: Displays `CLEAN`, `CAUTION`, or `DANGER` alongside the `0` to `100` risk score.

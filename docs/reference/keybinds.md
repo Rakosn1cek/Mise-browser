@@ -19,7 +19,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 | **Ctrl + Shift + W** | `toggle-dashboard` | Opens the Workspace Dashboard tree overlay |
 | **Ctrl + Shift + F** | `toggle-find` | In-page text search overlay across active webview content |
 | **Ctrl + R** | `reload-active-tab` | Reloads the active tab |
-| **Ctrl + Tab** | `focus-nav-buttons` | Moves focus to the vertical tab sidebar (focuses navigation buttons, allows Down arrow into tabs) |
+| **Ctrl + Tab** | `focus-nav-buttons` | Focuses the sidebar navigation buttons (press Down Arrow or Tab to enter the tab list) |
 | **Ctrl + Shift + N** | `toggle-notifications` | Opens the Notifications & Activity overlay |
 | **Ctrl + Shift + T** | `toggle-task-manager` | Opens the Task Manager (Tab Resource Inspector) overlay |
 | **Ctrl + W** | `focus-webview` | Moves focus directly into the active web page |
@@ -93,16 +93,16 @@ When viewing web content without an active text field or prompt, Mise operates i
 | `M` | Toggle audio mute globally across all tabs |
 | `p` | Toggle pinned status on active tab |
 | `w` | Open Workspace Dashboard |
-| `s` | Focus sidebar tab list |
+| `s` | Focus sidebar tab list (`#TabList`) directly and show `1` to `9` jump badges |
 | `y` | Copy current page URL to clipboard |
 | `?` | Open Preferences and Settings overlay |
 | `i` | Enter INSERT mode |
 | `Escape` | Blur active input field and return to NORMAL mode |
 | `Shift + Escape` | Toggle PASSTHROUGH mode (sends raw keys to web applications) |
 
-### Sidebar Navigation Mode (`Ctrl + Tab` or `s`)
+### Sidebar Navigation Mode (`s` or `Ctrl + Tab` -> Down)
 
-When keyboard focus is inside the sidebar tab list:
+When keyboard focus is inside the sidebar tab list (`#TabList`), `1` to `9` index badges appear over tab favicons:
 
 | Key | Description |
 | :--- | :--- |
