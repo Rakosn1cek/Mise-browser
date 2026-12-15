@@ -3,13 +3,110 @@ import { escapeHtml, focusActiveWebview, getActiveWebview, isPdfUrl, getPdfViewe
 import { renderWorkspaceUI, switchTabFocus, spawnTabWithUrl, spawnNewBlankTab, handleTabRemoval, wakeTab } from './webview.js';
 import { formatSearchUrl, resolveSearchAliasUrl, getEffectiveSearchAliases } from './overlays/searchEngine.js';
 import { evaluateMathExpression } from './calculator.js';
-import { setTargetUrl, updateStatusBarFromActiveView } from './statusBar.js';
+import { setTargetUrl, updateStatusBarFromActiveView, isStatusBarVisible } from './statusBar.js';
 
 const checkIsNewTabUrl = (url) => (
     typeof isNewTabUrl === 'function'
         ? isNewTabUrl(url)
         : (!url || url === 'about:blank' || ((url.startsWith('file:') || url.startsWith('/')) && url.includes('newtab.html')))
 );
+
+export const ADDRESS_BAR_POSITIONS = ['bottom', 'top', 'sidebar'];
+
+const ADDRESS_BAR_POSITION_LABELS = {
+    bottom: 'Bottom (Status Bar)',
+    top: 'Top',
+    sidebar: 'Sidebar'
+};
+
+export function normalizeAddressBarPosition(pos) {
+    return ADDRESS_BAR_POSITIONS.includes(pos) ? pos : 'bottom';
+}
+
+export function getAddressBarPosition() {
+    return normalizeAddressBarPosition(state.addressBarPosition);
+}
+
+function restoreTemporarySidebarExpansion(sidebar) {
+    if (sidebar && sidebar.dataset && sidebar.dataset.temporarilyExpandedForAddress === 'true') {
+        sidebar.classList?.remove('expanded');
+        delete sidebar.dataset.temporarilyExpandedForAddress;
+    }
+}
+
+export function applyAddressBarPosition(position) {
+    const pos = normalizeAddressBarPosition(position);
+    state.addressBarPosition = pos;
+
+    if (typeof document === 'undefined') return pos;
+
+    const container = document.getElementById('AddressBarContainer');
+    for (const candidate of ADDRESS_BAR_POSITIONS) {
+        const cls = `address-bar-pos-${candidate}`;
+        const active = candidate === pos;
+        document.body?.classList?.toggle(cls, active);
+        container?.classList?.toggle(cls, active);
+    }
+
+    const topSlot = document.getElementById('TopAddressBar');
+    const sidebarSlot = document.getElementById('SidebarAddressBarSlot');
+    const statusCenter = typeof document.querySelector === 'function'
+        ? document.querySelector('#StatusBar .status-bar-center')
+        : null;
+    const statusBarVisible = typeof isStatusBarVisible === 'function' ? isStatusBarVisible() : true;
+
+    if (topSlot?.style) topSlot.style.display = (pos === 'top' && statusBarVisible) ? 'flex' : 'none';
+    if (sidebarSlot?.style) sidebarSlot.style.display = pos === 'sidebar' ? 'flex' : 'none';
+
+    const targetMount = pos === 'top' ? topSlot : (pos === 'sidebar' ? sidebarSlot : statusCenter);
+    if (container && targetMount && container.parentNode !== targetMount && typeof targetMount.appendChild === 'function') {
+        targetMount.appendChild(container);
+    }
+
+    if (pos !== 'top' && topSlot?.dataset?.temporarilyRevealed === 'true') {
+        delete topSlot.dataset.temporarilyRevealed;
+    }
+    if (pos !== 'sidebar') {
+        restoreTemporarySidebarExpansion(document.getElementById('Sidebar'));
+    }
+    if (pos !== 'bottom') {
+        const statusBar = document.getElementById('StatusBar');
+        if (statusBar && statusBar.dataset && statusBar.dataset.temporarilyRevealed === 'true') {
+            if (statusBar.style) statusBar.style.display = 'none';
+            delete statusBar.dataset.temporarilyRevealed;
+        }
+    }
+
+    const prefSelect = document.getElementById('setting-address-bar-position');
+    if (prefSelect) prefSelect.value = pos;
+
+    return pos;
+}
+
+export async function setAddressBarPosition(position, { persist = true, notify = false } = {}) {
+    const pos = applyAddressBarPosition(position);
+    if (persist && typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+        try {
+            await window.miseAPI.updateBrowserSettings({ address_bar_position: pos });
+        } catch (_) {}
+    }
+    if (notify) {
+        const label = ADDRESS_BAR_POSITION_LABELS[pos] || pos;
+        if (typeof showNotificationToast === 'function') {
+            showNotificationToast(`Address bar placement: ${label}`, 'fa-location-crosshairs');
+        }
+        if (typeof setTargetUrl === 'function') {
+            setTargetUrl(`Address bar: ${label}`, 2500);
+        }
+    }
+    return pos;
+}
+
+export async function cycleAddressBarPosition() {
+    const current = getAddressBarPosition();
+    const nextIdx = (ADDRESS_BAR_POSITIONS.indexOf(current) + 1) % ADDRESS_BAR_POSITIONS.length;
+    return setAddressBarPosition(ADDRESS_BAR_POSITIONS[nextIdx], { persist: true, notify: true });
+}
 
 export const POPULAR_BANGS = {
     '!w': 'Wikipedia',
@@ -76,6 +173,12 @@ export function dismissAddressBar(addressBar) {
         statusBar.style.display = 'none';
         delete statusBar.dataset.temporarilyRevealed;
     }
+    const topBar = document.getElementById('TopAddressBar');
+    if (topBar && topBar.dataset && topBar.dataset.temporarilyRevealed === 'true') {
+        topBar.style.display = 'none';
+        delete topBar.dataset.temporarilyRevealed;
+    }
+    restoreTemporarySidebarExpansion(typeof document !== 'undefined' ? document.getElementById('Sidebar') : null);
 }
 
 function applyTargetUrl(targetUrl) {
@@ -149,16 +252,34 @@ export function displayAddressOverlay() {
     const addressBar = document.getElementById('WideAddressBar');
     if (!addressBar) return;
 
+    const pos = getAddressBarPosition();
     const statusBar = document.getElementById('StatusBar');
-    if (statusBar && statusBar.style.display === 'none') {
+    const topBar = document.getElementById('TopAddressBar');
+    if (pos === 'bottom' && statusBar && statusBar.style && statusBar.style.display === 'none') {
         statusBar.style.display = 'flex';
-        statusBar.dataset.temporarilyRevealed = 'true';
+        if (statusBar.dataset) {
+            statusBar.dataset.temporarilyRevealed = 'true';
+        }
+    } else if (pos === 'top' && topBar && topBar.style && topBar.style.display === 'none') {
+        topBar.style.display = 'flex';
+        if (topBar.dataset) {
+            topBar.dataset.temporarilyRevealed = 'true';
+        }
     }
 
     if (document.activeElement === addressBar || addressBar.style.display === 'block') {
         dismissAddressBar(addressBar);
         focusActiveWebview();
     } else {
+        if (pos === 'sidebar' && document.body?.classList?.contains('sidebar-auto-collapse')) {
+            const sidebar = document.getElementById('Sidebar');
+            if (sidebar && sidebar.classList && !sidebar.classList.contains('expanded')) {
+                sidebar.classList.add('expanded');
+                if (sidebar.dataset) {
+                    sidebar.dataset.temporarilyExpandedForAddress = 'true';
+                }
+            }
+        }
         const currentWS = state.sessionState.current_workspace;
         const activeListItem = document.querySelector('#TabList li.selected');
         if (activeListItem) {
@@ -549,6 +670,15 @@ export function setupAddressBarAutocomplete() {
             if (statusBar && statusBar.dataset && statusBar.dataset.temporarilyRevealed === 'true') {
                 statusBar.style.display = 'none';
                 delete statusBar.dataset.temporarilyRevealed;
+            }
+            const topBar = document.getElementById('TopAddressBar');
+            if (topBar && topBar.dataset && topBar.dataset.temporarilyRevealed === 'true' && document.activeElement !== addressBar) {
+                topBar.style.display = 'none';
+                delete topBar.dataset.temporarilyRevealed;
+            }
+            const sidebar = document.getElementById('Sidebar');
+            if (sidebar && sidebar.dataset && sidebar.dataset.temporarilyExpandedForAddress === 'true' && document.activeElement !== addressBar) {
+                restoreTemporarySidebarExpansion(sidebar);
             }
             if (typeof updateStatusBarFromActiveView === 'function') {
                 updateStatusBarFromActiveView();

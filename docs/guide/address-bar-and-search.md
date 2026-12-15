@@ -1,6 +1,6 @@
 # Address Bar, Search & Calculator
 
-Mise Browser places its omnibar in the bottom status bar (`#StatusBar`) alongside an offline New Tab Deck so navigation, search aliases, and quick calculations stay fast and keyboard-driven.
+Mise Browser places its omnibar in the bottom status bar (`#StatusBar`) by default, and lets you move it to the top of the viewport or into the vertical sidebar (`Appearance & Visual Theme` in Preferences, or `Cycle Address Bar Placement` in the Command Palette) alongside an offline New Tab Deck so navigation, search aliases, and quick calculations stay fast and keyboard-driven.
 
 ***
 
@@ -15,9 +15,12 @@ Opening a new tab via **Ctrl + T** (or **t** in NORMAL mode) loads the offline Z
 
 ***
 
-## Status Bar Address Bar (`Ctrl + L` / `o`)
+## Address Bar Placement & Navigation (`Ctrl + L` / `o`)
 
-Press **Ctrl + L** or **o** at any time to focus the centered address bar fixed in the bottom status bar:
+Press **Ctrl + L** or **o** at any time to focus the address bar (whether placed in the **Bottom (Status Bar)**, **Top** viewport strip, or **Sidebar**):
+
+* **Flexible Placement**: Switch between **Bottom (Status Bar)**, **Top**, and **Sidebar** in **Preferences -> Appearance & Visual Theme** (`Address Bar Placement`) or via **Cycle Address Bar Placement** in the Command Palette (`Ctrl + P`). Hiding the status bar (`Ctrl + /`) also hides the **Top** address bar for a clutter-free webview, whilst **Ctrl + L** temporarily reveals it when needed.
+* **Smart Autocomplete Direction**: Suggestions expand upwards when the address bar is in the bottom status bar, and downwards when placed at the top or in the sidebar. In auto-collapsed sidebar mode, pressing **Ctrl + L** temporarily expands the sidebar whilst typing and collapses it on dismiss.
 
 * **Direct Navigation**: Type any full or partial URL and press **Enter**. Upon navigation, keyboard focus immediately returns to the guest webview so Vim normal mode shortcuts (`f`, `j`, `k`, `r`, etc.) are active immediately without requiring a manual mouse click.
 * **Live Search Autocomplete**: As you type, Mise queries your browsing history and active bookmarks live. Use the **Up** and **Down** arrow keys to select a suggestion and press **Enter**. Suggestions expand smoothly upwards above the status bar.

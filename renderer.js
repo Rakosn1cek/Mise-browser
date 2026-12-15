@@ -12,7 +12,7 @@ import { toggleCommandPaletteView, togglePreferencesView, cycleWebRTCPolicy, tog
 import { toggleDashboardView, promptWorkspaceCreation, promptWorkspaceRename, confirmWorkspaceDeletion } from './modules/overlays/dashboard.js';
 import { toggleHistoryOverlay } from './modules/overlays/history.js';
 import { toggleNotesOverlay, appendSelectionToNotes, openNotesInExternalApp } from './modules/overlays/notes.js';
-import { displayAddressOverlay } from './modules/navigation.js';
+import { displayAddressOverlay, applyAddressBarPosition, setAddressBarPosition, cycleAddressBarPosition } from './modules/navigation.js';
 import { openTransientShareModal } from './modules/overlays/shareModal.js';
 import { openPeekModal, closePeekModal } from './modules/overlays/peekModal.js';
 import { toggleDownloadShelf } from './modules/downloads.js';
@@ -131,7 +131,7 @@ function toggleZenMode() { document.body.classList.toggle('zen-mode'); }
 
 Object.assign(window, {
     toggleDarkReaderOnActiveTab, toggleReaderViewOnActiveTab, toggleDashboardView,
-    displayAddressOverlay, triggerLinkHints, triggerGlanceHints, openPeekModal, closePeekModal,
+    displayAddressOverlay, applyAddressBarPosition, setAddressBarPosition, cycleAddressBarPosition, triggerLinkHints, triggerGlanceHints, openPeekModal, closePeekModal,
     toggleInPageSearch, findInPageNext, findInPagePrevious, toggleDownloadShelf, toggleStatusBar, toggleClock, toggleWindowControls,
     cycleClockFormat, toggleZenMode, toggleSidebarExpansion, toggleSidebarPin, applySidebarMode,
     toggleInterfaceTheme, toggleWebviewTheme, togglePreferencesView, toggleHistoryOverlay,

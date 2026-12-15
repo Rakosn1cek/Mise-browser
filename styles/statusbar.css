@@ -126,6 +126,22 @@ body.sidebar-translucent:not(.no-gpu) .status-bar {
     pointer-events: auto;
 }
 
+body.address-bar-pos-top #AddressSuggestions,
+body.address-bar-pos-sidebar #AddressSuggestions,
+#AddressBarContainer.address-bar-pos-top #AddressSuggestions,
+#AddressBarContainer.address-bar-pos-sidebar #AddressSuggestions {
+    bottom: auto;
+    top: calc(100% + 6px);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+}
+
+body.address-bar-pos-sidebar #AddressSuggestions .suggestion-item,
+#AddressBarContainer.address-bar-pos-sidebar #AddressSuggestions .suggestion-item {
+    padding: 7px 10px;
+    font-size: 12px;
+    gap: 8px;
+}
+
 #AddressSuggestions::-webkit-scrollbar {
     width: 6px;
 }

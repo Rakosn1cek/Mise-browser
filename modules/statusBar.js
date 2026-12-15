@@ -858,6 +858,19 @@ export function toggleStatusBar(force) {
     }
 
     statusBarEl.style.display = isStatusBarEnabled ? 'flex' : 'none';
+    if (statusBarEl.dataset) {
+        delete statusBarEl.dataset.temporarilyRevealed;
+    }
+
+    const topBarEl = document.getElementById('TopAddressBar');
+    if (topBarEl) {
+        if (state.addressBarPosition === 'top') {
+            topBarEl.style.display = isStatusBarEnabled ? 'flex' : 'none';
+        }
+        if (topBarEl.dataset) {
+            delete topBarEl.dataset.temporarilyRevealed;
+        }
+    }
 
     // Synchronise with settings if API available
     if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {

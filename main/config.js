@@ -51,6 +51,7 @@ const DEFAULT_CONFIG = {
     tab_sleep_timeout_minutes: 15,
     sidebar_auto_collapse: true,
     show_status_bar: true,
+    address_bar_position: 'bottom',
     show_clock: true,
     clock_format: 'datetime',
     theme_colors: { ...DEFAULT_THEME_COLORS },
@@ -94,6 +95,7 @@ const DEFAULT_CONFIG = {
 
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
 const VALID_STARTUP_BEHAVIORS = new Set(['restore', 'dashboard', 'new-tab']);
+const VALID_ADDRESS_BAR_POSITIONS = new Set(['bottom', 'top', 'sidebar']);
 const VALID_WEBRTC_POLICIES = new Set([
     'default_public_interface_only',
     'disable_non_proxied_udp',
@@ -176,6 +178,9 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             doh_provider: parsed.doh_provider || 'off',
             doh_custom_url: typeof parsed.doh_custom_url === 'string' ? parsed.doh_custom_url : '',
             startup_behavior: VALID_STARTUP_BEHAVIORS.has(parsed.startup_behavior) ? parsed.startup_behavior : 'restore',
+            address_bar_position: VALID_ADDRESS_BAR_POSITIONS.has(parsed.address_bar_position)
+                ? parsed.address_bar_position
+                : DEFAULT_CONFIG.address_bar_position,
             switch_to_link_tab: typeof parsed.switch_to_link_tab === 'boolean' ? parsed.switch_to_link_tab : true,
             filter_lists: {
                 ...DEFAULT_FILTER_LISTS,
@@ -509,6 +514,15 @@ function validateConfigPatch(patch) {
 
             case 'startup_behavior': {
                 if (VALID_STARTUP_BEHAVIORS.has(val)) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'address_bar_position': {
+                if (typeof val === 'string' && VALID_ADDRESS_BAR_POSITIONS.has(val)) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);

@@ -135,6 +135,39 @@ webview {
     border-color: color-mix(in srgb, #bb9af7 40%, transparent);
 }
 
+/* Top Address Bar Mount */
+.top-address-bar {
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
+    background-color: color-mix(in srgb, var(--bg-sidebar) var(--sidebar-opacity, 100%), transparent);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    z-index: 35;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+body.sidebar-translucent:not(.no-gpu) .top-address-bar {
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+body.light-mode .top-address-bar {
+    background-color: color-mix(in srgb, #f2f3f7 var(--sidebar-opacity, 100%), transparent);
+}
+
+.top-address-bar #AddressBarContainer {
+    max-width: 760px;
+}
+
+.top-address-bar #WideAddressBar {
+    height: 26px;
+}
+
 /* Zen mode layout override */
 body.zen-mode #right-content {
     margin-left: 0 !important;

@@ -289,6 +289,12 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
     const sidebar = document.getElementById('Sidebar');
     if (sidebar) {
         sidebar.addEventListener('focusout', (e) => {
+            if (e.target && typeof e.target.closest === 'function' && e.target.closest('#SidebarAddressBarSlot')) {
+                return;
+            }
+            if (e.relatedTarget && e.relatedTarget.id === 'WideAddressBar') {
+                return;
+            }
             if (e.relatedTarget && !sidebar.contains(e.relatedTarget)) {
                 if (state.dashboardActive || state.paletteActive || state.preferencesActive || state.bookmarksActive || state.historyActive || state.notesActive || state.diagnosticsActive || state.taskManagerActive || state.securityConsoleActive) return;
 

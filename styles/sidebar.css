@@ -298,6 +298,33 @@ body.sidebar-pinned .nav-action-layout {
     margin: 6px 0;
 }
 
+/* Sidebar Address Bar Mount */
+.sidebar-address-bar-slot {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    margin: 2px 0 6px 0;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 20;
+}
+
+.sidebar-address-bar-slot #AddressBarContainer {
+    width: 100%;
+    max-width: 100%;
+}
+
+.sidebar-address-bar-slot #WideAddressBar {
+    height: 26px;
+    font-size: 12px;
+    padding: 0 10px;
+    text-align: left;
+}
+
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .sidebar-address-bar-slot {
+    display: none !important;
+}
+
 .nav-icon-button {
     background-color: transparent;
     color: var(--text);

@@ -99,16 +99,7 @@ async function runFunctionalTests() {
 
     const strippedNav = navSource
         .replace(/import\s+[^;]+;\s*/g, '')
-        .replace('export const POPULAR_BANGS', 'const POPULAR_BANGS')
-        .replace('export function dismissAddressBar', 'function dismissAddressBar')
-        .replace('export function extractDdgBang', 'function extractDdgBang')
-        .replace('export function displayAddressOverlay', 'function displayAddressOverlay')
-        .replace('export async function handleNavigation', 'async function handleNavigation')
-        .replace('export function setupAddressBarAutocomplete', 'function setupAddressBarAutocomplete')
-        .replace('export function renderSuggestions', 'function renderSuggestions')
-        .replace('export function updateSuggestionHighlight', 'function updateSuggestionHighlight')
-        .replace('export async function selectSuggestion', 'async function selectSuggestion')
-        .replace('export function hideSuggestions', 'function hideSuggestions');
+        .replace(/^export\s+/gm, '');
 
     const { isTerminalCommand, prepareTerminalCommand } = require('../modules/utils.js');
     const factory = new Function(

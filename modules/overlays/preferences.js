@@ -160,6 +160,7 @@ export async function syncPreferencesUI(customConfig = null) {
             }
 
             setCheckboxState('setting-status-bar-toggle', cfg.show_status_bar !== false);
+            setFieldValue('setting-address-bar-position', cfg.address_bar_position || 'bottom');
             setCheckboxState('setting-clock-toggle', cfg.show_clock !== false);
             setCheckboxState('setting-window-controls-toggle', !!cfg.show_window_controls);
             setCheckboxState('setting-diagnostics-toggle', !!cfg.enable_diagnostics);
@@ -548,6 +549,7 @@ export function setupPreferencesListeners() {
                 tab_sleep_timeout_minutes: el('setting-sleep-timeout') ? parseInt(el('setting-sleep-timeout').value, 10) : 15,
                 sidebar_auto_collapse: el('setting-sidebar-collapse-toggle')?.checked ?? true,
                 startup_behavior: el('setting-startup-behavior')?.value ?? 'restore',
+                address_bar_position: el('setting-address-bar-position')?.value ?? 'bottom',
                 switch_to_link_tab: el('setting-switch-to-link-tab-toggle')?.checked ?? true,
                 email_handler: el('setting-email-handler')?.value ?? 'system',
                 spellchecker_language: el('setting-spellchecker-language')?.value ?? 'en-GB',
@@ -593,6 +595,17 @@ export function setupPreferencesListeners() {
         statusBarToggle.onchange = () => {
             if (typeof window.toggleStatusBar === 'function') {
                 window.toggleStatusBar(statusBarToggle.checked);
+            }
+        };
+    }
+    const addressBarPosSelect = document.getElementById('setting-address-bar-position');
+    if (addressBarPosSelect) {
+        addressBarPosSelect.onchange = async () => {
+            const pos = addressBarPosSelect.value;
+            if (typeof window.setAddressBarPosition === 'function') {
+                await window.setAddressBarPosition(pos, { persist: true });
+            } else if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ address_bar_position: pos });
             }
         };
     }

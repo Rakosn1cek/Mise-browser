@@ -61,6 +61,17 @@ export const NAVIGATION_COMMANDS = [
         action: () => window.toggleStatusBar && window.toggleStatusBar()
     },
     {
+        id: 'cycle-address-bar-placement',
+        title: 'Cycle Address Bar Placement',
+        desc: 'Move the URL / address bar between Bottom (Status Bar), Top, and Sidebar',
+        details: 'Rotates the address bar placement across the bottom status bar, the top of the viewport, and the vertical sidebar without affecting status bar visibility.',
+        tip: 'You can also choose your preferred placement under Preferences -> Appearance & Visual Theme.',
+        category: 'Tabs & Navigation',
+        icon: 'fa-solid fa-arrows-up-down-left-right',
+        keywords: ['address', 'url', 'omnibar', 'bar', 'position', 'placement', 'top', 'bottom', 'sidebar', 'move'],
+        action: () => window.cycleAddressBarPosition && window.cycleAddressBarPosition()
+    },
+    {
         id: 'zoom-in',
         title: 'Zoom In',
         desc: 'Enlarge active webview content zoom level',

@@ -11,7 +11,7 @@ import {
 } from '../webview.js';
 import { toggleDarkReaderOnActiveTab } from '../darkReader.js';
 import { toggleSplitView, cycleSplitOrientation } from '../splitView.js';
-import { displayAddressOverlay, setupAddressBarAutocomplete } from '../navigation.js';
+import { displayAddressOverlay, setupAddressBarAutocomplete, applyAddressBarPosition } from '../navigation.js';
 import { toggleDashboardView } from '../overlays/dashboard.js';
 import { restorePeekFromSession } from '../overlays/peekModal.js';
 import { 
@@ -282,12 +282,16 @@ export async function initializeBrowser() {
         if (initialCfg.show_status_bar === false) {
             toggleStatusBar(false);
         }
+        applyAddressBarPosition(initialCfg.address_bar_position || 'bottom');
     } else if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
         window.miseAPI.getBrowserSettings().then((cfg) => {
             if (cfg && cfg.show_status_bar === false) {
                 toggleStatusBar(false);
             }
+            applyAddressBarPosition(cfg?.address_bar_position || 'bottom');
         }).catch(() => {});
+    } else {
+        applyAddressBarPosition('bottom');
     }
 
     if (window.miseAPI && typeof window.miseAPI.getAppVersion === 'function') {

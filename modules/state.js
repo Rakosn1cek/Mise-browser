@@ -28,6 +28,7 @@ export const state = {
     historyActive: false,
     keepHistory: true,
     switchToLinkTab: true,
+    addressBarPosition: 'bottom',
     trustedDomains: [],
     trustedDomainsLoaded: false,
     globalNotificationsEnabled: true,
