@@ -6,6 +6,16 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 
 ***
 
+## v1.12.0 (2026-12-15)
+
+* Modularised `main/systemIpc.js` across eight isolated subsystems with PDF payload bounds, guest error redaction, SSRF/SVG favicon hardening, shell-free terminal spawning, and parallel workspace cache sizing.
+* Improved **Mise Sentinel** script deobfuscation plausibility, Shannon entropy checks, **Matched Evidence** kill-chain details, per-line **Decoded Layers** reporting, and JavaScript AST CodeQL hardening.
+* Updated **Reader View** (`Ctrl + Shift + E`) to export distilled articles as standalone titled Markdown files under `notes/`, scoped tab jump badges strictly to `#TabList`, aligned overlays flush to the top edge, and launched the redesigned `misebrowser.com` documentation portal.
+
+[Full release notes for v1.12.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.12.0)
+
+***
+
 ## v1.11.0 (2026-12-12)
 
 * Introduced the **Mise Sentinel Security Suite**: local-only static and dynamic script analysis, Ed25519-signed rule feeds, Security Console, Quarantine Vault, Pre-Click Risk Preview, and Supply-Chain manifest checks.
@@ -43,16 +53,6 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 * Added optional **Kinetic Smooth Scrolling** under Preferences (`Performance & Engine`).
 
 [Full release notes for v1.8.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.8.0)
-
-***
-
-## v1.7.0 (2026-11-14)
-
-* Upgraded the underlying **Electron** runtime to `v45.3.2`.
-* Fixed Linux desktop entry metadata nesting and synchronised AppStream metainfo.
-* Refined release packaging and documentation assets.
-
-[Full release notes for v1.7.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.7.0)
 
 ***
 

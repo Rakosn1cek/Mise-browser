@@ -26,7 +26,7 @@ Named after the Czech word for *"mission"*, Mise leverages the Chromium renderin
 * **Native Privacy, Threat Shield, URL Tracking Protection, Translation, TLS Inspector, DoH & WebRTC Control**: Built-in request interception blocks trackers, telemetry, and advertisements without heavy third-party extensions, paired with a local Threat Shield (enabled by default with Standard HaGeZi TIF and Strict multi-feed tiers, 4-hour background refresh), opt-in URL Tracking Protection, opt-in zero-trust selection and Reader View translation, interactive X.509 Site Certificate Inspector (`Ctrl + Shift + K`), DNS-over-HTTPS resolver selection, granular WebRTC leak controls, and selective whitelisting for trusted services.
 * **Local User Scripts & Styles**: Direct native injection of `.user.js` and `.user.css` files directly from `~/.config/mise-browser/` with inotify watching and live CSS hot-reloading, avoiding the heavy memory overhead of full WebExtensions.
 * **Low-Resource Media Offload**: Offload YouTube videos and web media directly into native `mpv` player with `yt-dlp` extraction and hardware acceleration (VA-API / VDPAU), eliminating Chromium video decoding overhead and saving memory on fanless Linux hardware.
-* **Power Tools**: Local-first Markdown Notes & Reminders manager (`Ctrl + N`) with `Ctrl + Shift + C` selection clipping, bookmarks, quickmarks, actionable history overlay, kernel-accurate Linux Task Manager (`Ctrl + Shift + T`) with per-workspace disk cache inspection and optional cache purge on close, persisted Notifications & Activity overlay (`Ctrl + Shift + N`), Zero-Cloud Send to Mobile QR sharing (`Ctrl + Shift + M`), and a full-page Command Centre.
+* **Power Tools**: Local-first Markdown Notes & Reminders manager (`Ctrl + N`) with `Ctrl + Shift + C` selection clipping and standalone titled Reader View Markdown exports (`Ctrl + Shift + E`), bookmarks, quickmarks, actionable history overlay, kernel-accurate Linux Task Manager (`Ctrl + Shift + T`) with per-workspace disk cache inspection and optional cache purge on close, persisted Notifications & Activity overlay (`Ctrl + Shift + N`), Zero-Cloud Send to Mobile QR sharing (`Ctrl + Shift + M`), and a full-page Command Centre.
 
 ***
 
@@ -123,10 +123,14 @@ On Linux systems, you can also launch directly using the helper script:
 
 ## Documentation
 
-Comprehensive user guides and configuration references are hosted on the GitHub Pages site:
+Comprehensive user guides, release archives, and configuration references are hosted at [misebrowser.com](https://misebrowser.com/):
 
 * [Getting Started & Philosophy](https://misebrowser.com/guide/getting-started)
+* [Downloads](https://misebrowser.com/downloads) & [Releases](https://misebrowser.com/releases)
 * [Mouse-Free Navigation & Link Hints](https://misebrowser.com/guide/navigation)
+* [Layout, Split View & Tabs](https://misebrowser.com/guide/layout-and-tabs)
+* [Address Bar & Search Aliases](https://misebrowser.com/guide/address-bar-and-search)
+* [Tools, Notes & Overlays](https://misebrowser.com/guide/tools-and-overlays)
 * [Workspaces & Multi-Account Containers](https://misebrowser.com/guide/workspaces-and-containers)
 * [True Tab Hibernation Guide](https://misebrowser.com/guide/tab-hibernation)
 * [Local User Scripts & Styles Guide](https://misebrowser.com/guide/user-scripts-and-styles)

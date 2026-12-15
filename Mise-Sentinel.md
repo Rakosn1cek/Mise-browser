@@ -67,8 +67,8 @@ In the **Report** tab, Sentinel presents:
   3. `Permission Change or Execution`
   4. `Persistence or Credential Access`
   5. `Anti-Forensics or Exfiltration`
-* **Clickable Evidence Badges**: Click any rule badge (for example `SH-008 L3`) on a narrative step to jump directly to and highlight that finding in the list.
-* **Decoded Layers Story**: Shows how multi-layer obfuscated payloads unwrap step-by-step (for example `Layer 1 (base64) -> a command fetching a remote payload`).
+* **Clickable Evidence Badges**: Click any rule badge (for example `SH-008 L3`) on a narrative step to jump directly to and highlight that finding in the list. Kill-chain findings also list concrete contributing rule IDs, line numbers, and matched script lines under **Matched Evidence**.
+* **Decoded Layers Story**: Lists each unwrapped obfuscation layer on its own line with its encoding method, source line, byte size, and plain-English summary (indenting nested `->` layers only when one payload decodes inside another). Toggle **Decoded Layers (`l`)** to inspect the decoded text.
 
 #### Report Keyboard Shortcuts
 | Key | Action |

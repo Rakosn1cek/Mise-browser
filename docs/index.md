@@ -36,7 +36,7 @@ features:
 
 <div class="sentinel-spotlight">
   <div class="sentinel-spotlight-copy">
-    <span class="spotlight-badge">NEW IN v1.11.0</span>
+    <span class="spotlight-badge">SECURITY SUITE</span>
     <h2>Mise Sentinel: Local-Only Threat Analysis</h2>
     <p>Modern attacks target the human and the shell, not just the browser sandbox. <strong>Mise Sentinel</strong> inspects downloads, pasted shell snippets, package manifests (<code>package.json</code>, <code>requirements.txt</code>, <code>Cargo.toml</code>), and remote raw scripts inside an isolated worker thread with zero telemetry and zero idle cost when disabled.</p>
     <ul>
@@ -46,7 +46,7 @@ features:
     </ul>
     <div class="dl-actions">
       <a class="dl-btn dl-btn-primary" href="/guide/mise-sentinel">Read the Sentinel Guide</a>
-      <a class="dl-btn" href="/releases">See v1.11.0 Release Notes</a>
+      <a class="dl-btn" href="/releases">See v1.12.0 Release Notes</a>
     </div>
   </div>
   <div class="sentinel-spotlight-media">
