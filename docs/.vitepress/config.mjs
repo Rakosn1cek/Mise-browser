@@ -37,6 +37,7 @@ export default defineConfig({
         text: 'Perspectives & Essays',
         items: [
           { text: 'Blog Overview', link: '/blog/' },
+          { text: 'Why Mise Has No Password Manager', link: '/blog/why-mise-has-no-password-manager' },
           { text: 'The Illusion of Corporate Safety', link: '/blog/the-illusion-of-corporate-safety' },
           { text: 'The False Panacea of Encrypted DNS', link: '/blog/the-false-panacea-of-encrypted-dns' }
         ]

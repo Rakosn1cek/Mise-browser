@@ -8,6 +8,14 @@ Welcome to the Mise Browser technical publication, featuring architectural essay
 
 Commentary on browser culture, trust models, security realities, and deliberate software craftsmanship.
 
+### [The Vault Inside the Attack Surface: Why Mise Deliberately Has No Built-In Password Manager](./why-mise-has-no-password-manager.md)
+
+Why storing credentials inside the software that executes untrusted web code is an architectural contradiction, how infostealers and invisible form scrapers exploit in-browser vaults, and why Mise pairs with dedicated external managers instead.
+
+`Perspectives` · `Open Source` · `Browser Security` · `Privacy Architecture` · `Mise Browser`
+
+---
+
 ### [The Illusion of Corporate Safety: The Double Standard Facing Indie Browsers](./the-illusion-of-corporate-safety.md)
 
 Why technical communities extend blind trust to corporate browsers harvesting telemetry while reflexively dismissing auditable indie alternatives, the paradox of third-party extensions, and engineering with discipline in the age of "vibe coding".
