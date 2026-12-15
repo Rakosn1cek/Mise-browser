@@ -3387,7 +3387,7 @@ if (typeof module === "object") {
         toolbar.appendChild(createToolbarDivider());
         toolbar.appendChild(createToolbarButton('toolbar-btn translate-reader-btn', 'Translate Article', '🌐 Translate'));
         toolbar.appendChild(createToolbarDivider());
-        toolbar.appendChild(createToolbarButton('toolbar-btn export-notes-btn', 'Export Article to Quick Notes (Ctrl+Shift+E)', '📝 Notes'));
+        toolbar.appendChild(createToolbarButton('toolbar-btn export-notes-btn', 'Export Article to New Note (Ctrl+Shift+E)', '📝 Notes'));
         toolbar.appendChild(createToolbarButton('toolbar-btn export-external-btn', 'Export Article to External Note App', '↗ External'));
         toolbar.appendChild(createToolbarDivider());
         toolbar.appendChild(createToolbarButton('toolbar-btn toolbar-close close-btn', 'Close Reader View (Esc / F9)', '✕'));

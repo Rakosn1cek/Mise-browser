@@ -24,6 +24,7 @@ const DEFAULT_NOTE_FILENAME = 'Quick Notes.md';
 const MAX_NOTE_SIZE = 1024 * 1024;
 const MAX_NOTE_FILES = 500;
 const MAX_TITLE_LENGTH = 120;
+const MAX_AUTO_TITLE_LENGTH = MAX_TITLE_LENGTH - 12;
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
 const BIDI_CHAR_RE = /[\u202a-\u202e\u2066-\u2069]/;
 const FORBIDDEN_FILENAME_RE = /[:*?"<>|/\\]/;
@@ -97,6 +98,38 @@ function sanitiseNoteFilename(rawName) {
         title: trimmed,
         filename: `${trimmed}.md`
     };
+}
+
+// Convert arbitrary article or page titles into a safe note filename stem
+function deriveSafeNoteTitle(rawTitle, fallback = 'Untitled Article') {
+    const source = typeof rawTitle === 'string' ? rawTitle : '';
+    let cleaned = source
+        .replace(/[\x00-\x1f\x7f]/g, ' ')
+        .replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
+        .replace(/[:*?"<>|/\\]+/g, ' - ')
+        .replace(/\.\.+/g, '.')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^\.+/, '')
+        .replace(/\.md$/i, '')
+        .replace(/^[-\s]+|[-\s]+$/g, '')
+        .trim();
+
+    if (!cleaned) {
+        cleaned = fallback;
+    }
+    if (cleaned.length > MAX_AUTO_TITLE_LENGTH) {
+        cleaned = cleaned.slice(0, MAX_AUTO_TITLE_LENGTH).trim().replace(/[-\s]+$/g, '');
+    }
+    if (!cleaned || cleaned.startsWith('.')) {
+        cleaned = fallback;
+    }
+    if (RESERVED_WINDOWS_NAME_RE.test(cleaned)) {
+        cleaned = `${cleaned} Note`;
+    }
+
+    const check = sanitiseNoteFilename(cleaned);
+    return check.valid ? check.title : fallback;
 }
 
 function resolveContainedNotePath(filename, configDir = config.CONFIG_DIR) {
@@ -515,6 +548,71 @@ function deleteNoteFile(filename, configDir = config.CONFIG_DIR) {
     }
 }
 
+function createUniqueNoteFile({ title, content } = {}, configDir = config.CONFIG_DIR) {
+    try {
+        if (typeof content !== 'string' || !content.trim()) {
+            return { success: false, error: 'Empty note content.' };
+        }
+        const sizeBytes = Buffer.byteLength(content, 'utf8');
+        if (sizeBytes > MAX_NOTE_SIZE) {
+            return { success: false, error: 'Note content exceeds 1 MB limit.' };
+        }
+
+        const notesDir = ensureNotesDirectory(configDir);
+        const resolvedNotesDir = path.resolve(notesDir);
+
+        const diskNames = new Set(fs.readdirSync(notesDir).filter((n) => n.toLowerCase().endsWith('.md')));
+        for (const entry of pendingNoteWrites.values()) {
+            if (path.resolve(entry.notesDir) === resolvedNotesDir) {
+                diskNames.add(entry.filename);
+            }
+        }
+        if (diskNames.size >= MAX_NOTE_FILES) {
+            return { success: false, error: `Notes directory file limit reached (${MAX_NOTE_FILES} files maximum).` };
+        }
+
+        const baseTitle = deriveSafeNoteTitle(title, 'Untitled Article');
+        let chosen = null;
+
+        for (let suffix = 1; suffix <= 999; suffix++) {
+            const candidateTitle = suffix === 1 ? baseTitle : `${baseTitle} (${suffix})`;
+            const resolved = resolveContainedNotePath(candidateTitle, configDir);
+            if (!resolved) continue;
+            const resolvedPath = path.resolve(resolved.targetPath);
+            if (!fs.existsSync(resolvedPath) && !pendingNoteWrites.has(resolvedPath)) {
+                chosen = { resolved, resolvedPath };
+                break;
+            }
+        }
+
+        if (!chosen) {
+            const fallbackTitle = `${baseTitle.slice(0, MAX_TITLE_LENGTH - 16).trim() || 'Article'} ${Date.now()}`;
+            const resolved = resolveContainedNotePath(fallbackTitle, configDir);
+            if (!resolved) {
+                return { success: false, error: 'Could not determine a unique note filename.' };
+            }
+            chosen = { resolved, resolvedPath: path.resolve(resolved.targetPath) };
+        }
+
+        atomicWriteFileSync(chosen.resolvedPath, content);
+        let updatedAt = Date.now();
+        try {
+            const st = fs.lstatSync(chosen.resolvedPath);
+            updatedAt = st.mtimeMs;
+            setNoteMetadataCacheEntry(chosen.resolvedPath, st.mtimeMs, st.size, content);
+        } catch (_) {}
+
+        return {
+            success: true,
+            filename: chosen.resolved.filename,
+            title: chosen.resolved.title,
+            updatedAt
+        };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+}
+
 function appendToDefaultNote(markdownSnippet, configDir = config.CONFIG_DIR) {
     try {
         if (typeof markdownSnippet !== 'string' || !markdownSnippet.trim()) {
@@ -626,10 +724,12 @@ module.exports = {
     getNotesDir,
     ensureNotesDirectory,
     sanitiseNoteFilename,
+    deriveSafeNoteTitle,
     resolveContainedNotePath,
     listNotes,
     readNoteFile,
     saveNoteFile,
+    createUniqueNoteFile,
     scheduleNoteFileSave,
     flushPendingNoteWritesSync,
     renameNoteFile,

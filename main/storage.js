@@ -731,6 +731,10 @@ function registerStorageIpc(ipcMain, hooks = {}) {
         return getNotesStore().scheduleNoteFileSave(payload);
     });
 
+    ipcMain.handle('notes-create-unique-file', async (event, payload) => {
+        return getNotesStore().createUniqueNoteFile(payload);
+    });
+
     ipcMain.handle('notes-rename-file', async (event, oldFilename, newRawName) => {
         return getNotesStore().renameNoteFile(oldFilename, newRawName);
     });

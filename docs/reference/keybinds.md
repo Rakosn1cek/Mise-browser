@@ -48,7 +48,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 | **F9** | `toggle-reader-view` | Toggles Native Reader View (distilled readable article format) |
 | **Enter** / **n** | `find-next` | Finds next match in active page |
 | **Shift + Enter** / **N** | `find-previous` | Finds previous match in active page |
-| **Ctrl + Shift + E** | `export-reader-to-notes` | Exports distilled Reader View article or page clipping to Quick Notes |
+| **Ctrl + Shift + E** | `export-reader-to-notes` | Exports distilled Reader View article or page clipping as a new titled Markdown note in `notes/` |
 | **Ctrl + Shift + C** | `save-selection-to-notes` | Opens selected web text in a new Markdown note |
 | **Ctrl + Shift + Q [key]** | `set-quickmark` | Binds current page URL to any single key |
 | **Ctrl + J [key]** | `jump-quickmark` | Jumps instantly to the URL bound to that key |

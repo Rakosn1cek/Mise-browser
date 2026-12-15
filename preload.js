@@ -78,6 +78,7 @@ contextBridge.exposeInMainWorld('miseAPI', {
     listNotes: () => ipcRenderer.invoke('notes-list'),
     readNoteFile: (filename) => ipcRenderer.invoke('notes-read-file', filename),
     saveNoteFile: (payload) => ipcRenderer.invoke('notes-save-file', payload),
+    createUniqueNoteFile: (payload) => ipcRenderer.invoke('notes-create-unique-file', payload),
     renameNoteFile: (oldFilename, newRawName) => ipcRenderer.invoke('notes-rename-file', oldFilename, newRawName),
     deleteNoteFile: (filename) => ipcRenderer.invoke('notes-delete-file', filename),
     appendToDefaultNote: (snippet) => ipcRenderer.invoke('notes-append-default', snippet),

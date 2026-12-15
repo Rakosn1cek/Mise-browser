@@ -186,4 +186,46 @@ console.log('Running Mise notes overlay and Reader View export regression tests.
     console.log('✓ Context menu selection clipping formatting and markdown parsing verified');
 }
 
-console.log('\nAll notes overlay and Reader View export tests passed successfully!');
+// 9. Verify exportArticleToNotes creates a separate titled note file instead of appending to Quick Notes.md
+(async () => {
+    const { exportArticleToNotes } = require('../modules/overlays/notes.js');
+    const prevWindow = global.window;
+    let createdPayload = null;
+    let appendCalled = false;
+    let statusMessage = '';
+
+    global.window = {
+        setTargetUrl: (msg) => { statusMessage = msg; },
+        miseAPI: {
+            createUniqueNoteFile: async (payload) => {
+                createdPayload = payload;
+                return { success: true, filename: 'Exploring Web Performance.md', title: 'Exploring Web Performance' };
+            },
+            appendToDefaultNote: async () => {
+                appendCalled = true;
+                return { success: true };
+            }
+        }
+    };
+
+    try {
+        await exportArticleToNotes({
+            title: 'Exploring Web Performance',
+            url: 'https://example.com/perf',
+            textContent: 'First paragraph.\n\nSecond paragraph.'
+        });
+        assert.strictEqual(appendCalled, false, 'exportArticleToNotes must not append into Quick Notes.md');
+        assert(createdPayload, 'exportArticleToNotes must call createUniqueNoteFile');
+        assert.strictEqual(createdPayload.title, 'Exploring Web Performance');
+        assert(!createdPayload.content.startsWith('***'), 'Standalone exported note must not begin with a horizontal rule');
+        assert(createdPayload.content.startsWith('## [Exploring Web Performance](https://example.com/perf)'));
+        assert(statusMessage.includes('notes/Exploring Web Performance.md'), 'Status message must report the newly created note filename');
+        console.log('✓ Reader View export creates a standalone titled note file');
+        console.log('\nAll notes overlay and Reader View export tests passed successfully!');
+    } finally {
+        global.window = prevWindow;
+    }
+})().catch((err) => {
+    console.error('Reader export test failed:', err);
+    process.exit(1);
+});

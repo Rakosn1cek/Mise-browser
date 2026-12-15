@@ -393,23 +393,33 @@ export async function openNotesInExternalApp(filename = null) {
     }
 }
 
-// Append article clipping to Quick Notes.md
+// Export article clipping as a new standalone Markdown file in notes/
 export async function exportArticleToNotes(articleData) {
     if (!articleData) return;
-    const markdownSnippet = formatArticleToMarkdown(articleData);
+    const rawMarkdown = formatArticleToMarkdown(articleData);
+    const cleanMarkdown = `${rawMarkdown.replace(/^\s*\*{3,}\s*/, '').trim()}\n`;
+    const title = (articleData.title || 'Untitled Article').trim() || 'Untitled Article';
+    const shortTitle = title.length > 35 ? `${title.slice(0, 32)}...` : title;
 
-    if (window.miseAPI && typeof window.miseAPI.appendToDefaultNote === 'function') {
-        const res = await window.miseAPI.appendToDefaultNote(markdownSnippet);
-        if (res && res.success && state.notesActive && state.activeNoteFilename === 'Quick Notes.md') {
-            const textarea = document.getElementById('NotesTextArea');
-            if (textarea) {
-                textarea.value = res.content;
-                renderNotesEditorView();
-            }
+    if (window.miseAPI && typeof window.miseAPI.createUniqueNoteFile === 'function') {
+        const res = await window.miseAPI.createUniqueNoteFile({
+            title,
+            content: cleanMarkdown
+        });
+        if (state.notesActive) {
+            refreshNotesAndRemindersData();
         }
-    } else if (window.miseAPI && typeof window.miseAPI.saveNotes === 'function') {
+        if (res && res.success) {
+            notifyStatus(`Exported "${shortTitle}" to notes/${res.filename}`, 3500);
+        } else {
+            notifyStatus(`Failed to export article: ${res?.error || 'Unknown error'}`, 3500);
+        }
+        return res;
+    }
+
+    if (window.miseAPI && typeof window.miseAPI.saveNotes === 'function') {
         const current = typeof window.miseAPI.readNotes === 'function' ? ((await window.miseAPI.readNotes()) || '') : '';
-        const newContent = current.trim() ? `${current.trim()}${markdownSnippet}` : markdownSnippet.trim();
+        const newContent = current.trim() ? `${current.trim()}${rawMarkdown}` : cleanMarkdown.trim();
         await window.miseAPI.saveNotes(newContent);
     }
 
@@ -417,9 +427,7 @@ export async function exportArticleToNotes(articleData) {
         refreshNotesAndRemindersData();
     }
 
-    const title = articleData.title || 'Article';
-    const shortTitle = title.length > 35 ? `${title.slice(0, 32)}...` : title;
-    notifyStatus(`Exported "${shortTitle}" to notes/Quick Notes.md`, 3500);
+    notifyStatus(`Exported "${shortTitle}" to notes`, 3500);
 }
 
 // Export clipping to standalone file in external note-taking tool

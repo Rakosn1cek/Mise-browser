@@ -112,7 +112,40 @@ const testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-notes-rem-'));
             assert.equal(delRes.success, true);
             assert.equal(notesStore.readNoteFile('Sprint Summary.md', testDir).success, false);
 
-            console.log('✓ Notes CRUD, overwrite protection, size caps, and Quick Notes clipping verified');
+            // Unique standalone note creation for Reader View article exports
+            const quickBefore = notesStore.readNoteFile('Quick Notes.md', testDir).content;
+            const export1 = notesStore.createUniqueNoteFile({
+                title: 'How to Fix: A Guide | Blog?',
+                content: '## [How to Fix: A Guide | Blog?](https://example.com)\n\nBody text.\n'
+            }, testDir);
+            assert.equal(export1.success, true);
+            assert.equal(export1.filename, 'How to Fix - A Guide - Blog.md');
+
+            const export2 = notesStore.createUniqueNoteFile({
+                title: 'How to Fix: A Guide | Blog?',
+                content: '## Second export\n'
+            }, testDir);
+            assert.equal(export2.success, true);
+            assert.equal(export2.filename, 'How to Fix - A Guide - Blog (2).md');
+
+            const fallbackExport = notesStore.createUniqueNoteFile({
+                title: '   :::///   ',
+                content: '## Fallback title\n'
+            }, testDir);
+            assert.equal(fallbackExport.success, true);
+            assert.equal(fallbackExport.filename, 'Untitled Article.md');
+
+            const reservedExport = notesStore.createUniqueNoteFile({
+                title: 'CON',
+                content: '## Reserved name\n'
+            }, testDir);
+            assert.equal(reservedExport.success, true);
+            assert.equal(reservedExport.filename, 'CON Note.md');
+
+            const quickAfter = notesStore.readNoteFile('Quick Notes.md', testDir).content;
+            assert.equal(quickAfter, quickBefore, 'Standalone article export must not modify Quick Notes.md');
+
+            console.log('✓ Notes CRUD, overwrite protection, size caps, Quick Notes clipping, and unique article export verified');
         }
 
         // 4. Reminders CRUD, sorting, rescheduling, and scheduler sweeps
@@ -197,7 +230,7 @@ const testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-notes-rem-'));
         // 5. Security boundary: GUEST_CHANNELS excludes notes & reminders, and notification hydration works
         {
             const forbiddenGuestChannels = [
-                'notes-list', 'notes-read-file', 'notes-save-file', 'notes-rename-file',
+                'notes-list', 'notes-read-file', 'notes-save-file', 'notes-create-unique-file', 'notes-rename-file',
                 'notes-delete-file', 'notes-append-default', 'notes-open-file-external',
                 'notes-open-folder-external', 'reminders-list', 'reminders-save',
                 'reminders-update', 'reminders-delete', 'reminders-mark-done', 'reminders-check-overdue'

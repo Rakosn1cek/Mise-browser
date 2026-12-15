@@ -260,7 +260,7 @@ Maintains persistent workspaces, URLs, titles, Dark Reader preferences, and slee
 
 ## 5. Notes (`notes/`), Reminders (`reminders/`) & Clippings
 
-- **`notes/`**: Directory (`0700`) storing individual local Markdown notes created in **Notes and Reminders** (**Ctrl + N**). Existing `notes.md` files are automatically migrated to `notes/Quick Notes.md`, which also receives right-click text clippings and Reader View exports (**Ctrl + Shift + E**).
+- **`notes/`**: Directory (`0700`) storing individual local Markdown notes created in **Notes and Reminders** (**Ctrl + N**) and standalone titled Reader View article exports (**Ctrl + Shift + E**). Existing legacy `notes.md` files are automatically migrated to `notes/Quick Notes.md`.
 - **`reminders/`**: Directory (`0700`) storing per-reminder JSON records (`rem_<id>.json`) for scheduled local desktop and in-browser notifications.
 - **`clippings/`**: Dedicated directory storing standalone exported Markdown clippings and distilled articles saved for external note tools.
 
