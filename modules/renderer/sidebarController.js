@@ -4,7 +4,8 @@ import {
     switchTabFocus, 
     jumpToTabByIndex, 
     spawnNewBlankTab, 
-    handleTabRemoval 
+    handleTabRemoval,
+    restoreLastClosedTab
 } from '../webview.js';
 import { displayAddressOverlay } from '../navigation.js';
 import { toggleDashboardView } from '../overlays/dashboard.js';
@@ -255,6 +256,9 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                 e.preventDefault();
                 const targetIdx = focusedListItem ? tabItems.indexOf(focusedListItem) : currentIdx;
                 handleTabRemoval(targetIdx !== -1 ? targetIdx : undefined);
+            } else if (e.key === 'u') {
+                e.preventDefault();
+                restoreLastClosedTab();
             } else if (e.key === 'o') {
                 e.preventDefault();
                 displayAddressOverlay();

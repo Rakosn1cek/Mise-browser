@@ -66,6 +66,7 @@ const expectedPublicExports = [
     'moveTabState',
     'togglePinTab',
     'togglePinActiveTab',
+    'restoreLastClosedTab',
     'destroyGuestWebview',
     'handleWebviewCrash',
     'createWebView',
@@ -158,12 +159,12 @@ async function run() {
     const webviewApi = await import('../modules/webview.js');
     const actualKeys = Object.keys(webviewApi);
 
-    assert.equal(actualKeys.length, 46, `Expected 46 public exports from modules/webview.js, found ${actualKeys.length}`);
+    assert.equal(actualKeys.length, 47, `Expected 47 public exports from modules/webview.js, found ${actualKeys.length}`);
     for (const name of expectedPublicExports) {
         assert.equal(typeof webviewApi[name], 'function', `modules/webview.js must export function ${name}`);
     }
 
-    console.log('✓ Runtime ESM import verified all 46 public exports');
+    console.log('✓ Runtime ESM import verified all 47 public exports');
     console.log('All Mise webview subsystem modularisation tests passed successfully!');
 }
 

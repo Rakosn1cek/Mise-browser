@@ -1,8 +1,8 @@
 // modules/webview/tabOperations.js
 // Tab spawning, removal, focus switching, reordering, and pinning
 
-import { state } from '../state.js';
-import { getWorkspacePartition } from '../utils.js';
+import { state, MAX_CLOSED_TABS_PER_WORKSPACE, clearClosedTabsForWorkspace } from '../state.js';
+import { getWorkspacePartition, isNewTabUrl, showNotificationToast } from '../utils.js';
 import { isSplitActive, getSplitState, handleSplitTabSelection, handleTabRemovalInSplit } from './splitView.js';
 import { setTargetUrl, updateStatusBarFromActiveView } from '../statusBar.js';
 import { wakeTab } from './sleepManager.js';
@@ -268,6 +268,14 @@ export function handleTabRemoval(explicitIdx) {
                 return;
             }
             if (state.sessionState.workspaces[wsName].length > 1) {
+                const closedUrl = state.sessionState.workspaces[wsName][idx];
+                const closedTitle = state.activeTitlesCache?.[wsName]?.[idx] || state.sessionState.tab_titles?.[wsName]?.[idx] || '';
+                recordClosedTab(wsName, {
+                    url: closedUrl,
+                    title: closedTitle,
+                    pinned: Boolean(state.tabPinned?.[wsName]?.[idx]),
+                    index: idx
+                });
                 state.sessionState.workspaces[wsName].splice(idx, 1);
                 if (state.activeViewsCache[wsName] && state.activeViewsCache[wsName][idx]) {
                     destroyGuestWebview(state.activeViewsCache[wsName][idx]);
@@ -309,6 +317,7 @@ export function handleTabRemoval(explicitIdx) {
                 delete state.tabFavicons?.[wsName];
                 delete state.tabDarkReaderStates?.[wsName];
                 delete state.tabHistory?.[wsName];
+                clearClosedTabsForWorkspace(wsName);
                 delete state.tabPinned?.[wsName];
                 if (state.sessionState.tab_pinned?.[wsName]) delete state.sessionState.tab_pinned[wsName];
                 if (state.sessionState.tab_titles?.[wsName]) delete state.sessionState.tab_titles[wsName];
@@ -343,6 +352,15 @@ export function handleTabRemoval(explicitIdx) {
         }
         return;
     }
+
+    const closedUrl = tabs[currentIdx];
+    const closedTitle = state.activeTitlesCache?.[currentWS]?.[currentIdx] || state.sessionState.tab_titles?.[currentWS]?.[currentIdx] || '';
+    recordClosedTab(currentWS, {
+        url: closedUrl,
+        title: closedTitle,
+        pinned: Boolean(state.tabPinned?.[currentWS]?.[currentIdx]),
+        index: currentIdx
+    });
 
     tabs.splice(currentIdx, 1);
     handleTabRemovalInSplit(currentIdx);
@@ -529,4 +547,103 @@ export function togglePinActiveTab() {
     if (tabIdx >= 0) {
         togglePinTab(currentWS, tabIdx);
     }
+}
+
+function isPrivateWorkspaceName(wsName) {
+    if (!wsName || typeof wsName !== 'string') return true;
+    return wsName.trim().toLowerCase() === 'private' || getWorkspacePartition(wsName) === 'MisePrivateProfile';
+}
+
+export function isRestorableTabUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    if (!trimmed || isNewTabUrl(trimmed)) return false;
+    const lower = trimmed.toLowerCase();
+    if (lower.startsWith('about:') || lower.startsWith('chrome:') || lower.startsWith('devtools:')) {
+        return false;
+    }
+    if ((lower.startsWith('file:') || lower.startsWith('/')) && (lower.includes('error.html') || lower.includes('welcome.html'))) {
+        return false;
+    }
+    return true;
+}
+
+export function recordClosedTab(workspace, entry = {}) {
+    if (state.globalPrivateModeActive || isPrivateWorkspaceName(workspace)) {
+        return false;
+    }
+    const url = typeof entry.url === 'string' ? entry.url.trim() : '';
+    if (!isRestorableTabUrl(url)) {
+        return false;
+    }
+    if (!state.closedTabsByWorkspace || typeof state.closedTabsByWorkspace !== 'object') {
+        state.closedTabsByWorkspace = {};
+    }
+    if (!Array.isArray(state.closedTabsByWorkspace[workspace])) {
+        state.closedTabsByWorkspace[workspace] = [];
+    }
+    const stack = state.closedTabsByWorkspace[workspace];
+    const title = typeof entry.title === 'string' && entry.title.trim() ? entry.title.trim() : url;
+    stack.push({
+        url,
+        title,
+        pinned: Boolean(entry.pinned),
+        index: Number.isInteger(entry.index) && entry.index >= 0 ? entry.index : 0
+    });
+    if (stack.length > MAX_CLOSED_TABS_PER_WORKSPACE) {
+        stack.splice(0, stack.length - MAX_CLOSED_TABS_PER_WORKSPACE);
+    }
+    return true;
+}
+
+export function restoreLastClosedTab(workspaceName = null) {
+    const targetWS = workspaceName || state.sessionState.current_workspace;
+    if (state.globalPrivateModeActive || isPrivateWorkspaceName(targetWS)) {
+        showNotificationToast('Closed tabs are not stored in Private workspace', 'fa-shield-halved');
+        setTargetUrl('Closed tabs are not stored in Private workspace', 2500);
+        return null;
+    }
+
+    const stack = state.closedTabsByWorkspace?.[targetWS];
+    if (!Array.isArray(stack) || stack.length === 0) {
+        showNotificationToast('No recently closed tabs to restore', 'fa-rotate-left');
+        setTargetUrl('No recently closed tabs to restore', 2500);
+        return null;
+    }
+
+    const entry = stack.pop();
+    const partitionArg = (workspaceName && workspaceName !== state.sessionState.current_workspace)
+        ? getWorkspacePartition(targetWS)
+        : null;
+
+    spawnTabWithUrl(entry.url, partitionArg);
+
+    const tabs = state.sessionState.workspaces[targetWS] || [];
+    const spawnedIdx = tabs.length - 1;
+    if (spawnedIdx < 0) return null;
+
+    if (entry.title && entry.title !== 'Loading...') {
+        if (!state.activeTitlesCache[targetWS]) state.activeTitlesCache[targetWS] = [];
+        state.activeTitlesCache[targetWS][spawnedIdx] = entry.title;
+    }
+
+    const clampedIdx = Math.max(0, Math.min(
+        Number.isInteger(entry.index) ? entry.index : spawnedIdx,
+        tabs.length - 1
+    ));
+
+    if (spawnedIdx !== clampedIdx) {
+        moveTabState(targetWS, spawnedIdx, clampedIdx);
+    }
+
+    if (entry.pinned) {
+        togglePinTab(targetWS, clampedIdx);
+    } else if (spawnedIdx !== clampedIdx) {
+        if (window.miseAPI && typeof window.miseAPI.saveSession === 'function') {
+            window.miseAPI.saveSession(state.sessionState);
+        }
+        renderWorkspaceUI(clampedIdx);
+    }
+
+    return entry;
 }

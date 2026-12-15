@@ -2,7 +2,7 @@ import { state } from './modules/state.js';
 import { getActiveWebview, focusActiveWebview, showNotificationToast } from './modules/utils.js';
 import { 
     renderWorkspaceUI, switchTabFocus, spawnNewBlankTab, spawnTabWithUrl, spawnBackgroundTabWithUrl, 
-    handleTabRemoval, navigateFrameBack, navigateFrameForward, toggleGlobalMediaPlayback, 
+    handleTabRemoval, restoreLastClosedTab, navigateFrameBack, navigateFrameForward, toggleGlobalMediaPlayback, 
     toggleActiveTabAudioMute, toggleGlobalAudioMute, togglePinActiveTab, hibernateInactiveTabs, 
     toggleReaderViewOnActiveTab, exportActiveTabToNotes, exportActiveTabToExternal, pauseActiveTabMedia,
     zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, dispatchHintMode
@@ -142,7 +142,7 @@ Object.assign(window, {
     toggleGlobalAudioMute, togglePinActiveTab, toggleSplitView, cycleSplitOrientation,
     switchSplitFocus, swapSplitPanes, closeSplitView, openUrlInSplit, toggleBookmarksOverlay,
     promptQuickmark, addCurrentPageToBookmarks, focusSidebar, testCleanGoogleSignIn, checkForUpdates: triggerUpdateCheck, promptWorkspaceCreation, promptWorkspaceRename, confirmWorkspaceDeletion, purgeWorkspaceCookies,
-    zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab
+    zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, restoreLastClosedTab
 });
 
 if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
@@ -169,6 +169,7 @@ if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
             case 'toggle-downloads': toggleDownloadShelf(); break;
             case 'toggle-find': toggleInPageSearch(); break; case 'find-next': findInPageNext(); break; case 'find-previous': findInPagePrevious(); break;
             case 'remove-tab': handleTabRemoval(); break;
+            case 'restore-closed-tab': restoreLastClosedTab(); break;
             case 'toggle-zen-mode': toggleSidebarExpansion(); break;
             case 'toggle-sidebar-collapse-mode': applySidebarMode(args[0]); break;
             case 'set-quickmark': promptQuickmark('set'); break;

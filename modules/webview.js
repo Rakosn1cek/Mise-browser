@@ -61,7 +61,8 @@ export {
     handleTabRemoval,
     moveTabState,
     togglePinTab,
-    togglePinActiveTab
+    togglePinActiveTab,
+    restoreLastClosedTab
 } from './webview/tabOperations.js';
 
 export {

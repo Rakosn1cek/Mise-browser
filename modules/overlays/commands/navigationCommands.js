@@ -3,7 +3,7 @@
 
 import { state } from '../../state.js';
 import { getActiveWebview } from '../../utils.js';
-import { spawnNewBlankTab, handleTabRemoval, hibernateInactiveTabs, wakeAllTabsInWorkspace } from '../../webview.js';
+import { spawnNewBlankTab, handleTabRemoval, restoreLastClosedTab, hibernateInactiveTabs, wakeAllTabsInWorkspace } from '../../webview.js';
 import { returnFocusToWebview } from '../preferences.js';
 
 export const NAVIGATION_COMMANDS = [
@@ -189,6 +189,19 @@ export const NAVIGATION_COMMANDS = [
         shortcut: 'Ctrl+X',
         keywords: ['close', 'remove', 'delete', 'tab', 'exit'],
         action: () => handleTabRemoval()
+    },
+    {
+        id: 'restore-closed-tab',
+        title: 'Restore Last Closed Tab',
+        desc: 'Reopen the most recently closed tab in the active workspace',
+        details: 'Restores the last closed tab from the in-memory per-workspace session stack (up to 20 entries per workspace) at its original index. Never records tabs from the Private workspace.',
+        tip: 'Press Ctrl+Shift+R or u in NORMAL mode to reopen recently closed tabs in LIFO order.',
+        category: 'Tabs & Navigation',
+        icon: 'fa-solid fa-rotate-left',
+        actionId: 'restore-closed-tab',
+        shortcut: 'Ctrl+Shift+R',
+        keywords: ['restore', 'reopen', 'undo', 'closed', 'tab', 'last', 'recover'],
+        action: () => restoreLastClosedTab()
     },
     {
         id: 'toggle-pin-tab',

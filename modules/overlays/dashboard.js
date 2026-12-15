@@ -1,4 +1,4 @@
-import { state } from '../state.js';
+import { state, clearClosedTabsForWorkspace, migrateClosedTabsWorkspace } from '../state.js';
 import { focusActiveWebview, getWorkspacePartition, isReservedWorkspaceName } from '../utils.js';
 import { renderWorkspaceUI, switchTabFocus, spawnTabWithUrl, spawnNewBlankTab, handleTabRemoval, moveTabState, destroyGuestWebview } from '../webview.js';
 import { transferTab } from '../tabTransfer.js';
@@ -146,6 +146,8 @@ export function renameWorkspace(oldName, newName, visual = null) {
         delete state.dashboardExpandedWorkspaces[oldName];
     }
 
+    migrateClosedTabsWorkspace(oldName, trimmed);
+
     if (state.sessionState.current_workspace === oldName) {
         state.sessionState.current_workspace = trimmed;
     }
@@ -196,6 +198,7 @@ export function deleteWorkspace(wsName) {
     if (state.sessionState.active_tabs?.[wsName] !== undefined) delete state.sessionState.active_tabs[wsName];
     if (state.sessionState.workspace_visuals?.[wsName]) delete state.sessionState.workspace_visuals[wsName];
     if (state.dashboardExpandedWorkspaces) delete state.dashboardExpandedWorkspaces[wsName];
+    clearClosedTabsForWorkspace(wsName);
     delete state.sessionState.workspaces[wsName];
     
     window.miseAPI.saveSession(state.sessionState);

@@ -16,6 +16,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 | **Ctrl + T** | `spawn-tab` | Opens a new tab with the offline Zen Bento New Tab Deck |
 | **Ctrl + L** | `toggle-address` | Focuses the centered status bar address bar |
 | **Ctrl + X** | `remove-tab` | Closes the currently active tab or selected dashboard node |
+| **Ctrl + Shift + R** | `restore-closed-tab` | Restores the most recently closed tab in the active workspace (in-memory only, excluded in Private) |
 | **Ctrl + Shift + W** | `toggle-dashboard` | Opens the Workspace Dashboard tree overlay |
 | **Ctrl + Shift + F** | `toggle-find` | In-page text search overlay across active webview content |
 | **Ctrl + R** | `reload-active-tab` | Reloads the active tab |
@@ -74,12 +75,12 @@ When viewing web content without an active text field or prompt, Mise operates i
 | :--- | :--- |
 | `j` / `k` | Scroll down / up (80px) |
 | `d` | Toggle Dark Reader on active tab |
-| `u` | Half-page scroll up |
 | `h` / `l` | Scroll left / right (80px) |
 | `gg` | Jump to top of page |
 | `G` | Jump to bottom of page |
 | `t` | Open new tab |
 | `x` | Close current tab |
+| `u` | Restore last closed tab in active workspace |
 | `o` | Focus status bar address bar |
 | `r` / `R` | Reload / Force reload current tab |
 | `H` / `L` | History back / History forward |

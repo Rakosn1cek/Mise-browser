@@ -57,6 +57,7 @@ The Command Palette and Preferences subsystems are decoupled into focused vanill
 | **Find Previous Match** | `N` / `Shift+Enter` | `find-previous` | Navigates to the previous search match on the current page. |
 | **Reload Active Tab** | `Ctrl+R` / `r` | `reload-active-tab` | Refreshes current webview document while preserving session state. |
 | **Close Current Tab** | `Ctrl+X` | `remove-tab` | Disposes of active webview and reclaims allocated V8 heap memory. |
+| **Restore Last Closed Tab** | `Ctrl+Shift+R` / `u` | `restore-closed-tab` | Reopens the most recently closed tab in the active workspace (in-memory LIFO stack, excluded in Private). |
 | **Pin / Unpin Active Tab** | `F4` / `p` | `toggle-pin-tab` | Pins essential tab to the top of the workspace or unpins it. |
 | **Zoom In** | `Ctrl+=` | `zoom-in` | Increases active webview zoom factor up to 500%. |
 | **Zoom Out** | `Ctrl+-` | `zoom-out` | Decreases active webview zoom factor down to 25%. |

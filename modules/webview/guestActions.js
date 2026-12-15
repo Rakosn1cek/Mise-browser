@@ -3,7 +3,7 @@ import { setTargetUrl } from '../statusBar.js';
 import { openNotesInExternalApp } from '../overlays/notes.js';
 import { toggleTabAudioMute, toggleGlobalAudioMute } from './audioManager.js';
 import { toggleReaderViewOnActiveTab, exportActiveTabToNotes, exportActiveTabToExternal } from './tabLifecycle.js';
-import { spawnNewBlankTab, handleTabRemoval, togglePinActiveTab } from './tabOperations.js';
+import { spawnNewBlankTab, handleTabRemoval, togglePinActiveTab, restoreLastClosedTab } from './tabOperations.js';
 
 export function dispatchHintMode(opts) {
     const currentWS = state.sessionState.current_workspace;
@@ -30,6 +30,9 @@ export function handleNormalModeAction(action, extra, webview, currentWS, idx) {
             break;
         case 'remove-tab':
             handleTabRemoval();
+            break;
+        case 'restore-closed-tab':
+            restoreLastClosedTab();
             break;
         case 'toggle-address':
             if (typeof window.displayAddressOverlay === 'function') {

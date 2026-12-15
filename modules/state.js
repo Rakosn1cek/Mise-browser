@@ -15,6 +15,7 @@ export const state = {
     tabPinned: {},
     tabFavicons: {},
     tabHistory: {},
+    closedTabsByWorkspace: {},
     tabDarkReaderStates: {},
     tabZoomFactors: {},
     splitStates: {},
@@ -81,6 +82,25 @@ export const state = {
     filteredQuickmarksCache: [],
     filteredBookmarksCache: []
 };
+
+export const MAX_CLOSED_TABS_PER_WORKSPACE = 20;
+
+export function clearClosedTabsForWorkspace(workspaceName) {
+    if (!workspaceName || !state.closedTabsByWorkspace) return;
+    delete state.closedTabsByWorkspace[workspaceName];
+}
+
+export function migrateClosedTabsWorkspace(oldName, newName) {
+    if (!oldName || !newName || oldName === newName || !state.closedTabsByWorkspace) return;
+    if (Array.isArray(state.closedTabsByWorkspace[oldName])) {
+        state.closedTabsByWorkspace[newName] = state.closedTabsByWorkspace[oldName];
+        delete state.closedTabsByWorkspace[oldName];
+    }
+}
+
+export function clearAllClosedTabs() {
+    state.closedTabsByWorkspace = {};
+}
 
 let rendererSessionSaveTimer = null;
 let rendererSessionUnloadWired = false;

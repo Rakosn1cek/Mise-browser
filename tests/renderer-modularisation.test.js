@@ -2,8 +2,10 @@
 // Verification for renderer process modularisation and orchestrator architecture
 
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 console.log('Running Mise renderer process modularisation regression tests...');
 
@@ -106,4 +108,41 @@ const rendererFile = path.join(__dirname, '../renderer.js');
     console.log('✓ Static test contracts and shortcut routes in renderer.js verified');
 }
 
-console.log('All Mise renderer process modularisation regression tests passed successfully!');
+// 6. Verify syntax of core entry scripts and full renderer.js ESM graph import
+async function runRuntimeChecks() {
+    const rootDir = path.resolve(__dirname, '..');
+    const coreScripts = [
+        'main.js',
+        'preload.js',
+        'webview-preload.js',
+        'keybinds.js',
+        'hinter.js',
+        'renderer.js'
+    ];
+
+    for (const relPath of coreScripts) {
+        const filePath = path.join(rootDir, relPath);
+        execFileSync(process.execPath, ['--check', filePath], { stdio: 'pipe' });
+    }
+
+    global.window = { addEventListener() {} };
+    global.document = {
+        addEventListener() {},
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        body: { classList: { contains: () => false } }
+    };
+
+    const rendererApi = await import(pathToFileURL(rendererFile).href);
+    assert.equal(typeof rendererApi.initializeBrowser, 'function', 'renderer.js must export initializeBrowser()');
+    assert(Array.isArray(rendererApi.overlayIds), 'renderer.js must export overlayIds array');
+
+    console.log('✓ Core entry scripts syntax check and renderer.js ESM graph import verified');
+    console.log('All Mise renderer process modularisation regression tests passed successfully!');
+}
+
+runRuntimeChecks().catch((err) => {
+    console.error(err);
+    process.exit(1);
+});

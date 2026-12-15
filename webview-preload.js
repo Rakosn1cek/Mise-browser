@@ -1489,7 +1489,7 @@ window.addEventListener('keydown', (e) => {
     }
     if (key === 'u') {
         consumeEvent(e);
-        scrollPageBy(0, -Math.floor(window.innerHeight * 0.5));
+        try { ipcRenderer.sendToHost('normal-mode-action', 'restore-closed-tab'); } catch (err) {}
         return;
     }
     if (key === 'h') {
