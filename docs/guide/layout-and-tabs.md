@@ -11,7 +11,8 @@ To dedicate maximum horizontal screen real estate to web content, Mise features 
 * **Compact 36px Strip**: In its default collapsed state, the sidebar shrinks to a 36px icon bar displaying only your custom workspace glyph badge (tinted in your container's custom accent colour) and crisp tab favicons. Instant peripheral visual identity ensures you always know which container is active.
 * **Smooth Flyout on Hover**: Moving your mouse pointer over the 36px strip smoothly expands the sidebar to 260px as an overlay flyout with drop shadow. Because this expands as an overlay, the active webview never resizes, preventing GPU lag and page reflows.
 * **Keyboard Expansion & Focus**: Press **Ctrl + Shift + Z** to toggle sidebar expansion. Press **s** in NORMAL mode to focus the tab list (`#TabList`) directly, or press **Ctrl + Tab** to focus the sidebar navigation buttons (and press **Down Arrow** or **Tab** to move into `#TabList`). Pressing **Escape** or **Ctrl + W** collapses an unpinned sidebar smoothly back to the 36px strip and returns focus to the active webview.
-* **Pinning**: Click the pin icon button at the bottom of the sidebar, toggle **Auto-Collapse Sidebar** in Preferences (**Ctrl + H**), or run **Pin / Unpin Sidebar** in the Command Palette to pin the sidebar permanently open at 260px.
+* **Pinning**: Click the pin icon button at the bottom of the sidebar, toggle **Auto-Collapse Sidebar** in Preferences (**Ctrl + H**), or run **Pin / Unpin Sidebar** in the Command Palette to pin the sidebar permanently open at its configured width (default 260px).
+* **Drag to Resize**: Drag the right edge of the expanded sidebar to adjust its width between 180px and 420px (capped at 40% of narrow viewports). Double-click the resize edge or run **Reset Sidebar Width** in the Command Palette to restore the default 260px.
 
 ***
 
@@ -23,6 +24,7 @@ Keep vital dashboards, communications, and media tabs protected from accidental 
 * **Top-Anchored Priority**: Pinned tabs are neatly grouped and anchored at the very top of the active workspace tab list, marked with a distinctive golden pin dot badge.
 * **Accidental Closure Guard**: If you press **Ctrl + X** while viewing a pinned tab, Mise blocks closure and displays a status bar warning reminding you that the tab is pinned. This prevents losing ongoing research, active streams, or draft forms.
 * **Persistent Pinning**: Pinned tab states persist in `~/.config/mise-browser/session.json` across reboots and window reloads.
+* **Compact Rows**: Pinned tabs use tighter row padding than standard tabs to save vertical space whilst keeping tab titles readable.
 
 ***
 

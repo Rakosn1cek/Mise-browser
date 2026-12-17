@@ -1,7 +1,7 @@
 #Sidebar {
     position: relative;
-    width: 260px;
-    min-width: 260px;
+    width: var(--sidebar-width, 260px);
+    min-width: var(--sidebar-width, 260px);
     background-color: color-mix(in srgb, var(--bg-sidebar) var(--sidebar-opacity, 100%), transparent);
     border-right: 1px solid var(--border);
     display: flex;
@@ -45,9 +45,9 @@ body.sidebar-auto-collapse #right-content {
 body.sidebar-auto-collapse #Sidebar:hover,
 body.sidebar-auto-collapse #Sidebar.expanded,
 body.sidebar-auto-collapse #Sidebar:focus-within {
-    width: 260px;
-    min-width: 260px;
-    max-width: 260px;
+    width: var(--sidebar-width, 260px);
+    min-width: var(--sidebar-width, 260px);
+    max-width: var(--sidebar-width, 260px);
     padding: 10px;
     box-shadow: 6px 0 28px rgba(0, 0, 0, 0.65);
     overflow-y: auto;
@@ -56,9 +56,9 @@ body.sidebar-auto-collapse #Sidebar:focus-within {
 /* Pinned (expanded) mode */
 body.sidebar-pinned #Sidebar {
     position: relative;
-    width: 260px;
-    min-width: 260px;
-    max-width: 260px;
+    width: var(--sidebar-width, 260px);
+    min-width: var(--sidebar-width, 260px);
+    max-width: var(--sidebar-width, 260px);
     padding: 10px;
     box-shadow: none;
     overflow-y: auto;
@@ -66,7 +66,45 @@ body.sidebar-pinned #Sidebar {
 
 body.sidebar-pinned #right-content {
     margin-left: 0;
-    width: calc(100vw - 260px);
+    width: calc(100vw - var(--sidebar-width, 260px));
+}
+
+.sidebar-resize-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 5px;
+    cursor: col-resize;
+    z-index: 200;
+    background: transparent;
+    transition: background-color 0.15s ease;
+}
+
+.sidebar-resize-handle:hover,
+body.sidebar-resizing .sidebar-resize-handle {
+    background-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+body.zen-mode .sidebar-resize-handle,
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .sidebar-resize-handle {
+    display: none;
+    pointer-events: none;
+}
+
+body.sidebar-resizing {
+    cursor: col-resize !important;
+    user-select: none !important;
+}
+
+body.sidebar-resizing #Sidebar,
+body.sidebar-resizing #right-content {
+    transition: none !important;
+}
+
+body.sidebar-resizing #webview-container,
+body.sidebar-resizing webview {
+    pointer-events: none !important;
 }
 
 #Sidebar::before {
@@ -264,7 +302,8 @@ body.sidebar-auto-collapse #Sidebar.expanded #WorkspaceLabel,
 body.sidebar-auto-collapse #Sidebar:focus-within #WorkspaceLabel,
 body.sidebar-pinned #WorkspaceLabel {
     opacity: 1;
-    max-width: 180px;
+    max-width: 100%;
+    min-width: 0;
     display: inline-block;
 }
 
@@ -277,6 +316,7 @@ body.sidebar-pinned #WorkspaceBadge {
 
 .nav-action-layout {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     padding: 0;
     align-items: center;
@@ -293,7 +333,7 @@ body.sidebar-auto-collapse #Sidebar.expanded .nav-action-layout,
 body.sidebar-auto-collapse #Sidebar:focus-within .nav-action-layout,
 body.sidebar-pinned .nav-action-layout {
     opacity: 1;
-    max-height: 40px;
+    max-height: 76px;
     pointer-events: auto;
     margin: 6px 0;
 }
@@ -555,6 +595,7 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
 
 .bottom-theme-layout {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
@@ -705,6 +746,9 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
 }
 
 #TabList li.tab-pinned {
+    padding: 3px 8px;
+    font-size: 12px;
+    gap: 6px;
     background: rgba(224, 175, 104, 0.08);
     border-color: rgba(224, 175, 104, 0.25);
 }

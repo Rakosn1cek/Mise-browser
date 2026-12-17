@@ -51,7 +51,7 @@ import { initClock } from '../clock.js';
 import { initWindowControls } from '../windowControls.js';
 
 import { initThemeState, toggleWebviewTheme } from './themeController.js';
-import { applySidebarMode, setupSidebarListeners } from './sidebarController.js';
+import { applySidebarMode, applySidebarWidth, setupSidebarListeners } from './sidebarController.js';
 import { setupWorkspaceListeners } from './workspaceController.js';
 import { setupPageSearchListeners } from './pageSearch.js';
 import { preloadTemplates } from '../templateLoader.js';
@@ -199,6 +199,7 @@ export async function initializeBrowser() {
     // Load persisted theme and sidebar preferences from configuration
     let savedTheme = 'dark';
     let sidebarAutoCollapse = true;
+    let sidebarWidth;
     let initialCfg = null;
     if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
         try {
@@ -213,11 +214,15 @@ export async function initializeBrowser() {
                 if (typeof cfg.sidebar_auto_collapse === 'boolean') {
                     sidebarAutoCollapse = cfg.sidebar_auto_collapse;
                 }
+                if (typeof cfg.sidebar_width === 'number') {
+                    sidebarWidth = cfg.sidebar_width;
+                }
             }
         } catch (e) {}
     }
 
     applySidebarMode(sidebarAutoCollapse);
+    applySidebarWidth(sidebarWidth);
     initThemeState(initialCfg, savedTheme);
 
     setupCoreUIListeners();

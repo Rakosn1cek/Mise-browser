@@ -25,10 +25,10 @@ import { toggleWindowControls } from './modules/windowControls.js';
 import { toggleWebviewTheme, toggleInterfaceTheme } from './modules/renderer/themeController.js';
 import { toggleInPageSearch, findInPageNext, findInPagePrevious } from './modules/renderer/pageSearch.js';
 import { togglePrivateWorkspace, handlePrivateBrowsingStateShift, executeSurgicalCookieWipe, executeGlobalCacheWipe, testCleanGoogleSignIn, purgeWorkspaceCookies } from './modules/renderer/workspaceController.js';
-import { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, focusSidebar, defaultOverlayIds } from './modules/renderer/sidebarController.js';
+import { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, resetSidebarWidth, focusSidebar, defaultOverlayIds } from './modules/renderer/sidebarController.js';
 import { initializeBrowser } from './modules/renderer/browserInit.js';
 
-export { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, focusSidebar, togglePrivateWorkspace, testCleanGoogleSignIn, toggleInPageSearch, findInPageNext, findInPagePrevious, toggleWebviewTheme, toggleInterfaceTheme, initializeBrowser };
+export { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, resetSidebarWidth, focusSidebar, togglePrivateWorkspace, testCleanGoogleSignIn, toggleInPageSearch, findInPageNext, findInPagePrevious, toggleWebviewTheme, toggleInterfaceTheme, initializeBrowser };
 
 export const overlayIds = [
     'PaletteInput', 'PaletteList', 'PreferencesOverlay', 'BookmarksOverlay', 'BookmarkSearchInput', 'HistoryOverlay', 'HistorySearchInput',
@@ -133,7 +133,7 @@ Object.assign(window, {
     toggleDarkReaderOnActiveTab, toggleReaderViewOnActiveTab, toggleDashboardView,
     displayAddressOverlay, applyAddressBarPosition, setAddressBarPosition, cycleAddressBarPosition, triggerLinkHints, triggerGlanceHints, openPeekModal, closePeekModal,
     toggleInPageSearch, findInPageNext, findInPagePrevious, toggleDownloadShelf, toggleStatusBar, toggleClock, toggleWindowControls,
-    cycleClockFormat, toggleZenMode, toggleSidebarExpansion, toggleSidebarPin, applySidebarMode,
+    cycleClockFormat, toggleZenMode, toggleSidebarExpansion, toggleSidebarPin, applySidebarMode, resetSidebarWidth,
     toggleInterfaceTheme, toggleWebviewTheme, togglePreferencesView, toggleHistoryOverlay,
     handlePrivateBrowsingStateShift, togglePrivateWorkspace, executeSurgicalCookieWipe,
     executeGlobalCacheWipe, toggleDiagnosticsView, toggleDiagnosticsRecording, cycleWebRTCPolicy,

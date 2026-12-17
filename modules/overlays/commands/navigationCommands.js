@@ -270,7 +270,7 @@ export const NAVIGATION_COMMANDS = [
         id: 'toggle-sidebar-expansion',
         title: 'Toggle Sidebar (Expand / Collapse)',
         desc: 'Expand sidebar to show titles or collapse to thin icon strip',
-        details: 'Toggles the tab sidebar width between the full 220px expanded layout with titles and the compact 48px icon strip.',
+        details: 'Toggles the tab sidebar width between the expanded layout (default 260px, resizable) with titles and the compact 36px icon strip.',
         tip: 'Collapse the sidebar when working on small displays or reading long articles.',
         category: 'Tabs & Navigation',
         icon: 'fa-solid fa-arrows-left-right',
@@ -289,6 +289,17 @@ export const NAVIGATION_COMMANDS = [
         icon: 'fa-solid fa-thumbtack',
         keywords: ['pin', 'lock', 'unpin', 'autohide', 'strip'],
         action: () => window.toggleSidebarPin && window.toggleSidebarPin()
+    },
+    {
+        id: 'reset-sidebar-width',
+        title: 'Reset Sidebar Width (Default 260px)',
+        desc: 'Restore the sidebar width to its default 260px',
+        details: 'Resets the vertical sidebar width back to 260px after dragging the resize handle, and saves the default width.',
+        tip: 'You can also double-click the right edge of the sidebar to reset its width.',
+        category: 'Tabs & Navigation',
+        icon: 'fa-solid fa-arrows-left-right-to-line',
+        keywords: ['sidebar', 'width', 'reset', 'resize', 'default'],
+        action: () => window.resetSidebarWidth && window.resetSidebarWidth()
     },
     {
         id: 'toggle-zen-mode',

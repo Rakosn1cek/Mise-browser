@@ -19,6 +19,108 @@ export const defaultOverlayIds = [
     'FindBarOverlay', 'DiagnosticsOverlay', 'NotificationsOverlay', 'QrModalOverlay', 'CertificateModalOverlay', 'TaskManagerOverlay', 'ReminderAlertOverlay', 'TranslationCardOverlay', 'SecurityConsoleOverlay'
 ];
 
+export const SIDEBAR_WIDTH_MIN = 180;
+export const SIDEBAR_WIDTH_MAX = 420;
+export const SIDEBAR_WIDTH_DEFAULT = 260;
+
+export function clampSidebarWidthForViewport(width) {
+    const raw = (typeof width === 'number' && Number.isFinite(width)) ? width : SIDEBAR_WIDTH_DEFAULT;
+    const viewportCap = (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0)
+        ? Math.max(SIDEBAR_WIDTH_MIN, Math.min(SIDEBAR_WIDTH_MAX, Math.floor(window.innerWidth * 0.4)))
+        : SIDEBAR_WIDTH_MAX;
+    return Math.max(SIDEBAR_WIDTH_MIN, Math.min(viewportCap, Math.round(raw)));
+}
+
+export function applySidebarWidth(width) {
+    const clamped = clampSidebarWidthForViewport(width);
+    document?.documentElement?.style?.setProperty?.('--sidebar-width', `${clamped}px`);
+    return clamped;
+}
+
+export async function resetSidebarWidth() {
+    const width = applySidebarWidth(SIDEBAR_WIDTH_DEFAULT);
+    if (window?.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+        try {
+            await window.miseAPI.updateBrowserSettings({ sidebar_width: SIDEBAR_WIDTH_DEFAULT });
+        } catch (e) {}
+    }
+    return width;
+}
+
+function setupSidebarResize() {
+    const handle = document.getElementById('SidebarResizeHandle');
+    const sidebar = document.getElementById('Sidebar');
+    if (!handle || typeof handle.addEventListener !== 'function') return;
+
+    let isResizing = false;
+    let activePointerId = null;
+    let latestWidth = SIDEBAR_WIDTH_DEFAULT;
+    let temporarilyExpanded = false;
+
+    const finishResize = (shouldPersist) => {
+        if (!isResizing) return;
+        isResizing = false;
+
+        if (activePointerId !== null && typeof handle.releasePointerCapture === 'function') {
+            try {
+                handle.releasePointerCapture(activePointerId);
+            } catch (e) {}
+        }
+        activePointerId = null;
+
+        document.body?.classList?.remove?.('sidebar-resizing');
+        if (temporarilyExpanded && sidebar) {
+            sidebar.classList?.remove?.('expanded');
+            temporarilyExpanded = false;
+        }
+
+        if (shouldPersist && window?.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+            try {
+                Promise.resolve(window.miseAPI.updateBrowserSettings({ sidebar_width: latestWidth })).catch(() => {});
+            } catch (e) {}
+        }
+    };
+
+    handle.addEventListener('pointerdown', (e) => {
+        if (typeof e.button === 'number' && e.button !== 0) return;
+        e.preventDefault?.();
+
+        isResizing = true;
+        activePointerId = e.pointerId !== undefined ? e.pointerId : null;
+
+        if (sidebar && document.body?.classList?.contains?.('sidebar-auto-collapse') && !sidebar.classList?.contains?.('expanded')) {
+            sidebar.classList?.add?.('expanded');
+            temporarilyExpanded = true;
+        }
+
+        document.body?.classList?.add?.('sidebar-resizing');
+
+        if (activePointerId !== null && typeof handle.setPointerCapture === 'function') {
+            try {
+                handle.setPointerCapture(activePointerId);
+            } catch (err) {}
+        }
+
+        if (typeof e.clientX === 'number' && Number.isFinite(e.clientX)) {
+            latestWidth = applySidebarWidth(e.clientX);
+        }
+    });
+
+    handle.addEventListener('pointermove', (e) => {
+        if (!isResizing) return;
+        if (typeof e.clientX === 'number' && Number.isFinite(e.clientX)) {
+            latestWidth = applySidebarWidth(e.clientX);
+        }
+    });
+
+    handle.addEventListener('pointerup', () => finishResize(true));
+    handle.addEventListener('pointercancel', () => finishResize(false));
+    handle.addEventListener('dblclick', (e) => {
+        e.preventDefault?.();
+        resetSidebarWidth();
+    });
+}
+
 export function applySidebarMode(autoCollapse) {
     const body = document.body;
     const pinBtn = document.getElementById('pin-sidebar-btn');
@@ -96,6 +198,7 @@ export function applyGlobalNotificationsButtonState(enabled) {
 }
 
 export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
+    setupSidebarResize();
     const pinSidebarBtn = document.getElementById('pin-sidebar-btn');
     if (pinSidebarBtn) {
         pinSidebarBtn.onclick = () => toggleSidebarPin();

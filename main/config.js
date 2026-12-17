@@ -50,6 +50,7 @@ const DEFAULT_CONFIG = {
     trusted_certificates: [],
     tab_sleep_timeout_minutes: 15,
     sidebar_auto_collapse: true,
+    sidebar_width: 260,
     show_status_bar: true,
     address_bar_position: 'bottom',
     show_clock: true,
@@ -96,6 +97,16 @@ const DEFAULT_CONFIG = {
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
 const VALID_STARTUP_BEHAVIORS = new Set(['restore', 'dashboard', 'new-tab']);
 const VALID_ADDRESS_BAR_POSITIONS = new Set(['bottom', 'top', 'sidebar']);
+const SIDEBAR_WIDTH_MIN = 180;
+const SIDEBAR_WIDTH_MAX = 420;
+const SIDEBAR_WIDTH_DEFAULT = 260;
+
+function clampSidebarWidth(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return SIDEBAR_WIDTH_DEFAULT;
+    }
+    return Math.max(SIDEBAR_WIDTH_MIN, Math.min(SIDEBAR_WIDTH_MAX, Math.round(value)));
+}
 const VALID_WEBRTC_POLICIES = new Set([
     'default_public_interface_only',
     'disable_non_proxied_udp',
@@ -181,6 +192,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             address_bar_position: VALID_ADDRESS_BAR_POSITIONS.has(parsed.address_bar_position)
                 ? parsed.address_bar_position
                 : DEFAULT_CONFIG.address_bar_position,
+            sidebar_width: clampSidebarWidth(parsed.sidebar_width),
             switch_to_link_tab: typeof parsed.switch_to_link_tab === 'boolean' ? parsed.switch_to_link_tab : true,
             filter_lists: {
                 ...DEFAULT_FILTER_LISTS,
@@ -524,6 +536,15 @@ function validateConfigPatch(patch) {
             case 'address_bar_position': {
                 if (typeof val === 'string' && VALID_ADDRESS_BAR_POSITIONS.has(val)) {
                     clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'sidebar_width': {
+                if (typeof val === 'number' && Number.isFinite(val)) {
+                    clean[key] = clampSidebarWidth(val);
                 } else {
                     rejected.push(key);
                 }
@@ -947,6 +968,10 @@ module.exports = {
     DEFAULT_THEME_COLORS,
     DEFAULT_FILTER_LISTS,
     DEFAULT_CONFIG,
+    SIDEBAR_WIDTH_MIN,
+    SIDEBAR_WIDTH_MAX,
+    SIDEBAR_WIDTH_DEFAULT,
+    clampSidebarWidth,
     CONFIG_DIR,
     CONFIG_PATH,
     resolveConfigDir,
