@@ -1,6 +1,6 @@
 {
   "name": "mise-browser",
-  "version": "1.12.0",
+  "version": "1.12.2",
   "description": "Mise Browser - Electron Edition",
   "main": "main.js",
   "license": "GPL-3.0-or-later",
@@ -114,10 +114,10 @@
     }
   },
   "allowScripts": {
-    "electron@45.7.0": true
+    "electron@45.8.1": true
   },
   "devDependencies": {
-    "electron": "^45.7.0",
+    "electron": "^45.8.1",
     "electron-builder": "^26.15.3",
     "vitepress": "^1.6.4"
   },
@@ -128,10 +128,13 @@
     "undici": "^7.30.1"
   },
   "overrides": {
-    "vite": "^6.4.5",
+    "vite": "^6.4.6",
     "global-agent": "^4.1.3",
     "minimatch": "^11.0.10",
     "tar": "^8.0.5",
-    "glob": "^15.0.3"
+    "glob": "^15.0.3",
+    "semver@5": "^5.7.3",
+    "semver@6": "^6.3.2",
+    "semver@7": "^7.8.6"
   }
 }
