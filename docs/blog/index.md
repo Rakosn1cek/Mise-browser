@@ -38,6 +38,14 @@ Deep dives into the most challenging bugs, feature failures, and architectural l
 
 Each chronicle follows the development anatomy: **Problem** → **Attempted Solution** → **The Bug / Fail** → **The Architectural Fix**.
 
+### [Why Mise Will Not Add Horizontal Tabs: Defending a Single, Clean Layout](./why-mise-will-not-add-horizontal-tabs.md)
+
+Why a seemingly simple toggle to move tabs to the top hides a combinatorial maintenance trap, how `#Sidebar` carries far more than `#TabList`, and why a collapsible, drag-resizable vertical sidebar solves the real problem cleanly.
+
+`Architecture` · `UX Design` · `Layout` · `CSS` · `Electron` · `Mise Browser`
+
+---
+
 ### [The Webview Focus Limbo: How Out-of-Process Iframes and Display Toggles Stranded Keyboard Input](./the-webview-focus-limbo.md)
 
 How an innocent tab-switching shortcut collided with Chromium out-of-process iframes and Wayland input routing, leaving keyboard focus lost in the void, and why eliminating redundant chords restored architectural purity.

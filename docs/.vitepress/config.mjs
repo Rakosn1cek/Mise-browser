@@ -45,6 +45,7 @@ export default defineConfig({
       {
         text: 'Engineering Chronicles',
         items: [
+          { text: 'Why No Horizontal Tabs', link: '/blog/why-mise-will-not-add-horizontal-tabs' },
           { text: 'Webview Focus Limbo', link: '/blog/the-webview-focus-limbo' },
           { text: 'Find-in-Page Focus Trap', link: '/blog/the-find-in-page-focus-trap' },
           { text: 'The Ghostery IPC Civil War', link: '/blog/the-ghostery-ipc-civil-war' },
