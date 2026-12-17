@@ -6,7 +6,7 @@ Why a seemingly simple toggle to move tabs to the top hides a combinatorial main
 
 ---
 
-## 1. The Problem: "Can We Have Horizontal Tabs?"
+## 1. The Problem: "Will Mise Add Horizontal Tabs?"
 
 Every so often, users coming from Chrome, Firefox, Safari, or Helium ask a reasonable question: *can Mise add an option for horizontal tabs, or Safari-style dynamic tabs at the top of the window?*
 
@@ -20,7 +20,7 @@ On the surface, offering a "Tab Bar Layout: Vertical / Horizontal" toggle in Pre
 
 Looking at Mise's DOM structure, horizontal tabs initially appear easy to implement. Almost every module (`factory.js`, `tabOperations.js`, `sleepManager.js`, `guestActions.js`, `darkReader.js`, and `tabStrip.js`) operates on a single `#TabList` element.
 
-When we implemented moveable address bar placement (`address_bar_position`: `bottom`, `top`, `sidebar`), we used single-node DOM reparenting: moving `#AddressBarContainer` between slots without duplicating inputs or rewriting autocomplete logic. In theory, flipping `.main-container` to `flex-direction: column` and `#TabList` to `flex-direction: row` with `flex: 1 1 0%` looks like the same clean pattern.
+When I implemented moveable address bar placement (`address_bar_position`: `bottom`, `top`, `sidebar`), I used single-node DOM reparenting: moving `#AddressBarContainer` between slots without duplicating inputs or rewriting autocomplete logic. In theory, flipping `.main-container` to `flex-direction: column` and `#TabList` to `flex-direction: row` with `flex: 1 1 0%` looks like the same clean pattern.
 
 There are two ways to build it:
 1. **Classic horizontal tab bar**: `#TabList` sits in a `36px` to `40px` top strip, whilst `#AddressBarContainer` stays in its `bottom` or `top` slot.
