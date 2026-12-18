@@ -28,7 +28,7 @@ import { togglePrivateWorkspace, handlePrivateBrowsingStateShift, executeSurgica
 import { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, resetSidebarWidth, focusSidebar, renameActiveTab, resetActiveTabName, defaultOverlayIds } from './modules/renderer/sidebarController.js';
 import { initializeBrowser } from './modules/renderer/browserInit.js';
 
-export { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, resetSidebarWidth, focusSidebar, togglePrivateWorkspace, testCleanGoogleSignIn, toggleInPageSearch, findInPageNext, findInPagePrevious, toggleWebviewTheme, toggleInterfaceTheme, initializeBrowser };
+export { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, resetSidebarWidth, focusSidebar, toggleZenMode, togglePrivateWorkspace, testCleanGoogleSignIn, toggleInPageSearch, findInPageNext, findInPagePrevious, toggleWebviewTheme, toggleInterfaceTheme, initializeBrowser };
 
 export const overlayIds = [
     'PaletteInput', 'PaletteList', 'PreferencesOverlay', 'BookmarksOverlay', 'BookmarkSearchInput', 'HistoryOverlay', 'HistorySearchInput',
@@ -127,7 +127,13 @@ function toggleActiveDevTools() {
     const wv = getActiveWebview();
     if (wv) { if (wv.isDevToolsOpened()) wv.closeDevTools(); else wv.openDevTools(); }
 }
-function toggleZenMode() { document.body.classList.toggle('zen-mode'); }
+function toggleZenMode() {
+    const active = document.body.classList.toggle('zen-mode');
+    if (active) {
+        document.getElementById('Sidebar')?.classList.remove('expanded');
+        focusActiveWebview();
+    }
+}
 
 Object.assign(window, {
     toggleDarkReaderOnActiveTab, toggleReaderViewOnActiveTab, toggleDashboardView,

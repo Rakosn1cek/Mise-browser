@@ -847,10 +847,6 @@ body.overlay-translucent:not(.no-gpu) #NotesContent {
     outline: none;
 }
 
-body.zen-mode #Sidebar {
-    display: none !important;
-}
-
 /* Centred Persistent Reminder Alert Modal */
 #ReminderAlertOverlay {
     display: none;

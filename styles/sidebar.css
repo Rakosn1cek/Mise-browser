@@ -2,16 +2,25 @@
     position: relative;
     width: var(--sidebar-width, 260px);
     min-width: var(--sidebar-width, 260px);
+    max-width: var(--sidebar-width, 260px);
+    flex-shrink: 0;
+    margin-left: 0;
+    transform: translateX(0);
+    opacity: 1;
+    visibility: visible;
+    overflow: hidden;
     background-color: color-mix(in srgb, var(--bg-sidebar) var(--sidebar-opacity, 100%), transparent);
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     padding: 10px;
     transition: width 0.22s cubic-bezier(0.2, 0, 0, 1),
-                min-width 0.22s cubic-bezier(0.2, 0, 0, 1),
-                max-width 0.22s cubic-bezier(0.2, 0, 0, 1),
+                margin-left 0.22s cubic-bezier(0.2, 0, 0, 1),
+                transform 0.22s cubic-bezier(0.2, 0, 0, 1),
+                opacity 0.18s ease,
                 box-shadow 0.22s ease,
-                padding 0.22s ease;
+                padding 0.22s cubic-bezier(0.2, 0, 0, 1),
+                visibility 0s linear 0s;
 }
 
 body.sidebar-translucent:not(.no-gpu) #Sidebar {
@@ -22,23 +31,21 @@ body.sidebar-translucent:not(.no-gpu) #Sidebar {
 /* Auto-collapse 36px strip mode */
 body.sidebar-auto-collapse #Sidebar {
     width: 36px;
-    min-width: 36px;
-    max-width: 36px;
+    min-width: 0;
+    max-width: none;
     position: absolute;
     top: 0;
     left: 0;
     bottom: 0;
     height: 100vh;
     z-index: 150;
-    padding: 6px 3px;
-    overflow-x: hidden;
-    overflow-y: hidden;
+    padding: 10px 3px 10px 4px;
+    overflow: hidden;
+    box-shadow: 6px 0 28px rgba(0, 0, 0, 0);
 }
 
 body.sidebar-auto-collapse #right-content {
     margin-left: 36px;
-    width: calc(100vw - 36px);
-    transition: margin-left 0.22s cubic-bezier(0.2, 0, 0, 1), width 0.22s cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* Smooth expansion on hover, focus-within, or when expanded via shortcut */
@@ -46,11 +53,8 @@ body.sidebar-auto-collapse #Sidebar:hover,
 body.sidebar-auto-collapse #Sidebar.expanded,
 body.sidebar-auto-collapse #Sidebar:focus-within {
     width: var(--sidebar-width, 260px);
-    min-width: var(--sidebar-width, 260px);
-    max-width: var(--sidebar-width, 260px);
     padding: 10px;
     box-shadow: 6px 0 28px rgba(0, 0, 0, 0.65);
-    overflow-y: auto;
 }
 
 /* Pinned (expanded) mode */
@@ -61,12 +65,43 @@ body.sidebar-pinned #Sidebar {
     max-width: var(--sidebar-width, 260px);
     padding: 10px;
     box-shadow: none;
-    overflow-y: auto;
+    overflow: hidden;
 }
 
 body.sidebar-pinned #right-content {
     margin-left: 0;
-    width: calc(100vw - var(--sidebar-width, 260px));
+}
+
+/* Smooth Zen Mode slide hide/unhide */
+body.zen-mode #Sidebar {
+    margin-left: calc(-1 * var(--sidebar-width, 260px));
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition: width 0.22s cubic-bezier(0.2, 0, 0, 1),
+                margin-left 0.22s cubic-bezier(0.2, 0, 0, 1),
+                transform 0.22s cubic-bezier(0.2, 0, 0, 1),
+                opacity 0.18s ease,
+                box-shadow 0.22s ease,
+                padding 0.22s cubic-bezier(0.2, 0, 0, 1),
+                visibility 0s linear 0.22s;
+}
+
+body.sidebar-auto-collapse.zen-mode #Sidebar,
+body.sidebar-auto-collapse.zen-mode #Sidebar:hover,
+body.sidebar-auto-collapse.zen-mode #Sidebar.expanded,
+body.sidebar-auto-collapse.zen-mode #Sidebar:focus-within {
+    width: 36px;
+    margin-left: 0;
+    transform: translateX(-100%);
+    opacity: 0;
+    box-shadow: none;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+body.sidebar-auto-collapse.zen-mode #right-content {
+    margin-left: 0;
 }
 
 .sidebar-resize-handle {
@@ -126,6 +161,10 @@ body.sidebar-resizing webview {
 
 body.light-mode #Sidebar::before {
     opacity: 0.12;
+}
+
+body.sidebar-auto-collapse #Sidebar::before {
+    width: var(--sidebar-width, 260px);
 }
 
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within)::before {
@@ -230,9 +269,14 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     padding: 3px 2px;
     cursor: pointer;
     border-radius: 6px;
-    transition: background 0.15s ease;
+    transition: background 0.15s ease, padding 0.22s cubic-bezier(0.2, 0, 0, 1), gap 0.22s cubic-bezier(0.2, 0, 0, 1);
     flex-shrink: 0;
     min-height: 34px;
+}
+
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #WorkspaceHeader {
+    padding: 3px 0;
+    gap: 0;
 }
 
 #WorkspaceHeader:hover {
@@ -255,8 +299,8 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     letter-spacing: 0.5px;
     text-transform: uppercase;
     box-shadow: 0 1px 3px rgba(0,0,0,0.3);
-    margin: 0 auto;
-    transition: margin 0.2s ease, border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+    margin: 0;
+    transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
 }
 
 /* Private workspace subtle Tokyo Night rose styling */
@@ -293,8 +337,9 @@ body.workspace-private #WorkspaceHeader:hover {
     text-overflow: ellipsis;
     opacity: 0;
     max-width: 0;
-    display: none;
-    transition: opacity 0.18s ease, max-width 0.18s ease;
+    display: inline-block;
+    pointer-events: none;
+    transition: opacity 0.12s ease, max-width 0.22s cubic-bezier(0.2, 0, 0, 1);
 }
 
 body.sidebar-auto-collapse #Sidebar:hover #WorkspaceLabel,
@@ -302,9 +347,10 @@ body.sidebar-auto-collapse #Sidebar.expanded #WorkspaceLabel,
 body.sidebar-auto-collapse #Sidebar:focus-within #WorkspaceLabel,
 body.sidebar-pinned #WorkspaceLabel {
     opacity: 1;
-    max-width: 100%;
+    max-width: calc(var(--sidebar-width, 260px) - 56px);
     min-width: 0;
-    display: inline-block;
+    pointer-events: auto;
+    transition: opacity 0.16s ease 0.05s, max-width 0.22s cubic-bezier(0.2, 0, 0, 1);
 }
 
 body.sidebar-auto-collapse #Sidebar:hover #WorkspaceBadge,
@@ -320,12 +366,17 @@ body.sidebar-pinned #WorkspaceBadge {
     gap: 6px;
     padding: 0;
     align-items: center;
+    flex-shrink: 0;
     opacity: 0;
     max-height: 0;
     overflow: hidden;
     pointer-events: none;
-    transition: opacity 0.18s ease, max-height 0.18s ease, margin 0.18s ease;
+    transition: opacity 0.16s ease, max-height 0.22s cubic-bezier(0.2, 0, 0, 1), margin 0.22s cubic-bezier(0.2, 0, 0, 1);
     margin: 0;
+}
+
+body.sidebar-auto-collapse #Sidebar .nav-action-layout {
+    width: calc(var(--sidebar-width, 260px) - 20px);
 }
 
 body.sidebar-auto-collapse #Sidebar:hover .nav-action-layout,
@@ -333,7 +384,7 @@ body.sidebar-auto-collapse #Sidebar.expanded .nav-action-layout,
 body.sidebar-auto-collapse #Sidebar:focus-within .nav-action-layout,
 body.sidebar-pinned .nav-action-layout {
     opacity: 1;
-    max-height: 76px;
+    max-height: 64px;
     pointer-events: auto;
     margin: 6px 0;
 }
@@ -347,6 +398,14 @@ body.sidebar-pinned .nav-action-layout {
     flex-shrink: 0;
     position: relative;
     z-index: 20;
+    max-height: 40px;
+    opacity: 1;
+    overflow: visible;
+    transition: max-height 0.22s cubic-bezier(0.2, 0, 0, 1), opacity 0.16s ease, margin 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+body.sidebar-auto-collapse #Sidebar .sidebar-address-bar-slot {
+    width: calc(var(--sidebar-width, 260px) - 20px);
 }
 
 .sidebar-address-bar-slot #AddressBarContainer {
@@ -362,7 +421,11 @@ body.sidebar-pinned .nav-action-layout {
 }
 
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .sidebar-address-bar-slot {
-    display: none !important;
+    max-height: 0;
+    opacity: 0;
+    margin: 0;
+    overflow: hidden;
+    pointer-events: none;
 }
 
 .nav-icon-button {
@@ -407,11 +470,31 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     #update-indicator-btn {
         animation: none;
     }
+
+    #Sidebar,
+    #Sidebar::before,
+    #right-content,
+    #WorkspaceHeader,
+    #WorkspaceLabel,
+    .nav-action-layout,
+    .sidebar-address-bar-slot,
+    #TabList li,
+    #TabList li .tab-title,
+    #TabList li .tab-sleep-badge,
+    #TabList li .tab-media-badge,
+    #TabList li .tab-pin-badge,
+    #TabList li .tab-shield-btn,
+    .bottom-theme-layout,
+    .bottom-theme-layout button,
+    #SidebarClock {
+        transition: none !important;
+    }
 }
 
 #TabList {
     list-style: none;
     flex-grow: 1;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     margin-top: 4px;
@@ -423,7 +506,17 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     gap: 4px;
 }
 
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #TabList {
+    scrollbar-width: none;
+}
+
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #TabList::-webkit-scrollbar {
+    width: 0;
+}
+
 #TabList li {
+    width: 100%;
+    flex-shrink: 0;
     padding: 6px 8px;
     border-radius: 6px;
     font-size: 13px;
@@ -434,20 +527,22 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     outline: none;
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: 8px;
     position: relative;
-    transition: background 0.15s ease, border-color 0.15s ease, width 0.2s ease, padding 0.2s ease;
+    contain: layout style;
+    transition: background 0.15s ease, border-color 0.15s ease, padding 0.22s cubic-bezier(0.2, 0, 0, 1);
     border: 1px solid transparent;
 }
 
 /* Collapsed tab appearance in 36px strip */
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #TabList li {
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    margin: 0 auto;
-    justify-content: center;
+    padding: 6px 4px;
     border-radius: 6px;
+}
+
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #TabList li.tab-pinned {
+    padding: 3px 4px;
 }
 
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #TabList li .tab-title,
@@ -455,7 +550,9 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #TabList li .tab-media-badge,
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #TabList li .tab-pin-badge,
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #TabList li .tab-shield-btn {
-    display: none !important;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.1s ease 0s;
 }
 
 /* Tab Favicon Wrapper */
@@ -600,22 +697,31 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     padding-top: 8px;
     border-top: 1px solid var(--border);
     margin-top: auto;
+    flex-shrink: 0;
     align-items: center;
     justify-content: flex-start;
-    transition: padding 0.18s ease;
+    transition: padding 0.22s cubic-bezier(0.2, 0, 0, 1), border-color 0.22s ease, max-height 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+body.sidebar-auto-collapse #Sidebar .bottom-theme-layout {
+    width: calc(var(--sidebar-width, 260px) - 20px);
+    overflow: hidden;
+    max-height: 76px;
+}
+
+body.sidebar-auto-collapse #Sidebar .bottom-theme-layout button:not(#pin-sidebar-btn) {
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.16s ease 0.05s;
 }
 
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .bottom-theme-layout {
-    flex-direction: column;
-    gap: 6px;
-    border-top: none;
-    padding-top: 4px;
-    align-items: center;
-    justify-content: center;
+    max-height: 35px;
+    border-top-color: transparent;
 }
 
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .bottom-theme-layout button:not(#pin-sidebar-btn) {
-    display: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.1s ease 0s;
 }
 
 #pin-sidebar-btn.pin-active {
@@ -646,9 +752,17 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     color: var(--text);
     font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    flex-shrink: 0;
     user-select: none;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.16s ease, max-height 0.22s cubic-bezier(0.2, 0, 0, 1), margin 0.22s cubic-bezier(0.2, 0, 0, 1), padding 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+body.sidebar-auto-collapse #Sidebar #SidebarClock {
+    width: calc(var(--sidebar-width, 260px) - 20px);
+    max-height: 40px;
 }
 
 .sidebar-clock:hover {
@@ -672,13 +786,15 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
 }
 
 body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) #SidebarClock {
-    display: none !important;
-}
-
-#TabList li {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
+    max-height: 0;
+    opacity: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    border-top-width: 0;
+    border-bottom-width: 0;
+    pointer-events: none;
 }
 
 .tab-title {
@@ -688,6 +804,8 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: left;
+    line-height: 18px;
+    transition: opacity 0.16s ease 0.04s;
 }
 
 #TabList li.tab-sleeping {
@@ -714,6 +832,7 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     color: var(--accent, #7aa2f7);
     margin-right: 6px;
     opacity: 0.85;
+    transition: opacity 0.16s ease 0.04s;
 }
 
 .tab-shield-btn {
@@ -730,6 +849,7 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     outline: none;
     border-radius: 3px;
     flex-shrink: 0;
+    transition: opacity 0.16s ease 0.04s, background-color 0.15s ease;
 }
 
 .tab-shield-btn:hover {

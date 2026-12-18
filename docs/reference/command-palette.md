@@ -70,7 +70,7 @@ The Command Palette and Preferences subsystems are decoupled into focused vanill
 | **Cycle Address Bar Placement** | - | - | Rotates the URL / address bar between Bottom (Status Bar), Top, and Sidebar. |
 | **Toggle Auto-Collapse Sidebar** | - | - | Pins sidebar open or enables auto-shrink to 36px strip with hover expansion. |
 | **Reset Sidebar Width (Default 260px)** | - | - | Resets the vertical sidebar width back to 260px and saves the default. |
-| **Toggle Zen Mode (Hide Sidebar)** | - | - | Completely hides peripheral sidebar chrome for edge-to-edge reading. |
+| **Toggle Zen Mode (Hide Sidebar)** | `z` (Normal mode) | - | Completely hides peripheral sidebar chrome for edge-to-edge reading. |
 
 ### Workspaces & Dashboard
 

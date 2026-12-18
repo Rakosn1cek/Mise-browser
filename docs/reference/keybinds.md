@@ -95,6 +95,7 @@ When viewing web content without an active text field or prompt, Mise operates i
 | `p` | Toggle pinned status on active tab |
 | `w` | Open Workspace Dashboard |
 | `s` | Focus sidebar tab list (`#TabList`) directly and show `1` to `9` jump badges |
+| `z` | Toggle Zen Mode (hide or show sidebar completely) |
 | `y` | Copy current page URL to clipboard |
 | `?` | Open Preferences and Settings overlay |
 | `i` | Enter INSERT mode |
@@ -114,6 +115,7 @@ When keyboard focus is inside the sidebar tab list (`#TabList`), `1` to `9` inde
 | `←` | Focus navigation action buttons |
 | `x` | Close the tab under the cursor without waking it into memory |
 | `y` | Copy the URL of the tab under the cursor to the clipboard |
+| `z` | Enter Zen Mode (hide sidebar completely and focus active webview) |
 | `Escape` | Dismiss expanded sidebar and return focus to the active webview |
 
 ---

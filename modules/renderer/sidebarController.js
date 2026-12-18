@@ -383,6 +383,11 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                     navigator.clipboard.writeText(activeUrl).catch(() => {});
                     setTargetUrl(`Yanked URL to clipboard: ${activeUrl}`, 2500);
                 }
+            } else if (e.key === 'z' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+                e.preventDefault();
+                if (typeof window.toggleZenMode === 'function') {
+                    window.toggleZenMode();
+                }
             }
         });
     }

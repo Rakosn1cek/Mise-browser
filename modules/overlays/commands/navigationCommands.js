@@ -330,10 +330,11 @@ export const NAVIGATION_COMMANDS = [
         title: 'Toggle Zen Mode (Hide Sidebar)',
         desc: 'Maximise screen real estate by completely hiding the sidebar',
         details: 'Hides all peripheral navigation chrome and sidebars, delivering an edge-to-edge reading viewport.',
-        tip: 'Pair Zen mode with Link Hints for distraction-free, mouse-free research.',
+        tip: 'Press z in NORMAL mode or the sidebar tab list to toggle Zen mode, and pair it with Link Hints for distraction-free research.',
         category: 'Tabs & Navigation',
         icon: 'fa-solid fa-eye-slash',
-        keywords: ['zen', 'fullscreen', 'distraction', 'hide'],
+        shortcut: 'z',
+        keywords: ['zen', 'fullscreen', 'distraction', 'hide', 'sidebar'],
         action: () => window.toggleZenMode && window.toggleZenMode()
     },
 

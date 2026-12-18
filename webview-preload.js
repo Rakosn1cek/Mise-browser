@@ -1593,6 +1593,10 @@ window.addEventListener('keydown', (e) => {
             consumeEvent(e);
             try { ipcRenderer.sendToHost('normal-mode-action', 'focus-sidebar'); } catch (err) {}
             break;
+        case 'z':
+            consumeEvent(e);
+            try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-zen-mode'); } catch (err) {}
+            break;
         case 'm':
             consumeEvent(e);
             try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-tab-audio-mute'); } catch (err) {}

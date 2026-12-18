@@ -78,6 +78,7 @@ Mise Browser provides a Vim-inspired modal navigation engine that frees you from
 | `p` | Pin Tab | Toggles pinned status on active tab |
 | `w` | Dashboard | Opens the Workspace Dashboard tree |
 | `s` | Focus Tab List | Moves keyboard focus directly to the sidebar tab list (`#TabList`) |
+| `z` | Zen Mode | Hides or shows the sidebar completely for distraction-free browsing |
 | `y` | Yank URL | Copies current URL to clipboard with status bar feedback |
 | `i` | Insert Mode | Explicitly enters INSERT mode |
 | `Shift + Escape` | Passthrough Mode | Toggles PASSTHROUGH mode on or off |

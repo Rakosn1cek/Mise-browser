@@ -93,6 +93,11 @@ export function handleNormalModeAction(action, extra, webview, currentWS, idx) {
                 if (selectedTab) selectedTab.focus();
             }
             break;
+        case 'toggle-zen-mode':
+            if (typeof window.toggleZenMode === 'function') {
+                window.toggleZenMode();
+            }
+            break;
         case 'yank-url': {
             const urlToYank = extra || (webview && typeof webview.getURL === 'function' ? webview.getURL() : '') || (state.sessionState.workspaces[currentWS]?.[idx]);
             if (urlToYank) {
