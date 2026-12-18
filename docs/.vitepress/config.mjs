@@ -5,7 +5,7 @@ export default defineConfig({
   description: 'Keyboard-first, container-isolated web browser with Mise Sentinel local security analysis',
   base: '/',
   head: [
-    ['link', { rel: 'icon', href: '/logo.png?v=1.12.2' }],
+    ['link', { rel: 'icon', href: '/logo.png?v=1.12.3' }],
     ['link', { rel: 'me', href: 'https://mastodon.social/@misebrowser' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'Mise Browser' }],
@@ -21,7 +21,7 @@ export default defineConfig({
     ['meta', { name: 'twitter:image', content: 'https://misebrowser.com/og-image.png?v=1.0.2' }]
   ],
   themeConfig: {
-    logo: '/logo.png?v=1.12.2',
+    logo: '/logo.png?v=1.12.3',
     siteTitle: 'Mise Browser',
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },

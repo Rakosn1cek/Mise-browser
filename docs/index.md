@@ -6,7 +6,7 @@ hero:
   text: Keyboard-First, Isolated Web Browser
   tagline: Cross-platform browsing built for speed, strict container isolation, and zero telemetry. True tab hibernation, dual-split view, Vim-grade keyboard control, and Mise Sentinel local threat analysis.
   image:
-    src: /logo.png?v=1.12.2
+    src: /logo.png?v=1.12.3
     alt: Mise Browser Logo
   actions:
     - theme: brand
