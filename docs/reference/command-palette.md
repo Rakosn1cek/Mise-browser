@@ -65,10 +65,11 @@ The Command Palette and Preferences subsystems are decoupled into focused vanill
 | **Focus Sidebar Tab List** | `s` (Normal mode) | `focus-sidebar` | Moves keyboard focus directly into the vertical tab list. |
 | **Focus Navigation Buttons** | `Ctrl+Tab` | `focus-nav-buttons` | Cycles keyboard focus across toolbar navigation controls. |
 | **Focus Active Webview** | `Ctrl+W` | `focus-webview` | Returns keyboard and typing focus directly to the guest webpage. |
-| **Toggle Sidebar (Expand / Collapse)** | `Ctrl+Shift+Z` | `toggle-zen-mode` | Alternates sidebar between 260px expanded width and 36px icon strip. |
+| **Toggle Sidebar (Expand / Collapse)** | `Ctrl+Shift+Z` | `toggle-zen-mode` | Alternates sidebar between its expanded width (default 260px, resizable) and 36px icon strip. |
 | **Toggle Status & Mode Bar** | `Ctrl+/` | `toggle-status-bar` | 30px footer status bar displaying modal state, target URL, and TLS encryption. |
 | **Cycle Address Bar Placement** | - | - | Rotates the URL / address bar between Bottom (Status Bar), Top, and Sidebar. |
 | **Toggle Auto-Collapse Sidebar** | - | - | Pins sidebar open or enables auto-shrink to 36px strip with hover expansion. |
+| **Reset Sidebar Width (Default 260px)** | - | - | Resets the vertical sidebar width back to 260px and saves the default. |
 | **Toggle Zen Mode (Hide Sidebar)** | - | - | Completely hides peripheral sidebar chrome for edge-to-edge reading. |
 
 ### Workspaces & Dashboard

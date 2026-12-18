@@ -21,6 +21,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "process_limit": "auto",
     "tab_sleep_timeout_minutes": 15,
     "sidebar_auto_collapse": true,
+    "sidebar_width": 260,
     "startup_behavior": "restore",
     "switch_to_link_tab": true,
     "show_status_bar": true,
@@ -120,6 +121,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`process_limit`**: Hard cap on Chromium renderer process forks (`"auto"` or `1` to `16`). When set to `"auto"` (default), Mise automatically scales renderer concurrency (2, 4, or up to 8 processes), GPU memory reservation, and per-partition cache caps based on host RAM and CPU cores across Linux, Windows, and macOS. Selecting a numeric limit in Preferences (Performance & Hardware) or F1 Quick Settings overrides the renderer cap explicitly.
 - **`tab_sleep_timeout_minutes`**: Inactivity timeout before background tabs detach and hibernate (5, 15, 30, 60, or 0 to disable).
 - **`sidebar_auto_collapse`**: When `true`, collapses the vertical sidebar into a 36px icon strip, expanding smoothly on hover or via shortcut.
+- **`sidebar_width`**: Width of the expanded vertical sidebar in pixels (`180` to `420`, default `260`, capped at `40%` on narrow viewports). Can be adjusted by dragging the right edge of the sidebar.
 - **`startup_behavior`**: Startup launch behaviour (`restore`, `dashboard`, or `new-tab`). Defaults to `restore` (reopens on the exact active tab and workspace where you left off). When set to `dashboard`, Mise opens the Workspaces Dashboard overlay on launch for instant keyboard selection. When set to `new-tab`, Mise opens the offline Zen Bento New Tab Deck on launch.
 - **`switch_to_link_tab`**: When `true` (default), clicking links that open a new tab (`target="_blank"`, `Ctrl+Click`, middle-click, or right-click **Open Link in New Tab** / **Open Image in New Tab**) switches focus immediately. When `false`, link-opened tabs load quietly in the background while keeping your active tab focused. Applies immediately without restarting.
 - **`show_status_bar`**: When `true`, displays the 30px footer status bar with modal state, real-time link hover preview, spacious centered address bar pill (when `address_bar_position` is `bottom`), and TLS security status.
@@ -174,7 +176,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
   - **`bg_sidebar`**: Vertical sidebar background colour.
   - **`bg_overlay`**: Background colour for overlays, modals, and popovers.
   - **`text`**: Primary text and icon foreground colour.
-  - **`sidebar_opacity`**: Sidebar background translucency percentage (5% to 100%).
+  - **`sidebar_opacity`**: Sidebar background translucency percentage (5% to 100%). Setting this below 100% enables a transparent, frameless window (`transparent: true`, `frame: false`, plus `enable-transparent-visuals` on Linux) so the desktop shows through `#Sidebar`. A restart is required when switching between 100% opaque and below 100%.
   - **`sidebar_blur`**: Enables or disables frosted-glass backdrop blur on the sidebar when `sidebar_opacity` is below 100% (default `true`).
   - **`overlay_opacity`**: Modal and overlay translucency percentage (5% to 100%) for Command Palette, Notes, and Preferences.
   - **`overlay_blur`**: Enables or disables frosted-glass backdrop blur on overlays and modals when `overlay_opacity` is below 100% (default `true`).
