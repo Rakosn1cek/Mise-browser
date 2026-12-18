@@ -228,6 +228,30 @@ export const NAVIGATION_COMMANDS = [
         action: () => window.togglePinActiveTab && window.togglePinActiveTab()
     },
     {
+        id: 'rename-tab',
+        title: 'Rename Active Tab',
+        desc: 'Set a custom display name for the active tab in the sidebar',
+        details: 'Opens an inline editor on the active sidebar tab. Custom names persist across navigation and hibernation in session.json (in-memory only for Private).',
+        tip: 'Press F2, double-click a tab title, or right-click a tab in the sidebar.',
+        category: 'Tabs & Navigation',
+        icon: 'fa-solid fa-pen',
+        actionId: 'rename-tab',
+        shortcut: 'F2',
+        keywords: ['rename', 'tab', 'title', 'label', 'custom', 'name'],
+        action: () => window.renameActiveTab && window.renameActiveTab()
+    },
+    {
+        id: 'reset-tab-name',
+        title: 'Reset Active Tab Name',
+        desc: 'Clear the custom name on the active tab and restore the webpage title',
+        details: 'Removes any custom sidebar label on the active tab so the live webpage title is shown again.',
+        tip: 'You can also clear the inline rename input to blank and press Enter.',
+        category: 'Tabs & Navigation',
+        icon: 'fa-solid fa-rotate-left',
+        keywords: ['reset', 'clear', 'restore', 'tab', 'title', 'name'],
+        action: () => window.resetActiveTabName && window.resetActiveTabName()
+    },
+    {
         id: 'focus-sidebar',
         title: 'Focus Sidebar Tab List',
         desc: 'Move keyboard focus directly into vertical tabs list',

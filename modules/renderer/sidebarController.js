@@ -1,5 +1,5 @@
 import { state } from '../state.js';
-import { focusActiveWebview } from '../utils.js';
+import { focusActiveWebview, getCustomTabTitle, isBlankOrPlaceholderTitle } from '../utils.js';
 import { 
     switchTabFocus, 
     jumpToTabByIndex, 
@@ -7,6 +7,7 @@ import {
     handleTabRemoval,
     restoreLastClosedTab
 } from '../webview.js';
+import { setCustomTabTitle } from '../webview/tabOperations.js';
 import { displayAddressOverlay } from '../navigation.js';
 import { toggleDashboardView } from '../overlays/dashboard.js';
 import { setTargetUrl, togglePassthroughMode } from '../statusBar.js';
@@ -275,6 +276,7 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
     const tabListContainer = document.getElementById('TabList');
     if (tabListContainer) {
         tabListContainer.addEventListener('keydown', (e) => {
+            if (e.target && typeof e.target.closest === 'function' && e.target.closest('.tab-rename-input')) return;
             if (state.dashboardActive || state.bookmarksActive || state.paletteActive || state.preferencesActive || state.historyActive || state.notesActive || state.taskManagerActive || state.securityConsoleActive) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
@@ -352,6 +354,9 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                     updatedItems.forEach((item, idx) => item.setAttribute('tabindex', idx === targetIdx ? '0' : '-1'));
                     updatedItems[targetIdx].focus();
                 }
+            } else if (e.key === 'F2' || (e.key === 'R' && !e.ctrlKey && !e.altKey && !e.metaKey)) {
+                e.preventDefault();
+                renameActiveTab();
             } else if (e.key === 't') {
                 e.preventDefault();
                 spawnNewBlankTab();
@@ -450,4 +455,213 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
             }
         });
     }
+
+    if (tabListContainer) {
+        tabListContainer.addEventListener('dblclick', (e) => {
+            if (e.target && typeof e.target.closest === 'function' && e.target.closest('.tab-title')) {
+                e.preventDefault();
+                renameActiveTab();
+            }
+        });
+
+        tabListContainer.addEventListener('contextmenu', (e) => {
+            const li = e.target && typeof e.target.closest === 'function' ? e.target.closest('#TabList li') : null;
+            if (!li) return;
+            e.preventDefault();
+            const items = Array.from(document.querySelectorAll('#TabList li'));
+            const idx = items.indexOf(li);
+            if (idx >= 0) {
+                openTabContextMenu(idx, e.clientX || 0, e.clientY || 0);
+            }
+        });
+    }
+}
+
+let tabContextMenuCleanup = null;
+
+export function closeTabContextMenu() {
+    if (typeof tabContextMenuCleanup === 'function') {
+        tabContextMenuCleanup();
+        tabContextMenuCleanup = null;
+    }
+    if (typeof document === 'undefined') return;
+    const existing = document.getElementById('TabContextMenu');
+    if (existing && typeof existing.remove === 'function') {
+        existing.remove();
+    }
+}
+
+export function renameActiveTab() {
+    if (typeof document === 'undefined') return false;
+    closeTabContextMenu();
+
+    const tabItems = Array.from(document.querySelectorAll('#TabList li'));
+    const activeLi = document.querySelector('#TabList li.selected');
+    const idx = activeLi ? tabItems.indexOf(activeLi) : -1;
+    if (idx < 0 || !activeLi) return false;
+
+    const existingInput = activeLi.querySelector('.tab-rename-input');
+    if (existingInput) {
+        existingInput.focus?.();
+        existingInput.select?.();
+        return true;
+    }
+
+    const titleSpan = activeLi.querySelector('.tab-title');
+    if (!titleSpan) return false;
+
+    const sidebar = document.getElementById('Sidebar');
+    let temporarilyExpanded = false;
+    if (sidebar && document.body?.classList?.contains?.('sidebar-auto-collapse') && !sidebar.classList?.contains?.('expanded')) {
+        sidebar.classList?.add?.('expanded');
+        temporarilyExpanded = true;
+    }
+
+    const currentWS = state.sessionState.current_workspace;
+    const custom = getCustomTabTitle(currentWS, idx);
+    const cached = state.activeTitlesCache?.[currentWS]?.[idx];
+    const initialVal = custom || (!isBlankOrPlaceholderTitle(cached) ? cached : (titleSpan.textContent || ''));
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'tab-rename-input';
+    input.maxLength = 120;
+    input.value = initialVal;
+    input.placeholder = 'Leave blank to reset';
+    input.setAttribute('aria-label', 'Rename tab');
+
+    let finished = false;
+    const finish = (commit) => {
+        if (finished) return;
+        finished = true;
+        if (input.parentNode === activeLi && typeof activeLi.replaceChild === 'function') {
+            activeLi.replaceChild(titleSpan, input);
+        }
+        if (commit) {
+            setCustomTabTitle(currentWS, idx, input.value);
+        }
+        if (temporarilyExpanded && sidebar) {
+            sidebar.classList?.remove?.('expanded');
+        }
+        activeLi.focus?.();
+    };
+
+    const stopBubble = (ev) => ev.stopPropagation?.();
+    input.addEventListener('click', stopBubble);
+    input.addEventListener('mousedown', stopBubble);
+    input.addEventListener('dblclick', stopBubble);
+    input.addEventListener('keydown', (ie) => {
+        ie.stopPropagation?.();
+        if (ie.key === 'Enter') {
+            ie.preventDefault?.();
+            finish(true);
+        } else if (ie.key === 'Escape') {
+            ie.preventDefault?.();
+            finish(false);
+        }
+    });
+    input.addEventListener('blur', () => finish(true));
+
+    activeLi.replaceChild(input, titleSpan);
+    input.focus?.();
+    input.select?.();
+    return true;
+}
+
+export function resetActiveTabName() {
+    if (typeof document === 'undefined') return false;
+    const tabItems = Array.from(document.querySelectorAll('#TabList li'));
+    const activeLi = document.querySelector('#TabList li.selected');
+    const idx = activeLi ? tabItems.indexOf(activeLi) : -1;
+    if (idx < 0) return false;
+    setCustomTabTitle(state.sessionState.current_workspace, idx, '');
+    setTargetUrl('Tab name reset to default', 2000);
+    return true;
+}
+
+export function openTabContextMenu(tabIdx, clientX = 0, clientY = 0) {
+    if (typeof document === 'undefined' || !document.body) return null;
+    closeTabContextMenu();
+
+    const currentWS = state.sessionState.current_workspace;
+    const urls = state.sessionState.workspaces?.[currentWS] || [];
+    if (!Number.isInteger(tabIdx) || tabIdx < 0 || tabIdx >= urls.length) return null;
+
+    const menu = document.createElement('div');
+    menu.id = 'TabContextMenu';
+    menu.className = 'tab-context-menu';
+    menu.setAttribute('role', 'menu');
+
+    const renameBtn = document.createElement('button');
+    renameBtn.type = 'button';
+    renameBtn.className = 'tab-context-menu-item';
+    renameBtn.setAttribute('role', 'menuitem');
+    renameBtn.textContent = 'Rename Tab';
+    renameBtn.addEventListener('click', (e) => {
+        e.stopPropagation?.();
+        closeTabContextMenu();
+        const tabItems = Array.from(document.querySelectorAll('#TabList li'));
+        const activeLi = document.querySelector('#TabList li.selected');
+        const activeIdx = activeLi ? tabItems.indexOf(activeLi) : -1;
+        if (tabIdx !== activeIdx) {
+            switchTabFocus(tabIdx);
+        }
+        renameActiveTab();
+    });
+    menu.appendChild(renameBtn);
+
+    if (getCustomTabTitle(currentWS, tabIdx)) {
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'tab-context-menu-item';
+        resetBtn.setAttribute('role', 'menuitem');
+        resetBtn.textContent = 'Reset Tab Name';
+        resetBtn.addEventListener('click', (e) => {
+            e.stopPropagation?.();
+            closeTabContextMenu();
+            setCustomTabTitle(currentWS, tabIdx, '');
+            setTargetUrl('Tab name reset to default', 2000);
+        });
+        menu.appendChild(resetBtn);
+    }
+
+    const viewportW = (typeof window !== 'undefined' && typeof window.innerWidth === 'number') ? window.innerWidth : 1024;
+    const viewportH = (typeof window !== 'undefined' && typeof window.innerHeight === 'number') ? window.innerHeight : 768;
+    const clampedX = Math.max(8, Math.min(Number(clientX) || 0, Math.max(8, viewportW - 180)));
+    const clampedY = Math.max(8, Math.min(Number(clientY) || 0, Math.max(8, viewportH - 96)));
+    menu.style.left = `${clampedX}px`;
+    menu.style.top = `${clampedY}px`;
+    document.body.appendChild(menu);
+
+    const onMouseDown = (ev) => {
+        if (!menu.contains?.(ev.target)) {
+            closeTabContextMenu();
+        }
+    };
+    const onKeyDown = (ev) => {
+        if (ev.key === 'Escape') {
+            ev.preventDefault?.();
+            closeTabContextMenu();
+        }
+    };
+    const onScrollOrBlur = () => closeTabContextMenu();
+
+    const tabList = document.getElementById('TabList');
+    document.addEventListener?.('mousedown', onMouseDown);
+    document.addEventListener?.('keydown', onKeyDown);
+    tabList?.addEventListener?.('scroll', onScrollOrBlur);
+    if (typeof window !== 'undefined') {
+        window.addEventListener?.('blur', onScrollOrBlur);
+    }
+
+    tabContextMenuCleanup = () => {
+        document.removeEventListener?.('mousedown', onMouseDown);
+        document.removeEventListener?.('keydown', onKeyDown);
+        tabList?.removeEventListener?.('scroll', onScrollOrBlur);
+        if (typeof window !== 'undefined') {
+            window.removeEventListener?.('blur', onScrollOrBlur);
+        }
+    };
+
+    return menu;
 }

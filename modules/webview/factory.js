@@ -11,7 +11,11 @@ import {
     isTargetPrivateDomain,
     isSafeTabUrl,
     isPersistableTabUrl,
-    isSafeRasterFaviconDataUri
+    isSafeRasterFaviconDataUri,
+    isBlankOrPlaceholderTitle,
+    getCustomTabTitle,
+    buildTabTooltip,
+    isNewTabUrl
 } from '../utils.js';
 import { isSplitActive, applySplitLayout, getSplitState } from './splitView.js';
 import {
@@ -192,9 +196,11 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     const syncTitle = (newTitle) => {
-        if (!newTitle || newTitle === 'about:blank' || newTitle === 'Loading...') return;
+        if (webview.__miseHibernating || webview.__miseDestroyed) return;
+        if (isBlankOrPlaceholderTitle(newTitle)) return;
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (liveIdx < 0) return;
+
         if (
             state.activeTitlesCache[currentWS]?.[liveIdx] === newTitle &&
             state.sessionState.tab_titles?.[currentWS]?.[liveIdx] === newTitle
@@ -211,11 +217,15 @@ export function createWebView(url, currentWS, idx) {
 
         const targetLi = document.querySelectorAll('#TabList li')[liveIdx];
         if (targetLi && state.sessionState.current_workspace === currentWS) {
+            const customTitle = getCustomTabTitle(currentWS, liveIdx);
+            const hasRenameInput = Boolean(targetLi.querySelector('.tab-rename-input'));
             const titleEl = targetLi.querySelector('.tab-title');
-            if (titleEl) {
-                titleEl.textContent = newTitle.length > 24 ? newTitle.slice(0, 24) + "..." : newTitle;
+            if (titleEl && !hasRenameInput) {
+                const displayTitle = customTitle || newTitle;
+                titleEl.textContent = displayTitle.length > 24 ? displayTitle.slice(0, 24) + "..." : displayTitle;
             }
-            targetLi.title = `${newTitle}\n${state.sessionState.workspaces[currentWS]?.[liveIdx] || ''}`;
+            const tabUrl = state.sessionState.workspaces[currentWS]?.[liveIdx] || '';
+            targetLi.title = buildTabTooltip(customTitle, newTitle, tabUrl, isNewTabUrl(tabUrl));
         }
     };
     
@@ -559,6 +569,7 @@ export function createWebView(url, currentWS, idx) {
         } catch (err) {}
 
         webview.executeJavaScript('document.title', false).then(docTitle => {
+            if (webview.__miseHibernating || webview.__miseDestroyed) return;
             if (docTitle && docTitle.trim() && docTitle !== 'about:blank') {
                 syncTitle(docTitle.trim());
             } else {

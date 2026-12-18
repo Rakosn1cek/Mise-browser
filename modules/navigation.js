@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { escapeHtml, focusActiveWebview, getActiveWebview, isPdfUrl, getPdfViewerUrl, showNotificationToast, isTerminalCommand, prepareTerminalCommand, isNewTabUrl } from './utils.js';
+import { escapeHtml, focusActiveWebview, getActiveWebview, isPdfUrl, getPdfViewerUrl, showNotificationToast, isTerminalCommand, prepareTerminalCommand, isNewTabUrl, getCustomTabTitle, buildTabTooltip } from './utils.js';
 import { renderWorkspaceUI, switchTabFocus, spawnTabWithUrl, spawnNewBlankTab, handleTabRemoval, wakeTab } from './webview.js';
 import { formatSearchUrl, resolveSearchAliasUrl, getEffectiveSearchAliases } from './overlays/searchEngine.js';
 import { evaluateMathExpression } from './calculator.js';
@@ -219,8 +219,10 @@ function applyTargetUrl(targetUrl) {
     state.sessionState.workspaces[currentWS][currentIdx] = targetUrl;
     window.miseAPI.saveSession(state.sessionState);
 
+    const customTitle = typeof getCustomTabTitle === 'function' ? getCustomTabTitle(currentWS, currentIdx) : null;
+    const hasRenameInput = typeof activeListItem.querySelector === 'function' && Boolean(activeListItem.querySelector('.tab-rename-input'));
     const titleSpan = typeof activeListItem.querySelector === 'function' ? activeListItem.querySelector('.tab-title') : null;
-    if (titleSpan) {
+    if (titleSpan && !customTitle && !hasRenameInput) {
         try {
             const parsed = new URL(targetUrl);
             titleSpan.textContent = parsed.hostname || targetUrl;
@@ -228,7 +230,9 @@ function applyTargetUrl(targetUrl) {
             titleSpan.textContent = targetUrl;
         }
     }
-    activeListItem.title = `Loading...\n${targetUrl}`;
+    activeListItem.title = (customTitle && typeof buildTabTooltip === 'function')
+        ? buildTabTooltip(customTitle, '', targetUrl, checkIsNewTabUrl(targetUrl))
+        : `Loading...\n${targetUrl}`;
 
     const effectiveLoadUrl = isPdfUrl(targetUrl) ? getPdfViewerUrl(targetUrl) : targetUrl;
 

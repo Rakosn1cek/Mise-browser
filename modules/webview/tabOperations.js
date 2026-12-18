@@ -1,8 +1,8 @@
 // modules/webview/tabOperations.js
 // Tab spawning, removal, focus switching, reordering, and pinning
 
-import { state, MAX_CLOSED_TABS_PER_WORKSPACE, clearClosedTabsForWorkspace } from '../state.js';
-import { getWorkspacePartition, isNewTabUrl, showNotificationToast } from '../utils.js';
+import { state, MAX_CLOSED_TABS_PER_WORKSPACE, clearClosedTabsForWorkspace, scheduleSessionSave } from '../state.js';
+import { getWorkspacePartition, isNewTabUrl, showNotificationToast, sanitizeCustomTabTitle, buildTabTooltip, isBlankOrPlaceholderTitle } from '../utils.js';
 import { isSplitActive, getSplitState, handleSplitTabSelection, handleTabRemovalInSplit } from './splitView.js';
 import { setTargetUrl, updateStatusBarFromActiveView } from '../statusBar.js';
 import { wakeTab } from './sleepManager.js';
@@ -247,9 +247,10 @@ export function removeTabMetadata(workspace, index) {
     const arrays = new Set([
         state.activeTitlesCache, state.tabSleepStates, state.tabActivityTimestamps,
         state.tabMediaAudible, state.tabAudioMuted, state.tabDarkReaderStates,
-        state.tabFavicons, state.tabPinned, state.sessionState.tab_titles,
-        state.sessionState.tab_sleep_states, state.sessionState.tab_dark_reader,
-        state.sessionState.tab_favicons, state.sessionState.tab_pinned
+        state.tabFavicons, state.tabPinned, state.tabCustomTitles,
+        state.sessionState.tab_titles, state.sessionState.tab_sleep_states,
+        state.sessionState.tab_dark_reader, state.sessionState.tab_favicons,
+        state.sessionState.tab_pinned, state.sessionState.tab_custom_titles
     ].map(cache => cache?.[workspace]).filter(Array.isArray));
     for (const array of arrays) array.splice(index, 1);
 }
@@ -319,7 +320,9 @@ export function handleTabRemoval(explicitIdx) {
                 delete state.tabHistory?.[wsName];
                 clearClosedTabsForWorkspace(wsName);
                 delete state.tabPinned?.[wsName];
+                delete state.tabCustomTitles?.[wsName];
                 if (state.sessionState.tab_pinned?.[wsName]) delete state.sessionState.tab_pinned[wsName];
+                if (state.sessionState.tab_custom_titles?.[wsName]) delete state.sessionState.tab_custom_titles[wsName];
                 if (state.sessionState.tab_titles?.[wsName]) delete state.sessionState.tab_titles[wsName];
                 if (state.sessionState.tab_sleep_states?.[wsName]) delete state.sessionState.tab_sleep_states[wsName];
                 if (state.sessionState.tab_favicons?.[wsName]) delete state.sessionState.tab_favicons[wsName];
@@ -470,16 +473,19 @@ export function moveTabState(ws, fromIdx, toIdx) {
     if (state.tabFavicons) moveInArray(state.tabFavicons[ws], null);
     if (state.tabDarkReaderStates) moveInArray(state.tabDarkReaderStates[ws], false);
     if (state.tabPinned) moveInArray(state.tabPinned[ws], false);
+    if (state.tabCustomTitles) moveInArray(state.tabCustomTitles[ws], null);
 
     if (state.sessionState.tab_titles) moveInArray(state.sessionState.tab_titles[ws], 'Loading...');
     if (state.sessionState.tab_sleep_states) moveInArray(state.sessionState.tab_sleep_states[ws], null);
     if (state.sessionState.tab_favicons) moveInArray(state.sessionState.tab_favicons[ws], null);
     if (state.sessionState.tab_pinned) moveInArray(state.sessionState.tab_pinned[ws], false);
+    if (state.sessionState.tab_custom_titles) moveInArray(state.sessionState.tab_custom_titles[ws], null);
 
     state.sessionState.tab_titles = state.activeTitlesCache;
     state.sessionState.tab_sleep_states = state.tabSleepStates;
     state.sessionState.tab_favicons = state.tabFavicons;
     state.sessionState.tab_pinned = state.tabPinned;
+    if (state.tabCustomTitles) state.sessionState.tab_custom_titles = state.tabCustomTitles;
 
     if (state.tabHistory && Array.isArray(state.tabHistory[ws])) {
         state.tabHistory[ws] = state.tabHistory[ws].map(hIdx => {
@@ -646,4 +652,54 @@ export function restoreLastClosedTab(workspaceName = null) {
     }
 
     return entry;
+}
+
+export function setCustomTabTitle(workspaceName, tabIdx, rawTitle) {
+    const ws = workspaceName || state.sessionState.current_workspace;
+    const urls = state.sessionState.workspaces?.[ws];
+    if (!Array.isArray(urls) || !Number.isInteger(tabIdx) || tabIdx < 0 || tabIdx >= urls.length) {
+        return null;
+    }
+
+    const cleaned = sanitizeCustomTabTitle(rawTitle);
+    if (!state.tabCustomTitles || typeof state.tabCustomTitles !== 'object') {
+        state.tabCustomTitles = {};
+    }
+    if (!Array.isArray(state.tabCustomTitles[ws])) {
+        state.tabCustomTitles[ws] = [];
+    }
+    while (state.tabCustomTitles[ws].length < urls.length) {
+        state.tabCustomTitles[ws].push(null);
+    }
+    state.tabCustomTitles[ws][tabIdx] = cleaned;
+
+    if (!state.sessionState.tab_custom_titles || typeof state.sessionState.tab_custom_titles !== 'object') {
+        state.sessionState.tab_custom_titles = {};
+    }
+    state.sessionState.tab_custom_titles[ws] = [...state.tabCustomTitles[ws]];
+    scheduleSessionSave();
+
+    if (ws === state.sessionState.current_workspace && typeof document !== 'undefined') {
+        const targetLi = document.querySelectorAll('#TabList li')[tabIdx];
+        if (targetLi) {
+            const url = urls[tabIdx] || '';
+            const cachedTitle = state.activeTitlesCache?.[ws]?.[tabIdx];
+            const pageTitle = !isBlankOrPlaceholderTitle(cachedTitle)
+                ? cachedTitle
+                : (isNewTabUrl(url) ? 'New Tab' : (url || 'Tab'));
+            const displayTitle = cleaned || pageTitle;
+            const titleEl = targetLi.querySelector('.tab-title');
+            if (titleEl) {
+                titleEl.textContent = displayTitle.length > 24 ? displayTitle.slice(0, 24) + '...' : displayTitle;
+            }
+            targetLi.classList?.toggle?.('tab-renamed', Boolean(cleaned));
+            targetLi.title = buildTabTooltip(cleaned, pageTitle, url, isNewTabUrl(url));
+        }
+    }
+
+    if (state.dashboardActive && typeof window !== 'undefined' && typeof window.buildDashboardTree === 'function') {
+        window.buildDashboardTree();
+    }
+
+    return cleaned;
 }

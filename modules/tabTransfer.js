@@ -25,6 +25,7 @@ export function transferTab(state, source, index, target, requestedIndex) {
         ['tabMediaAudible', false],
         ['tabAudioMuted', false],
         ['tabPinned', false, 'tab_pinned'],
+        ['tabCustomTitles', null, 'tab_custom_titles'],
         ['tabFavicons', null, 'tab_favicons'],
         ['tabDarkReaderStates', false, 'tab_dark_reader']
     ];

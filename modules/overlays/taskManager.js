@@ -1011,11 +1011,13 @@ export function closeTaskManagerRow(idx = selectedIndex) {
             state.tabDarkReaderStates,
             state.tabFavicons,
             state.tabPinned,
+            state.tabCustomTitles,
             state.sessionState.tab_titles,
             state.sessionState.tab_sleep_states,
             state.sessionState.tab_dark_reader,
             state.sessionState.tab_favicons,
-            state.sessionState.tab_pinned
+            state.sessionState.tab_pinned,
+            state.sessionState.tab_custom_titles
         ];
         for (const cache of parallelCaches) {
             if (Array.isArray(cache?.[ws])) {

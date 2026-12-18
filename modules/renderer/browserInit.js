@@ -1,4 +1,5 @@
 import { state } from '../state.js';
+import { sanitizeCustomTabTitle, isBlankOrPlaceholderTitle } from '../utils.js';
 import { 
     renderWorkspaceUI, 
     spawnNewBlankTab, 
@@ -124,6 +125,15 @@ export async function initializeBrowser() {
     if (state.sessionState.tab_pinned) {
         state.tabPinned = { ...state.sessionState.tab_pinned };
     }
+    state.tabCustomTitles = {};
+    if (state.sessionState.tab_custom_titles && typeof state.sessionState.tab_custom_titles === 'object') {
+        Object.keys(state.sessionState.tab_custom_titles).forEach((ws) => {
+            const list = state.sessionState.tab_custom_titles[ws];
+            if (Array.isArray(list)) {
+                state.tabCustomTitles[ws] = list.map(sanitizeCustomTabTitle);
+            }
+        });
+    }
 
     if (state.sessionState.tab_sleep_states && !isCrashRecovery) {
         Object.keys(state.sessionState.tab_sleep_states).forEach(ws => {
@@ -153,7 +163,7 @@ export async function initializeBrowser() {
                     if (!state.tabSleepStates[ws][i]) {
                         state.tabSleepStates[ws][i] = {
                             url: u,
-                            title: state.activeTitlesCache[ws]?.[i] || u,
+                            title: (!isBlankOrPlaceholderTitle(state.activeTitlesCache[ws]?.[i]) ? state.activeTitlesCache[ws][i] : u),
                             scrollX: 0,
                             scrollY: 0,
                             darkReader: !!state.tabDarkReaderStates?.[ws]?.[i],
@@ -183,7 +193,7 @@ export async function initializeBrowser() {
                     const prev = previousSleep[i];
                     state.tabSleepStates[ws][i] = {
                         url: prev?.url || u,
-                        title: prev?.title || state.activeTitlesCache[ws]?.[i] || u,
+                        title: (!isBlankOrPlaceholderTitle(prev?.title) ? prev.title : (!isBlankOrPlaceholderTitle(state.activeTitlesCache[ws]?.[i]) ? state.activeTitlesCache[ws][i] : u)),
                         scrollX: prev?.scrollX || 0,
                         scrollY: prev?.scrollY || 0,
                         darkReader: prev?.darkReader || !!state.tabDarkReaderStates?.[ws]?.[i],

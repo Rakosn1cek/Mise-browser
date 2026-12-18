@@ -25,7 +25,7 @@ import { toggleWindowControls } from './modules/windowControls.js';
 import { toggleWebviewTheme, toggleInterfaceTheme } from './modules/renderer/themeController.js';
 import { toggleInPageSearch, findInPageNext, findInPagePrevious } from './modules/renderer/pageSearch.js';
 import { togglePrivateWorkspace, handlePrivateBrowsingStateShift, executeSurgicalCookieWipe, executeGlobalCacheWipe, testCleanGoogleSignIn, purgeWorkspaceCookies } from './modules/renderer/workspaceController.js';
-import { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, resetSidebarWidth, focusSidebar, defaultOverlayIds } from './modules/renderer/sidebarController.js';
+import { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, resetSidebarWidth, focusSidebar, renameActiveTab, resetActiveTabName, defaultOverlayIds } from './modules/renderer/sidebarController.js';
 import { initializeBrowser } from './modules/renderer/browserInit.js';
 
 export { applySidebarMode, toggleSidebarExpansion, toggleSidebarPin, resetSidebarWidth, focusSidebar, togglePrivateWorkspace, testCleanGoogleSignIn, toggleInPageSearch, findInPageNext, findInPagePrevious, toggleWebviewTheme, toggleInterfaceTheme, initializeBrowser };
@@ -141,7 +141,7 @@ Object.assign(window, {
     toggleCommandPaletteView, toggleGlobalMediaPlayback, toggleActiveTabAudioMute,
     toggleGlobalAudioMute, togglePinActiveTab, toggleSplitView, cycleSplitOrientation,
     switchSplitFocus, swapSplitPanes, closeSplitView, openUrlInSplit, toggleBookmarksOverlay,
-    promptQuickmark, addCurrentPageToBookmarks, focusSidebar, testCleanGoogleSignIn, checkForUpdates: triggerUpdateCheck, promptWorkspaceCreation, promptWorkspaceRename, confirmWorkspaceDeletion, purgeWorkspaceCookies,
+    promptQuickmark, addCurrentPageToBookmarks, focusSidebar, renameActiveTab, resetActiveTabName, testCleanGoogleSignIn, checkForUpdates: triggerUpdateCheck, promptWorkspaceCreation, promptWorkspaceRename, confirmWorkspaceDeletion, purgeWorkspaceCookies,
     zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, restoreLastClosedTab
 });
 
@@ -179,6 +179,7 @@ if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
             case 'toggle-tab-audio-mute': toggleActiveTabAudioMute(); break;
             case 'toggle-global-audio-mute': toggleGlobalAudioMute(); break;
             case 'toggle-pin-tab': togglePinActiveTab(); break;
+            case 'rename-tab': renameActiveTab(); break;
             case 'toggle-split': toggleSplitView(); break;
             case 'switch-split-focus': switchSplitFocus(); break;
             case 'swap-split-panes': swapSplitPanes(); break;

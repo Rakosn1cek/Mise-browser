@@ -29,6 +29,16 @@ Keep vital dashboards, communications, and media tabs protected from accidental 
 
 ***
 
+## Renaming Tabs in the Sidebar
+
+Set a custom label on any active tab without interfering with background tab hibernation or page titles:
+
+* **Inline Editing**: Press **F2** (or **R** when `#TabList` has focus), double-click a tab title, right-click a tab for **Rename Tab**, or run **Rename Active Tab** in the Command Palette. Right-clicking an inactive or sleeping tab and choosing **Rename Tab** activates and wakes it before opening the inline input.
+* **Resetting**: Submit a blank name, choose **Reset Tab Name** from the right-click menu, or run **Reset Active Tab Name** in the Command Palette to restore the live webpage title.
+* **Persistence & Privacy**: Custom titles stay pinned across navigation and hibernation in `~/.config/mise-browser/session.json` (`tab_custom_titles`) and appear in both `#TabList` and the Workspace Dashboard. Custom titles in the **Private** workspace remain strictly in-memory for the session.
+
+***
+
 ## Workspace Badges & Favicons
 
 * **Workspace Badges**: The top of the strip displays a compact letter or number badge for the current workspace (such as `W1` or `P`). Clicking the workspace badge opens the Workspace Dashboard (**Ctrl + Shift + W**).

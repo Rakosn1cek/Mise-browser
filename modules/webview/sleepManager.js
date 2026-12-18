@@ -2,7 +2,7 @@
 // Tab hibernation, dormant view unmounting, session snapshots, and state restoration
 
 import { state, scheduleSessionSave } from '../state.js';
-import { getWorkspacePartition } from '../utils.js';
+import { getWorkspacePartition, isBlankOrPlaceholderTitle } from '../utils.js';
 import { originOf, sanitizeSnapshot, attachSnapshot, snapshotForRestore } from '../sleepSnapshot.js';
 import { isSplitActive, getSplitState } from './splitView.js';
 import { createWebView, destroyGuestWebview } from './factory.js';
@@ -149,7 +149,8 @@ export async function hibernateTab(currentWS, idx) {
     let scrollX = 0;
     let scrollY = 0;
     let finalUrl = urls[idx];
-    let finalTitle = state.activeTitlesCache[currentWS]?.[idx] || 'Tab';
+    const cachedTitle = state.activeTitlesCache[currentWS]?.[idx];
+    let finalTitle = !isBlankOrPlaceholderTitle(cachedTitle) ? cachedTitle : 'Tab';
     let isDarkReader = false;
     let originBefore = null;
     let originAfter = null;
@@ -200,17 +201,20 @@ export async function hibernateTab(currentWS, idx) {
 
         try {
             const liveUrl = webview.getURL();
-            if (liveUrl && !liveUrl.startsWith('about:blank')) {
+            const isBlankLiveUrl = typeof liveUrl === 'string' && liveUrl.trim().toLowerCase().startsWith('about:blank');
+            if (liveUrl && !isBlankLiveUrl) {
                 finalUrl = liveUrl;
                 urls[idx] = finalUrl;
             }
             const liveTitle = webview.getTitle();
-            if (liveTitle) {
+            if (!isBlankLiveUrl && liveTitle && !isBlankOrPlaceholderTitle(liveTitle)) {
                 finalTitle = liveTitle;
                 if (!state.activeTitlesCache[currentWS]) state.activeTitlesCache[currentWS] = [];
                 state.activeTitlesCache[currentWS][idx] = finalTitle;
             }
         } catch (err) {}
+
+        webview.__miseHibernating = true;
 
         try {
             if (!isPrivateWS && window.miseAPI && typeof window.miseAPI.flushSessionStore === 'function') {

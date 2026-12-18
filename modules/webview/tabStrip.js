@@ -2,7 +2,7 @@
 // Tab strip rendering, workspace header, badges, and favicons
 
 import { state, scheduleSessionSave } from '../state.js';
-import { getWorkspacePartition, isNewTabUrl, isSafeRasterFaviconDataUri } from '../utils.js';
+import { getWorkspacePartition, isNewTabUrl, isSafeRasterFaviconDataUri, getCustomTabTitle, buildTabTooltip } from '../utils.js';
 import { isSplitActive, applySplitLayout } from './splitView.js';
 import { updateStatusBarFromActiveView } from '../statusBar.js';
 import { applyWorkspaceVisuals } from '../workspaceVisuals.js';
@@ -121,6 +121,8 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
         if (!cachedTitle) {
             cachedTitle = isNewTabUrl(url) ? "New Tab" : "Loading...";
         }
+        const customTitle = getCustomTabTitle(currentWS, idx);
+        const displayTitle = customTitle || cachedTitle;
         const isSleeping = !!state.tabSleepStates[currentWS][idx];
         const cachedFavicon = state.tabFavicons[currentWS]?.[idx] || null;
 
@@ -129,7 +131,8 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
         li.setAttribute('tabindex', isInitiallySelected ? '0' : '-1');
         const isPinned = !!state.tabPinned?.[currentWS]?.[idx];
         li.className = 'tab-item' + (isInitiallySelected ? ' selected' : '');
-        li.title = isNewTabUrl(url) ? cachedTitle : `${cachedTitle}\n${url}`;
+        li.title = buildTabTooltip(customTitle, cachedTitle, url, isNewTabUrl(url));
+        if (customTitle) li.classList.add('tab-renamed');
         if (isSleeping) li.classList.add('tab-sleeping');
         if (isPinned) li.classList.add('tab-pinned');
 
@@ -219,7 +222,7 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
 
         const titleSpan = document.createElement('span');
         titleSpan.className = 'tab-title';
-        titleSpan.textContent = cachedTitle.length > 24 ? cachedTitle.slice(0, 24) + "..." : cachedTitle;
+        titleSpan.textContent = displayTitle.length > 24 ? displayTitle.slice(0, 24) + "..." : displayTitle;
         li.appendChild(titleSpan);
 
         if (isSleeping) {
@@ -263,7 +266,7 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
         li.appendChild(shieldBtn);
         
         li.addEventListener('click', (e) => {
-            if (e.target.closest('.tab-shield-btn') || e.target.closest('.tab-media-badge') || e.target.closest('.tab-pin-badge')) return;
+            if (e.target.closest('.tab-shield-btn') || e.target.closest('.tab-media-badge') || e.target.closest('.tab-pin-badge') || e.target.closest('.tab-rename-input')) return;
             if (state.dashboardActive && typeof window.toggleDashboardView === 'function') {
                 window.toggleDashboardView();
             }

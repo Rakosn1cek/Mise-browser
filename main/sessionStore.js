@@ -17,7 +17,7 @@ let sessionFlushTimer = null;
 let sessionWriteInFlight = null;
 let inFlightSessionSnapshot = null;
 
-const SESSION_WORKSPACE_MAPS = ['workspaces', 'tab_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals'];
+const SESSION_WORKSPACE_MAPS = ['workspaces', 'tab_titles', 'tab_custom_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals'];
 const SNAPSHOT_FILE_RE = /^session\.snap-\d{8}-\d{6}\.json$/;
 const SNAPSHOT_COOLDOWN_MS = 10 * 60 * 1000;
 const persistedStateByPath = new Map();
@@ -87,7 +87,7 @@ function migrateLegacyPrivateWorkspace(sessionData) {
         delete sessionData.workspaces[oldKey];
 
         // Migrate tab metadata collections
-        for (const metaKey of ['tab_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals']) {
+        for (const metaKey of ['tab_titles', 'tab_custom_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals']) {
             if (sessionData[metaKey] && typeof sessionData[metaKey] === 'object' && sessionData[metaKey][oldKey]) {
                 sessionData[metaKey][targetName] = sessionData[metaKey][oldKey];
                 delete sessionData[metaKey][oldKey];
@@ -159,6 +159,19 @@ function sanitiseGlanceState(rawGlance, isCurrentPrivate) {
     return { open: true, url: scrubbedUrl, mode, geometry };
 }
 
+const MAX_CUSTOM_TAB_TITLE_CHARS = 120;
+
+function sanitiseSessionCustomTitle(raw) {
+    if (typeof raw !== 'string') return null;
+    const cleaned = raw
+        .normalize('NFC')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, MAX_CUSTOM_TAB_TITLE_CHARS);
+    return cleaned || null;
+}
+
 function sanitizeSessionForDisk(sessionData) {
     if (!sessionData || typeof sessionData !== 'object') return sessionData;
     const clone = { ...sessionData };
@@ -175,6 +188,8 @@ function sanitizeSessionForDisk(sessionData) {
                 const entry = sourceMap[ws];
                 if (key === 'workspaces' && Array.isArray(entry)) {
                     nextMap[ws] = entry.map(scrubSensitiveUrl);
+                } else if (key === 'tab_custom_titles' && Array.isArray(entry)) {
+                    nextMap[ws] = entry.map(sanitiseSessionCustomTitle);
                 } else if (key === 'tab_favicons' && Array.isArray(entry)) {
                     nextMap[ws] = entry.map((icon) => sanitiseSessionFavicon(icon, faviconBudget));
                 } else if (Array.isArray(entry)) {
@@ -806,6 +821,22 @@ function registerSessionIpc(ipcMain) {
                 }
                 if (visual.glyph !== undefined && (typeof visual.glyph !== 'string' || visual.glyph.length > 16)) {
                     return false;
+                }
+            }
+        }
+
+        if (sessionData.tab_custom_titles !== undefined) {
+            if (!sessionData.tab_custom_titles || typeof sessionData.tab_custom_titles !== 'object' || Array.isArray(sessionData.tab_custom_titles)) {
+                return false;
+            }
+            for (const [ws, titles] of Object.entries(sessionData.tab_custom_titles)) {
+                if (typeof ws !== 'string' || ws.length > 200 || !Array.isArray(titles)) {
+                    return false;
+                }
+                for (const item of titles) {
+                    if (item !== null && (typeof item !== 'string' || item.length > 256)) {
+                        return false;
+                    }
                 }
             }
         }

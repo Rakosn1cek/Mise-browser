@@ -1,5 +1,5 @@
 import { state, clearClosedTabsForWorkspace, migrateClosedTabsWorkspace } from '../state.js';
-import { focusActiveWebview, getWorkspacePartition, isReservedWorkspaceName } from '../utils.js';
+import { focusActiveWebview, getWorkspacePartition, isReservedWorkspaceName, getDisplayTabTitle } from '../utils.js';
 import { renderWorkspaceUI, switchTabFocus, spawnTabWithUrl, spawnNewBlankTab, handleTabRemoval, moveTabState, destroyGuestWebview } from '../webview.js';
 import { transferTab } from '../tabTransfer.js';
 import { ensureOverlayMounted, mountOverlaySync } from '../templateLoader.js';
@@ -110,6 +110,10 @@ export function renameWorkspace(oldName, newName, visual = null) {
         state.tabPinned[trimmed] = state.tabPinned[oldName];
         delete state.tabPinned[oldName];
     }
+    if (state.tabCustomTitles?.[oldName]) {
+        state.tabCustomTitles[trimmed] = state.tabCustomTitles[oldName];
+        delete state.tabCustomTitles[oldName];
+    }
     if (state.tabAudioMuted[oldName]) {
         state.tabAudioMuted[trimmed] = state.tabAudioMuted[oldName];
         delete state.tabAudioMuted[oldName];
@@ -121,6 +125,10 @@ export function renameWorkspace(oldName, newName, visual = null) {
     if (state.sessionState.tab_titles?.[oldName]) {
         state.sessionState.tab_titles[trimmed] = state.sessionState.tab_titles[oldName];
         delete state.sessionState.tab_titles[oldName];
+    }
+    if (state.sessionState.tab_custom_titles?.[oldName]) {
+        state.sessionState.tab_custom_titles[trimmed] = state.sessionState.tab_custom_titles[oldName];
+        delete state.sessionState.tab_custom_titles[oldName];
     }
     if (state.sessionState.tab_sleep_states?.[oldName]) {
         state.sessionState.tab_sleep_states[trimmed] = state.sessionState.tab_sleep_states[oldName];
@@ -191,9 +199,11 @@ export function deleteWorkspace(wsName) {
     delete state.tabActivityTimestamps[wsName];
     delete state.tabMediaAudible[wsName];
     delete state.tabPinned[wsName];
+    delete state.tabCustomTitles?.[wsName];
     delete state.tabAudioMuted[wsName];
     if (state.sessionState.tab_pinned?.[wsName]) delete state.sessionState.tab_pinned[wsName];
     if (state.sessionState.tab_titles?.[wsName]) delete state.sessionState.tab_titles[wsName];
+    if (state.sessionState.tab_custom_titles?.[wsName]) delete state.sessionState.tab_custom_titles[wsName];
     if (state.sessionState.tab_sleep_states?.[wsName]) delete state.sessionState.tab_sleep_states[wsName];
     if (state.sessionState.active_tabs?.[wsName] !== undefined) delete state.sessionState.active_tabs[wsName];
     if (state.sessionState.workspace_visuals?.[wsName]) delete state.sessionState.workspace_visuals[wsName];
@@ -482,7 +492,8 @@ export function buildDashboardTree(anchorWsName = null) {
             urls.forEach((url, idx) => {
                 const tabItem = document.createElement('div');
                 tabItem.className = 'dashboard-tab-item';
-                const cachedTitle = (state.activeTitlesCache[wsName] && state.activeTitlesCache[wsName][idx]) || url;
+                const fallbackTitle = (state.activeTitlesCache[wsName] && state.activeTitlesCache[wsName][idx]) || url;
+                const cachedTitle = getDisplayTabTitle(wsName, idx, fallbackTitle);
                 const isSleeping = state.tabSleepStates[wsName] && state.tabSleepStates[wsName][idx];
                 const isPinned = !!state.tabPinned?.[wsName]?.[idx];
                 const pinBadge = isPinned ? ' 📌' : '';

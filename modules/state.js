@@ -13,6 +13,7 @@ export const state = {
     tabMediaAudible: {},
     tabAudioMuted: {},
     tabPinned: {},
+    tabCustomTitles: {},
     tabFavicons: {},
     tabHistory: {},
     closedTabsByWorkspace: {},

@@ -272,4 +272,51 @@ export function prepareTerminalCommand(rawInputText) {
     return cleanCommand;
 }
 
+export const MAX_CUSTOM_TAB_TITLE_LENGTH = 120;
+
+// Sanitise a custom tab title by normalising, stripping control/BiDi chars, and capping length
+export function sanitizeCustomTabTitle(raw) {
+    if (typeof raw !== 'string') return null;
+    const cleaned = raw
+        .normalize('NFC')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, MAX_CUSTOM_TAB_TITLE_LENGTH);
+    return cleaned || null;
+}
+
+// Return true when a page title is empty or a transient/blank placeholder
+export function isBlankOrPlaceholderTitle(title) {
+    if (typeof title !== 'string') return true;
+    const trimmed = title.trim();
+    return !trimmed || trimmed.toLowerCase() === 'about:blank' || trimmed === 'Loading...';
+}
+
+export function getCustomTabTitle(wsName, idx) {
+    return sanitizeCustomTabTitle(
+        state.tabCustomTitles?.[wsName]?.[idx] ??
+        state.sessionState?.tab_custom_titles?.[wsName]?.[idx]
+    );
+}
+
+export function getDisplayTabTitle(wsName, idx, fallbackTitle = '') {
+    return getCustomTabTitle(wsName, idx) || fallbackTitle;
+}
+
+export function buildTabTooltip(customTitle, pageTitle, url, isNewTab = false) {
+    if (customTitle) {
+        const parts = [customTitle];
+        if (pageTitle && !isBlankOrPlaceholderTitle(pageTitle) && pageTitle !== customTitle) {
+            parts.push(`Original: ${pageTitle}`);
+        }
+        if (!isNewTab && url) {
+            parts.push(url);
+        }
+        return parts.join('\n');
+    }
+    return isNewTab ? pageTitle : `${pageTitle}\n${url}`;
+}
+
+
 
