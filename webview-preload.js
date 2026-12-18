@@ -1368,6 +1368,8 @@ function scrollPageTo(x, y) {
     }
 }
 
+const consumedNormalKeys = new Set();
+
 // Modal navigation engine keydown listener
 window.addEventListener('keydown', (e) => {
     if (!e || !e.isTrusted) return;
@@ -1461,6 +1463,8 @@ window.addEventListener('keydown', (e) => {
     const key = e.key;
 
     function consumeEvent(evt) {
+        const keyId = evt.code || evt.key;
+        if (keyId) consumedNormalKeys.add(keyId);
         evt.preventDefault();
         evt.stopPropagation();
         evt.stopImmediatePropagation();
@@ -1630,3 +1634,18 @@ window.addEventListener('keydown', (e) => {
             break;
     }
 }, true);
+
+window.addEventListener('keyup', (e) => {
+    if (!e || !e.isTrusted) return;
+    const keyId = e.code || e.key;
+    if (keyId && consumedNormalKeys.has(keyId)) {
+        consumedNormalKeys.delete(keyId);
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+    }
+}, true);
+
+window.addEventListener('blur', () => {
+    consumedNormalKeys.clear();
+});

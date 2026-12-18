@@ -5,30 +5,179 @@
     // Preserved left-hand cluster: avoids standard hjkl and vim navigation keys
     const charset = ['q', 'w', 'e', 'a', 's', 'd', 'z', 'x', 'c', 'r', 'f', 'v'];
 
-    function collectInteractiveElements(root) {
-        const selector = 'a, button, input, textarea, select, details, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="switch"], [role="option"], [contenteditable="true"], [tabindex]:not([tabindex="-1"]), [onclick]';
-        const elements = [];
+    const SEMANTIC_SELECTOR = 'a, button, input, textarea, select, details, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="treeitem"], [role="checkbox"], [role="radio"], [role="switch"], [role="option"], [contenteditable="true"], [tabindex]:not([tabindex="-1"]), [onclick]';
+    const SKIP_SUBTREE_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'TITLE']);
+    const SKIP_POINTER_TAGS = new Set(['HTML', 'BODY', 'SVG', 'PATH', 'G', 'CIRCLE', 'RECT', 'LINE', 'POLYGON', 'POLYLINE', 'ELLIPSE', 'DEFS', 'CLIPPATH', 'MASK', 'USE', 'STOP', 'LINEARGRADIENT', 'RADIALGRADIENT', 'SYMBOL', 'FILTER', 'DESC', 'BR', 'HR', 'WBR', 'SOURCE', 'TRACK', 'PARAM', 'IFRAME']);
 
-        function traverse(node) {
-            if (!node) return;
-            if (node.nodeType === 1) {
-                if (node.matches && node.matches(selector)) {
-                    elements.push(node);
+    const suppressedKeyups = new Set();
+
+    document.addEventListener('keyup', (e) => {
+        if (!e || !e.isTrusted) return;
+        const keyId = e.code || e.key;
+        if (document.getElementById('mise-hint-layer') || (keyId && suppressedKeyups.has(keyId))) {
+            if (keyId) suppressedKeyups.delete(keyId);
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+        }
+    }, true);
+
+    window.addEventListener('blur', () => suppressedKeyups.clear());
+
+    function isElementHiddenByStyle(el, style) {
+        if (style) {
+            if (
+                style.display === 'none' ||
+                style.visibility === 'hidden' ||
+                style.visibility === 'collapse' ||
+                parseFloat(style.opacity) === 0 ||
+                style.pointerEvents === 'none'
+            ) {
+                return true;
+            }
+        }
+        if (typeof el.checkVisibility === 'function') {
+            try {
+                if (!el.checkVisibility({
+                    checkOpacity: true,
+                    checkVisibilityCSS: true,
+                    opacityProperty: true,
+                    visibilityProperty: true,
+                    contentVisibilityAuto: true
+                })) {
+                    return true;
                 }
-                // Recursively penetrate open shadow roots in Web Components
-                if (node.shadowRoot) {
-                    traverse(node.shadowRoot);
+            } catch (err) {}
+        }
+        return false;
+    }
+
+    function isRelatedAcrossShadow(container, target) {
+        if (!container || !target) return false;
+        if (container === target) return true;
+        if (typeof container.contains === 'function' && container.contains(target)) {
+            return true;
+        }
+        let cur = target;
+        while (cur) {
+            if (cur === container) return true;
+            cur = cur.parentNode || cur.host;
+        }
+        return false;
+    }
+
+    function getVisibleRect(el) {
+        if (typeof el.getBoundingClientRect !== 'function') return null;
+        let rect = el.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+
+        if (typeof el.getClientRects === 'function') {
+            const clientRects = el.getClientRects();
+            if (clientRects && clientRects.length > 1) {
+                for (let i = 0; i < clientRects.length; i++) {
+                    const cr = clientRects[i];
+                    if (
+                        cr.width > 0 && cr.height > 0 &&
+                        cr.bottom > 0 && cr.top < window.innerHeight &&
+                        cr.right > 0 && cr.left < window.innerWidth
+                    ) {
+                        rect = cr;
+                        break;
+                    }
                 }
             }
+        }
+
+        const left = Math.max(0, rect.left);
+        const top = Math.max(0, rect.top);
+        const right = Math.min(window.innerWidth, rect.right);
+        const bottom = Math.min(window.innerHeight, rect.bottom);
+        const width = right - left;
+        const height = bottom - top;
+
+        if (width < 2 || height < 2) return null;
+        return { left, top, right, bottom, width, height };
+    }
+
+    function isElementVisibleAtPoint(el, visRect) {
+        const rootNode = typeof el.getRootNode === 'function' ? el.getRootNode() : null;
+        const hitRoot = (rootNode && typeof rootNode.elementFromPoint === 'function') ? rootNode : document;
+        if (typeof hitRoot.elementFromPoint !== 'function') return true;
+
+        const cx = visRect.left + visRect.width / 2;
+        const cy = visRect.top + visRect.height / 2;
+        const hit = hitRoot.elementFromPoint(cx, cy);
+        if (hit) {
+            if (isRelatedAcrossShadow(el, hit)) return true;
+            if (
+                el.id &&
+                hit.tagName &&
+                hit.tagName.toUpperCase() === 'LABEL' &&
+                typeof hit.getAttribute === 'function' &&
+                hit.getAttribute('for') === el.id
+            ) {
+                return true;
+            }
+        }
+
+        const ix = visRect.left + Math.min(4, visRect.width / 4);
+        const iy = visRect.top + Math.min(4, visRect.height / 4);
+        const insetHit = hitRoot.elementFromPoint(ix, iy);
+        return !!(insetHit && isRelatedAcrossShadow(el, insetHit));
+    }
+
+    function collectInteractiveElements(root) {
+        const semantic = [];
+        const pointer = [];
+
+        function traverse(node, parentCursorPointer) {
+            if (!node) return;
+            let nextCursorPointer = parentCursorPointer;
+
+            if (node.nodeType === 1) {
+                const tag = node.tagName ? node.tagName.toUpperCase() : '';
+                if (SKIP_SUBTREE_TAGS.has(tag)) return;
+
+                let style = null;
+                try {
+                    style = window.getComputedStyle(node);
+                } catch (err) {}
+
+                // Prune subtrees hidden at container level (for example hover-only toolbars)
+                if (style && (style.display === 'none' || parseFloat(style.opacity) === 0 || style.contentVisibility === 'hidden')) {
+                    return;
+                }
+
+                const isPointer = !!(style && style.cursor === 'pointer');
+                const isSemantic = !!(node.matches && node.matches(SEMANTIC_SELECTOR));
+
+                if (isSemantic) {
+                    if (!isElementHiddenByStyle(node, style)) {
+                        semantic.push(node);
+                    }
+                } else if (isPointer && !parentCursorPointer && !SKIP_POINTER_TAGS.has(tag)) {
+                    if (!isElementHiddenByStyle(node, style)) {
+                        pointer.push(node);
+                    }
+                }
+
+                nextCursorPointer = isPointer;
+
+                // Recursively penetrate open shadow roots in Web Components
+                if (node.shadowRoot) {
+                    traverse(node.shadowRoot, nextCursorPointer);
+                }
+            }
+
             let child = node.firstElementChild;
             while (child) {
-                traverse(child);
+                traverse(child, nextCursorPointer);
                 child = child.nextElementSibling;
             }
         }
 
-        traverse(root);
-        return elements;
+        traverse(root, false);
+        return { semantic, pointer };
     }
 
     function generateHintCodes(count, alphabet) {
@@ -56,12 +205,12 @@
     window.toggleHints = function(options) {
         const mode = (typeof options === 'string') ? options : (options && options.mode ? options.mode : 'click');
         const existing = document.getElementById('mise-hint-layer');
-        if (existing) { 
+        if (existing) {
             const currentMode = existing.dataset.mode || 'click';
             if (typeof window.hintCleanup === 'function') {
                 window.hintCleanup();
             } else {
-                existing.remove(); 
+                existing.remove();
                 if (window.hintKeyListener) {
                     document.removeEventListener('keydown', window.hintKeyListener, true);
                 }
@@ -71,37 +220,41 @@
             }
         }
 
-        const candidates = collectInteractiveElements(document);
-        
+        const { semantic, pointer } = collectInteractiveElements(document);
+
         const visible = [];
         const seenRects = [];
 
-        candidates.forEach(el => {
-            const rect = el.getBoundingClientRect();
-            if (rect.width <= 0 || rect.height <= 0) return;
-            
-            // Standard viewport intersection check
-            if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) {
-                return;
-            }
-
-            try {
-                const style = window.getComputedStyle(el);
-                if (style.visibility === 'hidden' || style.display === 'none' || parseFloat(style.opacity) === 0) {
-                    return;
-                }
-            } catch (err) {}
-
-            // Deduplicate overlapping parent/child clickables at identical coordinates
-            const isDuplicate = seenRects.some(r => 
-                Math.abs(r.left - rect.left) < 5 && 
+        function isDuplicateRect(rect) {
+            return seenRects.some(r =>
+                Math.abs(r.left - rect.left) < 5 &&
                 Math.abs(r.top - rect.top) < 5 &&
                 Math.abs(r.width - rect.width) < 5 &&
                 Math.abs(r.height - rect.height) < 5
             );
-            if (!isDuplicate) {
-                seenRects.push(rect);
-                visible.push({ el, rect });
+        }
+
+        // Pass 1: Semantic interactive elements take precedence over wrapper containers
+        semantic.forEach(el => {
+            const visRect = getVisibleRect(el);
+            if (!visRect) return;
+            if (!isElementVisibleAtPoint(el, visRect)) return;
+            if (!isDuplicateRect(visRect)) {
+                seenRects.push(visRect);
+                visible.push({ el, rect: visRect });
+            }
+        });
+
+        // Pass 2: Fallback clickable rows styled with cursor: pointer
+        pointer.forEach(el => {
+            const visRect = getVisibleRect(el);
+            if (!visRect) return;
+            if (visRect.width > window.innerWidth * 0.8 && visRect.height > window.innerHeight * 0.5) return;
+            if (visible.some(v => el !== v.el && isRelatedAcrossShadow(el, v.el))) return;
+            if (!isElementVisibleAtPoint(el, visRect)) return;
+            if (!isDuplicateRect(visRect)) {
+                seenRects.push(visRect);
+                visible.push({ el, rect: visRect });
             }
         });
 
@@ -166,6 +319,9 @@
 
         window.hintKeyListener = function(e) {
             if (!e || !e.isTrusted) return;
+            const keyId = e.code || e.key;
+            if (keyId) suppressedKeyups.add(keyId);
+
             if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
