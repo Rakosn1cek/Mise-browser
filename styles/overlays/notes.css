@@ -17,7 +17,7 @@
     position: relative;
     width: min(940px, 92vw);
     height: min(720px, 86vh);
-    background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
+    background-color: color-mix(in srgb, var(--bg-overlay) var(--overlay-opacity, 100%), transparent);
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 18px;
@@ -358,7 +358,7 @@ body.overlay-translucent:not(.no-gpu) #NotesContent {
     padding: 10px 12px;
     border-radius: 6px;
     border: 1px solid transparent;
-    background: color-mix(in srgb, var(--bg-sidebar) 65%, var(--bg-main));
+    background: color-mix(in srgb, var(--bg-overlay) 65%, var(--bg-main));
     cursor: pointer;
     transition: background-color 0.14s ease, border-color 0.14s ease;
 }
@@ -589,7 +589,7 @@ body.overlay-translucent:not(.no-gpu) #NotesContent {
 
 .notes-submodal-card {
     width: min(440px, 100%);
-    background: var(--bg-sidebar);
+    background: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: 9px;
     padding: 18px;
@@ -789,7 +789,7 @@ body.overlay-translucent:not(.no-gpu) #NotesContent {
 }
 
 #NotesMarkdownView code {
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     color: var(--accent);
     padding: 2px 6px;
     border-radius: 4px;
@@ -865,7 +865,7 @@ body.zen-mode #Sidebar {
 
 .reminder-alert-card {
     width: 100%;
-    background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
+    background-color: color-mix(in srgb, var(--bg-overlay) var(--overlay-opacity, 100%), transparent);
     border: 2px solid var(--accent);
     border-radius: 12px;
     padding: 24px 26px;

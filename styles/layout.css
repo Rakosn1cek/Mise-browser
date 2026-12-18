@@ -6,6 +6,11 @@ body, html {
     background-color: var(--bg-main);
 }
 
+html.sidebar-alpha,
+body.sidebar-alpha {
+    background-color: transparent !important;
+}
+
 .main-container {
     display: flex;
     width: 100vw;

@@ -11,17 +11,23 @@ const DEFAULT_THEME_COLORS = {
         accent: '#7aa2f7',
         bg_main: '#1a1b26',
         bg_sidebar: '#16161e',
+        bg_overlay: '#16161e',
         text: '#c0caf5',
         sidebar_opacity: 100,
-        overlay_opacity: 100
+        overlay_opacity: 100,
+        sidebar_blur: true,
+        overlay_blur: true
     },
     light: {
         accent: '#6d3b09',
         bg_main: '#e5e5e5',
         bg_sidebar: '#d4d4d4',
+        bg_overlay: '#d4d4d4',
         text: '#1a1a1a',
         sidebar_opacity: 100,
-        overlay_opacity: 100
+        overlay_opacity: 100,
+        sidebar_blur: true,
+        overlay_blur: true
     }
 };
 
@@ -120,8 +126,9 @@ const VALID_THREAT_TIERS = new Set(['standard', 'strict']);
 const TRANSLATION_LANG_REGEX = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 const ALLOWED_THEME_MODES = new Set(['dark', 'light']);
 const THEME_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
-const THEME_COLOR_KEYS = new Set(['accent', 'bg_main', 'bg_sidebar', 'text']);
+const THEME_COLOR_KEYS = new Set(['accent', 'bg_main', 'bg_sidebar', 'bg_overlay', 'text']);
 const THEME_OPACITY_KEYS = new Set(['sidebar_opacity', 'overlay_opacity']);
+const THEME_BOOL_KEYS = new Set(['sidebar_blur', 'overlay_blur']);
 const SEARCH_ALIAS_KEY_REGEX = /^[A-Za-z0-9_-]{1,16}$/;
 const FILTER_LIST_BOOL_KEYS = ['easylist', 'easyprivacy', 'annoyances', 'social'];
 
@@ -381,6 +388,8 @@ function validateThemeColors(tc) {
                 if (typeof val !== 'string' || !THEME_HEX_REGEX.test(val)) return false;
             } else if (THEME_OPACITY_KEYS.has(prop)) {
                 if (!Number.isInteger(val) || val < 0 || val > 100) return false;
+            } else if (THEME_BOOL_KEYS.has(prop)) {
+                if (typeof val !== 'boolean') return false;
             } else {
                 return false;
             }
@@ -964,6 +973,12 @@ function computeAdaptiveEngineProfile({ totalMemBytes, cpuCount, platform, cfg }
     };
 }
 
+function shouldEnableTransparentWindow(cfg) {
+    const darkOpacity = cfg?.theme_colors?.dark?.sidebar_opacity ?? DEFAULT_THEME_COLORS.dark.sidebar_opacity;
+    const lightOpacity = cfg?.theme_colors?.light?.sidebar_opacity ?? DEFAULT_THEME_COLORS.light.sidebar_opacity;
+    return Number(darkOpacity) < 100 || Number(lightOpacity) < 100;
+}
+
 module.exports = {
     DEFAULT_THEME_COLORS,
     DEFAULT_FILTER_LISTS,
@@ -986,5 +1001,6 @@ module.exports = {
     validateTranslationEndpoint,
     normalizeEmailHandler,
     buildEmailComposeUrl,
-    computeAdaptiveEngineProfile
+    computeAdaptiveEngineProfile,
+    shouldEnableTransparentWindow
 };

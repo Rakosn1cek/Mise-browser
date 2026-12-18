@@ -9,7 +9,7 @@
     max-height: min(55vh, 420px);
     display: flex;
     flex-direction: column;
-    background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
+    background-color: color-mix(in srgb, var(--bg-overlay) var(--overlay-opacity, 100%), transparent);
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -157,7 +157,7 @@ body.overlay-translucent:not(.no-gpu) .translation-warning-modal {
 .translation-warning-dialog {
     width: 100%;
     max-width: 460px;
-    background: var(--bg-sidebar);
+    background: var(--bg-overlay);
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: 10px;

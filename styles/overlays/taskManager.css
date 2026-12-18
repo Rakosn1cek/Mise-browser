@@ -130,7 +130,7 @@ body.no-gpu .task-manager-overlay {
 }
 
 .task-manager-stat-card {
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 14px 16px;
@@ -159,7 +159,7 @@ body.no-gpu .task-manager-overlay {
 }
 
 .task-manager-storage-section {
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: 8px;
     display: flex;
@@ -170,7 +170,7 @@ body.no-gpu .task-manager-overlay {
 
 .task-manager-storage-header {
     width: 100%;
-    background: color-mix(in srgb, var(--bg-main) 75%, var(--bg-sidebar));
+    background: color-mix(in srgb, var(--bg-main) 75%, var(--bg-overlay));
     border: none;
     color: var(--text);
     padding: 9px 16px;
@@ -246,7 +246,7 @@ body.no-gpu .task-manager-overlay {
     padding: 7px 10px;
     border-radius: 6px;
     border: 1px solid var(--border);
-    background-color: color-mix(in srgb, var(--bg-main) 45%, var(--bg-sidebar));
+    background-color: color-mix(in srgb, var(--bg-main) 45%, var(--bg-overlay));
     font-size: 12px;
 }
 
@@ -319,7 +319,7 @@ body.no-gpu .task-manager-overlay {
 }
 
 .task-manager-list-container {
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: 8px;
     display: flex;
@@ -342,7 +342,7 @@ body.no-gpu .task-manager-overlay {
     color: var(--text);
     opacity: 0.65;
     border-bottom: 1px solid var(--border);
-    background-color: color-mix(in srgb, var(--bg-main) 75%, var(--bg-sidebar));
+    background-color: color-mix(in srgb, var(--bg-main) 75%, var(--bg-overlay));
 }
 
 .task-manager-tab-list {
@@ -362,7 +362,7 @@ body.no-gpu .task-manager-overlay {
     padding: 8px 10px;
     border-radius: 6px;
     border: 1px solid transparent;
-    background-color: color-mix(in srgb, var(--bg-sidebar) 55%, transparent);
+    background-color: color-mix(in srgb, var(--bg-overlay) 55%, transparent);
     cursor: pointer;
     transition: background-color 0.12s ease, border-color 0.12s ease;
     font-size: 12.5px;
@@ -374,7 +374,7 @@ body.no-gpu .task-manager-overlay {
 }
 
 .task-manager-row.selected {
-    background-color: color-mix(in srgb, var(--accent) 16%, var(--bg-sidebar));
+    background-color: color-mix(in srgb, var(--accent) 16%, var(--bg-overlay));
     border-color: var(--accent);
 }
 

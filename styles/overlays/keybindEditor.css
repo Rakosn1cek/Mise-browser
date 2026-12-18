@@ -66,7 +66,7 @@
 
 .keybinds-filter-chips .palette-filter-chip:focus-visible {
     border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--bg-sidebar), 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+    box-shadow: 0 0 0 1px var(--bg-overlay), 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .keybinds-toolbar-actions {
@@ -82,7 +82,7 @@
 .keybinds-chip-remove:focus-visible,
 .keybinds-banner-btn:focus-visible {
     border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--bg-sidebar), 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+    box-shadow: 0 0 0 1px var(--bg-overlay), 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .keybinds-danger-btn {
@@ -146,7 +146,7 @@
     font-size: 11px;
     border-radius: 4px;
     border: 1px solid var(--border);
-    background: var(--bg-sidebar);
+    background: var(--bg-overlay);
     color: var(--text);
     cursor: pointer;
 }
@@ -196,7 +196,7 @@
     justify-content: space-between;
     gap: 14px;
     padding: 8px 10px;
-    background: color-mix(in srgb, var(--bg-main) 65%, var(--bg-sidebar));
+    background: color-mix(in srgb, var(--bg-main) 65%, var(--bg-overlay));
     border: 1px solid var(--border);
     border-radius: 6px;
     transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -277,7 +277,7 @@
 .keybinds-chip {
     display: inline-flex;
     align-items: center;
-    background: var(--bg-sidebar);
+    background: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: 4px;
     overflow: hidden;
@@ -373,7 +373,7 @@
     gap: 4px;
     padding: 4px 8px;
     font-size: 11px;
-    background: var(--bg-sidebar);
+    background: var(--bg-overlay);
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: 4px;

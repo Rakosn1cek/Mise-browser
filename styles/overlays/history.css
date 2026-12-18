@@ -17,7 +17,7 @@
 
 .history-card {
     width: 600px;
-    background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
+    background-color: color-mix(in srgb, var(--bg-overlay) var(--overlay-opacity, 100%), transparent);
     border: 1px solid var(--border);
     border-top: none;
     border-radius: 0 0 8px 8px;

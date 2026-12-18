@@ -1,22 +1,30 @@
 // modules/theme.js
 // Custom visual palette and opacity controller for Mise Browser
 
+import { openColorPickerPopover, closeColorPickerPopover, syncColorPickerPopover } from './colorPickerPopover.js';
+
 export const DEFAULT_THEME_COLORS = {
     dark: {
         accent: '#7aa2f7',
         bg_main: '#1a1b26',
         bg_sidebar: '#16161e',
+        bg_overlay: '#16161e',
         text: '#c0caf5',
         sidebar_opacity: 100,
-        overlay_opacity: 100
+        overlay_opacity: 100,
+        sidebar_blur: true,
+        overlay_blur: true
     },
     light: {
         accent: '#6d3b09',
         bg_main: '#e5e5e5',
         bg_sidebar: '#d4d4d4',
+        bg_overlay: '#d4d4d4',
         text: '#1a1a1a',
         sidebar_opacity: 100,
-        overlay_opacity: 100
+        overlay_opacity: 100,
+        sidebar_blur: true,
+        overlay_blur: true
     }
 };
 
@@ -58,6 +66,27 @@ function getCurrentThemeMode() {
     return document.body.classList.contains('light-mode') ? 'light' : 'dark';
 }
 
+export function parseColorToHex(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const clean = raw.trim();
+    const hex6 = clean.match(/^#?([0-9a-fA-F]{6})$/);
+    if (hex6) return `#${hex6[1].toLowerCase()}`;
+
+    const hex3 = clean.match(/^#?([0-9a-fA-F]{3})$/);
+    if (hex3) {
+        const [r, g, b] = hex3[1].toLowerCase().split('');
+        return `#${r}${r}${g}${g}${b}${b}`;
+    }
+
+    const rgb = clean.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+)?\s*\)$/i);
+    if (rgb) {
+        const toHex = (n) => Math.max(0, Math.min(255, Number.parseInt(n, 10))).toString(16).padStart(2, '0');
+        return `#${toHex(rgb[1])}${toHex(rgb[2])}${toHex(rgb[3])}`;
+    }
+
+    return null;
+}
+
 function normalizeHexColor(val, fallback) {
     if (!val || typeof val !== 'string') return fallback;
     const clean = val.trim();
@@ -70,13 +99,19 @@ export function getActiveThemeColors(cfg, modeOverride = null) {
     const defaults = DEFAULT_THEME_COLORS[mode];
     const userTheme = cfg?.theme_colors?.[mode] || {};
 
+    const rawSidebarOpacity = Number.parseInt(userTheme.sidebar_opacity ?? defaults.sidebar_opacity, 10);
+    const rawOverlayOpacity = Number.parseInt(userTheme.overlay_opacity ?? defaults.overlay_opacity, 10);
+
     return {
         accent: normalizeHexColor(userTheme.accent, defaults.accent),
         bg_main: normalizeHexColor(userTheme.bg_main, defaults.bg_main),
         bg_sidebar: normalizeHexColor(userTheme.bg_sidebar, defaults.bg_sidebar),
+        bg_overlay: normalizeHexColor(userTheme.bg_overlay, defaults.bg_overlay),
         text: normalizeHexColor(userTheme.text, defaults.text),
-        sidebar_opacity: Math.max(40, Math.min(100, parseInt(userTheme.sidebar_opacity ?? defaults.sidebar_opacity, 10))),
-        overlay_opacity: Math.max(40, Math.min(100, parseInt(userTheme.overlay_opacity ?? defaults.overlay_opacity, 10)))
+        sidebar_opacity: Math.max(5, Math.min(100, Number.isFinite(rawSidebarOpacity) ? rawSidebarOpacity : defaults.sidebar_opacity)),
+        overlay_opacity: Math.max(5, Math.min(100, Number.isFinite(rawOverlayOpacity) ? rawOverlayOpacity : defaults.overlay_opacity)),
+        sidebar_blur: typeof userTheme.sidebar_blur === 'boolean' ? userTheme.sidebar_blur : defaults.sidebar_blur,
+        overlay_blur: typeof userTheme.overlay_blur === 'boolean' ? userTheme.overlay_blur : defaults.overlay_blur
     };
 }
 
@@ -87,15 +122,23 @@ function setVisualProperty(prop, value) {
     }
 }
 
-function updateOverlayTranslucencyClass(opacity) {
+function updateOverlayTranslucencyClass(opacity, blurEnabled = true) {
     if (typeof document !== 'undefined' && document.body && document.body.classList) {
-        document.body.classList.toggle('overlay-translucent', Number(opacity) < 100);
+        document.body.classList.toggle('overlay-translucent', Boolean(blurEnabled) && Number(opacity) < 100);
     }
 }
 
-function updateSidebarTranslucencyClass(opacity) {
+function updateSidebarTranslucencyClass(opacity, blurEnabled = true) {
     if (typeof document !== 'undefined' && document.body && document.body.classList) {
-        document.body.classList.toggle('sidebar-translucent', Number(opacity) < 100);
+        document.body.classList.toggle('sidebar-translucent', Boolean(blurEnabled) && Number(opacity) < 100);
+    }
+}
+
+function updateSidebarAlphaClass(opacity) {
+    const isAlpha = Number(opacity) < 100;
+    if (typeof document !== 'undefined') {
+        document.documentElement?.classList?.toggle?.('sidebar-alpha', isAlpha);
+        document.body?.classList?.toggle?.('sidebar-alpha', isAlpha);
     }
 }
 
@@ -127,11 +170,13 @@ export function applyThemeVisuals(cfg = null, modeOverride = null) {
     setVisualProperty('--accent', colors.accent);
     setVisualProperty('--bg-main', colors.bg_main);
     setVisualProperty('--bg-sidebar', colors.bg_sidebar);
+    setVisualProperty('--bg-overlay', colors.bg_overlay);
     setVisualProperty('--text', colors.text);
     setVisualProperty('--sidebar-opacity', `${colors.sidebar_opacity}%`);
     setVisualProperty('--overlay-opacity', `${colors.overlay_opacity}%`);
-    updateSidebarTranslucencyClass(colors.sidebar_opacity);
-    updateOverlayTranslucencyClass(colors.overlay_opacity);
+    updateSidebarTranslucencyClass(colors.sidebar_opacity, colors.sidebar_blur);
+    updateSidebarAlphaClass(colors.sidebar_opacity);
+    updateOverlayTranslucencyClass(colors.overlay_opacity, colors.overlay_blur);
     updateGpuCompositingClass(Boolean((cfg || cachedThemeConfig)?.disable_gpu));
 
     renderAccentSwatches(mode, colors.accent);
@@ -194,6 +239,11 @@ export function syncVisualSettingsInputs(cfg = null) {
     if (bgSidebarPicker) bgSidebarPicker.value = colors.bg_sidebar;
     if (bgSidebarText) bgSidebarText.value = colors.bg_sidebar.toUpperCase();
 
+    const bgOverlayPicker = document.getElementById('setting-bg-overlay-picker');
+    const bgOverlayText = document.getElementById('setting-bg-overlay-text');
+    if (bgOverlayPicker) bgOverlayPicker.value = colors.bg_overlay;
+    if (bgOverlayText) bgOverlayText.value = colors.bg_overlay.toUpperCase();
+
     const bgMainPicker = document.getElementById('setting-bg-main-picker');
     const bgMainText = document.getElementById('setting-bg-main-text');
     if (bgMainPicker) bgMainPicker.value = colors.bg_main;
@@ -209,10 +259,16 @@ export function syncVisualSettingsInputs(cfg = null) {
     if (sidebarSlider) sidebarSlider.value = colors.sidebar_opacity;
     if (sidebarVal) sidebarVal.textContent = `${colors.sidebar_opacity}%`;
 
+    const sidebarBlurToggle = document.getElementById('setting-sidebar-blur-toggle');
+    if (sidebarBlurToggle) sidebarBlurToggle.checked = colors.sidebar_blur;
+
     const overlaySlider = document.getElementById('setting-overlay-opacity-slider');
     const overlayVal = document.getElementById('setting-overlay-opacity-val');
     if (overlaySlider) overlaySlider.value = colors.overlay_opacity;
     if (overlayVal) overlayVal.textContent = `${colors.overlay_opacity}%`;
+
+    const overlayBlurToggle = document.getElementById('setting-overlay-blur-toggle');
+    if (overlayBlurToggle) overlayBlurToggle.checked = colors.overlay_blur;
 
     highlightActiveSwatch(colors.accent);
 }
@@ -222,33 +278,89 @@ export function setupVisualSettingsListeners() {
         const picker = document.getElementById(pickerId);
         const text = document.getElementById(textId);
         if (!picker || !text) return;
+        if (picker.dataset && picker.dataset.colorPairBound === 'true') return;
+        if (picker.dataset) picker.dataset.colorPairBound = 'true';
 
-        picker.addEventListener('input', (e) => {
-            const hex = e.target.value.toLowerCase();
-            text.value = hex.toUpperCase();
-            setVisualProperty(cssVar, hex);
-            if (configKey === 'accent') highlightActiveSwatch(hex);
+        let lastAppliedHex = parseColorToHex(picker.value) || parseColorToHex(text.value) || '';
+
+        const applyHex = (hex, { syncPicker = true, syncText = true } = {}) => {
+            if (!hex) return;
+            const lower = hex.toLowerCase();
+            if (syncPicker && picker.value !== lower) picker.value = lower;
+            if (syncText && text.value !== lower.toUpperCase()) text.value = lower.toUpperCase();
+
+            const currentProp = document.documentElement?.style?.getPropertyValue?.(cssVar)?.trim().toLowerCase() || '';
+            if (lower === lastAppliedHex && currentProp === lower) return;
+
+            lastAppliedHex = lower;
+            setVisualProperty(cssVar, lower);
+            if (configKey === 'accent') highlightActiveSwatch(lower);
             persistThemeConfig((modeConfig) => {
-                modeConfig[configKey] = hex;
+                modeConfig[configKey] = lower;
             });
+        };
+
+        const handlePickerUpdate = (e) => {
+            const hex = parseColorToHex(e?.target?.value ?? picker.value);
+            if (hex) applyHex(hex, { syncPicker: false, syncText: true });
+        };
+
+        const openPopover = (e) => {
+            e.preventDefault?.();
+            const currentHex = parseColorToHex(picker.value) || parseColorToHex(text.value) || '#16161e';
+            openColorPickerPopover(picker, currentHex, (hex) => {
+                applyHex(hex, { syncPicker: true, syncText: true });
+            });
+        };
+
+        picker.addEventListener('click', openPopover);
+        picker.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') openPopover(e);
         });
+        picker.addEventListener('input', handlePickerUpdate);
+        picker.addEventListener('change', handlePickerUpdate);
+        picker.addEventListener('blur', handlePickerUpdate);
 
         text.addEventListener('input', (e) => {
-            let val = e.target.value.trim();
-            if (!val.startsWith('#')) val = '#' + val;
-            if (/^#[0-9a-fA-F]{6}$/.test(val)) {
-                picker.value = val;
-                setVisualProperty(cssVar, val);
-                if (configKey === 'accent') highlightActiveSwatch(val);
-                persistThemeConfig((modeConfig) => {
-                    modeConfig[configKey] = val.toLowerCase();
-                });
+            const hex = parseColorToHex(e?.target?.value ?? text.value);
+            if (hex) {
+                applyHex(hex, { syncPicker: true, syncText: false });
+                syncColorPickerPopover(picker, hex);
+            }
+        });
+
+        text.addEventListener('change', (e) => {
+            const hex = parseColorToHex(e?.target?.value ?? text.value);
+            if (hex) {
+                applyHex(hex, { syncPicker: true, syncText: true });
+                syncColorPickerPopover(picker, hex);
+            }
+        });
+
+        text.addEventListener('blur', () => {
+            const hex = parseColorToHex(text.value);
+            if (hex) {
+                applyHex(hex, { syncPicker: true, syncText: true });
+            } else if (lastAppliedHex) {
+                text.value = lastAppliedHex.toUpperCase();
+            }
+        });
+
+        text.addEventListener('paste', (e) => {
+            const pasted = e?.clipboardData?.getData?.('text');
+            if (typeof pasted !== 'string' || pasted.length === 0) return;
+            e.preventDefault?.();
+            const hex = parseColorToHex(pasted);
+            if (hex) {
+                applyHex(hex, { syncPicker: true, syncText: true });
+                syncColorPickerPopover(picker, hex);
             }
         });
     }
 
     bindColorPair('setting-accent-color-picker', 'setting-accent-color-text', '--accent', 'accent');
     bindColorPair('setting-bg-sidebar-picker', 'setting-bg-sidebar-text', '--bg-sidebar', 'bg_sidebar');
+    bindColorPair('setting-bg-overlay-picker', 'setting-bg-overlay-text', '--bg-overlay', 'bg_overlay');
     bindColorPair('setting-bg-main-picker', 'setting-bg-main-text', '--bg-main', 'bg_main');
     bindColorPair('setting-text-color-picker', 'setting-text-color-text', '--text', 'text');
 
@@ -276,27 +388,51 @@ export function setupVisualSettingsListeners() {
 
     const sidebarSlider = document.getElementById('setting-sidebar-opacity-slider');
     const sidebarVal = document.getElementById('setting-sidebar-opacity-val');
+    const sidebarBlurToggle = document.getElementById('setting-sidebar-blur-toggle');
     if (sidebarSlider) {
         sidebarSlider.addEventListener('input', (e) => {
             const val = parseInt(e.target.value, 10);
             if (sidebarVal) sidebarVal.textContent = `${val}%`;
             setVisualProperty('--sidebar-opacity', `${val}%`);
+            updateSidebarTranslucencyClass(val, sidebarBlurToggle ? sidebarBlurToggle.checked : true);
+            updateSidebarAlphaClass(val);
             persistThemeConfig((modeConfig) => {
                 modeConfig.sidebar_opacity = val;
+            });
+        });
+    }
+    if (sidebarBlurToggle) {
+        sidebarBlurToggle.addEventListener('change', (e) => {
+            const enabled = Boolean(e.target.checked);
+            const currentOpacity = parseInt(sidebarSlider?.value ?? '100', 10);
+            updateSidebarTranslucencyClass(currentOpacity, enabled);
+            persistThemeConfig((modeConfig) => {
+                modeConfig.sidebar_blur = enabled;
             });
         });
     }
 
     const overlaySlider = document.getElementById('setting-overlay-opacity-slider');
     const overlayVal = document.getElementById('setting-overlay-opacity-val');
+    const overlayBlurToggle = document.getElementById('setting-overlay-blur-toggle');
     if (overlaySlider) {
         overlaySlider.addEventListener('input', (e) => {
             const val = parseInt(e.target.value, 10);
             if (overlayVal) overlayVal.textContent = `${val}%`;
             setVisualProperty('--overlay-opacity', `${val}%`);
-            updateOverlayTranslucencyClass(val);
+            updateOverlayTranslucencyClass(val, overlayBlurToggle ? overlayBlurToggle.checked : true);
             persistThemeConfig((modeConfig) => {
                 modeConfig.overlay_opacity = val;
+            });
+        });
+    }
+    if (overlayBlurToggle) {
+        overlayBlurToggle.addEventListener('change', (e) => {
+            const enabled = Boolean(e.target.checked);
+            const currentOpacity = parseInt(overlaySlider?.value ?? '100', 10);
+            updateOverlayTranslucencyClass(currentOpacity, enabled);
+            persistThemeConfig((modeConfig) => {
+                modeConfig.overlay_blur = enabled;
             });
         });
     }
@@ -304,16 +440,20 @@ export function setupVisualSettingsListeners() {
     const resetBtn = document.getElementById('setting-reset-theme-btn');
     if (resetBtn) {
         resetBtn.addEventListener('click', async () => {
+            closeColorPickerPopover();
             const mode = getCurrentThemeMode();
             const defaults = DEFAULT_THEME_COLORS[mode];
 
             setVisualProperty('--accent', defaults.accent);
             setVisualProperty('--bg-main', defaults.bg_main);
             setVisualProperty('--bg-sidebar', defaults.bg_sidebar);
+            setVisualProperty('--bg-overlay', defaults.bg_overlay);
             setVisualProperty('--text', defaults.text);
             setVisualProperty('--sidebar-opacity', `${defaults.sidebar_opacity}%`);
             setVisualProperty('--overlay-opacity', `${defaults.overlay_opacity}%`);
-            updateOverlayTranslucencyClass(defaults.overlay_opacity);
+            updateSidebarTranslucencyClass(defaults.sidebar_opacity, defaults.sidebar_blur);
+            updateSidebarAlphaClass(defaults.sidebar_opacity);
+            updateOverlayTranslucencyClass(defaults.overlay_opacity, defaults.overlay_blur);
 
             if (!cachedThemeConfig) {
                 cachedThemeConfig = { theme_colors: {} };

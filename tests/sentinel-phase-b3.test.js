@@ -32,7 +32,7 @@ function read(rel) {
     const sentinelCss = read('styles/overlays/securityConsole.css');
     assert.ok(sentinelCss.includes('body.light-mode'));
     assert.ok(sentinelCss.includes('position: absolute'));
-    assert.ok(sentinelCss.includes('var(--bg-sidebar)'));
+    assert.ok(sentinelCss.includes('var(--bg-overlay)'));
     assert.ok(sentinelCss.includes('var(--text)'));
     assert.ok(sentinelCss.includes('var(--accent)'));
     assert.ok(sentinelCss.includes('var(--border)'));

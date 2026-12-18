@@ -68,7 +68,7 @@ body.overlay-translucent:not(.no-gpu) #CommandPaletteOverlay {
     display: flex;
     align-items: center;
     gap: 10px;
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: 6px;
     padding: 0 14px;
@@ -120,7 +120,7 @@ body.overlay-translucent:not(.no-gpu) #CommandPaletteOverlay {
 }
 
 .palette-filter-chip {
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     border: 1px solid var(--border);
     color: var(--text);
     padding: 5px 12px;
@@ -172,7 +172,7 @@ body.overlay-translucent:not(.no-gpu) #CommandPaletteOverlay {
     min-width: 0;
     display: flex;
     flex-direction: column;
-    background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
+    background-color: color-mix(in srgb, var(--bg-overlay) var(--overlay-opacity, 100%), transparent);
     border: 1px solid var(--border);
     border-radius: 8px;
     overflow: hidden;
@@ -305,7 +305,7 @@ body.overlay-translucent:not(.no-gpu) #CommandPaletteOverlay {
 }
 
 .palette-inspector-card {
-    background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
+    background-color: color-mix(in srgb, var(--bg-overlay) var(--overlay-opacity, 100%), transparent);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 22px;

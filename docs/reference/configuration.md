@@ -42,17 +42,23 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
             "accent": "#7aa2f7",
             "bg_main": "#1a1b26",
             "bg_sidebar": "#16161e",
+            "bg_overlay": "#16161e",
             "text": "#c0caf5",
             "sidebar_opacity": 100,
-            "overlay_opacity": 100
+            "overlay_opacity": 100,
+            "sidebar_blur": true,
+            "overlay_blur": true
         },
         "light": {
             "accent": "#6d3b09",
             "bg_main": "#e5e5e5",
             "bg_sidebar": "#d4d4d4",
+            "bg_overlay": "#d4d4d4",
             "text": "#1a1a1a",
             "sidebar_opacity": 100,
-            "overlay_opacity": 100
+            "overlay_opacity": 100,
+            "sidebar_blur": true,
+            "overlay_blur": true
         }
     },
     "enable_diagnostics": false,
@@ -164,11 +170,14 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 
 ![Appearance and Visual Theme Preferences](/screenshots/preferences-2.webp)
   - **`accent`**: Primary highlight colour for active tabs, borders, and controls (defaults to `#7aa2f7` in dark, `#6d3b09` in light, with curated mode-tailored preset palettes including neutral washed out white, light grey, and black tones).
-  - **`bg_main`**: Base window and modal canvas background colour.
+  - **`bg_main`**: Base window and frame canvas background colour.
   - **`bg_sidebar`**: Vertical sidebar background colour.
+  - **`bg_overlay`**: Background colour for overlays, modals, and popovers.
   - **`text`**: Primary text and icon foreground colour.
-  - **`sidebar_opacity`**: Sidebar background translucency percentage (40% to 100%) with backdrop blur glass effect.
-  - **`overlay_opacity`**: Modal and overlay translucency percentage (50% to 100%) for Command Palette, Notes, and Preferences.
+  - **`sidebar_opacity`**: Sidebar background translucency percentage (5% to 100%).
+  - **`sidebar_blur`**: Enables or disables frosted-glass backdrop blur on the sidebar when `sidebar_opacity` is below 100% (default `true`).
+  - **`overlay_opacity`**: Modal and overlay translucency percentage (5% to 100%) for Command Palette, Notes, and Preferences.
+  - **`overlay_blur`**: Enables or disables frosted-glass backdrop blur on overlays and modals when `overlay_opacity` is below 100% (default `true`).
 - **`enable_diagnostics`**: When `true`, enables local in-memory diagnostic ring buffer recording for auditing and issue reproduction (OFF by default for zero telemetry).
 - **`webrtc_policy`**: WebRTC IP leak protection policy (`default_public_interface_only`, `disable_non_proxied_udp`, `disable`, or `default_public_and_private_interfaces`). Defaults to `default_public_interface_only` to eliminate local network IP leakage while maintaining VoIP functionality. Use `disable_non_proxied_udp` when routing through VPNs or proxies.
 - **`doh_provider`**: Active DNS-over-HTTPS provider (`off`, `quad9`, `mullvad`, `cloudflare`, or `custom`). Disabled by default (`off`), relying on the host operating system's standard resolver.

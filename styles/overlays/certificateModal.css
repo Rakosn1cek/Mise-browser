@@ -34,7 +34,7 @@ body.overlay-translucent:not(.no-gpu) .cert-modal-overlay {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: var(--bg-sidebar, #16161e);
+    background: var(--bg-overlay, #16161e);
     border-bottom: 1px solid var(--border, #24283b);
     flex-shrink: 0;
 }
@@ -160,7 +160,7 @@ body.overlay-translucent:not(.no-gpu) .cert-modal-overlay {
 }
 
 .cert-section {
-    background: var(--bg-sidebar, #16161e);
+    background: var(--bg-overlay, #16161e);
     border: 1px solid var(--border, #24283b);
     border-radius: 7px;
     padding: 10px 12px;
@@ -282,7 +282,7 @@ body.overlay-translucent:not(.no-gpu) .cert-modal-overlay {
 
 .cert-modal-footer {
     padding: 10px 14px;
-    background: var(--bg-sidebar, #16161e);
+    background: var(--bg-overlay, #16161e);
     border-top: 1px solid var(--border, #24283b);
     display: flex;
     align-items: center;

@@ -12,7 +12,7 @@
     gap: 8px;
     padding: 12px 14px;
     border-radius: 10px;
-    background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
+    background-color: color-mix(in srgb, var(--bg-overlay) var(--overlay-opacity, 100%), transparent);
     color: var(--text);
     border: 1px solid #f7768e;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
@@ -51,17 +51,17 @@ body.overlay-translucent:not(.no-gpu) .sentinel-social-guard-card {
 }
 
 .sentinel-sg-badge.blocked {
-    background: color-mix(in srgb, #f7768e 20%, var(--bg-sidebar));
+    background: color-mix(in srgb, #f7768e 20%, var(--bg-overlay));
     color: #f7768e;
 }
 
 .sentinel-sg-badge.warning {
-    background: color-mix(in srgb, #e0af68 20%, var(--bg-sidebar));
+    background: color-mix(in srgb, #e0af68 20%, var(--bg-overlay));
     color: #e0af68;
 }
 
 .sentinel-sg-badge.notice {
-    background: color-mix(in srgb, var(--accent) 22%, var(--bg-sidebar));
+    background: color-mix(in srgb, var(--accent) 22%, var(--bg-overlay));
     color: var(--accent);
 }
 

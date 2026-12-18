@@ -430,7 +430,7 @@ body.light-mode .status-badge-qr.active {
     bottom: 36px;
     right: 280px;
     width: 310px;
-    background: var(--bg-sidebar);
+    background: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: 6px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -447,7 +447,7 @@ body.light-mode .status-badge-qr.active {
     justify-content: space-between;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
-    background: color-mix(in srgb, var(--accent) 8%, var(--bg-sidebar));
+    background: color-mix(in srgb, var(--accent) 8%, var(--bg-overlay));
 }
 
 .permissions-popover-title-row {

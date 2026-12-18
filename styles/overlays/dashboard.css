@@ -39,7 +39,7 @@ body.overlay-translucent:not(.no-gpu) #DashboardOverlay {
 .workspace-tree-node {
     margin-bottom: 15px;
     padding: 10px;
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: 6px;
 }
@@ -93,7 +93,7 @@ body.overlay-translucent:not(.no-gpu) #DashboardOverlay {
     flex-direction: column;
     gap: 10px;
     margin-bottom: 20px;
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: 6px;

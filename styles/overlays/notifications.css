@@ -19,7 +19,7 @@
 .notifications-card {
     width: 640px;
     max-width: 92vw;
-    background-color: color-mix(in srgb, var(--bg-sidebar) var(--overlay-opacity, 100%), transparent);
+    background-color: color-mix(in srgb, var(--bg-overlay) var(--overlay-opacity, 100%), transparent);
     border: 1px solid var(--border);
     border-top: none;
     border-radius: 0 0 8px 8px;
@@ -103,7 +103,7 @@ body.overlay-translucent:not(.no-gpu) .notifications-card {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: 20px;
     padding: 5px 12px;
@@ -357,7 +357,7 @@ body.overlay-translucent:not(.no-gpu) .notifications-card {
     border-top: 1px solid var(--border);
     font-size: 12px;
     color: var(--text);
-    background-color: color-mix(in srgb, var(--bg-main) 65%, var(--bg-sidebar));
+    background-color: color-mix(in srgb, var(--bg-main) 65%, var(--bg-overlay));
     flex-wrap: wrap;
     gap: 10px;
 }

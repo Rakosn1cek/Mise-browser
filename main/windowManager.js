@@ -4,7 +4,7 @@ const { BrowserWindow, Menu, nativeTheme, session } = require('electron');
 const security = require('../security');
 const keybinds = require('../keybinds');
 const config = require('./config');
-const { loadBrowserConfig } = config;
+const { loadBrowserConfig, shouldEnableTransparentWindow } = config;
 const { buildSettingsSubmenu, openSettingsMenu } = require('./contextMenus');
 const { fsPathToFileUrl, fileUrlToFsPath, isSameFsPath } = require('./urlUtils');
 
@@ -168,11 +168,16 @@ function registerWindowIpc(ipcMain) {
 }
 
 function createMainWindow(options = {}) {
+    const cfg = loadBrowserConfig();
+    const transparentWindow = shouldEnableTransparentWindow(cfg);
+
     mainWindow = new BrowserWindow({
         width: 1600,
         height: 1040,
         icon: path.join(appDir, 'assets', 'icons', 'Mise-logo256.png'),
-        frame: true,
+        frame: !transparentWindow,
+        transparent: transparentWindow,
+        ...(transparentWindow ? { backgroundColor: '#00000000' } : {}),
         autoHideMenuBar: false,
         webPreferences: {
             preload: path.join(appDir, 'preload.js'),
@@ -183,7 +188,6 @@ function createMainWindow(options = {}) {
         }
     });
 
-    const cfg = loadBrowserConfig();
     nativeTheme.themeSource = cfg.webview_theme || 'dark';
     const systemMenu = Menu.buildFromTemplate([
         {

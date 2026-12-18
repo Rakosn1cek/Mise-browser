@@ -6,7 +6,7 @@
     top: 12px;
     right: 24px;
     z-index: 1000;
-    background-color: var(--bg-sidebar);
+    background-color: var(--bg-overlay);
     padding: 6px 10px;
     border: 1px solid var(--border);
     border-radius: 6px;

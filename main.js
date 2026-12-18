@@ -17,7 +17,7 @@ if (gotSingleInstanceLock) {
     const diagnostics = require('./diagnostics');
     const widevine = require('./main/widevine');
     const config = require('./main/config');
-    const { CONFIG_DIR, loadBrowserConfig, updateBrowserConfig, computeAdaptiveEngineProfile } = config;
+    const { CONFIG_DIR, loadBrowserConfig, updateBrowserConfig, computeAdaptiveEngineProfile, shouldEnableTransparentWindow } = config;
     const sessionStore = require('./main/sessionStore');
     const { checkAndInitializeSentinel, markSentinelState, isCrashRecoveryState, flushSessionToDisk, readCurrentSession } = sessionStore;
     const storage = require('./main/storage');
@@ -86,6 +86,9 @@ if (gotSingleInstanceLock) {
         ];
         app.commandLine.appendSwitch('disable-features', disabledFeatures.join(','));
         app.commandLine.appendSwitch('disable-vulkan-surface');
+        if (process.platform === 'linux' && shouldEnableTransparentWindow(cfg)) {
+            app.commandLine.appendSwitch('enable-transparent-visuals');
+        }
 
         if (cfg.disable_gpu) {
             app.commandLine.appendSwitch('disable-gpu');
