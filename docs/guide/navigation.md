@@ -15,7 +15,7 @@ Link Hints allow you to click any link, button, or input field on a web page usi
    - Text inputs and search bars automatically receive focus for immediate typing.
 4. Press **Escape** or press **Ctrl + F** again to dismiss hints without clicking.
 
-The link hinter script is injected directly upon guest page readiness and operates independently of tab indexing, ensuring transferred, restored, and background tabs always receive link hinting capabilities. It also applies ancestor-aware visibility and occlusion filtering alongside WAI-ARIA `treeitem`, roving-`tabindex`, and pointer-styled control detection so modern web apps remain cleanly navigable without phantom badges. Whilst hints are active, the status bar mode badge reflects **HINTS** mode live.
+The link hinter script is injected directly upon guest page readiness and operates independently of tab indexing, ensuring transferred, restored, and background tabs always receive link hinting capabilities. It also applies ancestor-aware visibility filtering alongside WAI-ARIA `treeitem`, roving-`tabindex`, and pointer-styled list-row detection so modern web apps remain cleanly navigable without phantom badges. Whilst hints are active, the status bar mode badge reflects **HINTS** mode live.
 
 ***
 

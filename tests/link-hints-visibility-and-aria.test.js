@@ -129,6 +129,9 @@ function createMockEnvironment() {
                     const ti = this.getAttribute('tabindex');
                     return ti !== null && ti !== '-1';
                 }
+                if (part === '[tabindex="-1"]') {
+                    return this.getAttribute('tabindex') === '-1';
+                }
                 if (part === '[onclick]') {
                     return this.getAttribute('onclick') !== null;
                 }
@@ -322,21 +325,59 @@ function makeKeyEvent(key, code, isTrusted = true) {
     assert.equal(env.getBadges().length, 0, 'checkVisibility() === false must suppress hint');
 }
 
-// 4. Sticky header occluding a scrolled button yields zero hints
+// 4a. Reddit <shreddit-post> slotted title under stretched sibling link / shadow host receives hints
 {
     const env = createMockEnvironment();
-    const stickyHeader = new env.MockElement('header', {
-        rect: { left: 0, top: 0, right: 1280, bottom: 48, width: 1280, height: 48 }
+    const postHost = new env.MockElement('shreddit-post', {
+        rect: { left: 260, top: 120, right: 900, bottom: 260, width: 640, height: 140 }
     });
-    const occludedBtn = new env.MockElement('button', {
-        rect: { left: 200, top: 10, right: 300, bottom: 40, width: 100, height: 30 }
+    const fullPostLink = new env.MockElement('a', {
+        attrs: { href: '/r/browsers/comments/1', slot: 'full-post-link' },
+        rect: { left: 260, top: 120, right: 900, bottom: 260, width: 640, height: 140 }
     });
-    env.body.appendChild(stickyHeader);
-    env.body.appendChild(occludedBtn);
-    env.setElementFromPoint(() => stickyHeader);
+    const titleLink = new env.MockElement('a', {
+        attrs: { href: '/r/browsers/comments/1', slot: 'title' },
+        rect: { left: 276, top: 150, right: 650, bottom: 174, width: 374, height: 24 }
+    });
+    postHost.appendChild(fullPostLink);
+    postHost.appendChild(titleLink);
+    env.body.appendChild(postHost);
+    env.setElementFromPoint(() => postHost);
 
     env.windowObj.toggleHints();
-    assert.equal(env.getBadges().length, 0, 'Occluded element behind sticky header must not receive a hint');
+    assert.equal(env.getBadges().length, 2, 'Slotted title link and full-post-link must both receive hints');
+}
+
+// 4b. Reddit <button> with inner <span style="cursor: pointer"> produces 1 hint on <button>
+{
+    const env = createMockEnvironment();
+    const joinBtn = new env.MockElement('button', {
+        style: { cursor: 'default' },
+        rect: { left: 420, top: 210, right: 480, bottom: 238, width: 60, height: 28 }
+    });
+    const innerSpan = new env.MockElement('span', {
+        style: { cursor: 'pointer' },
+        rect: { left: 432, top: 216, right: 468, bottom: 232, width: 36, height: 16 }
+    });
+    joinBtn.appendChild(innerSpan);
+    env.body.appendChild(joinBtn);
+
+    env.windowObj.toggleHints();
+    assert.equal(env.getBadges().length, 1, 'Button containing cursor: pointer span must produce 1 hint');
+    assert(env.getBadges()[0].style.cssText.includes('left: 420px'), 'Hint badge must be placed on the button');
+}
+
+// 4c. Decorative <div style="cursor: pointer"> without ARIA list/row/tabindex/label role produces 0 hints
+{
+    const env = createMockEnvironment();
+    const decorativeDiv = new env.MockElement('div', {
+        style: { cursor: 'pointer' },
+        rect: { left: 800, top: 500, right: 860, bottom: 540, width: 60, height: 40 }
+    });
+    env.body.appendChild(decorativeDiv);
+
+    env.windowObj.toggleHints();
+    assert.equal(env.getBadges().length, 0, 'Decorative cursor: pointer div without ARIA role must not be hinted');
 }
 
 // 5. Discord-style server rail with [role="treeitem"][tabindex="0"] and [tabindex="-1"] hints both items
@@ -362,6 +403,7 @@ function makeKeyEvent(key, code, isTrusted = true) {
 {
     const env = createMockEnvironment();
     const memberRow = new env.MockElement('div', {
+        attrs: { role: 'listitem', tabindex: '-1' },
         style: { cursor: 'pointer' },
         rect: { left: 1000, top: 200, right: 1200, bottom: 240, width: 200, height: 40 }
     });
@@ -378,10 +420,11 @@ function makeKeyEvent(key, code, isTrusted = true) {
     assert(env.getBadges()[0].style.cssText.includes('left: 1000px'), 'Hint badge must be positioned on the parent row');
 }
 
-// 7. Wrapper <div style="cursor: pointer"> containing semantic <a href> keeps only semantic <a>
+// 7. Wrapper <div role="listitem" style="cursor: pointer"> containing semantic <a href> keeps only semantic <a>
 {
     const env = createMockEnvironment();
     const wrapper = new env.MockElement('div', {
+        attrs: { role: 'listitem' },
         style: { cursor: 'pointer' },
         rect: { left: 300, top: 200, right: 500, bottom: 260, width: 200, height: 60 }
     });

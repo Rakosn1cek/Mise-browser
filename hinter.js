@@ -6,8 +6,8 @@
     const charset = ['q', 'w', 'e', 'a', 's', 'd', 'z', 'x', 'c', 'r', 'f', 'v'];
 
     const SEMANTIC_SELECTOR = 'a, button, input, textarea, select, details, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="treeitem"], [role="checkbox"], [role="radio"], [role="switch"], [role="option"], [contenteditable="true"], [tabindex]:not([tabindex="-1"]), [onclick]';
+    const POINTER_FALLBACK_SELECTOR = '[role="listitem"], [role="row"], [role="gridcell"], [tabindex="-1"], label';
     const SKIP_SUBTREE_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'TITLE']);
-    const SKIP_POINTER_TAGS = new Set(['HTML', 'BODY', 'SVG', 'PATH', 'G', 'CIRCLE', 'RECT', 'LINE', 'POLYGON', 'POLYLINE', 'ELLIPSE', 'DEFS', 'CLIPPATH', 'MASK', 'USE', 'STOP', 'LINEARGRADIENT', 'RADIALGRADIENT', 'SYMBOL', 'FILTER', 'DESC', 'BR', 'HR', 'WBR', 'SOURCE', 'TRACK', 'PARAM', 'IFRAME']);
 
     const suppressedKeyups = new Set();
 
@@ -68,71 +68,30 @@
 
     function getVisibleRect(el) {
         if (typeof el.getBoundingClientRect !== 'function') return null;
-        let rect = el.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
         if (!rect || rect.width <= 0 || rect.height <= 0) return null;
 
-        if (typeof el.getClientRects === 'function') {
-            const clientRects = el.getClientRects();
-            if (clientRects && clientRects.length > 1) {
-                for (let i = 0; i < clientRects.length; i++) {
-                    const cr = clientRects[i];
-                    if (
-                        cr.width > 0 && cr.height > 0 &&
-                        cr.bottom > 0 && cr.top < window.innerHeight &&
-                        cr.right > 0 && cr.left < window.innerWidth
-                    ) {
-                        rect = cr;
-                        break;
-                    }
-                }
-            }
+        if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) {
+            return null;
         }
 
         const left = Math.max(0, rect.left);
         const top = Math.max(0, rect.top);
         const right = Math.min(window.innerWidth, rect.right);
         const bottom = Math.min(window.innerHeight, rect.bottom);
-        const width = right - left;
-        const height = bottom - top;
 
-        if (width < 2 || height < 2) return null;
-        return { left, top, right, bottom, width, height };
-    }
-
-    function isElementVisibleAtPoint(el, visRect) {
-        const rootNode = typeof el.getRootNode === 'function' ? el.getRootNode() : null;
-        const hitRoot = (rootNode && typeof rootNode.elementFromPoint === 'function') ? rootNode : document;
-        if (typeof hitRoot.elementFromPoint !== 'function') return true;
-
-        const cx = visRect.left + visRect.width / 2;
-        const cy = visRect.top + visRect.height / 2;
-        const hit = hitRoot.elementFromPoint(cx, cy);
-        if (hit) {
-            if (isRelatedAcrossShadow(el, hit)) return true;
-            if (
-                el.id &&
-                hit.tagName &&
-                hit.tagName.toUpperCase() === 'LABEL' &&
-                typeof hit.getAttribute === 'function' &&
-                hit.getAttribute('for') === el.id
-            ) {
-                return true;
-            }
-        }
-
-        const ix = visRect.left + Math.min(4, visRect.width / 4);
-        const iy = visRect.top + Math.min(4, visRect.height / 4);
-        const insetHit = hitRoot.elementFromPoint(ix, iy);
-        return !!(insetHit && isRelatedAcrossShadow(el, insetHit));
+        if (right - left < 2 || bottom - top < 2) return null;
+        return { left, top, width: rect.width, height: rect.height };
     }
 
     function collectInteractiveElements(root) {
         const semantic = [];
         const pointer = [];
 
-        function traverse(node, parentCursorPointer) {
+        function traverse(node, parentCursorPointer, insideSemantic) {
             if (!node) return;
             let nextCursorPointer = parentCursorPointer;
+            let nextInsideSemantic = insideSemantic;
 
             if (node.nodeType === 1) {
                 const tag = node.tagName ? node.tagName.toUpperCase() : '';
@@ -155,28 +114,29 @@
                     if (!isElementHiddenByStyle(node, style)) {
                         semantic.push(node);
                     }
-                } else if (isPointer && !parentCursorPointer && !SKIP_POINTER_TAGS.has(tag)) {
+                } else if (!insideSemantic && isPointer && !parentCursorPointer && node.matches && node.matches(POINTER_FALLBACK_SELECTOR)) {
                     if (!isElementHiddenByStyle(node, style)) {
                         pointer.push(node);
                     }
                 }
 
                 nextCursorPointer = isPointer;
+                nextInsideSemantic = insideSemantic || isSemantic;
 
                 // Recursively penetrate open shadow roots in Web Components
                 if (node.shadowRoot) {
-                    traverse(node.shadowRoot, nextCursorPointer);
+                    traverse(node.shadowRoot, nextCursorPointer, nextInsideSemantic);
                 }
             }
 
             let child = node.firstElementChild;
             while (child) {
-                traverse(child, nextCursorPointer);
+                traverse(child, nextCursorPointer, nextInsideSemantic);
                 child = child.nextElementSibling;
             }
         }
 
-        traverse(root, false);
+        traverse(root, false, false);
         return { semantic, pointer };
     }
 
@@ -238,7 +198,6 @@
         semantic.forEach(el => {
             const visRect = getVisibleRect(el);
             if (!visRect) return;
-            if (!isElementVisibleAtPoint(el, visRect)) return;
             if (!isDuplicateRect(visRect)) {
                 seenRects.push(visRect);
                 visible.push({ el, rect: visRect });
@@ -250,8 +209,7 @@
             const visRect = getVisibleRect(el);
             if (!visRect) return;
             if (visRect.width > window.innerWidth * 0.8 && visRect.height > window.innerHeight * 0.5) return;
-            if (visible.some(v => el !== v.el && isRelatedAcrossShadow(el, v.el))) return;
-            if (!isElementVisibleAtPoint(el, visRect)) return;
+            if (visible.some(v => el !== v.el && (isRelatedAcrossShadow(el, v.el) || isRelatedAcrossShadow(v.el, el)))) return;
             if (!isDuplicateRect(visRect)) {
                 seenRects.push(visRect);
                 visible.push({ el, rect: visRect });
