@@ -25,6 +25,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "startup_behavior": "restore",
     "switch_to_link_tab": true,
     "show_status_bar": true,
+    "address_bar_position": "bottom",
     "show_clock": true,
     "clock_format": "datetime",
     "show_window_controls": false,
@@ -219,6 +220,10 @@ Maintains persistent workspaces, URLs, titles, Dark Reader preferences, and slee
         "Work": ["Notifications"],
         "Personal": ["Arch Linux"]
     },
+    "tab_custom_titles": {
+        "Work": ["Inbox"],
+        "Personal": [""]
+    },
     "tab_sleep_states": {
         "Personal": [
             {
@@ -257,7 +262,7 @@ Maintains persistent workspaces, URLs, titles, Dark Reader preferences, and slee
 
 ### Session Files & Atomic Resilience
 
-- **`session.json`**: The primary session state file. To prevent data corruption during sudden system shutdowns or power cuts, Mise writes updates to a temporary file (`session.json.tmp`) and swaps it via an atomic POSIX rename operation. Contains persistent tab URLs, active tab indices, titles, dark reader preferences, pinned tabs, and `workspace_visuals` (custom accent colours and single-character glyph badges per workspace). Visual identities for the volatile Private profile are filtered out on disk.
+- **`session.json`**: The primary session state file. To prevent data corruption during sudden system shutdowns or power cuts, Mise writes updates to a temporary file (`session.json.tmp`) and swaps it via an atomic POSIX rename operation. Contains persistent tab URLs, active tab indices, titles, `tab_custom_titles` (custom sidebar tab names, kept in-memory only for Private), dark reader preferences, pinned tabs, and `workspace_visuals` (custom accent colours and single-character glyph badges per workspace). Visual identities for the volatile Private profile are filtered out on disk.
 - **`session.json.bak`**: A rolling backup journal automatically updated before every primary session flush. If `session.json` is missing or corrupted, Mise automatically recovers the previous state from this journal.
 - **`session_sentinel.json`**: A lifecycle sentinel file recording whether the previous browser process terminated cleanly (`"clean_exit": true`). If an abrupt crash, kill signal, or power failure occurs, the sentinel detects `clean_exit: false` on startup, engages crash recovery mode, forces background tabs to sleep to avert memory spikes, and displays a status bar notice.
 

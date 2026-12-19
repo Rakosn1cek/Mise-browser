@@ -260,63 +260,63 @@
                 <img src="icons/Mise-logo48.png" alt="Mise Logo">
                 <h1>What's New in Mise v1.12.3</h1>
             </div>
-            <p class="subtitle">The v1.12.0 Architecture, Sentinel Clarity &amp; Documentation Milestone: Modularised main-process IPC across eight hardened subsystems, improved Mise Sentinel script deobfuscation plausibility and report clarity, standalone titled Markdown exports from Reader View, refined overlay alignment and tab jump badges, and the redesigned misebrowser.com documentation site.</p>
+            <p class="subtitle">The v1.13.0 Layout, Tab Productivity &amp; Transparency Milestone: Moveable address bar placement (Bottom, Top, Sidebar), drag-to-resize sidebar with compact pinned tabs, inline active tab renaming, in-memory restore last closed tab (<kbd>Ctrl + Shift + R</kbd> / <kbd>u</kbd>), full Zen Mode (<kbd>z</kbd>) with smooth sidebar transitions, decoupled overlay/sidebar theming with an inline HSV picker and transparent window support, sharper Link Hints for ARIA and slotted Web Components, and Electron v45.8.2.</p>
         </header>
 
         <section class="feature-card">
-            <h2 class="feature-title">Main Process IPC Modularisation, Security &amp; Performance</h2>
+            <h2 class="feature-title">Flexible Layout: Moveable Address Bar, Resizable Sidebar &amp; Full Zen Mode</h2>
             <p class="feature-desc">
-                Decomposed the legacy <code>main/systemIpc.js</code> monolith into a lean facade over eight focused subsystems with targeted security and throughput hardening.
+                Adapt the browser chrome to your display without sacrificing uncluttered webview space.
             </p>
             <ul class="feature-points">
-                <li><strong>Eight Isolated Subsystems:</strong> Split IPC registration cleanly across <code>guestAssetsIpc</code>, <code>pdfIpc</code>, <code>securityIpc</code>, <code>streamUtils</code>, <code>systemToolsIpc</code>, <code>taskManagerIpc</code>, <code>translationIpc</code>, and <code>workspaceCacheIpc</code> with zero circular dependencies.</li>
-                <li><strong>Security Hardening:</strong> Enforced strict PDF payload bounds and generic guest error redaction, hardened favicon fetching against SSRF and SVG payloads with in-flight deduplication, switched terminal launching to shell-free spawning, and tightened IPC argument bounds.</li>
-                <li><strong>Parallel Cache Inspection:</strong> Parallelised per-workspace disk cache sizing for faster Task Manager (<kbd>Ctrl + Shift + T</kbd>) and Workspace Dashboard (<kbd>Ctrl + Shift + W</kbd>) updates.</li>
+                <li><strong>Moveable Address Bar Placement:</strong> Place the omnibar in the <strong>Bottom (Status Bar)</strong>, <strong>Top</strong> viewport strip, or <strong>Sidebar</strong> under Preferences (<kbd>Ctrl + H</kbd>) or via <strong>Cycle Address Bar Placement</strong> in the Command Palette, with smart autocomplete direction, temporary sidebar expansion on <kbd>Ctrl + L</kbd>, and Top bar visibility tied to <kbd>Ctrl + /</kbd>.</li>
+                <li><strong>Drag-to-Resize Sidebar &amp; Compact Pinned Tabs:</strong> Drag the right edge of the expanded sidebar between <code>180px</code> and <code>420px</code> (capped at <code>40%</code> on narrow viewports; double-click the resize handle or run <strong>Reset Sidebar Width</strong> to restore <code>260px</code>), paired with tighter pinned tab row padding.</li>
+                <li><strong>Full Zen Mode (<kbd>z</kbd>) &amp; Smooth Transitions:</strong> Press <kbd>z</kbd> in NORMAL mode or inside <code>#TabList</code> to toggle full Zen Mode, backed by smooth auto-collapse sidebar expansion and Zen transitions.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Mise Sentinel Deobfuscation, Entropy &amp; Report Clarity</h2>
+            <h2 class="feature-title">Tab Productivity: Inline Tab Renaming &amp; Restore Last Closed Tab</h2>
             <p class="feature-desc">
-                Sharper static script analysis and clearer diagnostic reports in the Security Console with fewer false positives on benign minified code.
+                Faster workspace recovery and clearer tab organisation without waking hibernated tabs.
             </p>
             <ul class="feature-points">
-                <li><strong>Plausibility &amp; Entropy Refinements:</strong> Improved base64/hex deobfuscation plausibility checks and Shannon entropy thresholds to avoid noisy alerts on legitimate bundled assets.</li>
-                <li><strong>Matched Evidence &amp; Decoded Layers:</strong> Kill-chain findings now list concrete contributing rule IDs, line numbers, and matched script lines under <strong>Matched Evidence</strong>, whilst <strong>Decoded Layers</strong> (<kbd>l</kbd>) renders each unwrapped layer on its own line with encoding method, source line, byte size, and nested progression.</li>
-                <li><strong>AST Scanner Hardening:</strong> Resolved CodeQL URL substring and script tag regex alerts in the JavaScript AST scanner.</li>
+                <li><strong>Inline Active Tab Renaming:</strong> Press <kbd>F2</kbd> (or <kbd>R</kbd> inside <code>#TabList</code>), double-click a tab title, right-click for <strong>Rename Tab</strong> / <strong>Reset Tab Name</strong>, or use the Command Palette. Custom titles persist in <code>session.json</code> (<code>tab_custom_titles</code>) across navigation and hibernation, appear in Workspace Dashboard and Task Manager, and stay strictly in-memory inside the <strong>Private</strong> workspace.</li>
+                <li><strong>Restore Last Closed Tab (<kbd>Ctrl + Shift + R</kbd> / <kbd>u</kbd>):</strong> Reopen the most recently closed tab at its original index from a per-workspace in-memory LIFO stack (up to 20 entries per workspace), excluded from the <strong>Private</strong> workspace.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Reader View Export &amp; Interface Refinements</h2>
+            <h2 class="feature-title">Appearance &amp; Transparency: Decoupled Overlays, Inline HSV Picker &amp; Translucent Windows</h2>
             <p class="feature-desc">
-                Cleaner note organisation and sharper keyboard-first visual alignment across overlays and the sidebar.
+                Finer control over colour palettes, frosted-glass blur, and desktop see-through windows.
             </p>
             <ul class="feature-points">
-                <li><strong>Standalone Titled Reader View Exports:</strong> Exporting a distilled Reader View article (<kbd>Ctrl + Shift + E</kbd>) now creates its own titled <code>.md</code> file inside <code>notes/</code> with automatic filename deduplication instead of appending to a single note.</li>
-                <li><strong>Scoped Tab Jump Badges &amp; Flush Overlays:</strong> Direct tab jump numbers (<kbd>s</kbd> then <kbd>1</kbd> to <kbd>9</kbd>) now scope strictly to <code>#TabList</code> without overlapping sidebar navigation buttons (<kbd>Ctrl + Tab</kbd>), and the History and Notifications overlays align flush to the top edge.</li>
+                <li><strong>Decoupled Overlay &amp; Sidebar Colours:</strong> Customise <strong>Overlay &amp; Modal Background</strong> (<code>bg_overlay</code>) independently from <strong>Sidebar Background</strong> (<code>bg_sidebar</code>) across all overlays and modals.</li>
+                <li><strong>Inline HSV Colour Picker:</strong> Replaced native OS colour dialogs with an inline HSV colour picker popover featuring guarded hex paste.</li>
+                <li><strong>5% Opacity Floor, Independent Blur &amp; Transparent Windows:</strong> Lowered sidebar and overlay opacity sliders down to <code>5%</code>, added independent <strong>Sidebar Backdrop Blur</strong> and <strong>Overlay &amp; Modal Backdrop Blur</strong> toggles, and enabled transparent frameless window mode when sidebar opacity is below <code>100%</code>.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">misebrowser.com Launch, Guides &amp; Runtime</h2>
+            <h2 class="feature-title">Link Hints Precision, Engineering Blog &amp; Runtime</h2>
             <p class="feature-desc">
-                A new home for Mise Browser documentation, release archives, and engineering articles.
+                Sharper keyboard hinting on complex single-page apps alongside runtime and CI updates.
             </p>
             <ul class="feature-points">
-                <li><strong>Custom Domain &amp; Redesigned Site:</strong> Published the documentation portal at <code>misebrowser.com</code> with dedicated <strong>Downloads</strong> and <strong>Releases</strong> pages and split navigation guides (<em>Layout &amp; Tabs</em>, <em>Address Bar &amp; Search</em>, and <em>Tools &amp; Overlays</em>).</li>
-                <li><strong>Engineering Blog:</strong> Added <em>&ldquo;Why Mise Browser Has No Built-In Password Manager&rdquo;</em> explaining Mise's local-first credential security philosophy.</li>
-                <li><strong>Engine &amp; Verification:</strong> Running on <strong>Electron v45.7.0</strong> with expanded regression coverage across main-process IPC and Sentinel deobfuscation suites.</li>
+                <li><strong>Link Hints Precision:</strong> Added ancestor-aware visibility and occlusion filtering, WAI-ARIA <code>treeitem</code>, <code>menuitemcheckbox</code>, <code>menuitemradio</code>, and roving-<code>tabindex</code> detection, scoped pointer-row matching, slotted Web Component hint restoration, and <code>keyup</code> leak suppression.</li>
+                <li><strong>Engineering Blog:</strong> Published <em>&ldquo;Why Mise Will Not Add Horizontal Tabs: Defending a Single, Clean Layout&rdquo;</em> on <code>misebrowser.com</code>.</li>
+                <li><strong>Engine &amp; Verification:</strong> Updated to <strong>Electron v45.8.2</strong> with <code>vite</code> and <code>semver</code> patches, Node 24 GitHub Actions workflows, and <strong>134 automated test suites</strong>.</li>
             </ul>
         </section>
 
         <section class="feature-card feedback-card">
             <h2 class="feature-title feedback-title">Your Voice Shapes Mise (Direct Community Channels)</h2>
             <p class="feature-desc">
-                Mise collects zero telemetry and never tracks your browsing. Because we do not monitor you, your direct feedback is the only way we know how the browser performs across different Linux distributions and desktop environments. Connect with the developer and users through our direct community channels:
+                Mise collects zero telemetry and never tracks your browsing. Because I do not monitor you, your direct feedback is the only way I know how the browser performs across different Linux distributions and desktop environments. Connect with the developer and users through the direct community channels:
             </p>
             <ul class="feature-points" style="margin-bottom: 8px;">
-                <li><strong>Direct Community Channels:</strong> Connect with the developer and users via the official Matrix community (<a href="https://matrix.to/#/#mise-browser:matrix.org" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">#mise-browser:matrix.org</a>) or direct email (<a href="mailto:rakosn1cek@zohomail.eu" style="color: var(--accent);">rakosn1cek@zohomail.eu</a>), accessible from Preferences (<kbd>Ctrl + H</kbd>) and the Command Palette (<kbd>Ctrl + P</kbd>).</li>
+                <li><strong>Direct Community Channels:</strong> Connect with the developer and users via the official Discord community (<a href="https://discord.gg/zR4H7PNWJu" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Discord</a>) or direct email (<a href="mailto:rakosn1cek@zohomail.eu" style="color: var(--accent);">rakosn1cek@zohomail.eu</a>), accessible from Preferences (<kbd>Ctrl + H</kbd>) and the Command Palette (<kbd>Ctrl + P</kbd>).</li>
             </ul>
             <div style="display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap;">
                 <a href="mailto:rakosn1cek@zohomail.eu?subject=%5BMise%20Browser%20Feedback%5D" class="github-button">
@@ -324,9 +324,6 @@
                 </a>
 				<a href="https://discord.gg/zR4H7PNWJu" target="_blank" rel="noopener noreferrer" class="github-button">
                     Join Discord Community ↗
-                </a>
-                <a href="https://matrix.to/#/#mise-browser:matrix.org" target="_blank" rel="noopener noreferrer" class="github-button">
-                    Join Matrix Community ↗
                 </a>
                 <a href="https://github.com/Rakosn1cek/Mise-browser/issues" target="_blank" rel="noopener noreferrer" class="github-button">
                     Report an Issue ↗

@@ -6,6 +6,16 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 
 ***
 
+## v1.13.0 (2026-12-19)
+
+* Added moveable address bar placement (**Bottom (Status Bar)**, **Top**, or **Sidebar**), drag-to-resize sidebar (`180px` to `420px`) with compact pinned tab rows, and full Zen Mode (`z`) with smooth sidebar and Zen transitions.
+* Added inline active tab renaming (`F2` / `R` in `#TabList`, persisted in `session.json` and kept in-memory in Private), in-memory restore last closed tab (`Ctrl + Shift + R` / `u`), and decoupled overlay/sidebar theming with an inline HSV colour picker, independent backdrop blur toggles, and transparent frameless window mode.
+* Improved **Link Hints** (`f`) with ancestor-aware occlusion filtering, ARIA `treeitem` / roving-`tabindex` / slotted Web Component support, and `keyup` leak suppression; updated to **Electron v45.8.2**, switched in-app community links to Discord, and published the *"Why Mise Will Not Add Horizontal Tabs"* engineering post.
+
+[Full release notes for v1.13.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.13.0)
+
+***
+
 ## v1.12.0 (2026-12-15)
 
 * Modularised `main/systemIpc.js` across eight isolated subsystems with PDF payload bounds, guest error redaction, SSRF/SVG favicon hardening, shell-free terminal spawning, and parallel workspace cache sizing.
@@ -43,16 +53,6 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 * Modularised `userContent` subsystems and added Discord community integration.
 
 [Full release notes for v1.9.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.9.0)
-
-***
-
-## v1.8.0 (2026-11-22)
-
-* Completed multi-phase security hardening across credential handling, checkout flows, storage wipes, TLS checks, PDF symlink resolution, and Private Profile boundaries.
-* Added the **Keep History** privacy toggle alongside single-entry history deletion.
-* Added optional **Kinetic Smooth Scrolling** under Preferences (`Performance & Engine`).
-
-[Full release notes for v1.8.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.8.0)
 
 ***
 

@@ -37,6 +37,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 | **Ctrl + O** | `switch-split-focus` | Cycles keyboard focus between split pane 1 and pane 2 |
 | **Ctrl + \\** | `swap-split-panes` | Swaps the positions of pane 1 and pane 2 |
 | **F4** | `toggle-pin-tab` | Pins or unpins the active tab (anchored at top, closure-protected) |
+| **F2** | `rename-tab` | Renames the active tab inline in the sidebar |
 
 ### Web Interaction & Power Tools
 
@@ -115,6 +116,10 @@ When keyboard focus is inside the sidebar tab list (`#TabList`), `1` to `9` inde
 | `←` | Focus navigation action buttons |
 | `x` | Close the tab under the cursor without waking it into memory |
 | `y` | Copy the URL of the tab under the cursor to the clipboard |
+| `R` / `F2` | Rename the active tab inline in the sidebar |
+| `t` | Open new blank tab |
+| `o` | Focus status bar address bar |
+| `w` | Open Workspace Dashboard |
 | `z` | Enter Zen Mode (hide sidebar completely and focus active webview) |
 | `Escape` | Dismiss expanded sidebar and return focus to the active webview |
 

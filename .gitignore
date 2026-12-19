@@ -36,6 +36,7 @@ ROADMAP.md
 plans/
 keybinds-consolidation.md
 /screenshots/
+/recordings/
 
 # Local maintenance scripts
 scripts/update-aur.zsh

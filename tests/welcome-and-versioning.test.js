@@ -81,8 +81,18 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
     const whatsNewContent = fs.readFileSync(whatsNewPath, 'utf8');
     assert(whatsNewContent.includes('Your Voice Shapes Mise'), "What's New must include the community feedback invitation card");
     assert(whatsNewContent.includes('href="mailto:rakosn1cek@zohomail.eu?subject=%5BMise%20Browser%20Feedback%5D"'), "What's New must link to developer email");
-    assert(whatsNewContent.includes('href="https://matrix.to/#/#mise-browser:matrix.org"'), "What's New must link to Matrix Community");
+    assert(whatsNewContent.includes('href="https://discord.gg/zR4H7PNWJu"'), "What's New must link to Discord Community");
+    assert(!whatsNewContent.includes('matrix.to'), "What's New must not contain removed Matrix links");
     assert(whatsNewContent.includes('href="https://github.com/Rakosn1cek/Mise-browser/discussions"'), "What's New must link to GitHub Discussions");
+
+    const preferencesHtml = fs.readFileSync(path.join(rootDir, 'templates', 'preferences.html'), 'utf8');
+    assert(preferencesHtml.includes('id="HelpDiscordCommunityBtn"'), 'Preferences Help tab must include HelpDiscordCommunityBtn');
+    assert(!preferencesHtml.includes('HelpMatrixCommunityBtn'), 'Preferences Help tab must not include HelpMatrixCommunityBtn');
+
+    const preferencesJs = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'preferences.js'), 'utf8');
+    assert(preferencesJs.includes('HelpDiscordCommunityBtn'), 'preferences.js must wire HelpDiscordCommunityBtn');
+    assert(preferencesJs.includes('https://discord.gg/zR4H7PNWJu'), 'preferences.js must link to Discord Community');
+    assert(!preferencesJs.includes('HelpMatrixCommunityBtn'), 'preferences.js must not reference HelpMatrixCommunityBtn');
 
     console.log('✓ Command Palette actions and What\'s New feedback section verified');
 }

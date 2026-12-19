@@ -474,10 +474,10 @@ export function setupPreferencesListeners() {
         };
     }
 
-    const helpMatrixBtn = document.getElementById('HelpMatrixCommunityBtn');
-    if (helpMatrixBtn) {
-        helpMatrixBtn.onclick = () => {
-            spawnTabWithUrl('https://matrix.to/#/#mise-browser:matrix.org');
+    const helpDiscordBtn = document.getElementById('HelpDiscordCommunityBtn');
+    if (helpDiscordBtn) {
+        helpDiscordBtn.onclick = () => {
+            spawnTabWithUrl('https://discord.gg/zR4H7PNWJu');
             if (typeof window.togglePreferencesView === 'function') {
                 window.togglePreferencesView();
             }

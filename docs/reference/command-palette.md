@@ -35,7 +35,7 @@ The Command Palette and Preferences subsystems are decoupled into focused vanill
 * **`modules/overlays/commandPalette.js`**: Dedicated overlay controller (<400 lines) managing palette visibility, search filtering, category chip cycling, inspector rendering, keyboard navigation, and facade re-exports for backward compatibility.
 * **`modules/overlays/commandCatalog.js`**: Lean facade (<100 lines) assembling `COMMAND_DEFINITIONS` in contiguous category order, compiling `commandRegistry`, and providing dynamic keybind resolution, shortcut badge formatting, and recent command history.
 * **`modules/overlays/commands/`**: Three domain command modules (`navigationCommands.js`, `toolsCommands.js`, `systemCommands.js`, each <550 lines) grouping static command entries by functional area.
-* **`modules/overlays/preferences.js`**: Dedicated 8-tab Preferences modal controller (`#PreferencesOverlay`) handling focus trapping, settings hydration, interactive keybind editing, and live IPC updates.
+* **`modules/overlays/preferences.js`**: Dedicated 9-tab Preferences modal controller (`#PreferencesOverlay`) handling focus trapping, settings hydration, interactive keybind editing, and live IPC updates.
 * **`modules/emailHandler.js`**: Webmail URL normalisation, parameter composition, and system `mailto:` dispatch.
 * **`modules/webrtcController.js`**: WebRTC IP leak protection policy state, labels, cycling, and runtime IPC synchronisation.
 
@@ -59,6 +59,8 @@ The Command Palette and Preferences subsystems are decoupled into focused vanill
 | **Close Current Tab** | `Ctrl+X` | `remove-tab` | Disposes of active webview and reclaims allocated V8 heap memory. |
 | **Restore Last Closed Tab** | `Ctrl+Shift+R` / `u` | `restore-closed-tab` | Reopens the most recently closed tab in the active workspace (in-memory LIFO stack, excluded in Private). |
 | **Pin / Unpin Active Tab** | `F4` / `p` | `toggle-pin-tab` | Pins essential tab to the top of the workspace or unpins it. |
+| **Rename Active Tab** | `F2` | `rename-tab` | Opens an inline editor to set a custom display name on the active sidebar tab. |
+| **Reset Active Tab Name** | - | - | Clears the custom sidebar name on the active tab and restores the live webpage title. |
 | **Zoom In** | `Ctrl+=` | `zoom-in` | Increases active webview zoom factor up to 500%. |
 | **Zoom Out** | `Ctrl+-` | `zoom-out` | Decreases active webview zoom factor down to 25%. |
 | **Reset Zoom (100%)** | `Ctrl+0` | `zoom-reset` | Restores webview zoom factor back to 100% default. |

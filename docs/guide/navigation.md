@@ -56,7 +56,7 @@ Mise Browser provides a Vim-inspired modal navigation engine that frees you from
 | `j` | Scroll Down | Scroll down by 80px |
 | `k` | Scroll Up | Scroll up by 80px |
 | `d` | Dark Reader | Toggles high-contrast dark theme on active tab |
-| `u` | Half Page Up | Scroll up by half the viewport height |
+| `u` | Restore Closed Tab | Reopens the most recently closed tab in the active workspace (excluded in Private) |
 | `h` | Scroll Left | Scroll left by 80px |
 | `l` | Scroll Right | Scroll right by 80px |
 | `gg` | Jump to Top | Jump to top of page |
