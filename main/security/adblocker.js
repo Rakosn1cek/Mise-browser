@@ -16,6 +16,7 @@ function getAdblockerElectron() {
 }
 const { atomicWriteFile } = require('../atomicFile');
 const { getTrustedDomains, isUserTrustedDomain, onTrustedDomainsChange } = require('./trustedDomains');
+const { hasBlockedDomains, isBlockedDomain, normalizeHostname } = require('./blockedDomains');
 const { GOOGLE_GLIF_URL_RE, extractWrappedMediaUrl, isTrustedPageRequest } = require('./requestHeaders');
 const { PDF_VIEWER_PREFIX, mintPdfViewerUrl } = require('./pdfBridge');
 const { maybeCleanNavigationUrl } = require('./urlTracking');
@@ -50,7 +51,7 @@ const GHOSTERY_IPC_CHANNELS = [
     '@ghostery/adblocker/cosmetic-filters'
 ];
 
-const HTTP_URL_FILTER = { urls: ['http://*/*', 'https://*/*'] };
+const BLOCK_AND_HTTP_URL_FILTER = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
 const HEADERS_FRAME_FILTER = { urls: ['http://*/*', 'https://*/*'], types: ['mainFrame', 'subFrame'] };
 
 function getFilterCachePath(recipeUrls) {
@@ -185,8 +186,30 @@ function attachNetworkHandlers(targetSession) {
 
     const blockingEnabled = () => blockerInstance && blockerInstance.isBlockingEnabled(targetSession);
 
-    targetSession.webRequest.onBeforeRequest(HTTP_URL_FILTER, (details, callback) => {
+    targetSession.webRequest.onBeforeRequest(BLOCK_AND_HTTP_URL_FILTER, (details, callback) => {
         const url = details.url || '';
+
+        if (hasBlockedDomains() && url) {
+            let blockedHost = '';
+            try {
+                blockedHost = normalizeHostname(new URL(url).hostname);
+            } catch (_) {}
+            if (blockedHost && isBlockedDomain(blockedHost)) {
+                callback({ cancel: true });
+                if (details.resourceType === 'main_frame' || details.resourceType === 'mainFrame') {
+                    const targetWc = resolveRequestWebContents(details);
+                    const hostWc = targetWc && targetWc.hostWebContents ? targetWc.hostWebContents : null;
+                    if (hostWc && typeof hostWc.send === 'function' && (typeof hostWc.isDestroyed !== 'function' || !hostWc.isDestroyed())) {
+                        hostWc.send('blocked-domain-intercepted', { host: blockedHost, url });
+                    }
+                }
+                return;
+            }
+        }
+
+        if (url.startsWith('ws://') || url.startsWith('wss://')) {
+            return callback({});
+        }
         let parsedRequest = null;
         const getParsedRequest = () => {
             if (parsedRequest === null) {

@@ -14,6 +14,11 @@ function isValidCertHostInput(raw) {
     return typeof raw === 'string' && raw.length > 0 && raw.length <= 255 && !/[\s\x00-\x1f\x7f/\\]/.test(raw);
 }
 
+// Hook point for Milestone 8 password-lockable controls
+function assertBlockedDomainsMutationAllowed() {
+    return { allowed: true };
+}
+
 function registerSecurityIpc(ipcMain) {
     ipcMain.handle('trust-certificate-host', async (event, payload) => {
         const rawHost = (payload && typeof payload === 'object') ? payload.host : payload;
@@ -176,6 +181,82 @@ function registerSecurityIpc(ipcMain) {
                 status: threatShield.getStatus()
             };
         }
+    });
+
+    ipcMain.handle('get-blocked-domains', () => {
+        const cfg = config.loadBrowserConfig();
+        return security.normalizeBlockedDomains(cfg.blocked_domains || []);
+    });
+
+    ipcMain.handle('add-blocked-domain', (event, rawInput) => {
+        const gate = assertBlockedDomainsMutationAllowed();
+        if (!gate.allowed) {
+            return { success: false, error: gate.reason || 'Blocked Sites is locked.' };
+        }
+        const domain = security.normalizeBlockedDomainInput(rawInput);
+        if (!domain) {
+            return { success: false, error: 'Invalid domain or public suffix.' };
+        }
+
+        const cfg = config.loadBrowserConfig();
+        const currentBlocked = security.normalizeBlockedDomains(cfg.blocked_domains || []);
+        const alreadyBlocked = currentBlocked.includes(domain);
+        if (!alreadyBlocked && currentBlocked.length >= 500) {
+            return { success: false, error: 'Maximum of 500 blocked domains reached.' };
+        }
+
+        const nextBlocked = alreadyBlocked ? currentBlocked : [...currentBlocked, domain];
+        const currentTrusted = Array.isArray(cfg.trusted_domains) ? cfg.trusted_domains : [];
+        const nextTrusted = currentTrusted.filter((entry) => {
+            const norm = String(entry || '').trim().toLowerCase().replace(/\.$/, '');
+            return norm !== domain && !norm.endsWith(`.${domain}`);
+        });
+        const removedFromTrusted = nextTrusted.length !== currentTrusted.length;
+
+        const patch = removedFromTrusted
+            ? { blocked_domains: nextBlocked, trusted_domains: nextTrusted }
+            : { blocked_domains: nextBlocked };
+        const res = config.updateBrowserConfig(patch);
+        if (!res || !res.success) {
+            return { success: false, error: 'Failed to save blocked domain.' };
+        }
+
+        security.setBlockedDomains(nextBlocked);
+        if (removedFromTrusted) {
+            security.setTrustedDomains(nextTrusted);
+        }
+
+        return {
+            success: true,
+            domain,
+            domains: nextBlocked,
+            alreadyBlocked,
+            removedFromTrusted,
+            trustedDomains: nextTrusted
+        };
+    });
+
+    ipcMain.handle('remove-blocked-domain', (event, rawDomain) => {
+        const gate = assertBlockedDomainsMutationAllowed();
+        if (!gate.allowed) {
+            return { success: false, error: gate.reason || 'Blocked Sites is locked.' };
+        }
+        const domain = security.normalizeBlockedDomainInput(rawDomain);
+        if (!domain) {
+            return { success: false, error: 'Invalid domain.' };
+        }
+
+        const cfg = config.loadBrowserConfig();
+        const currentBlocked = security.normalizeBlockedDomains(cfg.blocked_domains || []);
+        const nextBlocked = currentBlocked.filter((entry) => entry !== domain);
+        if (nextBlocked.length !== currentBlocked.length) {
+            const res = config.updateBrowserConfig({ blocked_domains: nextBlocked });
+            if (!res || !res.success) {
+                return { success: false, error: 'Failed to update blocked domains.' };
+            }
+        }
+        security.setBlockedDomains(nextBlocked);
+        return { success: true, domain, domains: nextBlocked };
     });
 }
 

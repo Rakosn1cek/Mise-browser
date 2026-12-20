@@ -52,6 +52,7 @@ const DEFAULT_CONFIG = {
     theme: 'dark',
     webview_theme: 'dark',
     trusted_domains: ['accounts.google.com'],
+    blocked_domains: [],
     allow_local_certificates: true,
     trusted_certificates: [],
     tab_sleep_timeout_minutes: 15,
@@ -192,6 +193,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             url_tracking_protection: typeof parsed.url_tracking_protection === 'boolean' ? parsed.url_tracking_protection : false,
             keep_history: typeof parsed.keep_history === 'boolean' ? parsed.keep_history : true,
             smooth_scrolling: typeof parsed.smooth_scrolling === 'boolean' ? parsed.smooth_scrolling : false,
+            blocked_domains: Array.isArray(parsed.blocked_domains) ? parsed.blocked_domains : [],
             trusted_certificates: Array.isArray(parsed.trusted_certificates) ? parsed.trusted_certificates : [],
             doh_provider: parsed.doh_provider || 'off',
             doh_custom_url: typeof parsed.doh_custom_url === 'string' ? parsed.doh_custom_url : '',
@@ -623,6 +625,15 @@ function validateConfigPatch(patch) {
                 break;
             }
 
+            case 'blocked_domains': {
+                if (Array.isArray(val) && val.length <= 500 && val.every(d => typeof d === 'string' && d.length <= 253 && !/[\s\u0000-\u001f\u007f*$#@^|/\\]/.test(d))) {
+                    clean[key] = [...val];
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
             case 'allow_local_certificates': {
                 if (typeof val === 'boolean') {
                     clean[key] = val;
@@ -851,6 +862,12 @@ function registerConfigIpc(ipcMain, hooks = {}) {
                 Array.isArray(merged.trusted_domains) &&
                 typeof hooks.onTrustedDomainsChange === 'function') {
                 hooks.onTrustedDomainsChange(merged.trusted_domains);
+            }
+            if (Object.hasOwn(payload, 'blocked_domains') &&
+                JSON.stringify(before.blocked_domains) !== JSON.stringify(merged.blocked_domains) &&
+                Array.isArray(merged.blocked_domains) &&
+                typeof hooks.onBlockedDomainsChange === 'function') {
+                hooks.onBlockedDomainsChange(merged.blocked_domains);
             }
             if (Object.hasOwn(payload, 'allow_local_certificates') &&
                 before.allow_local_certificates !== merged.allow_local_certificates &&

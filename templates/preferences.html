@@ -614,6 +614,19 @@
                                     </div>
                                 </div>
 
+                                <div class="setting-item setting-item-stacked">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Blocked Sites</span>
+                                        <span class="setting-desc">Domains listed here (and all of their subdomains) are blocked completely across every workspace, including Private. Adding a site that is in Trusted Sites moves it to Blocked Sites. Applies immediately, no restart needed.</span>
+                                    </div>
+                                    <div class="blocked-domain-input-row">
+                                        <input type="text" id="setting-blocked-domain-input" class="settings-input" placeholder="example.com or https://example.com" aria-label="Domain or URL to block">
+                                        <button type="button" id="setting-add-blocked-domain-btn" class="settings-action-btn">Block Site</button>
+                                    </div>
+                                    <span id="setting-blocked-domains-note" class="settings-save-note"></span>
+                                    <div id="setting-blocked-domains-list" class="blocked-domains-list"></div>
+                                </div>
+
                                 <div class="setting-item">
                                     <div class="setting-info">
                                         <span class="setting-label">Trust Local Network Certificates</span>

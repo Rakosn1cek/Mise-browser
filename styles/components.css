@@ -895,3 +895,122 @@ body.light-mode .qr-modal-badge {
     border-color: var(--accent, #7aa2f7);
     outline: none;
 }
+
+/* Blocked Domain Warning Modal */
+.blocked-domain-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 12, 18, 0.72);
+    backdrop-filter: blur(4px);
+    z-index: 2650;
+    align-items: center;
+    justify-content: center;
+}
+
+.blocked-domain-modal-card {
+    width: min(440px, 90vw);
+    background: var(--bg-overlay, #16161e);
+    border: 1px solid var(--border, #24283b);
+    border-radius: 10px;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+    color: var(--text, #c0caf5);
+}
+
+.blocked-domain-modal-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border, #24283b);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.blocked-domain-badge-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.blocked-domain-icon {
+    color: #f7768e;
+    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.blocked-domain-heading {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text, #c0caf5);
+}
+
+.blocked-domain-modal-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.blocked-domain-message {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--text, #c0caf5);
+}
+
+.blocked-domain-host {
+    font-family: var(--font-mono, monospace);
+    font-size: 12.5px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    background: color-mix(in srgb, #f7768e 12%, var(--bg-main, #1a1b26));
+    border: 1px solid color-mix(in srgb, #f7768e 32%, transparent);
+    color: #f7768e;
+    word-break: break-all;
+}
+
+.blocked-domain-modal-footer {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border, #24283b);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.blocked-domain-btn {
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border, #24283b);
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.blocked-domain-btn-secondary {
+    background: transparent;
+    color: var(--text, #c0caf5);
+}
+
+.blocked-domain-btn-secondary:hover,
+.blocked-domain-btn-secondary:focus-visible {
+    background: color-mix(in srgb, var(--text, #c0caf5) 10%, transparent);
+    outline: none;
+}
+
+.blocked-domain-btn-primary {
+    background: var(--accent, #7aa2f7);
+    color: var(--bg-main, #1a1b26);
+    border-color: var(--accent, #7aa2f7);
+}
+
+.blocked-domain-btn-primary:hover,
+.blocked-domain-btn-primary:focus-visible {
+    filter: brightness(1.08);
+    outline: none;
+}

@@ -4,6 +4,7 @@
 const { isPrivateSession, registerPrivateSession } = require('./main/sessionUtils');
 const { isLocalOrPrivateHost } = require('./main/urlUtils');
 const trustedDomains = require('./main/security/trustedDomains');
+const blockedDomains = require('./main/security/blockedDomains');
 const localDocuments = require('./main/security/localDocuments');
 const pdfBridge = require('./main/security/pdfBridge');
 const certificatePolicy = require('./main/security/certificatePolicy');
@@ -24,6 +25,13 @@ module.exports = {
     isTrustedDomain: trustedDomains.isTrustedDomain,
     isUserTrustedDomain: trustedDomains.isUserTrustedDomain,
     isGoogleInfraHost: trustedDomains.isGoogleInfraHost,
+    setBlockedDomains: blockedDomains.setBlockedDomains,
+    getBlockedDomains: blockedDomains.getBlockedDomains,
+    hasBlockedDomains: blockedDomains.hasBlockedDomains,
+    normalizeBlockedDomainInput: blockedDomains.normalizeBlockedDomainInput,
+    normalizeBlockedDomains: blockedDomains.normalizeBlockedDomains,
+    isBlockedDomain: blockedDomains.isBlockedDomain,
+    isBlockedUrl: blockedDomains.isBlockedUrl,
     applySpellcheckerLanguage: sessionHardening.applySpellcheckerLanguage,
     sanitiseOutgoingReferer: requestHeaders.sanitiseOutgoingReferer,
     applyWebRTCPolicy: sessionHardening.applyWebRTCPolicy,

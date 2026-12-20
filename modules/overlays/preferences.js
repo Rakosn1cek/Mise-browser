@@ -12,6 +12,7 @@ import { initKeybindEditor } from './keybindEditor.js';
 import { setupPermissionVaultListeners } from './permissions.js';
 import { syncTranslationPreferencesUI, setupTranslationPreferencesListeners } from './translationPrefs.js';
 import { syncThreatShieldPreferencesUI, setupThreatShieldPreferencesListeners } from './threatShieldPrefs.js';
+import { syncBlockedDomainsPreferencesUI, setupBlockedDomainsPreferencesListeners } from './blockedDomainsPrefs.js';
 import { syncSentinelPreferencesUI, setupSentinelPreferenceControls } from './securityConsole.js';
 export { syncVisualSettingsInputs };
 
@@ -28,7 +29,7 @@ export function returnFocusToWebview() {
         state.paletteActive || state.dashboardActive || state.preferencesActive ||
         state.historyActive || state.notesActive || state.bookmarksActive ||
         state.diagnosticsActive || state.notificationsActive || state.taskManagerActive ||
-        state.securityConsoleActive
+        state.securityConsoleActive || state.blockedDomainModalActive
     ) {
         return;
     }
@@ -178,6 +179,7 @@ export async function syncPreferencesUI(customConfig = null) {
             if (allowLocalDocsToggle) allowLocalDocsToggle.checked = !!cfg.allow_local_documents;
 
             await syncThreatShieldPreferencesUI(cfg);
+            syncBlockedDomainsPreferencesUI(cfg);
             setCheckboxState('setting-url-tracking-protection', cfg.url_tracking_protection === true);
             setCheckboxState('setting-keep-history-toggle', cfg.keep_history !== false);
             state.keepHistory = cfg.keep_history !== false;
@@ -754,6 +756,7 @@ export function setupPreferencesListeners() {
     }
 
     setupThreatShieldPreferencesListeners();
+    setupBlockedDomainsPreferencesListeners();
 
     const keepHistoryToggle = document.getElementById('setting-keep-history-toggle');
     if (keepHistoryToggle) {
@@ -865,7 +868,7 @@ export function setupPreferencesListeners() {
     if (openDiagBtn) openDiagBtn.onclick = () => { togglePreferencesView(); if (window.toggleDiagnosticsView) window.toggleDiagnosticsView(); };
 }
 
-export async function togglePreferencesView() {
+export async function togglePreferencesView(options = {}) {
     let overlay = document.getElementById('PreferencesOverlay');
     if (!overlay) {
         overlay = await ensureOverlayMounted('PreferencesOverlay', 'preferences', '#webview-container', () => {
@@ -877,7 +880,18 @@ export async function togglePreferencesView() {
     }
     if (!overlay) return;
 
-    preferencesActive = !(preferencesActive && overlay.style.display !== 'none');
+    const targetTab = (options && typeof options.tab === 'string') ? options.tab : null;
+    const isCurrentlyVisible = preferencesActive && overlay.style.display !== 'none';
+    if (targetTab && isCurrentlyVisible) {
+        switchPreferencesTab(targetTab);
+        await syncPreferencesUI();
+        if (options.focusSelector) {
+            document.querySelector(options.focusSelector)?.focus();
+        }
+        return;
+    }
+
+    preferencesActive = !isCurrentlyVisible;
     state.preferencesActive = preferencesActive;
     const prefsBtn = document.getElementById('preferences-btn');
     if (prefsBtn) {
@@ -894,8 +908,15 @@ export async function togglePreferencesView() {
         if (state.dashboardActive && dash) dash.style.display = 'none';
 
         overlay.style.display = 'block';
-        switchPreferencesTab(activePreferencesTab);
+        switchPreferencesTab(targetTab || activePreferencesTab);
         await syncPreferencesUI();
+        if (options && options.focusSelector) {
+            const focusEl = document.querySelector(options.focusSelector);
+            if (focusEl) {
+                focusEl.focus();
+                return;
+            }
+        }
         const activeTabBtn = document.querySelector('#SettingsTabs .settings-tab-btn.active');
         if (activeTabBtn) {
             activeTabBtn.focus();

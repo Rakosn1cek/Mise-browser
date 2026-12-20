@@ -103,7 +103,7 @@ function loadSecurityInVm(customRequire) {
 
         sec.hardenSession(mockSession, 'disabled', 'default_public_interface_only', null);
 
-        assert.deepEqual(beforeFilter, { urls: ['http://*/*', 'https://*/*'] }, 'onBeforeRequest must restrict to http(s)');
+        assert.deepEqual(beforeFilter, { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, 'onBeforeRequest must restrict to http(s) and ws(s)');
         assert.deepEqual(headersFilter, { urls: ['http://*/*', 'https://*/*'], types: ['mainFrame', 'subFrame'] }, 'onHeadersReceived must restrict to http(s) mainFrame/subFrame');
         assert.deepEqual(sendHeadersFilter, { urls: ['http://*/*', 'https://*/*'] }, 'onBeforeSendHeaders must restrict to http(s)');
 

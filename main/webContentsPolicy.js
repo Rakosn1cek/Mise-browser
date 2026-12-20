@@ -77,6 +77,14 @@ function isEphemeralWebContents(wc) {
     return ephemeralWebContents.has(wc);
 }
 
+function notifyBlockedDomain(targetWinOrWc, host, url) {
+    if (!targetWinOrWc || !host) return;
+    const wc = targetWinOrWc.webContents || targetWinOrWc;
+    if (wc && typeof wc.send === 'function' && (typeof wc.isDestroyed !== 'function' || !wc.isDestroyed())) {
+        wc.send('blocked-domain-intercepted', { host, url });
+    }
+}
+
 function attachWebviewSecurityGuards(windowWebContents, options = {}) {
     if (!windowWebContents) return;
 
@@ -90,6 +98,15 @@ function attachWebviewSecurityGuards(windowWebContents, options = {}) {
             return;
         }
         if (params && typeof params.src === 'string') {
+            const blockedAttach = security.isBlockedUrl(params.src);
+            if (blockedAttach.blocked) {
+                event.preventDefault();
+                const partition = (webPreferences && webPreferences.partition) || (params && params.partition);
+                const isPriv = partition === PRIVATE_PARTITION;
+                diagnostics.logEvent('warn', 'navigation', 'Blocked webview attach to blocked domain', isPriv ? undefined : { host: blockedAttach.host });
+                notifyBlockedDomain(windowWebContents, blockedAttach.host, params.src);
+                return;
+            }
             consumeEphemeralOnAttach(params.src);
         }
         const partitionStr = (webPreferences && webPreferences.partition) || (params && params.partition);
@@ -134,6 +151,14 @@ function setupWebContentsPolicy(app, options = {}) {
                 }
 
                 if (navigationUrl === 'about:blank') return;
+
+                const blockedNav = security.isBlockedUrl(navigationUrl);
+                if (blockedNav.blocked) {
+                    navEvent.preventDefault();
+                    diagnostics.logEvent('warn', 'navigation', 'Blocked navigation to blocked domain', isPrivate ? undefined : { host: blockedNav.host });
+                    notifyBlockedDomain(resolveMainWindow(), blockedNav.host, navigationUrl);
+                    return;
+                }
 
                 if (security.isSafeTabUrl(navigationUrl)) return;
 
@@ -180,6 +205,11 @@ function setupWebContentsPolicy(app, options = {}) {
                     return;
                 }
                 if (targetUrl === 'about:blank') return;
+                const blockedFrame = security.isBlockedUrl(targetUrl);
+                if (blockedFrame.blocked) {
+                    event.preventDefault();
+                    return;
+                }
                 if (security.isSafeTabUrl(targetUrl)) return;
                 const currentUrl = webContents.getURL();
                 if (currentUrl && (currentUrl.startsWith('http://') || currentUrl.startsWith('https://'))) {
@@ -261,6 +291,12 @@ function setupWebContentsPolicy(app, options = {}) {
 
             webContents.setWindowOpenHandler((details) => {
                 if (details.url && details.url !== 'about:blank') {
+                    const blockedPopup = security.isBlockedUrl(details.url);
+                    if (blockedPopup.blocked) {
+                        diagnostics.logEvent('warn', 'navigation', 'Blocked popup to blocked domain', isPrivate ? undefined : { host: blockedPopup.host });
+                        notifyBlockedDomain(resolveMainWindow(), blockedPopup.host, details.url);
+                        return { action: 'deny' };
+                    }
                     if (security.isSafeTabUrl(details.url)) {
                         const currentUrl = typeof webContents.getURL === 'function' ? webContents.getURL() : '';
                         if (currentUrl && details.url) {

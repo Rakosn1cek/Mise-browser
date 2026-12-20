@@ -32,6 +32,8 @@ export const state = {
     addressBarPosition: 'bottom',
     trustedDomains: [],
     trustedDomainsLoaded: false,
+    blockedDomains: [],
+    blockedDomainModalActive: false,
     globalNotificationsEnabled: true,
     globalPrivateModeActive: false,
     notesActive: false,

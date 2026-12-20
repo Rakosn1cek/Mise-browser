@@ -199,6 +199,14 @@ contextBridge.exposeInMainWorld('miseAPI', {
         ipcRenderer.on('threat-shield-subresource-blocked', handler);
         return () => ipcRenderer.removeListener('threat-shield-subresource-blocked', handler);
     },
+    getBlockedDomains: () => ipcRenderer.invoke('get-blocked-domains'),
+    addBlockedDomain: (domain) => ipcRenderer.invoke('add-blocked-domain', domain),
+    removeBlockedDomain: (domain) => ipcRenderer.invoke('remove-blocked-domain', domain),
+    onBlockedDomainIntercepted: (callback) => {
+        const handler = (_event, payload) => callback(payload);
+        ipcRenderer.on('blocked-domain-intercepted', handler);
+        return () => ipcRenderer.removeListener('blocked-domain-intercepted', handler);
+    },
     getMediaOffloadStatus: () => ipcRenderer.invoke('get-media-offload-status'),
     launchMediaOffload: (url) => ipcRenderer.invoke('launch-media-offload', url),
     isCandidateMediaUrl: (url) => ipcRenderer.sendSync('is-candidate-media-url', url),

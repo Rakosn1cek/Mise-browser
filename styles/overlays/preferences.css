@@ -1105,3 +1105,80 @@ body.light-mode .settings-tab-btn.active i,
 body.light-mode .settings-tab-btn[aria-selected="true"] i {
     color: #ffffff;
 }
+
+/* Blocked Sites list */
+.blocked-domain-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+}
+
+.blocked-domain-input-row .settings-input {
+    flex: 1;
+    min-width: 0;
+    background-color: var(--bg-main);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 13px;
+    outline: none;
+}
+
+.blocked-domain-input-row .settings-input:focus {
+    border-color: var(--accent);
+}
+
+.blocked-domains-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+    margin-top: 4px;
+}
+
+.blocked-domain-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--bg-main, #1a1b26);
+    border: 1px solid var(--border, #24283b);
+}
+
+.blocked-domain-host {
+    font-family: var(--font-mono, monospace);
+    font-size: 12.5px;
+    color: var(--text, #c0caf5);
+    word-break: break-all;
+}
+
+.blocked-domain-remove-btn {
+    background: transparent;
+    border: 1px solid color-mix(in srgb, #f7768e 40%, transparent);
+    color: #f7768e;
+    border-radius: 4px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.blocked-domain-remove-btn:hover,
+.blocked-domain-remove-btn:focus-visible {
+    background: #f7768e;
+    color: var(--bg-main, #1a1b26);
+    outline: none;
+}
+
+.blocked-domains-empty {
+    font-size: 12px;
+    color: var(--text, #c0caf5);
+    opacity: 0.65;
+    padding: 4px 2px;
+}

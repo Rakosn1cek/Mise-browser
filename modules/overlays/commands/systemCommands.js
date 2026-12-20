@@ -2,9 +2,11 @@
 // Command Palette definitions for Preferences & System, Diagnostics, Feedback, and WebRTC
 
 import { spawnTabWithUrl } from '../../webview.js';
+import { getActiveWebview, showNotificationToast } from '../../utils.js';
 import { launchEmailComposer } from '../../emailHandler.js';
 import { setWebRTCPolicy, inspectWebRTCStatus, cycleWebRTCPolicy, toggleWebRTCProtection } from '../../webrtcController.js';
 import { togglePreferencesView } from '../preferences.js';
+import { showBlockedDomainModal } from '../blockedDomainModal.js';
 
 const openGuideTab = (fnName, pathFnName) => {
     if (typeof window[fnName] === 'function') {
@@ -300,5 +302,61 @@ export const SYSTEM_COMMANDS = [
         actionId: 'inspect-webrtc-status',
         keywords: ['webrtc', 'status', 'check', 'info', 'view', 'current'],
         action: () => inspectWebRTCStatus()
+    },
+    {
+        id: 'manage-blocked-sites',
+        title: 'Manage Blocked Sites',
+        desc: 'Open Privacy Preferences to add or remove blocked domains',
+        details: 'Opens the Blocked Sites list in Preferences where domains and subdomains can be blocked across all workspaces.',
+        tip: 'Blocked Sites are enforced across every workspace, including Private.',
+        category: 'Preferences & System',
+        icon: 'fa-solid fa-ban',
+        actionId: 'manage-blocked-sites',
+        keywords: ['block', 'blocked', 'domain', 'site', 'parental', 'filter', 'privacy'],
+        action: () => togglePreferencesView({ tab: 'tab-privacy', focusSelector: '#setting-blocked-domain-input' })
+    },
+    {
+        id: 'block-current-domain',
+        title: 'Block Current Domain',
+        desc: 'Add the active tab domain to Blocked Sites and block access immediately',
+        details: 'Extracts the hostname of the active tab, adds it to Blocked Sites (removing it from Trusted Sites if present), and blocks the current page.',
+        tip: 'Useful for quickly blocking distracting or unwanted domains.',
+        category: 'Preferences & System',
+        icon: 'fa-solid fa-shield-xmark',
+        actionId: 'block-current-domain',
+        keywords: ['block', 'domain', 'site', 'current', 'tab', 'parental'],
+        action: async () => {
+            const wv = getActiveWebview();
+            const rawUrl = wv && typeof wv.getURL === 'function' ? wv.getURL() : '';
+            let host = '';
+            try {
+                const parsed = new URL(rawUrl);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    host = parsed.hostname;
+                }
+            } catch (_) {}
+            if (!host) {
+                showNotificationToast('No active HTTP/HTTPS domain to block.');
+                return;
+            }
+            if (!window.miseAPI || typeof window.miseAPI.addBlockedDomain !== 'function') return;
+            const res = await window.miseAPI.addBlockedDomain(host);
+            if (!res || !res.success) {
+                showNotificationToast((res && res.error) || 'Could not block current domain.');
+                return;
+            }
+            const note = res.removedFromTrusted
+                ? `Blocked ${res.domain} (removed from Trusted Sites).`
+                : `Blocked ${res.domain}.`;
+            showNotificationToast(note);
+            try {
+                if (typeof wv.canGoBack === 'function' && wv.canGoBack() && typeof wv.goBack === 'function') {
+                    wv.goBack();
+                } else if (typeof wv.loadURL === 'function') {
+                    wv.loadURL('about:blank');
+                }
+            } catch (_) {}
+            showBlockedDomainModal({ host: res.domain, url: rawUrl });
+        }
     }
 ];

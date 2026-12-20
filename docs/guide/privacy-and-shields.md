@@ -100,6 +100,17 @@ Mise resolves this through the **Trusted Sites** architecture:
 
 ---
 
+## Blocked Sites (Parental & Distraction Controls)
+
+Mise also includes a **Blocked Sites** list for domains you want to block completely across every workspace, including the volatile **Private** profile:
+
+- **Total Blocking**: When a domain is added to Blocked Sites, Mise cancels all main-frame navigations, embedded subframes (`iframe`), popups, scripts, images, media, stylesheets, XHR/fetch calls, and WebSockets for that domain and all of its subdomains.
+- **Pop-Up Warning Modal**: Attempting to visit a blocked site displays a centred modal warning (`"This site/domain has been blocked."`) with no one-click bypass button.
+- **Conflict Resolution**: Blocked Sites always takes precedence over Trusted Sites. Adding a domain that is currently in Trusted Sites removes it from Trusted Sites automatically.
+- **Managing Blocked Sites**: Open **Preferences** (**F1** or **Ctrl + H**) -> **Privacy & Shields** -> **Blocked Sites**, or use the Command Palette (**Ctrl + P**) actions **Manage Blocked Sites** and **Block Current Domain**. Public suffixes (such as `com` or `co.uk`) are rejected automatically to prevent accidental lockouts.
+
+---
+
 ## Granular Permission Vault & Sensor Lockdown
 
 Mise provides a per-domain Permissions Vault that strictly isolates hardware sensor access:

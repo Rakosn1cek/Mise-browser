@@ -15,6 +15,7 @@ const securityDir = path.join(rootDir, 'main', 'security');
 
 const expectedSubmodules = [
     'trustedDomains.js',
+    'blockedDomains.js',
     'localDocuments.js',
     'pdfBridge.js',
     'certificatePolicy.js',
@@ -36,6 +37,13 @@ const expectedFunctionExports = [
     'isTrustedDomain',
     'isUserTrustedDomain',
     'isGoogleInfraHost',
+    'setBlockedDomains',
+    'getBlockedDomains',
+    'hasBlockedDomains',
+    'normalizeBlockedDomainInput',
+    'normalizeBlockedDomains',
+    'isBlockedDomain',
+    'isBlockedUrl',
     'applySpellcheckerLanguage',
     'sanitiseOutgoingReferer',
     'applyWebRTCPolicy',
@@ -184,7 +192,7 @@ const expectedFunctionExports = [
     }
 
     const actualKeys = Object.keys(securityApi);
-    assert.equal(actualKeys.length, 50, `Expected 50 public exports from security.js, found ${actualKeys.length}`);
+    assert.equal(actualKeys.length, 57, `Expected 57 public exports from security.js, found ${actualKeys.length}`);
 
     for (const name of expectedFunctionExports) {
         assert.equal(typeof securityApi[name], 'function', `security.js must export function ${name}`);
@@ -200,7 +208,7 @@ const expectedFunctionExports = [
         'Deprecated isPermissionTrustedRequest must remain undefined'
     );
 
-    console.log('✓ Runtime CommonJS export parity verified for all 50 exports');
+    console.log('✓ Runtime CommonJS export parity verified for all 57 exports');
 }
 
 console.log('All Mise security subsystem modularisation tests passed successfully!');

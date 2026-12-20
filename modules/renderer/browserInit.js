@@ -44,6 +44,7 @@ import { openCertificateModal, closeCertificateModal, toggleCertificateModal, is
 import { toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay } from '../overlays/taskManager.js';
 import { openSelectionTranslation, closeTranslationCard, isTranslationCardActive } from '../overlays/translationCard.js';
 import { openSecurityConsole, closeSecurityConsole, toggleSecurityConsole, openQuarantineVault } from '../overlays/securityConsole.js';
+import { initBlockedDomainModalListener } from '../overlays/blockedDomainModal.js';
 import { initSearchEnginePreference } from '../overlays/searchEngine.js';
 import { initDownloadShelf } from '../downloads.js';
 import { initStatusBar, toggleStatusBar, setTargetUrl } from '../statusBar.js';
@@ -220,6 +221,7 @@ export async function initializeBrowser() {
                 state.switchToLinkTab = cfg.switch_to_link_tab !== false;
                 state.trustedDomains = Array.isArray(cfg.trusted_domains) ? [...cfg.trusted_domains] : [];
                 state.trustedDomainsLoaded = true;
+                state.blockedDomains = Array.isArray(cfg.blocked_domains) ? [...cfg.blocked_domains] : [];
                 if (cfg.theme) savedTheme = cfg.theme;
                 if (typeof cfg.sidebar_auto_collapse === 'boolean') {
                     sidebarAutoCollapse = cfg.sidebar_auto_collapse;
@@ -270,6 +272,7 @@ export async function initializeBrowser() {
     state.sentinelEnabled = Boolean(initialCfg && initialCfg.sentinel_enabled === true);
     state.sentinelPreclickPreview = Boolean(initialCfg && initialCfg.sentinel_preclick_preview === true);
     state.sentinelSocialGuard = Boolean(initialCfg && initialCfg.sentinel_social_guard === true);
+    initBlockedDomainModalListener();
     restorePeekFromSession();
 
     const startupBehavior = initialCfg?.startup_behavior || 'restore';

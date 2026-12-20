@@ -154,6 +154,7 @@ if (gotSingleInstanceLock) {
     const coldBootCfg = loadBrowserConfig();
     security.setAllowLocalDocuments(coldBootCfg.allow_local_documents === true);
     security.setUrlTrackingProtection(coldBootCfg.url_tracking_protection === true);
+    security.setBlockedDomains(coldBootCfg.blocked_domains || []);
     storage.setKeepHistoryEnabled(coldBootCfg.keep_history !== false);
     extractUrlsFromArgs(process.argv).forEach(url => {
         if (security.isSafeTabUrl(url) || security.isAllowedLocalDocumentUrl(url)) dispatchTabUrl(url);
@@ -388,6 +389,7 @@ if (gotSingleInstanceLock) {
     // Register configuration and preference IPC handlers
     config.registerConfigIpc(ipcMain, {
         onTrustedDomainsChange: security.setTrustedDomains,
+        onBlockedDomainsChange: security.setBlockedDomains,
         onAllowLocalCertificatesChange: security.setAllowLocalCertificates,
         onAllowLocalDocumentsChange: security.setAllowLocalDocuments,
         onThreatProtectionChange: (on) => getThreatShield().setEnabled(on),
