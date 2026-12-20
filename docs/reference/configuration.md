@@ -178,7 +178,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
   - **`bg_overlay`**: Background colour for overlays, modals, and popovers.
   - **`text`**: Primary text and icon foreground colour.
   - **`sidebar_opacity`**: Sidebar background translucency percentage (5% to 100%). Setting this below 100% enables a transparent, frameless window (`transparent: true`, `frame: false`, plus `enable-transparent-visuals` on Linux) so the desktop shows through `#Sidebar`. A restart is required when switching between 100% opaque and below 100%.
-  - **`sidebar_blur`**: Enables or disables frosted-glass backdrop blur on the sidebar when `sidebar_opacity` is below 100% (default `true`).
+  - **`sidebar_blur`**: Enables or disables frosted-glass backdrop blur behind the expanded Auto-Collapse sidebar over webpages when `sidebar_opacity` is below 100% (default `true`). Desktop see-through blur behind a pinned transparent sidebar is handled by the host OS compositor (such as Hyprland or KWin).
   - **`overlay_opacity`**: Modal and overlay translucency percentage (5% to 100%) for Command Palette, Notes, and Preferences.
   - **`overlay_blur`**: Enables or disables frosted-glass backdrop blur on overlays and modals when `overlay_opacity` is below 100% (default `true`).
 - **`enable_diagnostics`**: When `true`, enables local in-memory diagnostic ring buffer recording for auditing and issue reproduction (OFF by default for zero telemetry).

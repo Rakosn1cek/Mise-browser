@@ -422,6 +422,16 @@ async function runColorPickerTests() {
     assert.equal(bodyClasses.has('sidebar-translucent'), true, 'sidebar-translucent must activate when opacity < 100 and sidebar_blur is true');
     assert.equal(bodyClasses.has('overlay-translucent'), true, 'overlay-translucent must activate when opacity < 100 and overlay_blur is true');
 
+    const statusbarCss = fs.readFileSync(path.join(__dirname, '../styles/statusbar.css'), 'utf8');
+    assert.doesNotMatch(
+        statusbarCss,
+        /body\.sidebar-translucent:not\(\.no-gpu\)\s*\.status-bar\s*\{[^}]*\}\s*\}/s,
+        'styles/statusbar.css must not have a stray closing brace after .status-bar blur rule'
+    );
+
+    const themeModuleSrc = fs.readFileSync(path.join(__dirname, '../modules/theme.js'), 'utf8');
+    assert(themeModuleSrc.includes('pendingThemeMutators'), 'modules/theme.js must queue pendingThemeMutators across debounced writes');
+
     console.log('✓ Colour picker popover, change/blur sync, text selection, safe hex/rgb paste, 5% opacity, and optional blur verified');
 }
 

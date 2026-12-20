@@ -61,6 +61,7 @@ export const ACCENT_PRESETS = {
 
 let cachedThemeConfig = null;
 let saveDebounceTimer = null;
+let pendingThemeMutators = [];
 
 function getCurrentThemeMode() {
     return document.body.classList.contains('light-mode') ? 'light' : 'dark';
@@ -198,8 +199,11 @@ function highlightActiveSwatch(activeAccent) {
 function persistThemeConfig(mutator) {
     if (!window.miseAPI || typeof window.miseAPI.getBrowserSettings !== 'function') return;
 
+    pendingThemeMutators.push(mutator);
     if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
     saveDebounceTimer = setTimeout(async () => {
+        saveDebounceTimer = null;
+        const mutators = pendingThemeMutators.splice(0);
         try {
             const cfg = (await window.miseAPI.getBrowserSettings()) || {};
             if (!cfg.theme_colors) {
@@ -213,7 +217,9 @@ function persistThemeConfig(mutator) {
                 cfg.theme_colors[mode] = { ...DEFAULT_THEME_COLORS[mode] };
             }
 
-            mutator(cfg.theme_colors[mode], mode, cfg);
+            for (const fn of mutators) {
+                fn(cfg.theme_colors[mode], mode, cfg);
+            }
             cachedThemeConfig = cfg;
             await window.miseAPI.updateBrowserSettings(cfg);
         } catch (err) {

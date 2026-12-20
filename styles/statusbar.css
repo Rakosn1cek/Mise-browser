@@ -22,7 +22,6 @@ body.sidebar-translucent:not(.no-gpu) .status-bar {
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
 }
-}
 
 .status-bar-left {
     display: flex;
