@@ -91,7 +91,7 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 
     const preferencesJs = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'preferences.js'), 'utf8');
     assert(preferencesJs.includes('HelpDiscordCommunityBtn'), 'preferences.js must wire HelpDiscordCommunityBtn');
-    assert(preferencesJs.includes('https://discord.gg/zR4H7PNWJu'), 'preferences.js must link to Discord Community');
+    assert(preferencesJs.includes("spawnTabWithUrl('https://discord.gg/zR4H7PNWJu')"), 'preferences.js must link to Discord Community');
     assert(!preferencesJs.includes('HelpMatrixCommunityBtn'), 'preferences.js must not reference HelpMatrixCommunityBtn');
 
     console.log('✓ Command Palette actions and What\'s New feedback section verified');
