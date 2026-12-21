@@ -120,6 +120,19 @@ Mise Browser is designed with multiple defence-in-depth layers:
 * **User Autonomy & External Tools:** Users retain full discretion to employ their preferred dedicated password managers (such as Pass, KeePassXC, Bitwarden, or system keychains) outside the browser's execution perimeter.
 * **External Setup Guide:** For step-by-step guidance on pairing standalone tools such as KeePassXC Auto-Type or CLI utilities with automatic clipboard clearing, see the dedicated [External Password Managers Guide](docs/guide/password-managers.md).
 
+### J. Network Egress & External Endpoints
+Mise Browser performs **zero telemetry**, **zero crash reporting**, **zero cloud profile synchronisation**, and **zero remote UI or font CDN requests** (all fonts and interface assets are bundled locally). Aside from user-initiated webpage navigation, the only outbound network connections Mise can initiate are listed below:
+
+| Subsystem | Endpoint(s) | Default State | Data Transmitted | How to Disable |
+| :--- | :--- | :--- | :--- | :--- |
+| **Auto-Updater** (`main/updater.js`) | `api.github.com`, `github.com/Rakosn1cek/Mise-browser/releases` | Enabled in packaged builds only (bypassed in unpackaged dev runs) | Standard HTTPS release metadata request; zero user or device IDs | Run unpackaged or block at firewall |
+| **Ad & Tracker Filter Lists** (`adblocker-build.js`) | `raw.githubusercontent.com` (Ghostery EasyList, EasyPrivacy, optional Annoyances), `easylist-downloads.adblockplus.org` (optional Fanboy Social), plus user-supplied HTTPS `custom_urls` | EasyList and EasyPrivacy enabled; Annoyances, Social, and custom lists off | Static filter list downloads only; zero browsing history | Toggle off in Preferences (`#tab-privacy`) |
+| **Threat Shield Feeds** (`main/threatShield.js`) | `raw.githubusercontent.com` (HaGeZi `tif.medium.txt` in `standard`; `tif.txt` in `strict`), `urlhaus.abuse.ch`, `openphish.com` (`strict` tier only) | Enabled (`threat_protection: true`, `standard` tier), refreshes every 4 hours | Static feed downloads only; zero visited URLs sent | Set `threat_protection: false` in Preferences (`#tab-privacy`) |
+| **Threat Shield k-Anonymity Lookup** (`main/threatReputation.js`) | User-configured HTTPS endpoint only | Disabled (`threat_shield_realtime_lookup: false`); blocked in `MisePrivateProfile` | 4-byte SHA-256 URL hash prefix only | Disabled by default |
+| **DNS-over-HTTPS (DoH)** (`main/dohResolver.js`) | `dns.quad9.net`, `dns.mullvad.net`, `cloudflare-dns.com`, or user-configured custom HTTPS URL | Disabled (`doh_provider: 'off'`) | Encrypted DNS queries to selected resolver | Set `doh_provider: 'off'` in Preferences (`#tab-privacy`) |
+| **Language Translation** (`main/translation.js`, `main/translationProviders.js`) | Local `http://localhost:5000` (default LibreTranslate), custom LibreTranslate/Lingva/Mozhi endpoint, or `translate.googleapis.com` | Disabled (`translation_enabled: false`); requires opsec confirmation modal | Selected text or Reader View paragraphs only; `Cookie`, `Referer`, `Origin`, and `User-Agent` stripped | Set `translation_enabled: false` in Preferences (`#tab-privacy`) |
+| **Mise Sentinel Optional Online Checks** (`main/sentinel/intel.js`, `main/sentinel/supplyChain/registryCheck.js`, `main/sentinel/remote.js`) | `hashlookup.circl.lu`, `mb-api.abuse.ch`, `aur.archlinux.org`, `api.osv.dev`, `registry.npmjs.org`, `pypi.org`, `crates.io`, plus user-initiated pre-click preview (`raw.githubusercontent.com`, `gist.githubusercontent.com`, `pastebin.com`) | All disabled by default; blocked in `MisePrivateProfile` | File SHA-256 hashes, package names/versions, or explicitly previewed script URL | Keep optional Sentinel online toggles off in Preferences (`#tab-sentinel`) |
+
 ***
 
 ## 4. Responsible Disclosure Commitment
