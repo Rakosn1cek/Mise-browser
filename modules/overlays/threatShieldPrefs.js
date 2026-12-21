@@ -26,6 +26,72 @@ function formatFeedHealthSuffix(status) {
     return ` (${okCount}/${status.feeds.length} feeds)`;
 }
 
+function formatTransferLabel(transferType) {
+    if (transferType === 'not-modified') return 'Not modified';
+    if (transferType === 'delta') return 'Delta';
+    if (transferType === 'full') return 'Full';
+    return '';
+}
+
+export function formatThreatStatusNote(status) {
+    if (!status) return 'Downloading threat feed...';
+    if (status.refreshing) return 'Refreshing threat feed...';
+    if (!status.ready) {
+        return status.lastError
+            ? 'Threat feed unavailable (last refresh failed)'
+            : 'Downloading threat feed...';
+    }
+
+    const rel = formatThreatRelativeTime(status.updatedAt);
+    const count = typeof status.ruleCount === 'number' ? status.ruleCount.toLocaleString('en-GB') : '0';
+    const feedHealth = formatFeedHealthSuffix(status);
+    const isDegraded = Boolean(status.lastError || status.stale || status.criticallyStale);
+
+    let headline = '';
+    if (isDegraded) {
+        headline = rel
+            ? `Last good: ${rel}, ${count} threat rules${feedHealth}`
+            : `Last good: ${count} threat rules${feedHealth}`;
+    } else {
+        headline = rel
+            ? `Updated ${rel}, ${count} threat rules${feedHealth}`
+            : `${count} threat rules${feedHealth}`;
+    }
+
+    const parts = [headline];
+    if (typeof status.checkedAt === 'number' && Number.isFinite(status.checkedAt)) {
+        const diffFromUpdate = typeof status.updatedAt === 'number' ? Math.abs(status.checkedAt - status.updatedAt) : Infinity;
+        if (diffFromUpdate >= 60_000) {
+            const checkedRel = formatThreatRelativeTime(status.checkedAt);
+            if (checkedRel) parts.push(`Checked ${checkedRel}`);
+        }
+    }
+
+    const upstreamTs = status.manifestIssuedAt || status.upstreamUpdatedAt;
+    if (typeof upstreamTs === 'number' && Number.isFinite(upstreamTs)) {
+        const upstreamRel = formatThreatRelativeTime(upstreamTs);
+        if (upstreamRel) parts.push(`Feed ${upstreamRel}`);
+    }
+
+    if (status.manifestVerified && status.manifestVersion) {
+        parts.push(`v${status.manifestVersion}`);
+        parts.push('Signed');
+    }
+
+    const transferLabel = formatTransferLabel(status.lastTransferType);
+    if (transferLabel) parts.push(transferLabel);
+
+    if (status.lastError) {
+        parts.push(status.lastError);
+    } else if (status.criticallyStale) {
+        parts.push('Critically stale (>7 days), refresh recommended');
+    } else if (status.stale) {
+        parts.push('Feed stale, refresh recommended');
+    }
+
+    return parts.join(' · ');
+}
+
 export async function updateThreatProtectionNote(enabled, overrideStatus = null) {
     const note = document.getElementById('setting-threat-protection-note');
     const dohSelect = document.getElementById('setting-doh-provider');
@@ -68,24 +134,9 @@ export async function updateThreatProtectionNote(enabled, overrideStatus = null)
 
     try {
         const status = overrideStatus || await window.miseAPI.getThreatShieldStatus();
+        note.textContent = formatThreatStatusNote(status);
         if (status && status.refreshing) {
-            note.textContent = 'Refreshing threat feed...';
             setRefreshButtonState(refreshBtn, { visible: true, disabled: true, label: 'Refreshing...' });
-        } else if (status && status.ready) {
-            const rel = formatThreatRelativeTime(status.updatedAt);
-            const count = typeof status.ruleCount === 'number' ? status.ruleCount.toLocaleString('en-GB') : '0';
-            const feedHealth = formatFeedHealthSuffix(status);
-            let text = rel ? `Updated ${rel}, ${count} threat rules${feedHealth}` : `${count} threat rules${feedHealth}`;
-            if (status.lastError) {
-                text += ` · ${status.lastError}`;
-            } else if (status.stale) {
-                text += ' · Feed stale, refresh recommended';
-            }
-            note.textContent = text;
-        } else if (status && status.lastError) {
-            note.textContent = 'Threat feed unavailable (last refresh failed)';
-        } else {
-            note.textContent = 'Downloading threat feed...';
         }
         note.classList.add('visible');
     } catch (_) {

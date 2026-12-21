@@ -8,7 +8,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const { DEFAULT_CONFIG, loadBrowserConfig, validateConfigPatch } = require('../main/config');
-const { createThreatShield, MAX_AGE_MS } = require('../main/threatShield');
+const {
+    createThreatShield,
+    MAX_AGE_MS,
+    CRITICAL_STALE_AGE_MS,
+    CHECK_INTERVAL_MS,
+    RETRY_INTERVAL_MS,
+    parseUpstreamHeaderMeta
+} = require('../main/threatShield');
 const { createThreatReputation, canonicaliseTarget, computeUrlHash } = require('../main/threatReputation');
 
 assert.equal(
@@ -349,6 +356,90 @@ function buildSyntheticFeed() {
         assert(fs.existsSync(path.join(strictDir, 'threat_shield_cache.bin')), 'Standard tier must persist to standard cache file');
 
         console.log('✓ Multi-feed strict tier, partial failure isolation, and tier switching verified');
+
+        // 5c. Conditional requests (304), SHA-256 skip-compile, upstream header parsing, retry cadence, and critical staleness
+        const condDir = fs.mkdtempSync(path.join(tmpDir, 'cond-'));
+        const feedWithHeaders = [
+            '! Title: HaGeZi TIF Medium',
+            '! Version: 2026.1221.1',
+            '! Last modified: 2026-12-20T10:00:00Z',
+            '||phish.example^',
+            ...Array.from({ length: 1200 }, (_, i) => `||cond-${i}.example^`)
+        ].join('\n');
+
+        const parsedHeader = parseUpstreamHeaderMeta(feedWithHeaders);
+        assert.equal(parsedHeader.upstreamVersion, '2026.1221.1', 'Must extract upstream Version header');
+        assert.equal(parsedHeader.upstreamUpdatedAt, Date.parse('2026-12-20T10:00:00Z'), 'Must extract upstream Last modified header');
+
+        let condNow = 1_766_300_000_000;
+        let condCompileCalls = 0;
+        let condMode = '200';
+        const seenCondHeaders = [];
+        const condShield = register(createThreatShield({
+            fetchImpl: async (_url, opts) => {
+                seenCondHeaders.push(opts?.headers || null);
+                if (condMode === '304') {
+                    return {
+                        ok: false,
+                        status: 304,
+                        headers: new Headers({ etag: '"etag-v1"', 'last-modified': 'Sun, 20 Dec 2026 10:00:00 GMT' })
+                    };
+                }
+                if (condMode === 'fail') {
+                    return { ok: false, status: 502, headers: new Headers(), text: async () => '' };
+                }
+                return {
+                    ok: true,
+                    status: 200,
+                    headers: new Headers({ etag: '"etag-v1"', 'last-modified': 'Sun, 20 Dec 2026 10:00:00 GMT' }),
+                    text: async () => feedWithHeaders
+                };
+            },
+            compile: async (lists) => {
+                condCompileCalls += 1;
+                return require('../adblocker-build').compileEngine(lists, undefined, { loadCosmeticFilters: false });
+            },
+            now: () => condNow,
+            log: () => {}
+        }));
+
+        await condShield.init({ userDataDir: condDir, enabled: true });
+        await condShield.refresh();
+        assert.equal(condCompileCalls, 1, 'Initial refresh must compile once');
+        assert.equal(condShield.getStatus().lastTransferType, 'full');
+        assert.equal(condShield.getStatus().upstreamVersion, '2026.1221.1');
+        assert.equal(condShield.getStatus().retryIntervalMs, CHECK_INTERVAL_MS);
+
+        condNow += MAX_AGE_MS + 5000;
+        condMode = '304';
+        await condShield.refresh();
+        assert.equal(condCompileCalls, 1, '304 Not Modified must skip compile()');
+        assert.equal(seenCondHeaders[seenCondHeaders.length - 1]['If-None-Match'], '"etag-v1"', 'Must send If-None-Match');
+        assert.equal(seenCondHeaders[seenCondHeaders.length - 1]['If-Modified-Since'], 'Sun, 20 Dec 2026 10:00:00 GMT', 'Must send If-Modified-Since');
+        assert.equal(condShield.getStatus().lastTransferType, 'not-modified');
+        assert.equal(condShield.getStatus().stale, false, '304 must mark check fresh');
+        assert.equal(condShield.getStatus().checkedAt, condNow, '304 must update checkedAt');
+
+        condNow += 60_000;
+        condMode = '200';
+        await condShield.refresh();
+        assert.equal(condCompileCalls, 1, '200 OK with identical SHA-256 must skip compile()');
+        assert.equal(condShield.getStatus().lastTransferType, 'not-modified');
+
+        condMode = 'fail';
+        await assert.rejects(() => condShield.refresh());
+        assert.equal(condShield.getStatus().retryIntervalMs, RETRY_INTERVAL_MS, 'Failed refresh must switch timer to 15-minute retry cadence');
+
+        condMode = '304';
+        await condShield.refresh();
+        assert.equal(condShield.getStatus().retryIntervalMs, CHECK_INTERVAL_MS, 'Successful refresh must restore 1-hour check cadence');
+
+        condNow += CRITICAL_STALE_AGE_MS + 10_000;
+        const critStatus = condShield.getStatus();
+        assert.equal(critStatus.criticallyStale, true, 'Status must report criticallyStale after 7 days');
+        assert.equal(critStatus.stalenessTier, 'critical', 'Status must report stalenessTier=critical');
+
+        console.log('✓ Conditional 304, SHA-256 skip-compile, upstream headers, 15m retry, and critical staleness verified');
     } finally {
         for (const s of shields) {
             s.shutdown();
@@ -399,6 +490,44 @@ function buildSyntheticFeed() {
     assert(threatPrefsSrc.includes('textContent'), 'modules/overlays/threatShieldPrefs.js must update status using textContent');
     assert(!threatPrefsSrc.includes('innerHTML'), 'modules/overlays/threatShieldPrefs.js must not use innerHTML');
     assert(!threatPrefsSrc.includes('--'), 'modules/overlays/threatShieldPrefs.js must not contain double dashes');
+    assert(threatPrefsSrc.includes('Last good:'), 'modules/overlays/threatShieldPrefs.js must surface Last good: wording on stale/error');
+
+    // Verify formatThreatStatusNote formatting without DOM
+    const esmClean = threatPrefsSrc
+        .replace(/export\s+function\s+/g, 'function ')
+        .replace(/export\s+async\s+function\s+/g, 'async function ');
+    const prefsCtx = { Intl, Date, Number, Math, document: {}, window: {} };
+    vm.runInNewContext(`${esmClean}\nthis.__formatThreatStatusNote = formatThreatStatusNote;`, prefsCtx);
+    const nowTs = Date.now();
+    const signedNote = prefsCtx.__formatThreatStatusNote({
+        ready: true,
+        updatedAt: nowTs - 120_000,
+        checkedAt: nowTs - 10_000,
+        ruleCount: 1501,
+        manifestVerified: true,
+        manifestVersion: 42,
+        manifestIssuedAt: nowTs - 3600_000,
+        lastTransferType: 'delta',
+        stale: false,
+        criticallyStale: false,
+        lastError: null
+    });
+    assert(signedNote.includes('Updated '), 'Healthy status must start with Updated');
+    assert(signedNote.includes('v42 · Signed'), 'Signed manifest status must show version and Signed');
+    assert(signedNote.includes('Delta'), 'Signed status must show transfer type');
+    assert(signedNote.includes('Feed '), 'Status must surface upstream feed age');
+
+    const degradedNote = prefsCtx.__formatThreatStatusNote({
+        ready: true,
+        updatedAt: nowTs - 8 * 24 * 3600_000,
+        checkedAt: nowTs - 60_000,
+        ruleCount: 1501,
+        stale: true,
+        criticallyStale: true,
+        lastError: 'HTTP 503'
+    });
+    assert(degradedNote.startsWith('Last good: '), 'Degraded status must start with Last good:');
+    assert(degradedNote.includes('HTTP 503'), 'Degraded status must include lastError');
 
     const prefsJsLines = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'preferences.js'), 'utf8').trimEnd().split('\n').length;
     assert(prefsJsLines < 950, `modules/overlays/preferences.js must remain under 950 lines (currently ${prefsJsLines})`);

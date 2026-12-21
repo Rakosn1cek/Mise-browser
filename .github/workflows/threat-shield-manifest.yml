@@ -1,0 +1,53 @@
+name: Threat Shield Signed Manifests
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-manifests:
+    name: Build & Sign Threat Shield Manifests
+    runs-on: ubuntu-latest
+    if: ${{ secrets.THREAT_SHIELD_SIGNING_KEY != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare signing key
+        run: |
+          mkdir -p .tmp-keys .tmp-prev .tmp-out
+          printf '%s\n' "${{ secrets.THREAT_SHIELD_SIGNING_KEY }}" > .tmp-keys/priv.pem
+          chmod 600 .tmp-keys/priv.pem
+
+      - name: Download previous rolling snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download threat-manifests --dir .tmp-prev --pattern 'snapshot-*.txt.gz' --pattern 'manifest-*.json' || true
+
+      - name: Build signed standard & strict manifests
+        run: |
+          BASE_URL="https://github.com/${{ github.repository }}/releases/download/threat-manifests"
+          KEY_ID="${{ vars.THREAT_SHIELD_KEY_ID || 'mise-threat-2026-01' }}"
+          node scripts/build-threat-manifest.js build --tier standard --key .tmp-keys/priv.pem --key-id "$KEY_ID" --base-url "$BASE_URL" --prev-dir .tmp-prev --out-dir .tmp-out
+          node scripts/build-threat-manifest.js build --tier strict --key .tmp-keys/priv.pem --key-id "$KEY_ID" --base-url "$BASE_URL" --prev-dir .tmp-prev --out-dir .tmp-out
+
+      - name: Publish rolling release artefacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -f .tmp-keys/priv.pem
+          if gh release view threat-manifests >/dev/null 2>&1; then
+            gh release upload threat-manifests .tmp-out/* --clobber
+          else
+            gh release create threat-manifests .tmp-out/* --title "Threat Shield Manifests" --notes "Automated Ed25519-signed Threat Shield manifests and rolling delta snapshots."
+          fi
