@@ -8,6 +8,7 @@ const { session } = require('electron');
 const { atomicWriteFileSync, readJsonFileOrBackup } = require('./atomicFile');
 const { isPrivateSession } = require('./sessionUtils');
 const config = require('./config');
+const preferencesLock = require('./preferencesLock');
 const diagnostics = require('../diagnostics');
 
 const CONFIG_DIR = config.CONFIG_DIR;
@@ -473,14 +474,23 @@ function registerPermissionsIpc(ipcMain, options = {}) {
     });
 
     ipcMain.handle('set-domain-permission', async (event, domain, capability, state) => {
+        if (preferencesLock.isSectionLocked('permissions')) {
+            return { success: false, locked: true, reason: 'Permission Vault is locked. Unlock Preferences to make changes.' };
+        }
         return setDomainPermission(domain, capability, state);
     });
 
     ipcMain.handle('revoke-domain-permissions', async (event, domain) => {
+        if (preferencesLock.isSectionLocked('permissions')) {
+            return { success: false, locked: true, reason: 'Permission Vault is locked. Unlock Preferences to make changes.' };
+        }
         return revokeDomainPermissions(domain);
     });
 
     ipcMain.handle('clear-all-permissions', async () => {
+        if (preferencesLock.isSectionLocked('permissions')) {
+            return { success: false, locked: true, reason: 'Permission Vault is locked. Unlock Preferences to make changes.' };
+        }
         return clearAllPermissions();
     });
 

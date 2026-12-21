@@ -210,6 +210,10 @@ function renderVaultListUI() {
             }
         });
     }
+
+    if (typeof window !== 'undefined' && typeof window.applyPreferencesLockToPermissionsVault === 'function') {
+        window.applyPreferencesLockToPermissionsVault();
+    }
 }
 
 function setupPermissionPromptListeners() {

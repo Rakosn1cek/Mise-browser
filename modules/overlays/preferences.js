@@ -14,6 +14,7 @@ import { syncTranslationPreferencesUI, setupTranslationPreferencesListeners } fr
 import { syncThreatShieldPreferencesUI, setupThreatShieldPreferencesListeners } from './threatShieldPrefs.js';
 import { syncBlockedDomainsPreferencesUI, setupBlockedDomainsPreferencesListeners } from './blockedDomainsPrefs.js';
 import { syncSentinelPreferencesUI, setupSentinelPreferenceControls } from './securityConsole.js';
+import { syncPolicyAndLockUI, setupPreferencesLockListeners } from './preferencesLockUi.js';
 export { syncVisualSettingsInputs };
 
 let preferencesActive = false;
@@ -244,6 +245,7 @@ export async function syncPreferencesUI(customConfig = null) {
     if (typeof window.renderPermissionsVaultView === 'function') {
         window.renderPermissionsVaultView();
     }
+    await syncPolicyAndLockUI();
 }
 
 let activePreferencesTab = 'tab-performance';
@@ -382,7 +384,8 @@ export function setupPreferencesListeners() {
             }
             if (e.key === 'Escape') {
                 const transModal = document.getElementById('TranslationWarningModal');
-                if (transModal && transModal.style.display === 'flex') return;
+                const lockModal = document.getElementById('PreferencesLockModal');
+                if ((transModal && transModal.style.display === 'flex') || (lockModal && lockModal.style.display === 'flex')) return;
                 e.preventDefault();
                 togglePreferencesView();
                 return;
@@ -503,6 +506,7 @@ export function setupPreferencesListeners() {
     setupPermissionVaultListeners();
     setupTranslationPreferencesListeners();
     setupSentinelPreferenceControls();
+    setupPreferencesLockListeners(() => syncPreferencesUI());
 
     const bindMergedSetting = (id, key, getVal) => {
         const el = document.getElementById(id);

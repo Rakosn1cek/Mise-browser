@@ -477,6 +477,19 @@
                             <!-- Privacy & Protection Section -->
                             <section class="settings-section" id="tab-privacy" role="tabpanel" aria-labelledby="tab-btn-privacy" style="display: none;">
                                 <h2>Privacy & Protection</h2>
+                                <div id="privacy-lock-banner" class="preferences-lock-banner" style="display: none;"></div>
+                                <div class="setting-item preferences-lock-card">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Preferences Password Lock</span>
+                                        <span class="setting-desc" id="preferences-lock-status-desc">Require a local password before changing Privacy & Protection rules or Permission Vault overrides on shared devices.</span>
+                                    </div>
+                                    <div class="setting-actions">
+                                        <button type="button" id="preferences-lock-primary-btn" class="settings-action-btn">Enable Lock</button>
+                                        <button type="button" id="preferences-lock-relock-btn" class="settings-action-btn" style="display: none;">Lock Now</button>
+                                        <button type="button" id="preferences-lock-manage-btn" class="settings-action-btn" style="display: none;">Manage</button>
+                                        <button type="button" id="preferences-lock-disable-btn" class="settings-action-btn" style="display: none;">Disable</button>
+                                    </div>
+                                </div>
                                 <div class="setting-item">
                                     <div class="setting-info">
                                         <span class="setting-label">Permanent Private Workspace</span>
@@ -910,6 +923,8 @@
                                     <span class="settings-save-note visible" style="opacity: 0.75;"><i class="fa-solid fa-shield-halved"></i> Local POSIX 0600 Vault</span>
                                 </div>
 
+                                <div id="permissions-lock-banner" class="preferences-lock-banner" style="display: none;"></div>
+
                                 <div class="permissions-vault-advisory">
                                     <i class="fa-solid fa-shield-cat" style="color: var(--accent); margin-right: 8px; font-size: 14px;"></i>
                                     <span><strong>Zero-Trust Architecture:</strong> Persistent workspaces track granular permissions per domain. Private Profile (<code style="color: var(--accent);">MisePrivateProfile</code>) enforces an unconditional sensor block to prevent device fingerprinting and physical location tracking.</span>
@@ -1221,6 +1236,48 @@
                             <div class="translation-warning-actions">
                                 <button type="button" id="TranslationWarningCancelBtn" class="settings-action-btn">Cancel</button>
                                 <button type="button" id="TranslationWarningConfirmBtn" class="settings-action-btn translation-warning-confirm">I Understand &amp; Enable</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="PreferencesLockModal" class="translation-warning-modal" role="dialog" aria-modal="true" aria-labelledby="PreferencesLockModalTitle" style="display: none;">
+                        <div class="translation-warning-dialog preferences-lock-dialog">
+                            <div class="translation-warning-header">
+                                <i class="fa-solid fa-lock"></i>
+                                <h3 id="PreferencesLockModalTitle">Preferences Lock</h3>
+                            </div>
+                            <p id="PreferencesLockModalDesc" class="translation-warning-body"></p>
+                            <div class="preferences-lock-form">
+                                <label id="PreferencesLockCurrentRow" class="preferences-lock-field">
+                                    <span>Current Password</span>
+                                    <input type="password" id="PreferencesLockCurrentInput" class="settings-input" autocomplete="current-password">
+                                </label>
+                                <label id="PreferencesLockNewRow" class="preferences-lock-field">
+                                    <span>New Password</span>
+                                    <input type="password" id="PreferencesLockNewInput" class="settings-input" autocomplete="new-password">
+                                </label>
+                                <label id="PreferencesLockConfirmRow" class="preferences-lock-field">
+                                    <span>Confirm Password</span>
+                                    <input type="password" id="PreferencesLockConfirmInput" class="settings-input" autocomplete="new-password">
+                                </label>
+                                <div id="PreferencesLockSectionsRow" class="preferences-lock-sections">
+                                    <label><input type="checkbox" id="PreferencesLockSectionPrivacy" checked> Lock Privacy &amp; Protection</label>
+                                    <label><input type="checkbox" id="PreferencesLockSectionPermissions" checked> Lock Permission Vault</label>
+                                </div>
+                                <label id="PreferencesLockIdleRow" class="preferences-lock-field">
+                                    <span>Auto-lock after idle</span>
+                                    <select id="PreferencesLockIdleSelect" class="settings-select">
+                                        <option value="5">5 minutes</option>
+                                        <option value="15" selected>15 minutes</option>
+                                        <option value="30">30 minutes</option>
+                                        <option value="60">60 minutes</option>
+                                        <option value="0">Never (manual lock)</option>
+                                    </select>
+                                </label>
+                                <div id="PreferencesLockError" class="preferences-lock-error" style="display: none;"></div>
+                            </div>
+                            <div class="translation-warning-actions">
+                                <button type="button" id="PreferencesLockCancelBtn" class="settings-action-btn">Cancel</button>
+                                <button type="button" id="PreferencesLockSubmitBtn" class="settings-action-btn translation-warning-confirm">Confirm</button>
                             </div>
                         </div>
                     </div>

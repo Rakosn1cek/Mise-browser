@@ -111,6 +111,39 @@ Mise also includes a **Blocked Sites** list for domains you want to block comple
 
 ---
 
+## System Policy & Preferences Password Lock
+
+Mise supports two complementary layers for locking down browser configuration:
+
+* **System Policy (`/etc/mise-browser/policies.json`):** On Linux, administrators can deploy a root-owned, non-world-writable JSON file to enforce allowlisted security settings (`allow_local_certificates`, `allow_local_documents`, `doh_provider`, `doh_custom_url`, `webrtc_policy`, `threat_protection`, `threat_shield_tier`, `threat_shield_realtime_lookup`, `translation_enabled`, `blocked_domains`, `trusted_domains`, `sentinel_enabled`, `sentinel_social_guard`, `keep_history`). Policy-managed controls display a `"Managed by system policy"` badge in Preferences and reject IPC writes.
+* **Preferences Password Lock:** Under **Preferences** -> **Privacy & Protection** -> **Preferences Password Lock**, you can set a local password (salted `scryptSync` hash in `~/.config/mise-browser/preferences-lock.json` with `0600` permissions) to lock Privacy & Protection controls and Permission Vault overrides on shared devices, with session unlock, manual re-lock, and configurable idle auto-lock. Local locking deters casual UI changes on shared devices, whilst `/etc/mise-browser/policies.json` enforces OS-level administrative control that cannot be unlocked locally.
+
+### Setting Up `/etc/mise-browser/policies.json`
+
+`/etc/mise-browser/policies.json` is separate from **Preferences Password Lock** (**Enable Lock** only creates `~/.config/mise-browser/preferences-lock.json`). An administrator creates the system policy file manually with `root` privileges:
+
+1. Create the system policy directory:
+   ```bash
+   sudo mkdir -p /etc/mise-browser
+   ```
+2. Create `/etc/mise-browser/policies.json` with the allowlisted keys you want to enforce:
+   ```json
+   {
+     "doh_provider": "quad9",
+     "webrtc_policy": "disable_non_proxied_udp",
+     "threat_protection": true,
+     "blocked_domains": ["example.com"]
+   }
+   ```
+3. Set `root` ownership and non-world-writable permissions (Mise rejects world-writable files, symlinks, and directories):
+   ```bash
+   sudo chown root:root /etc/mise-browser/policies.json
+   sudo chmod 644 /etc/mise-browser/policies.json
+   ```
+4. Restart Mise Browser and open **Preferences** -> **Privacy & Protection**. Enforced controls are disabled and marked with a **Managed by system policy** badge.
+
+---
+
 ## Granular Permission Vault & Sensor Lockdown
 
 Mise provides a per-domain Permissions Vault that strictly isolates hardware sensor access:

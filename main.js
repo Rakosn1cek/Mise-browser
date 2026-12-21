@@ -29,6 +29,7 @@ if (gotSingleInstanceLock) {
     const windowManager = require('./main/windowManager');
     const { createMainWindow, getMainWindow, dispatchTabUrl, extractUrlsFromArgs, handleAppAction, registerWindowIpc, isKeybindCaptureActive } = windowManager;
     const permissions = require('./main/permissions');
+const preferencesLock = require('./main/preferencesLock');
     const downloads = require('./main/downloads');
     const { installIpcGuard, GUEST_CHANNELS } = require('./main/ipcGuard');
     const { PRIVATE_PARTITION, isPrivateSession, registerPrivateSession } = require('./main/sessionUtils');
@@ -258,6 +259,7 @@ if (gotSingleInstanceLock) {
     ipcMain.handle('get-global-notifications-state', () => globalNotificationsEnabled);
 
     ipcMain.handle('toggle-global-notifications', (event, enabled) => {
+        if (preferencesLock.isSectionLocked('permissions')) return globalNotificationsEnabled;
         globalNotificationsEnabled = Boolean(enabled);
         updateBrowserConfig({ global_notifications_enabled: globalNotificationsEnabled });
         return globalNotificationsEnabled;

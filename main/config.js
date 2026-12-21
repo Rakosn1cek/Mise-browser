@@ -5,6 +5,8 @@ const { app, dialog } = require('electron');
 const { atomicWriteFileSync, backupCorruptFile } = require('./atomicFile');
 const { isLocalOrPrivateHost } = require('./urlUtils');
 const { isValidDoHUrl } = require('./dohResolver');
+const policy = require('./policy');
+const preferencesLock = require('./preferencesLock');
 
 const DEFAULT_THEME_COLORS = {
     dark: {
@@ -148,6 +150,33 @@ const CONFIG_PATH = path.join(CONFIG_DIR, 'config.json');
 
 let cachedConfig = null;
 
+function applySystemPolicy(cfg) {
+    const sysPolicy = policy.getSystemPolicy({ validatePatch: validateConfigPatch });
+    if (!sysPolicy.loaded || !sysPolicy.policies) {
+        return { ...cfg };
+    }
+    return { ...cfg, ...sysPolicy.policies };
+}
+
+function stripManagedKeys(cfg) {
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return {};
+    const stripped = {};
+    for (const key of Object.keys(cfg)) {
+        if (!policy.isManagedKey(key, { validatePatch: validateConfigPatch })) {
+            stripped[key] = cfg[key];
+        }
+    }
+    return stripped;
+}
+
+function getManagedConfigKeys() {
+    return policy.getManagedKeys({ validatePatch: validateConfigPatch });
+}
+
+function resetConfigCacheForTesting() {
+    cachedConfig = null;
+}
+
 // Writes to a temporary file and renames it over config.json. A plain write truncates
 // the file first, so a concurrent loadBrowserConfig could read it empty, fall back to
 // DEFAULT_CONFIG and have the next save persist those defaults over the user's settings.
@@ -161,7 +190,7 @@ function writeConfigFile(cfg, targetPath = CONFIG_PATH) {
 
 function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
     if (targetPath === CONFIG_PATH && cachedConfig) {
-        return { ...cachedConfig };
+        return applySystemPolicy(cachedConfig);
     }
     try {
         if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
@@ -171,7 +200,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             if (targetPath === CONFIG_PATH) {
                 cachedConfig = initial;
             }
-            return { ...initial };
+            return applySystemPolicy(initial);
         }
         const parsed = JSON.parse(fs.readFileSync(targetPath, 'utf-8'));
         const loaded = {
@@ -231,14 +260,14 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
         if (targetPath === CONFIG_PATH) {
             cachedConfig = loaded;
         }
-        return { ...loaded };
+        return applySystemPolicy(loaded);
     } catch (e) {
         try {
             if (fs.existsSync(targetPath)) {
                 backupCorruptFile(targetPath);
             }
         } catch (_) {}
-        return { ...DEFAULT_CONFIG };
+        return applySystemPolicy(DEFAULT_CONFIG);
     }
 }
 
@@ -253,7 +282,8 @@ function restartApp(appRef = app) {
 
 function saveBrowserConfig(cfg, targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
     try {
-        const merged = { ...loadBrowserConfig(targetDir, targetPath), ...cfg };
+        const writablePatch = stripManagedKeys(cfg);
+        const merged = { ...loadBrowserConfig(targetDir, targetPath), ...writablePatch };
         writeConfigFile(merged, targetPath);
         if (targetPath === CONFIG_PATH) {
             cachedConfig = merged;
@@ -269,12 +299,13 @@ function updateBrowserConfig(newCfg, targetDir = CONFIG_DIR, targetPath = CONFIG
     try {
         if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
         const existing = loadBrowserConfig(targetDir, targetPath);
-        const merged = { ...existing, ...newCfg };
+        const writablePatch = stripManagedKeys(newCfg);
+        const merged = { ...existing, ...writablePatch };
         writeConfigFile(merged, targetPath);
         if (targetPath === CONFIG_PATH) {
             cachedConfig = merged;
         }
-        return { success: true, config: merged };
+        return { success: true, config: applySystemPolicy(merged) };
     } catch (e) {
         return { success: false, error: e.message };
     }
@@ -449,17 +480,33 @@ function validateFilterLists(fl) {
     return result;
 }
 
-function validateConfigPatch(patch) {
+function validateConfigPatch(patch, options = {}) {
     const clean = {};
     const rejected = [];
+    const managedRejected = [];
+    const lockedRejected = [];
+    const ignorePolicy = Boolean(options && options.ignorePolicy);
+    const enforceLock = Boolean(options && options.enforceLock);
 
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
-        return { clean, rejected };
+        return { clean, rejected, managedRejected, lockedRejected };
     }
 
     for (const key of Object.keys(patch)) {
         if (!DEFAULT_CONFIG_KEYS.has(key)) {
             rejected.push(key);
+            continue;
+        }
+
+        if (!ignorePolicy && policy.isManagedKey(key, { validatePatch: validateConfigPatch })) {
+            rejected.push(key);
+            managedRejected.push(key);
+            continue;
+        }
+
+        if (enforceLock && preferencesLock.isConfigKeyLocked(key)) {
+            rejected.push(key);
+            lockedRejected.push(key);
             continue;
         }
 
@@ -793,7 +840,7 @@ function validateConfigPatch(patch) {
         }
     }
 
-    return { clean, rejected };
+    return { clean, rejected, managedRejected, lockedRejected };
 }
 
 async function handleExternalNotesPrompt(patch, clean, dialogRef) {
@@ -825,6 +872,17 @@ function registerConfigIpc(ipcMain, hooks = {}) {
         return loadBrowserConfig();
     });
 
+    ipcMain.handle('get-system-policy-status', async () => {
+        const sysPolicy = policy.getSystemPolicy({ validatePatch: validateConfigPatch });
+        return {
+            managedKeys: sysPolicy.managedKeys,
+            loaded: sysPolicy.loaded,
+            path: sysPolicy.path
+        };
+    });
+
+    preferencesLock.registerPreferencesLockIpc(ipcMain);
+
     ipcMain.handle('get-adaptive-engine-profile', async () => {
         const cfg = loadBrowserConfig();
         return computeAdaptiveEngineProfile({
@@ -836,11 +894,14 @@ function registerConfigIpc(ipcMain, hooks = {}) {
     });
 
     ipcMain.handle('save-browser-settings', async (event, newCfg) => {
-        const { clean, rejected } = validateConfigPatch(newCfg);
+        const { clean, rejected, managedRejected, lockedRejected } = validateConfigPatch(newCfg, { enforceLock: true });
         if (rejected.length > 0) {
             console.warn('Rejected configuration keys:', rejected);
         }
         await handleExternalNotesPrompt(newCfg, clean, hooks.dialog || dialog);
+        if (Object.keys(clean).length === 0 && (managedRejected.length > 0 || lockedRejected.length > 0)) {
+            return false;
+        }
         saveBrowserConfig(clean);
         return true;
     });
@@ -848,11 +909,14 @@ function registerConfigIpc(ipcMain, hooks = {}) {
     ipcMain.handle('update-browser-settings', async (event, newCfg) => {
         try {
             const before = loadBrowserConfig();
-            const { clean, rejected } = validateConfigPatch(newCfg);
+            const { clean, rejected, managedRejected, lockedRejected } = validateConfigPatch(newCfg, { enforceLock: true });
             if (rejected.length > 0) {
                 console.warn('Rejected configuration keys:', rejected);
             }
             await handleExternalNotesPrompt(newCfg, clean, hooks.dialog || dialog);
+            if (Object.keys(clean).length === 0 && (managedRejected.length > 0 || lockedRejected.length > 0)) {
+                return false;
+            }
             const res = updateBrowserConfig(clean);
             if (!res.success) return false;
             const merged = res.config;
@@ -1019,5 +1083,7 @@ module.exports = {
     normalizeEmailHandler,
     buildEmailComposeUrl,
     computeAdaptiveEngineProfile,
-    shouldEnableTransparentWindow
+    shouldEnableTransparentWindow,
+    getManagedConfigKeys,
+    resetConfigCacheForTesting
 };

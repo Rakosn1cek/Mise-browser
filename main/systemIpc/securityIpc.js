@@ -1,6 +1,8 @@
 const { session, webContents } = require('electron');
 const security = require('../../security');
 const config = require('../config');
+const policy = require('../policy');
+const preferencesLock = require('../preferencesLock');
 const { threatShield } = require('../threatShield');
 const { isPrivateSession } = require('../sessionUtils');
 
@@ -14,13 +16,21 @@ function isValidCertHostInput(raw) {
     return typeof raw === 'string' && raw.length > 0 && raw.length <= 255 && !/[\s\x00-\x1f\x7f/\\]/.test(raw);
 }
 
-// Hook point for Milestone 8 password-lockable controls
 function assertBlockedDomainsMutationAllowed() {
+    if (policy.isManagedKey('blocked_domains', { validatePatch: config.validateConfigPatch })) {
+        return { allowed: false, reason: 'Blocked Sites is managed by system policy.' };
+    }
+    if (preferencesLock.isConfigKeyLocked('blocked_domains')) {
+        return { allowed: false, reason: 'Blocked Sites is locked. Unlock Preferences to make changes.' };
+    }
     return { allowed: true };
 }
 
 function registerSecurityIpc(ipcMain) {
     ipcMain.handle('trust-certificate-host', async (event, payload) => {
+        if (preferencesLock.isConfigKeyLocked('trusted_certificates')) {
+            return false;
+        }
         const rawHost = (payload && typeof payload === 'object') ? payload.host : payload;
         const isPrivate = Boolean(payload && typeof payload === 'object' && payload.isPrivate);
         if (typeof rawHost !== 'string') return false;
@@ -102,6 +112,9 @@ function registerSecurityIpc(ipcMain) {
     });
 
     ipcMain.handle('revoke-certificate-host', async (event, host) => {
+        if (preferencesLock.isConfigKeyLocked('trusted_certificates')) {
+            return { success: false, locked: true, error: 'Certificate exceptions are locked.' };
+        }
         if (typeof host !== 'string') {
             return { success: false, error: 'Invalid host' };
         }
