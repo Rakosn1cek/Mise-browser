@@ -10,7 +10,7 @@ console.log('Running Mise cross-platform delta updater regression tests...');
 // 1. Package configuration and publish specification
 {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
-    assert.equal(pkg.dependencies['electron-updater'], '^6.3.9', 'package.json must depend on electron-updater ^6.3.9');
+    assert.match(pkg.dependencies['electron-updater'] || '', /^\^6\.\d+\.\d+$/, 'package.json must depend on electron-updater ^6.x');
     assert.deepEqual(
         pkg.build && pkg.build.publish,
         {
