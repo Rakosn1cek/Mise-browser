@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: Mise Browser
-  text: Keyboard-First, Isolated Web Browser
-  tagline: Cross-platform browsing built for speed, strict container isolation, and zero telemetry. True tab hibernation, dual-split view, Vim-grade keyboard control, and Mise Sentinel local threat analysis.
+  text: Keyboard-First. Isolated. Zero Bloat.
+  tagline: Built for developers, Linux power users, and privacy minimalists who want Vim-grade control, strict container isolation, true tab hibernation, and local-only threat analysis without AI sidebars, cloud lock-in, or telemetry.
   image:
     src: /logo.png?v=1.13.0
     alt: Mise Browser Logo
@@ -60,7 +60,14 @@ features:
 
 ## Why Mise Browser?
 
-Most modern browsers consume gigabytes of RAM, phone home with continuous telemetry, and force pointing-device workflows for everyday tasks. Named after the Czech word for *"mission"* (pronounced *mee-seh*), **Mise** treats web navigation as an intentional, keyboard-centric, isolated environment across **Linux**, **Windows**, and **macOS**.
+Most modern browsers consume gigabytes of RAM, phone home with continuous telemetry, and chase vertical-tab trends with AI sidebars and forced accounts. Named after the Czech word for *"mission"* (pronounced *mee-seh*), **Mise** is built primarily for developers, Linux and tiling window manager users, and privacy minimalists who want an intentional, keyboard-centric, isolated browser across **Linux**, **Windows**, and **macOS** (whilst remaining welcoming to anyone who simply wants a faster, calmer browser).
+
+::: info WHAT MISE IS NOT
+* **Not an Arc clone**: Mise is built around Vim-grade keyboard navigation, tiling workflows, and minimal chrome rather than aesthetic sidebar gimmicks.
+* **No telemetry or cloud lock-in**: Zero analytics, zero background account sync, and plain-text local config files under `~/.config/mise-browser/`.
+* **No AI sidebars or extension bloat**: Core privacy shields, tab hibernation, notes, and local threat analysis are built in without heavy runtime overhead.
+* **No built-in password vault**: Deliberately excluded to eliminate browser credential harvesting targets; pair Mise with KeePassXC, Bitwarden CLI, or `pass`.
+:::
 
 ::: tip ARCHITECTURAL PILLARS
 * **Memory Conservation:** Idle tabs detach from DOM memory. Twenty tabs take the RAM footprint of two.

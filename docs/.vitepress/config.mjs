@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress';
 
 export default defineConfig({
   title: 'Mise Browser',
-  description: 'Keyboard-first, container-isolated web browser with Mise Sentinel local security analysis',
+  description: 'Keyboard-first, container-isolated Chromium browser for developers, Linux power users, and privacy minimalists. Vim navigation, true tab hibernation, local-only threat analysis, zero telemetry or AI bloat.',
   base: '/',
   head: [
     ['link', { rel: 'icon', href: '/logo.png?v=1.13.0' }],
@@ -10,14 +10,14 @@ export default defineConfig({
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'Mise Browser' }],
     ['meta', { property: 'og:title', content: 'Mise Browser' }],
-    ['meta', { property: 'og:description', content: 'A cross-platform, keyboard-first, container-isolated web browser with true tab hibernation, built-in privacy shields, and Mise Sentinel local threat analysis.' }],
+    ['meta', { property: 'og:description', content: 'A keyboard-first, container-isolated Chromium browser built for developers, Linux power users, and privacy minimalists. Vim navigation, true tab hibernation, Mise Sentinel local threat analysis, and zero telemetry or AI bloat.' }],
     ['meta', { property: 'og:image', content: 'https://misebrowser.com/og-image.png?v=1.0.2' }],
     ['meta', { property: 'og:image:width', content: '1280' }],
     ['meta', { property: 'og:image:height', content: '640' }],
     ['meta', { property: 'og:url', content: 'https://misebrowser.com/' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:title', content: 'Mise Browser' }],
-    ['meta', { name: 'twitter:description', content: 'A cross-platform, keyboard-first, container-isolated web browser with true tab hibernation, built-in privacy shields, and Mise Sentinel local threat analysis.' }],
+    ['meta', { name: 'twitter:description', content: 'A keyboard-first, container-isolated Chromium browser built for developers, Linux power users, and privacy minimalists. Vim navigation, true tab hibernation, Mise Sentinel local threat analysis, and zero telemetry or AI bloat.' }],
     ['meta', { name: 'twitter:image', content: 'https://misebrowser.com/og-image.png?v=1.0.2' }]
   ],
   themeConfig: {

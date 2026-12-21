@@ -1,12 +1,12 @@
 # Mise Browser
 
-> An efficient, keyboard-first, and container-isolated web browser engineered specifically for low-resource and fanless Linux hardware.
+> A keyboard-first, container-isolated Chromium browser built for developers, Linux power users, and privacy minimalists. Vim-grade navigation, true tab hibernation, and local-only threat defence, without AI sidebars, cloud accounts, or telemetry.
 
 [![Latest Release](https://img.shields.io/github/v/release/Rakosn1cek/Mise-browser?logo=github&label=release)](https://github.com/Rakosn1cek/Mise-browser/releases/latest)
 [![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://misebrowser.com/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-Named after the Czech word for *"mission"*, Mise leverages the Chromium rendering engine wrapped inside a streamlined Electron framework to minimise system overhead while delivering a fast, isolated web experience without mouse dependency.
+Named after the Czech word for *"mission"* (pronounced *mee-seh*), Mise pairs modern Chromium web compatibility with a lean, inspectable architecture designed for intentional, mouse-free browsing across Linux, macOS, and Windows.
 
 📖 **Official Documentation**: [https://misebrowser.com/](https://misebrowser.com/)  
 📦 **Download Packages (v1.13.0)**: [GitHub Releases](https://github.com/Rakosn1cek/Mise-browser/releases/latest) • [AUR Package](https://aur.archlinux.org/packages/mise-browser-bin) • [Direct Package Links](#downloads)
@@ -15,18 +15,27 @@ Named after the Czech word for *"mission"*, Mise leverages the Chromium renderin
 
 ***
 
+## Who Mise Is Built For
+
+* **Primary audience**: Developers, Linux and tiling window manager users (Hyprland, Sway, i3), and privacy-minded power users who want Vim-style control, strict multi-account isolation, and verifiable local security without giving up modern web compatibility.
+* **What Mise deliberately excludes**: No AI sidebars, no telemetry, no forced cloud sync, no built-in password vault, and no extension-store bloat.
+* **Welcome to everyone else**: Anyone who simply wants a faster, calmer, distraction-free browser on Linux, macOS, or Windows without the clutter of modern mainstream browsers.
+
+***
+
 ## Key Highlights
 
-* **True Tab Hibernation**: Detaches idle `<webview>` tags completely from the DOM across all workspaces, terminating idle Chromium renderer processes and reducing RAM usage by 60% or more. Live URLs, page titles, and scroll offsets are restored on demand.
-* **Auto-Collapsing Vertical Strip**: The vertical sidebar collapses into a 36px icon strip displaying workspace badges and tab favicons, expanding smoothly as an overlay on hover or via shortcut without triggering webview layout shifts, with drag-to-resize width (`180px` to `420px`), compact pinned tabs, inline tab renaming (`F2`), and full Zen Mode (`z`).
-* **Multi-Account Container Partitions**: Each workspace runs in its own isolated Electron persistent partition (`persist:work`, `persist:personal`), preventing cookie cross-contamination across accounts, with live stored cookie auditing and on-demand container purging in the Workspace Dashboard.
-* **Mouse-Free Navigation**: Complete keyboard control via Link Hints, Vim-style in-page search (`n`/`N` navigation, live match counters, and SmartCase), moveable address bar placement (Bottom, Top, or Sidebar) with search aliases, in-memory restore last closed tab (`Ctrl + Shift + R` / `u`), offline Zen Bento New Tab Deck (`Ctrl + T`), background link tab option, and an in-app Keybind Editor synced to `keybinds.json`.
-* **Ephemeral Tab Peek ("Glance")**: Floating, movable link preview window (`Shift + Click` or `gh` hint) with minimise/maximise and navigation controls, dismissing on `Escape` without memory residue, or promoting to a permanent tab with `Ctrl + Enter`.
-* **Clipboard-Mediated Terminal Handshake & Mise Sentinel**: High-risk script execution and raw web commands are sanitised against pastejacking and staged cleanly onto your clipboard for deliberate review in an external terminal, backed by opt-in **Mise Sentinel** (which statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk, local-only with zero telemetry, replacing legacy `oversight` auto-prefixing).
-* **Native Privacy, Threat Shield, URL Tracking Protection, Translation, TLS Inspector, DoH & WebRTC Control**: Built-in request interception blocks trackers, telemetry, and advertisements without heavy third-party extensions, paired with a local Threat Shield (enabled by default with Standard HaGeZi TIF and Strict multi-feed tiers, 4-hour background refresh), opt-in URL Tracking Protection, opt-in zero-trust selection and Reader View translation, interactive X.509 Site Certificate Inspector (`Ctrl + Shift + K`), DNS-over-HTTPS resolver selection, granular WebRTC leak controls, and selective whitelisting for trusted services.
-* **Local User Scripts & Styles**: Direct native injection of `.user.js` and `.user.css` files directly from `~/.config/mise-browser/` with inotify watching and live CSS hot-reloading, avoiding the heavy memory overhead of full WebExtensions.
-* **Low-Resource Media Offload**: Offload YouTube videos and web media directly into native `mpv` player with `yt-dlp` extraction and hardware acceleration (VA-API / VDPAU), eliminating Chromium video decoding overhead and saving memory on fanless Linux hardware.
-* **Power Tools**: Local-first Markdown Notes & Reminders manager (`Ctrl + N`) with `Ctrl + Shift + C` selection clipping and standalone titled Reader View Markdown exports (`Ctrl + Shift + E`), bookmarks, quickmarks, actionable history overlay, kernel-accurate Linux Task Manager (`Ctrl + Shift + T`) with per-workspace disk cache inspection and optional cache purge on close, persisted Notifications & Activity overlay (`Ctrl + Shift + N`), Zero-Cloud Send to Mobile QR sharing (`Ctrl + Shift + M`), and a full-page Command Centre.
+* **True Tab Hibernation**: Detaches idle `<webview>` tags completely from the DOM across all workspaces, terminating idle renderer processes and cutting RAM usage by 60% or more while restoring URLs, titles, and scroll positions on demand.
+* **Auto-Collapsing Vertical Strip & Zen Mode**: Collapses into a 36px icon strip and expands on hover or shortcut without layout shifts, with drag-to-resize width (`180px` to `420px`), compact pinned tabs, inline tab renaming (`F2`), and full Zen Mode (`z`).
+* **Multi-Account Container Partitions**: Isolates each workspace in its own persistent Electron partition (`persist:work`, `persist:personal`) with live cookie auditing and on-demand container purging.
+* **Mouse-Free Navigation**: Vim NORMAL mode, Link Hints (`f`), Vim-style in-page search (`/` with `n`/`N` and SmartCase), moveable address bar placement, restore last closed tab (`Ctrl + Shift + R` / `u`), offline Zen Bento New Tab Deck (`Ctrl + T`), and an interactive Keybind Editor synced to `keybinds.json`.
+* **Ephemeral Tab Peek ("Glance")**: Floating link preview window (`Shift + Click` or `gh` hint) that dismisses on `Escape` without memory residue or promotes to a permanent tab with `Ctrl + Enter`.
+* **Clipboard-Mediated Terminal Handshake & Mise Sentinel**: Stages high-risk commands cleanly onto the clipboard for deliberate terminal review, backed by opt-in **Mise Sentinel** local-only static and dynamic threat analysis with zero telemetry.
+* **Signed Privacy & Threat Shields**: Built-in Ghostery filtering, local Threat Shield (Standard and Strict tiers with `ETag`/`304` conditional updates, Ed25519-signed manifests, and compact delta updates), opt-in URL Tracking Protection, DoH, WebRTC leak controls, and X.509 Site Certificate Inspector (`Ctrl + Shift + K`).
+* **System Policy & Preferences Lock**: OS-level `/etc/mise-browser/policies.json` enforcement and a local Preferences Lock modal (`Ctrl + H`) for locked-down workstations and shared machines.
+* **Local User Scripts & Styles**: Native `.user.js` and `.user.css` injection from `~/.config/mise-browser/` with `inotify` live CSS hot-reloading, avoiding extension overhead.
+* **Low-Resource Media Offload**: Offloads YouTube and web media to native `mpv` with `yt-dlp` and hardware acceleration (VA-API / VDPAU), eliminating Chromium video decoding overhead.
+* **Built-In Power Tools**: Local-first Markdown Notes & Reminders (`Ctrl + N`), Reader View exports (`Ctrl + Shift + E`), quickmarks, actionable history, kernel-accurate Linux Task Manager (`Ctrl + Shift + T`), persisted Notifications (`Ctrl + Shift + N`), Zero-Cloud Send to Mobile QR sharing (`Ctrl + Shift + M`), and a Command Centre.
 
 ***
 
