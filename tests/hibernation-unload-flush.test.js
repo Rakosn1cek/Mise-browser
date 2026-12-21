@@ -140,7 +140,7 @@ function createMockNode(tagName, id = '', initialClasses = []) {
     const { hibernateTab } = await import(pathToFileURL(path.join(rootDir, 'modules/webview/sleepManager.js')).href);
     const { createWebView } = await import(pathToFileURL(path.join(rootDir, 'modules/webview/factory.js')).href);
 
-    // 1. Unload hook ordering & execution in hibernateTab()
+    // 1. Primary real-unload path (abortController + loadURL('about:blank')) & fallback synthetic path
     tabList.children = [];
     buildTabLi('Active Tab', true);
     const discordLi = buildTabLi('Discord | General', false);
@@ -148,36 +148,39 @@ function createMockNode(tagName, id = '', initialClasses = []) {
     state.sessionState = {
         current_workspace: 'Work',
         workspaces: {
-            Work: ['https://example.com', 'https://discord.com/channels/@me'],
+            Work: ['https://example.com', 'https://discord.com/channels/@me', 'https://discord.com/channels/@me/fallback'],
             Private: ['https://private.example.com/secret']
         },
         tab_titles: {
-            Work: ['Active Tab', 'Discord | General'],
+            Work: ['Active Tab', 'Discord | General', 'Discord | Fallback'],
             Private: ['Private Secret']
         },
-        tab_custom_titles: { Work: [null, null], Private: [null] },
-        tab_sleep_states: { Work: [null, null], Private: [null] },
-        tab_pinned: { Work: [false, false], Private: [false] },
+        tab_custom_titles: { Work: [null, null, null], Private: [null] },
+        tab_sleep_states: { Work: [null, null, null], Private: [null] },
+        tab_pinned: { Work: [false, false, false], Private: [false] },
         active_tabs: { Work: 0, Private: 0 }
     };
     state.activeTitlesCache = {
-        Work: ['Active Tab', 'Discord | General'],
+        Work: ['Active Tab', 'Discord | General', 'Discord | Fallback'],
         Private: ['Private Secret']
     };
-    state.tabCustomTitles = { Work: [null, null], Private: [null] };
-    state.tabSleepStates = { Work: [null, null], Private: [null] };
-    state.tabPinned = { Work: [false, false], Private: [false] };
-    state.tabMediaAudible = { Work: [false, false], Private: [false] };
-    state.activeViewsCache = { Work: [null, null], Private: [null] };
-    state.tabActivityTimestamps = { Work: [Date.now(), Date.now()], Private: [Date.now()] };
-    state.tabDarkReaderStates = { Work: [false, false], Private: [false] };
+    state.tabCustomTitles = { Work: [null, null, null], Private: [null] };
+    state.tabSleepStates = { Work: [null, null, null], Private: [null] };
+    state.tabPinned = { Work: [false, false, false], Private: [false] };
+    state.tabMediaAudible = { Work: [false, false, false], Private: [false] };
+    state.activeViewsCache = { Work: [null, null, null], Private: [null] };
+    state.tabActivityTimestamps = { Work: [Date.now(), Date.now(), Date.now()], Private: [Date.now()] };
+    state.tabDarkReaderStates = { Work: [false, false, false], Private: [false] };
 
-    let capturedUnloadScript = null;
+    const realAbortController = new AbortController();
+    let realCurrentUrl = 'https://discord.com/channels/@me';
+    let realCurrentTitle = 'Discord | General';
     const mockDiscordGuest = {
+        __miseAbortController: realAbortController,
         getAttribute: () => 'persist:work',
         isCurrentlyAudible: () => false,
-        getURL: () => 'https://discord.com/channels/@me',
-        getTitle: () => 'Discord | General',
+        getURL: () => realCurrentUrl,
+        getTitle: () => realCurrentTitle,
         async executeJavaScript(code) {
             if (code.includes('window.scrollX')) {
                 callLog.push({ step: 'readScroll', hibernating: !!mockDiscordGuest.__miseHibernating });
@@ -187,12 +190,17 @@ function createMockNode(tagName, id = '', initialClasses = []) {
                 callLog.push({ step: 'readSessionStorage', hibernating: !!mockDiscordGuest.__miseHibernating });
                 return JSON.stringify({ draft: 'hello' });
             }
-            if (code.includes('beforeunload') && code.includes('pagehide')) {
-                capturedUnloadScript = code;
-                callLog.push({ step: 'dispatchUnload', hibernating: !!mockDiscordGuest.__miseHibernating });
-                return true;
-            }
             return null;
+        },
+        async loadURL(targetUrl) {
+            callLog.push({
+                step: 'loadURL',
+                targetUrl,
+                hibernating: !!mockDiscordGuest.__miseHibernating,
+                aborted: realAbortController.signal.aborted
+            });
+            realCurrentUrl = targetUrl;
+            realCurrentTitle = targetUrl;
         },
         stop() {
             callLog.push({ step: 'destroyStop', hibernating: !!mockDiscordGuest.__miseHibernating });
@@ -206,17 +214,67 @@ function createMockNode(tagName, id = '', initialClasses = []) {
     const didHibernate = await hibernateTab('Work', 1);
     assert.equal(didHibernate, true);
     assert.equal(mockDiscordGuest.__miseHibernating, true);
+    assert.equal(realAbortController.signal.aborted, true);
+    assert.equal(mockDiscordGuest.__miseAbortController, null);
+    assert.deepEqual(
+        callLog.map((entry) => entry.step),
+        ['readScroll', 'readSessionStorage', 'loadURL', 'flushSessionStore', 'destroyStop', 'destroyRemove']
+    );
+    assert.equal(callLog[0].hibernating, false);
+    assert.equal(callLog[1].hibernating, false);
+    assert.equal(callLog[2].targetUrl, 'about:blank');
+    assert.equal(callLog[2].hibernating, true);
+    assert.equal(callLog[2].aborted, true);
+    assert.deepEqual(callLog[3].ctx, { workspace: 'Work' });
+    assert.equal(state.tabSleepStates.Work[1].url, 'https://discord.com/channels/@me');
+    assert.equal(state.tabSleepStates.Work[1].title, 'Discord | General');
+    assert.equal(state.sessionState.workspaces.Work[1], 'https://discord.com/channels/@me');
+    assert.equal(state.activeTitlesCache.Work[1], 'Discord | General');
+    assert.equal(state.sessionState.tab_titles.Work[1], 'Discord | General');
+    assert.equal(discordLi.querySelector('.tab-title').textContent, 'Discord | General');
+
+    // Fallback synthetic-unload path when loadURL is unavailable
+    callLog.length = 0;
+    let capturedUnloadScript = null;
+    const mockFallbackGuest = {
+        getAttribute: () => 'persist:work',
+        isCurrentlyAudible: () => false,
+        getURL: () => 'https://discord.com/channels/@me/fallback',
+        getTitle: () => 'Discord | Fallback',
+        async executeJavaScript(code) {
+            if (code.includes('window.scrollX')) {
+                callLog.push({ step: 'readScroll', hibernating: !!mockFallbackGuest.__miseHibernating });
+                return [0, 180];
+            }
+            if (code.includes('window.sessionStorage')) {
+                callLog.push({ step: 'readSessionStorage', hibernating: !!mockFallbackGuest.__miseHibernating });
+                return JSON.stringify({ draft: 'fallback' });
+            }
+            if (code.includes('beforeunload') && code.includes('pagehide') && code.includes('unload')) {
+                capturedUnloadScript = code;
+                callLog.push({ step: 'dispatchUnload', hibernating: !!mockFallbackGuest.__miseHibernating });
+                return true;
+            }
+            return null;
+        },
+        stop() {
+            callLog.push({ step: 'destroyStop', hibernating: !!mockFallbackGuest.__miseHibernating });
+        },
+        remove() {
+            callLog.push({ step: 'destroyRemove', hibernating: !!mockFallbackGuest.__miseHibernating });
+        }
+    };
+    state.activeViewsCache.Work[2] = mockFallbackGuest;
+
+    const didHibernateFallback = await hibernateTab('Work', 2);
+    assert.equal(didHibernateFallback, true);
     assert.deepEqual(
         callLog.map((entry) => entry.step),
         ['readScroll', 'readSessionStorage', 'dispatchUnload', 'flushSessionStore', 'destroyStop', 'destroyRemove']
     );
-    assert.equal(callLog[0].hibernating, false);
-    assert.equal(callLog[1].hibernating, false);
-    assert.equal(callLog[2].hibernating, true);
-    assert.deepEqual(callLog[3].ctx, { workspace: 'Work' });
 
-    // Execute the captured unload script in an isolated vm context to verify beforeunload + pagehide
-    assert.ok(capturedUnloadScript, 'Expected unload script to be dispatched');
+    // Execute the captured unload script in an isolated vm context to verify beforeunload + pagehide + unload
+    assert.ok(capturedUnloadScript, 'Expected fallback unload script to be dispatched');
     const dispatchedEvents = [];
     const vmWindow = {
         dispatchEvent(evt) {
@@ -240,7 +298,8 @@ function createMockNode(tagName, id = '', initialClasses = []) {
     assert.equal(unloadResult, true);
     assert.deepEqual(dispatchedEvents, [
         { type: 'beforeunload', persisted: undefined, cancelable: true },
-        { type: 'pagehide', persisted: false, cancelable: undefined }
+        { type: 'pagehide', persisted: false, cancelable: undefined },
+        { type: 'unload', persisted: undefined, cancelable: false }
     ]);
 
     // Private workspace skips flushSessionStore and sessionSnapshot

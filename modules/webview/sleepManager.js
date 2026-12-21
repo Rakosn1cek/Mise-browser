@@ -216,7 +216,25 @@ export async function hibernateTab(currentWS, idx) {
 
         webview.__miseHibernating = true;
 
-        if (typeof webview.executeJavaScript === 'function') {
+        try {
+            if (webview.__miseAbortController) {
+                webview.__miseAbortController.abort();
+                webview.__miseAbortController = null;
+            }
+        } catch (err) {}
+
+        if (typeof webview.loadURL === 'function') {
+            let unloadTimer = null;
+            try {
+                await Promise.race([
+                    Promise.resolve(webview.loadURL('about:blank')).catch(() => {}),
+                    new Promise((resolve) => { unloadTimer = setTimeout(resolve, 1000); })
+                ]);
+            } catch (err) {
+            } finally {
+                if (unloadTimer) clearTimeout(unloadTimer);
+            }
+        } else if (typeof webview.executeJavaScript === 'function') {
             let unloadTimer = null;
             try {
                 await Promise.race([
@@ -230,6 +248,9 @@ export async function hibernateTab(currentWS, idx) {
                             } else {
                                 window.dispatchEvent(new Event('pagehide'));
                             }
+                        } catch (e) {}
+                        try {
+                            window.dispatchEvent(new Event('unload'));
                         } catch (e) {}
                         return true;
                     })()`, false),
