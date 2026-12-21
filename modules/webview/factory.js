@@ -310,6 +310,7 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     webview.addEventListener('did-navigate', (e) => {
+        if (webview.__miseHibernating || webview.__miseDestroyed) return;
         try {
             if (typeof webview.getWebContentsId === 'function') {
                 clearSubresourceThreatBlocks(webview.getWebContentsId());
@@ -359,6 +360,7 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     webview.addEventListener('did-navigate-in-page', (e) => {
+        if (webview.__miseHibernating || webview.__miseDestroyed) return;
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (liveIdx < 0) return;
 
@@ -547,6 +549,7 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     webview.addEventListener('did-finish-load', () => {
+        if (webview.__miseHibernating || webview.__miseDestroyed) return;
         if (webview.__miseDarkReaderEnabled && !webview.__miseDarkKey) {
             reapplyWebviewDarkReader(webview).catch(() => {});
         }
@@ -560,6 +563,7 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     webview.addEventListener('did-stop-loading', () => {
+        if (webview.__miseHibernating || webview.__miseDestroyed) return;
         try {
             const liveTitle = webview.getTitle();
             if (liveTitle && liveTitle !== 'about:blank') {

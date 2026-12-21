@@ -216,6 +216,31 @@ export async function hibernateTab(currentWS, idx) {
 
         webview.__miseHibernating = true;
 
+        if (typeof webview.executeJavaScript === 'function') {
+            let unloadTimer = null;
+            try {
+                await Promise.race([
+                    webview.executeJavaScript(`(function() {
+                        try {
+                            window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+                        } catch (e) {}
+                        try {
+                            if (typeof PageTransitionEvent === 'function') {
+                                window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
+                            } else {
+                                window.dispatchEvent(new Event('pagehide'));
+                            }
+                        } catch (e) {}
+                        return true;
+                    })()`, false),
+                    new Promise((resolve) => { unloadTimer = setTimeout(resolve, 500); })
+                ]);
+            } catch (err) {
+            } finally {
+                if (unloadTimer) clearTimeout(unloadTimer);
+            }
+        }
+
         try {
             if (!isPrivateWS && window.miseAPI && typeof window.miseAPI.flushSessionStore === 'function') {
                 await window.miseAPI.flushSessionStore({ workspace: currentWS });

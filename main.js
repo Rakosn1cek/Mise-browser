@@ -299,10 +299,16 @@ const preferencesLock = require('./main/preferencesLock');
                 return false;
             }
             flushSessionToDisk();
+            let flushed = false;
+            if (targetSession && typeof targetSession.flushStorageData === 'function') {
+                targetSession.flushStorageData();
+                flushed = true;
+            }
             if (targetSession && targetSession.cookies) {
                 await targetSession.cookies.flushStore();
-                return true;
+                flushed = true;
             }
+            return flushed;
         } catch (err) {
             return false;
         }

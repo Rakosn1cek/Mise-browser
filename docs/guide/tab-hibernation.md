@@ -20,6 +20,7 @@ Before detaching an idle tab, Mise queries the live page to save its complete st
 - **Live URL**: Preserves the exact current URL, including in-page hash changes and deep links.
 - **Page Title**: Retains the human-readable document title in `~/.config/mise-browser/session.json`.
 - **Exact Scroll Coordinates**: Captures `[window.scrollX, window.scrollY]` offsets so that long articles, documentation pages, and feeds reopen at the precise reading position.
+- **Clean Unload & DOM Storage Flush**: Before detaching the guest webview, Mise marks the tab as hibernating (shielding its title and URL from teardown mutations), dispatches `beforeunload` and `pagehide` inside the page so `localStorage`-authenticated apps (such as Discord) can persist in-memory tokens, and flushes both cookies and Chromium DOM storage (`flushStorageData()`) to disk for non-private workspaces.
 
 ---
 
