@@ -18,6 +18,7 @@ export const state = {
     tabHistory: {},
     closedTabsByWorkspace: {},
     tabDarkReaderStates: {},
+    tabTuiStates: {},
     tabZoomFactors: {},
     splitStates: {},
     appVersion: '',

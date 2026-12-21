@@ -35,7 +35,7 @@ Named after the Czech word for *"mission"* (pronounced *mee-seh*), Mise pairs mo
 * **System Policy & Preferences Lock**: OS-level `/etc/mise-browser/policies.json` enforcement and a local Preferences Lock modal (`Ctrl + H`) for locked-down workstations and shared machines.
 * **Local User Scripts & Styles**: Native `.user.js` and `.user.css` injection from `~/.config/mise-browser/` with `inotify` live CSS hot-reloading, avoiding extension overhead.
 * **Low-Resource Media Offload**: Offloads YouTube and web media to native `mpv` with `yt-dlp` and hardware acceleration (VA-API / VDPAU), eliminating Chromium video decoding overhead.
-* **Built-In Power Tools**: Local-first Markdown Notes & Reminders (`Ctrl + N`), Reader View exports (`Ctrl + Shift + E`), quickmarks, actionable history, kernel-accurate Linux Task Manager (`Ctrl + Shift + T`), persisted Notifications (`Ctrl + Shift + N`), Zero-Cloud Send to Mobile QR sharing (`Ctrl + Shift + M`), and a Command Centre.
+* **Built-In Power Tools**: Interactive TUI Mode (`F8` / `q`, experimental), local-first Markdown Notes & Reminders (`Ctrl + N`), Reader View exports (`Ctrl + Shift + E`), quickmarks, actionable history, kernel-accurate Linux Task Manager (`Ctrl + Shift + T`), persisted Notifications (`Ctrl + Shift + N`), Zero-Cloud Send to Mobile QR sharing (`Ctrl + Shift + M`), and a Command Centre.
 
 ***
 

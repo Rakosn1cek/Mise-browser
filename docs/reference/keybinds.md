@@ -47,6 +47,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 | **Ctrl + G** | `trigger-glance` | Toggles Ephemeral Tab Peek (Glance) hints for previewing links |
 | **Shift + Click** | `peek-preview` | Opens link in floating Glance preview window |
 | **Ctrl + D** | `toggle-dark-reader` | Toggles Dark Reader high-contrast dark theme on active tab |
+| **F8** | `toggle-tui-mode` | Toggles Interactive TUI Mode (monospace styling, autoplay guard, and site recipes; experimental) |
 | **F9** | `toggle-reader-view` | Toggles Native Reader View (distilled readable article format) |
 | **Enter** / **n** | `find-next` | Finds next match in active page |
 | **Shift + Enter** / **N** | `find-previous` | Finds previous match in active page |
@@ -91,6 +92,7 @@ When viewing web content without an active text field or prompt, Mise operates i
 | `f` | Trigger Link Hints overlay |
 | `gh` | Trigger Ephemeral Tab Peek (Glance) hints to preview link |
 | `e` | Toggle Native Reader View |
+| `q` | Toggle Interactive TUI Mode on active tab (experimental) |
 | `m` | Toggle audio mute on active tab |
 | `M` | Toggle audio mute globally across all tabs |
 | `p` | Toggle pinned status on active tab |

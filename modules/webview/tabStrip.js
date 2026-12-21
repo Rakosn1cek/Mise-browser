@@ -292,6 +292,9 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
             if (state.tabDarkReaderStates?.[currentWS]?.[idx]) {
                 webview.__miseDarkReaderEnabled = true;
             }
+            if (state.tabTuiStates?.[currentWS]?.[idx]) {
+                webview.__miseTuiModeEnabled = true;
+            }
             attachShieldToggleListener(li, webview);
             container.appendChild(webview);
             state.activeViewsCache[currentWS][idx] = webview;

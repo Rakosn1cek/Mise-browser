@@ -127,6 +127,7 @@ The Command Palette and Preferences subsystems are decoupled into focused vanill
 | **Toggle Tab Audio Mute** | `Ctrl+M` / `m` | `toggle-tab-audio-mute` | Mute or unmute audio output on active tab without pausing playback. |
 | **Toggle Global Audio Mute** | `M` (Normal mode) | `toggle-global-audio-mute` | Mute or unmute audio output across all tabs and workspaces simultaneously. |
 | **Toggle Dark Reader on Active Tab** | `Ctrl+D` / `d` | `toggle-dark-reader` | Inverts web page colours into high-contrast dark theme. |
+| **Toggle TUI Mode on Active Tab** | `F8` / `q` | `toggle-tui-mode` | Strips animations and disables autoplay into a monospace terminal view with recipes for Reddit, X, and WhatsApp (experimental). |
 | **Toggle Reader View on Active Tab** | `F9` / `e` | `toggle-reader-view` | Distils webpage into a clean, distraction-free reading layout. |
 
 ### User Scripts & Styles

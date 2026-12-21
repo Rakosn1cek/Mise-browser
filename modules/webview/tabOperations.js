@@ -247,10 +247,11 @@ export function removeTabMetadata(workspace, index) {
     const arrays = new Set([
         state.activeTitlesCache, state.tabSleepStates, state.tabActivityTimestamps,
         state.tabMediaAudible, state.tabAudioMuted, state.tabDarkReaderStates,
-        state.tabFavicons, state.tabPinned, state.tabCustomTitles,
+        state.tabTuiStates, state.tabFavicons, state.tabPinned, state.tabCustomTitles,
         state.sessionState.tab_titles, state.sessionState.tab_sleep_states,
-        state.sessionState.tab_dark_reader, state.sessionState.tab_favicons,
-        state.sessionState.tab_pinned, state.sessionState.tab_custom_titles
+        state.sessionState.tab_dark_reader, state.sessionState.tab_tui_mode,
+        state.sessionState.tab_favicons, state.sessionState.tab_pinned,
+        state.sessionState.tab_custom_titles
     ].map(cache => cache?.[workspace]).filter(Array.isArray));
     for (const array of arrays) array.splice(index, 1);
 }
@@ -292,6 +293,7 @@ export function handleTabRemoval(explicitIdx) {
                 }
 
                 state.sessionState.tab_dark_reader = state.tabDarkReaderStates;
+                state.sessionState.tab_tui_mode = state.tabTuiStates;
                 state.sessionState.tab_pinned = state.tabPinned;
                 window.miseAPI.saveSession(state.sessionState);
                 renderWorkspaceUI();
@@ -317,6 +319,7 @@ export function handleTabRemoval(explicitIdx) {
                 delete state.tabAudioMuted[wsName];
                 delete state.tabFavicons?.[wsName];
                 delete state.tabDarkReaderStates?.[wsName];
+                delete state.tabTuiStates?.[wsName];
                 delete state.tabHistory?.[wsName];
                 clearClosedTabsForWorkspace(wsName);
                 delete state.tabPinned?.[wsName];
@@ -376,6 +379,7 @@ export function handleTabRemoval(explicitIdx) {
     removeTabMetadata(currentWS, currentIdx);
 
     state.sessionState.tab_dark_reader = state.tabDarkReaderStates;
+    state.sessionState.tab_tui_mode = state.tabTuiStates;
     state.sessionState.tab_pinned = state.tabPinned;
     if (!state.sessionState.active_tabs) state.sessionState.active_tabs = {};
     if (tabs.length === 0) {
@@ -472,6 +476,7 @@ export function moveTabState(ws, fromIdx, toIdx) {
     moveInArray(state.tabAudioMuted[ws], false);
     if (state.tabFavicons) moveInArray(state.tabFavicons[ws], null);
     if (state.tabDarkReaderStates) moveInArray(state.tabDarkReaderStates[ws], false);
+    if (state.tabTuiStates) moveInArray(state.tabTuiStates[ws], false);
     if (state.tabPinned) moveInArray(state.tabPinned[ws], false);
     if (state.tabCustomTitles) moveInArray(state.tabCustomTitles[ws], null);
 

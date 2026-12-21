@@ -6,6 +6,7 @@ import { getActiveWebview } from '../utils.js';
 import { setTargetUrl, updateReaderViewButtonUI } from '../statusBar.js';
 import { exportArticleToNotes, exportArticleToExternalApp, openNotesInExternalApp } from '../overlays/notes.js';
 import { buildUserScriptWrapper } from '../userScriptShim.js';
+import { setWebviewTuiMode } from '../tuiMode.js';
 import { destroyGuestWebview, handleWebviewCrash, createWebView } from './factory.js';
 
 export { destroyGuestWebview, handleWebviewCrash, createWebView };
@@ -114,6 +115,9 @@ export async function toggleReaderViewOnActiveTab() {
     const activeWv = getActiveWebview();
     if (!activeWv || typeof activeWv.executeJavaScript !== 'function') return;
     try {
+        if (!activeWv.__miseReaderActive && activeWv.__miseTuiModeEnabled) {
+            await setWebviewTuiMode(activeWv, false);
+        }
         activeWv.__miseReaderTranslationCache = null;
         activeWv.__miseReaderTranslating = false;
         const readerCode = await window.miseAPI.readReaderCode();

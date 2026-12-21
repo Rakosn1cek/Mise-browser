@@ -17,7 +17,7 @@ let sessionFlushTimer = null;
 let sessionWriteInFlight = null;
 let inFlightSessionSnapshot = null;
 
-const SESSION_WORKSPACE_MAPS = ['workspaces', 'tab_titles', 'tab_custom_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals'];
+const SESSION_WORKSPACE_MAPS = ['workspaces', 'tab_titles', 'tab_custom_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_tui_mode', 'tab_pinned', 'active_tabs', 'workspace_visuals'];
 const SNAPSHOT_FILE_RE = /^session\.snap-\d{8}-\d{6}\.json$/;
 const SNAPSHOT_COOLDOWN_MS = 10 * 60 * 1000;
 const persistedStateByPath = new Map();
@@ -87,7 +87,7 @@ function migrateLegacyPrivateWorkspace(sessionData) {
         delete sessionData.workspaces[oldKey];
 
         // Migrate tab metadata collections
-        for (const metaKey of ['tab_titles', 'tab_custom_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_pinned', 'active_tabs', 'workspace_visuals']) {
+        for (const metaKey of ['tab_titles', 'tab_custom_titles', 'tab_favicons', 'tab_sleep_states', 'tab_dark_reader', 'tab_tui_mode', 'tab_pinned', 'active_tabs', 'workspace_visuals']) {
             if (sessionData[metaKey] && typeof sessionData[metaKey] === 'object' && sessionData[metaKey][oldKey]) {
                 sessionData[metaKey][targetName] = sessionData[metaKey][oldKey];
                 delete sessionData[metaKey][oldKey];

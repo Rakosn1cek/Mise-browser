@@ -27,7 +27,8 @@ export function transferTab(state, source, index, target, requestedIndex) {
         ['tabPinned', false, 'tab_pinned'],
         ['tabCustomTitles', null, 'tab_custom_titles'],
         ['tabFavicons', null, 'tab_favicons'],
-        ['tabDarkReaderStates', false, 'tab_dark_reader']
+        ['tabDarkReaderStates', false, 'tab_dark_reader'],
+        ['tabTuiStates', false, 'tab_tui_mode']
     ];
 
     for (const [field, , persisted] of fields) {

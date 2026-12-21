@@ -19,6 +19,7 @@ import { toggleDownloadShelf } from './modules/downloads.js';
 import { toggleSplitView, cycleSplitOrientation, switchSplitFocus, swapSplitPanes, closeSplitView, openUrlInSplit } from './modules/splitView.js';
 import { toggleStatusBar, setTargetUrl, triggerMediaOffloadForActiveTab } from './modules/statusBar.js';
 import { toggleDarkReaderOnActiveTab } from './modules/darkReader.js';
+import { toggleTuiModeOnActiveTab } from './modules/tuiMode.js';
 import { toggleClock, cycleClockFormat } from './modules/clock.js';
 import { toggleDiagnosticsView, toggleDiagnosticsRecording } from './modules/overlays/diagnostics.js';
 import { toggleWindowControls } from './modules/windowControls.js';
@@ -136,7 +137,7 @@ function toggleZenMode() {
 }
 
 Object.assign(window, {
-    toggleDarkReaderOnActiveTab, toggleReaderViewOnActiveTab, toggleDashboardView,
+    toggleDarkReaderOnActiveTab, toggleTuiModeOnActiveTab, toggleReaderViewOnActiveTab, toggleDashboardView,
     displayAddressOverlay, applyAddressBarPosition, setAddressBarPosition, cycleAddressBarPosition, triggerLinkHints, triggerGlanceHints, openPeekModal, closePeekModal,
     toggleInPageSearch, findInPageNext, findInPagePrevious, toggleDownloadShelf, toggleStatusBar, toggleClock, toggleWindowControls,
     cycleClockFormat, toggleZenMode, toggleSidebarExpansion, toggleSidebarPin, applySidebarMode, resetSidebarWidth,
@@ -231,6 +232,7 @@ if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
                 break;
             }
             case 'toggle-dark-reader': toggleDarkReaderOnActiveTab(); break;
+            case 'toggle-tui-mode': toggleTuiModeOnActiveTab(); break;
             case 'toggle-reader-view': toggleReaderViewOnActiveTab(); break;
             case 'go-back': case 'go-back-signal': navigateFrameBack(); break; case 'go-forward': case 'go-forward-signal': navigateFrameForward(); break;
             case 'toggle-private-mode': togglePrivateWorkspace(); break;

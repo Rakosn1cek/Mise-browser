@@ -113,6 +113,11 @@ export function handleNormalModeAction(action, extra, webview, currentWS, idx) {
                 window.toggleDarkReaderOnActiveTab();
             }
             break;
+        case 'toggle-tui-mode':
+            if (typeof window.toggleTuiModeOnActiveTab === 'function') {
+                window.toggleTuiModeOnActiveTab();
+            }
+            break;
         case 'toggle-reader-view':
             toggleReaderViewOnActiveTab();
             break;

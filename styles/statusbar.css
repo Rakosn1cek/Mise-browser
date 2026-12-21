@@ -361,6 +361,27 @@ body.address-bar-pos-sidebar #AddressSuggestions .suggestion-item,
     border-color: var(--accent);
 }
 
+/* Interactive TUI Mode Status Badge */
+.status-badge-tui {
+    cursor: pointer;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.status-badge-tui:hover {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+body.light-mode .status-badge-tui {
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+body.light-mode .status-badge-tui:hover {
+    background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
 /* QR Code Send to Mobile Badge */
 .status-badge-qr {
     cursor: pointer;

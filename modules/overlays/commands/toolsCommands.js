@@ -272,6 +272,18 @@ export const TOOLS_COMMANDS = [
         action: () => window.toggleDarkReaderOnActiveTab && window.toggleDarkReaderOnActiveTab()
     },
     {
+        id: 'toggle-tui-mode',
+        title: 'Toggle TUI Mode on Active Tab',
+        desc: 'Strip animations and heavy chrome into a clean terminal-style view',
+        details: 'Applies Tier 1 monospace styling with autoplay disabled whilst preserving images and video thumbnails, plus Tier 2 recipes for Reddit, X, and WhatsApp.',
+        tip: 'Press F8 or q in NORMAL mode to toggle TUI Mode instantly.',
+        category: 'Tools & Notes',
+        icon: 'fa-solid fa-terminal',
+        actionId: 'toggle-tui-mode',
+        keywords: ['tui', 'terminal', 'minimal', 'autoplay', 'reddit', 'whatsapp', 'twitter'],
+        action: () => window.toggleTuiModeOnActiveTab && window.toggleTuiModeOnActiveTab()
+    },
+    {
         id: 'toggle-reader-view',
         title: 'Toggle Reader View on Active Tab',
         desc: 'Distil web article into clean, distraction-free reading layout',

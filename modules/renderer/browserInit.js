@@ -11,6 +11,7 @@ import {
     reapplyActiveUserStyles 
 } from '../webview.js';
 import { toggleDarkReaderOnActiveTab } from '../darkReader.js';
+import { toggleTuiModeOnActiveTab } from '../tuiMode.js';
 import { toggleSplitView, cycleSplitOrientation } from '../splitView.js';
 import { displayAddressOverlay, setupAddressBarAutocomplete, applyAddressBarPosition } from '../navigation.js';
 import { toggleDashboardView } from '../overlays/dashboard.js';
@@ -61,6 +62,16 @@ import { preloadTemplates } from '../templateLoader.js';
 export function setupCoreUIListeners() {
     document.getElementById('reader-view-btn')?.addEventListener('click', toggleReaderViewOnActiveTab);
     document.getElementById('dark-reader-btn')?.addEventListener('click', toggleDarkReaderOnActiveTab);
+    const tuiBadge = document.getElementById('StatusBarTui');
+    if (tuiBadge) {
+        tuiBadge.addEventListener('click', toggleTuiModeOnActiveTab);
+        tuiBadge.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleTuiModeOnActiveTab();
+            }
+        });
+    }
     document.getElementById('theme-toggle-btn')?.addEventListener('click', toggleWebviewTheme);
     document.getElementById('toggle-nav-btn')?.addEventListener('click', displayAddressOverlay);
     document.getElementById('split-toggle-btn')?.addEventListener('click', () => toggleSplitView());
@@ -123,6 +134,9 @@ export async function initializeBrowser() {
     if (state.sessionState.tab_dark_reader) {
         state.tabDarkReaderStates = { ...state.sessionState.tab_dark_reader };
     }
+    if (state.sessionState.tab_tui_mode) {
+        state.tabTuiStates = { ...state.sessionState.tab_tui_mode };
+    }
     if (state.sessionState.tab_pinned) {
         state.tabPinned = { ...state.sessionState.tab_pinned };
     }
@@ -168,6 +182,7 @@ export async function initializeBrowser() {
                             scrollX: 0,
                             scrollY: 0,
                             darkReader: !!state.tabDarkReaderStates?.[ws]?.[i],
+                            tuiMode: !!state.tabTuiStates?.[ws]?.[i],
                             hibernatedAt: Date.now()
                         };
                     }
@@ -198,6 +213,7 @@ export async function initializeBrowser() {
                         scrollX: prev?.scrollX || 0,
                         scrollY: prev?.scrollY || 0,
                         darkReader: prev?.darkReader || !!state.tabDarkReaderStates?.[ws]?.[i],
+                        tuiMode: prev?.tuiMode || !!state.tabTuiStates?.[ws]?.[i],
                         hibernatedAt: Date.now()
                     };
                 } else {

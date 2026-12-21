@@ -62,6 +62,9 @@ export function wakeTab(currentWS, idx) {
     if (sleepRecord?.darkReader || state.tabDarkReaderStates?.[currentWS]?.[idx]) {
         webview.__miseDarkReaderEnabled = true;
     }
+    if (sleepRecord?.tuiMode || state.tabTuiStates?.[currentWS]?.[idx]) {
+        webview.__miseTuiModeEnabled = true;
+    }
 
     if (sleepRecord?.sessionSnapshot || scrollX > 0 || scrollY > 0) {
         const restoreState = () => {
@@ -152,6 +155,7 @@ export async function hibernateTab(currentWS, idx) {
     const cachedTitle = state.activeTitlesCache[currentWS]?.[idx];
     let finalTitle = !isBlankOrPlaceholderTitle(cachedTitle) ? cachedTitle : 'Tab';
     let isDarkReader = false;
+    let isTuiMode = false;
     let originBefore = null;
     let originAfter = null;
     let rawSession = null;
@@ -163,6 +167,10 @@ export async function hibernateTab(currentWS, idx) {
         if (!state.tabDarkReaderStates) state.tabDarkReaderStates = {};
         if (!state.tabDarkReaderStates[currentWS]) state.tabDarkReaderStates[currentWS] = [];
         state.tabDarkReaderStates[currentWS][idx] = isDarkReader;
+        isTuiMode = !!webview.__miseTuiModeEnabled;
+        if (!state.tabTuiStates) state.tabTuiStates = {};
+        if (!state.tabTuiStates[currentWS]) state.tabTuiStates[currentWS] = [];
+        state.tabTuiStates[currentWS][idx] = isTuiMode;
         try {
             const scrollPos = await webview.executeJavaScript(`[window.scrollX || window.pageXOffset || 0, window.scrollY || window.pageYOffset || 0]`);
             if (Array.isArray(scrollPos)) {
@@ -281,6 +289,7 @@ export async function hibernateTab(currentWS, idx) {
         scrollX,
         scrollY,
         darkReader: isDarkReader,
+        tuiMode: isTuiMode,
         hibernatedAt: Date.now()
     };
     if (!isPrivateWS && originBefore && originBefore === originAfter) {

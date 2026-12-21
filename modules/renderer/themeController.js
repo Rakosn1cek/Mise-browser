@@ -1,5 +1,7 @@
 import { getActiveWebview } from '../utils.js';
+import { state } from '../state.js';
 import { applyThemeVisuals, syncVisualSettingsInputs } from '../theme.js';
+import { reapplyWebviewTuiMode } from '../tuiMode.js';
 
 export let currentWebviewTheme = 'dark';
 let webviewThemeSaveTimer = null;
@@ -69,6 +71,14 @@ export function toggleInterfaceTheme() {
 
     if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
         window.miseAPI.updateBrowserSettings({ theme: newTheme }).catch(() => {});
+    }
+
+    const currentWS = state.sessionState?.current_workspace;
+    const views = state.activeViewsCache?.[currentWS] || [];
+    for (const wv of views) {
+        if (wv && wv.__miseTuiModeEnabled) {
+            reapplyWebviewTuiMode(wv).catch(() => {});
+        }
     }
 }
 

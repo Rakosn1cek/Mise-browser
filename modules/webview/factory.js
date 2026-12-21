@@ -31,6 +31,7 @@ import {
     handleGuestPassthroughState
 } from '../statusBar.js';
 import { reapplyWebviewDarkReader } from '../darkReader.js';
+import { reapplyWebviewTuiMode } from '../tuiMode.js';
 import { openPeekModal } from '../overlays/peekModal.js';
 import { updateTabMediaIndicator } from './audioManager.js';
 import { handleReaderExportRequest, handleReaderTranslateRequest, updateTabShieldStatus, injectMatchingUserContent } from './tabLifecycle.js';
@@ -393,6 +394,9 @@ export function createWebView(url, currentWS, idx) {
         if (webview.__miseDarkReaderEnabled && !webview.__miseDarkKey) {
             reapplyWebviewDarkReader(webview).catch(() => {});
         }
+        if (webview.__miseTuiModeEnabled && !webview.__miseTuiCssKey) {
+            reapplyWebviewTuiMode(webview).catch(() => {});
+        }
 
         applyWebviewZoom(webview, currentWS, liveIdx);
     }, listenerOptions);
@@ -414,6 +418,7 @@ export function createWebView(url, currentWS, idx) {
             } catch (_) {}
         }
         const inheritsDarkReader = !!webview.__miseDarkReaderEnabled;
+        const inheritsTuiMode = !!webview.__miseTuiModeEnabled;
         
         if (!state.sessionState.workspaces[currentWS]) {
             state.sessionState.workspaces[currentWS] = [];
@@ -433,6 +438,11 @@ export function createWebView(url, currentWS, idx) {
             if (!state.tabDarkReaderStates) state.tabDarkReaderStates = {};
             if (!state.tabDarkReaderStates[currentWS]) state.tabDarkReaderStates[currentWS] = [];
             state.tabDarkReaderStates[currentWS][newTargetIdx] = true;
+        }
+        if (inheritsTuiMode) {
+            if (!state.tabTuiStates) state.tabTuiStates = {};
+            if (!state.tabTuiStates[currentWS]) state.tabTuiStates[currentWS] = [];
+            state.tabTuiStates[currentWS][newTargetIdx] = true;
         }
         if (state.switchToLinkTab === false) {
             const tabItems = Array.from(document.querySelectorAll('#TabList li'));
@@ -519,6 +529,9 @@ export function createWebView(url, currentWS, idx) {
         if (webview.__miseDarkReaderEnabled) {
             reapplyWebviewDarkReader(webview).catch(() => {});
         }
+        if (webview.__miseTuiModeEnabled) {
+            reapplyWebviewTuiMode(webview).catch(() => {});
+        }
 
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (liveIdx < 0) return;
@@ -552,6 +565,9 @@ export function createWebView(url, currentWS, idx) {
         if (webview.__miseHibernating || webview.__miseDestroyed) return;
         if (webview.__miseDarkReaderEnabled && !webview.__miseDarkKey) {
             reapplyWebviewDarkReader(webview).catch(() => {});
+        }
+        if (webview.__miseTuiModeEnabled && !webview.__miseTuiCssKey) {
+            reapplyWebviewTuiMode(webview).catch(() => {});
         }
         try {
             const liveTitle = webview.getTitle();

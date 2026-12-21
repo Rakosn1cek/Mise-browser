@@ -5,6 +5,7 @@ import { state } from './state.js';
 import { escapeHtml, getWorkspacePartition, showNotificationToast, isNewTabUrl } from './utils.js';
 import { isSplitActive, getSplitState } from './splitView.js';
 import { updateDarkReaderButtonUI, isWebviewDarkReaderActive } from './darkReader.js';
+import { updateTuiStatusBadgeUI } from './tuiMode.js';
 import { resolveWorkspaceVisual } from './workspaceVisuals.js';
 import { isShareableQrUrl } from './qrCode.js';
 
@@ -832,6 +833,7 @@ export function updateStatusBarFromActiveView() {
     recalculateMode();
 
     updateDarkReaderButtonUI(isWebviewDarkReaderActive(activeWv));
+    if (typeof updateTuiStatusBadgeUI === 'function') updateTuiStatusBadgeUI(activeWv);
     updateReaderViewButtonUI(!!(activeWv && activeWv.__miseReaderActive));
 }
 

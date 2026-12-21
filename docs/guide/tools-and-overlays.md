@@ -75,3 +75,17 @@ When enabled in Preferences (**F1** or **Ctrl + H**) under **Privacy & Protectio
 
 * **Selection Translation**: Highlight text on any webpage, right-click, and select **Translate Selection** to open a Tokyo Night translation card anchored directly adjacent to your selected text (automatically flipping above or below and clamping inside the viewport) with one-click **Copy** and **Save to Notes** actions. Press **Escape** or click outside to dismiss.
 * **Native Reader View (`F9`)**: Click the **Translate** button in the Reader View toolbar to translate article headings and paragraphs inside the isolated Shadow DOM container. Once translated, clicking **Original** toggles instantaneously back to the original text from memory without repeat network requests.
+
+***
+
+## Interactive TUI Mode (`F8` / `q`) (Experimental)
+
+> [!NOTE]
+> Interactive TUI Mode is currently an experimental, unpolished feature under active refinement. Layout framing and media behaviour may vary across sites.
+
+Transform heavy, animation-dense web applications into a calm, keyboard-first terminal view whilst preserving real Chromium authentication, passkeys, end-to-end encryption, and workspace partitioning:
+
+* **Instant Toggle & Status Pill**: Press **F8** globally, **q** in Normal Mode, or run **Toggle TUI Mode on Active Tab** from the Command Palette (**Ctrl + P**). Whilst active, a subtle `[TUI]` pill (or `[TUI: Reddit]`, `[TUI: X]`, `[TUI: WhatsApp]` when a site recipe matches) appears in the bottom status bar; click it to exit.
+* **Tier 1 (Universal TUI Engine)**: Applies Tokyo Night and light-mode monospace styling, disables CSS animations, transitions, shadows, and rounding, and keeps foreground images and video thumbnails visible. Autoplay is disabled by default (`autoplay` stripped, `preload="metadata"` enforced, and programmatic `.play()` gated until explicit user activation).
+* **Tier 2 (Site-Specific Recipes)**: Built-in recipes for **Reddit** (`reddit.com`), **X** (`x.com`, `twitter.com`), and **WhatsApp Web** (`web.whatsapp.com`) preserve desktop 3-column layouts, apply alternating post border colours on Reddit and X so adjacent posts stay distinct, enforce autoplay guards on custom video players, and add optional `j`/`k` item stepping, `Enter` to open, `o` to play or pause focused video, and `/` to focus search.
+* **Mode Coordination**: Temporarily suspends Dark Reader whilst TUI Mode is active (restoring it cleanly on exit) and exits automatically if Reader View is opened.

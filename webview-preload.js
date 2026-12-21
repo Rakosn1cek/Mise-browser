@@ -6,6 +6,10 @@ ipcRenderer.on('toggle-reader-view', () => {
     try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-reader-view'); } catch (err) {}
 });
 
+ipcRenderer.on('toggle-tui-mode', () => {
+    try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-tui-mode'); } catch (err) {}
+});
+
 window.addEventListener('mise-reader-closed', () => {
     try { ipcRenderer.sendToHost('reader-view-toggled', { active: false }); } catch (err) {}
 });
@@ -1436,6 +1440,15 @@ window.addEventListener('keydown', (e) => {
         return;
     }
 
+    // F8 toggles Interactive TUI Mode directly
+    if (e.key === 'F8') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-tui-mode'); } catch (err) {}
+        return;
+    }
+
     // F9 toggles Reader View directly
     if (e.key === 'F9') {
         e.preventDefault();
@@ -1489,6 +1502,11 @@ window.addEventListener('keydown', (e) => {
     if (key === 'e') {
         consumeEvent(e);
         try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-reader-view'); } catch (err) {}
+        return;
+    }
+    if (key === 'q') {
+        consumeEvent(e);
+        try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-tui-mode'); } catch (err) {}
         return;
     }
     if (key === 'u') {
