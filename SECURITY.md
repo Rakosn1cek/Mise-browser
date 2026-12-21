@@ -16,6 +16,16 @@ Mise tracks upstream Electron and Chromium updates and patches daily. Routine en
 | **Development (`main` branch)** | Best effort | Evaluated and resolved in upcoming releases |
 | **Prior releases** | No | Unsupported; please upgrade to the latest release |
 
+### Release Provenance, Keyless Signing & SBOM
+Linux release artefacts (`.AppImage`, `.tar.gz`), `SHA256SUMS.txt`, and `mise-browser-sbom.spdx.json` are generated in GitHub Actions with SLSA Build Provenance attestations and keyless Cosign bundles:
+
+* **SLSA Build Provenance:** `gh attestation verify <file> --repo Rakosn1cek/Mise-browser`
+* **Keyless Cosign Bundle:** `cosign verify-blob --bundle <file>.bundle --certificate-identity-regexp '^https://github\.com/Rakosn1cek/Mise-browser/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com <file>`
+* **SHA-256 Checksums:** `sha256sum -c SHA256SUMS.txt`
+* **SBOM:** Attached to every release as `mise-browser-sbom.spdx.json` (SPDX JSON covering npm dependencies).
+
+CI-hosted GPG private keys are intentionally omitted in favour of keyless OIDC signing and SLSA provenance. Windows Authenticode code signing and macOS Apple Developer ID notarisation remain deferred.
+
 ***
 
 ## 2. Reporting a Vulnerability

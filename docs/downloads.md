@@ -113,3 +113,19 @@ Place `SHA256SUMS.txt` in the same directory as your downloaded package and run:
 ```bash
 sha256sum -c SHA256SUMS.txt
 ```
+
+### Linux Provenance, Keyless Cosign & SBOM Verification
+
+Linux release artefacts (`.AppImage`, `.tar.gz`) and `SHA256SUMS.txt` include SLSA Build Provenance attestations, keyless Cosign `.bundle` signatures, and an SPDX SBOM (`mise-browser-sbom.spdx.json`):
+
+```bash
+# Verify GitHub SLSA Build Provenance
+gh attestation verify Mise.Browser-1.13.0.AppImage --repo Rakosn1cek/Mise-browser
+
+# Verify keyless Cosign signature bundle
+cosign verify-blob \
+  --bundle Mise.Browser-1.13.0.AppImage.bundle \
+  --certificate-identity-regexp '^https://github\.com/Rakosn1cek/Mise-browser/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  Mise.Browser-1.13.0.AppImage
+```
