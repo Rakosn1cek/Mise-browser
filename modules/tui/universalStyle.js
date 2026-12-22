@@ -51,15 +51,35 @@ a, a * {
     text-decoration-color: ${palette.borderAlt} !important;
 }
 
-input, textarea, select {
+/* Keep headings and post titles in crisp foreground text rather than loud link blue */
+h1, h2, h3, h4, h5, h6,
+h1 a, h2 a, h3 a, h4 a, h5 a, h6 a,
+a h1, a h2, a h3, a h4 {
+    color: ${palette.fg} !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]), textarea, select {
     background-color: ${palette.surface} !important;
     color: ${palette.fg} !important;
-    border-color: ${palette.border} !important;
 }
 
 button, [role="button"] {
     color: ${palette.fg} !important;
-    border-color: ${palette.border} !important;
+}
+
+/* High-contrast TUI styling for primary CTA buttons (e.g. Mastodon New Post) */
+a.button, button.button, button[type="submit"], input[type="submit"],
+a[href="/publish"], a[href="/compose"], [data-mise-tui-cta="1"] {
+    background: ${palette.surfaceAlt} !important;
+    background-color: ${palette.surfaceAlt} !important;
+    color: ${palette.fg} !important;
+    border: 1px solid ${palette.accent} !important;
+}
+
+a.button *, button.button *,
+a[href="/publish"] *, a[href="/compose"] *, [data-mise-tui-cta="1"] * {
+    color: ${palette.fg} !important;
+    fill: ${palette.fg} !important;
 }
 
 pre, code, kbd, samp {

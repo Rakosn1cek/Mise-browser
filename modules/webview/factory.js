@@ -394,7 +394,7 @@ export function createWebView(url, currentWS, idx) {
         if (webview.__miseDarkReaderEnabled && !webview.__miseDarkKey) {
             reapplyWebviewDarkReader(webview).catch(() => {});
         }
-        if (webview.__miseTuiModeEnabled && !webview.__miseTuiCssKey) {
+        if (webview.__miseTuiModeEnabled && (!webview.__miseTuiCssKeys || webview.__miseTuiCssKeys.length === 0)) {
             reapplyWebviewTuiMode(webview).catch(() => {});
         }
 
@@ -566,7 +566,7 @@ export function createWebView(url, currentWS, idx) {
         if (webview.__miseDarkReaderEnabled && !webview.__miseDarkKey) {
             reapplyWebviewDarkReader(webview).catch(() => {});
         }
-        if (webview.__miseTuiModeEnabled && !webview.__miseTuiCssKey) {
+        if (webview.__miseTuiModeEnabled && (!webview.__miseTuiCssKeys || webview.__miseTuiCssKeys.length === 0)) {
             reapplyWebviewTuiMode(webview).catch(() => {});
         }
         try {

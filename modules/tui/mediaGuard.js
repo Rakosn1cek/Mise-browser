@@ -5,7 +5,8 @@ export function buildTuiMediaGuardScript(options = {}) {
     const config = {
         mediaSelectors: Array.isArray(options.mediaSelectors) ? options.mediaSelectors : [],
         itemSelector: typeof options.itemSelector === 'string' ? options.itemSelector : '',
-        searchSelector: typeof options.searchSelector === 'string' ? options.searchSelector : ''
+        searchSelector: typeof options.searchSelector === 'string' ? options.searchSelector : '',
+        isLightMode: Boolean(options.isLightMode)
     };
 
     return `(function() {
@@ -59,8 +60,59 @@ export function buildTuiMediaGuardScript(options = {}) {
         return false;
     }
 
+    function injectShadowSearchStyles() {
+        if (!rt || !rt.active || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+        var light = Boolean(rt.config && rt.config.isLightMode);
+        var bg = light ? '#eaecf0' : '#16161e';
+        var fg = light ? '#1f2335' : '#c0caf5';
+        var border = light ? '#b8c0d4' : '#3b4261';
+        var cssText = '*, input, form, div { border-radius: 0 !important; font-family: ui-monospace, "JetBrains Mono", "Fira Code", monospace !important; } '
+            + 'form, .input-container, label, input { background-color: ' + bg + ' !important; color: ' + fg + ' !important; border-color: ' + border + ' !important; box-shadow: none !important; } '
+            + 'form, .input-container { border: 1px solid ' + border + ' !important; }';
+        try {
+            var hosts = document.querySelectorAll('reddit-search-large, faceplate-search-input');
+            for (var i = 0; i < hosts.length; i++) {
+                var sr = hosts[i] && hosts[i].shadowRoot;
+                if (!sr) continue;
+                var existing = sr.querySelector('style[data-mise-tui-shadow="1"]');
+                if (!existing && typeof document.createElement === 'function') {
+                    var styleEl = document.createElement('style');
+                    styleEl.setAttribute('data-mise-tui-shadow', '1');
+                    styleEl.textContent = cssText;
+                    sr.appendChild(styleEl);
+                } else if (existing && existing.textContent !== cssText) {
+                    existing.textContent = cssText;
+                }
+            }
+        } catch (_) {}
+    }
+
+    function fixBrightCtaButtons() {
+        if (!rt || !rt.active || (rt.config && rt.config.isLightMode)) return;
+        if (typeof window.getComputedStyle !== 'function' || typeof document.querySelectorAll !== 'function') return;
+        try {
+            var btns = document.querySelectorAll('button, a, [role="button"]');
+            for (var i = 0; i < btns.length; i++) {
+                var el = btns[i];
+                if (!el || (typeof el.getAttribute === 'function' && el.getAttribute('data-mise-tui-cta') === '1')) continue;
+                var bg = window.getComputedStyle(el).backgroundColor;
+                if (!bg || bg === 'transparent') continue;
+                var m = bg.match(/rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([\\d.]+))?\\s*\\)/i);
+                if (!m) continue;
+                var alpha = m[4] !== undefined ? parseFloat(m[4]) : 1;
+                if (alpha < 0.5) continue;
+                var lum = 0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3]);
+                if (lum > 170 && typeof el.setAttribute === 'function') {
+                    el.setAttribute('data-mise-tui-cta', '1');
+                }
+            }
+        } catch (_) {}
+    }
+
     function enforceMediaGuard() {
         if (!rt || !rt.active) return;
+        injectShadowSearchStyles();
+        fixBrightCtaButtons();
         var list = collectMediaElements(document);
         for (var i = 0; i < list.length; i++) {
             var el = list[i];
@@ -279,6 +331,17 @@ export function buildTuiCleanupScript() {
         var focused = document.querySelectorAll('[data-mise-tui-focused="true"]');
         for (var i = 0; i < focused.length; i++) {
             focused[i].removeAttribute('data-mise-tui-focused');
+        }
+        var ctas = document.querySelectorAll('[data-mise-tui-cta="1"]');
+        for (var c = 0; c < ctas.length; c++) {
+            ctas[c].removeAttribute('data-mise-tui-cta');
+        }
+        var hosts = document.querySelectorAll('reddit-search-large, faceplate-search-input');
+        for (var j = 0; j < hosts.length; j++) {
+            var sr = hosts[j] && hosts[j].shadowRoot;
+            if (!sr) continue;
+            var s = sr.querySelector('style[data-mise-tui-shadow="1"]');
+            if (s) s.remove();
         }
     } catch (_) {}
     delete window.__miseTuiRuntime;

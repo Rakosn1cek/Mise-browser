@@ -15,20 +15,13 @@ function isLightInterfaceActive() {
 }
 
 async function removeTuiInsertedCss(wv) {
-    if (!wv || typeof wv.removeInsertedCSS !== 'function') {
-        if (wv) {
-            wv.__miseTuiCssKey = null;
-            wv.__miseTuiRecipeCssKey = null;
+    if (!wv) return;
+    const keys = Array.isArray(wv.__miseTuiCssKeys) ? wv.__miseTuiCssKeys.splice(0) : [];
+    if (typeof wv.removeInsertedCSS !== 'function') return;
+    for (const key of keys) {
+        if (key) {
+            try { await wv.removeInsertedCSS(key); } catch (_) {}
         }
-        return;
-    }
-    if (wv.__miseTuiCssKey) {
-        try { await wv.removeInsertedCSS(wv.__miseTuiCssKey); } catch (_) {}
-        wv.__miseTuiCssKey = null;
-    }
-    if (wv.__miseTuiRecipeCssKey) {
-        try { await wv.removeInsertedCSS(wv.__miseTuiRecipeCssKey); } catch (_) {}
-        wv.__miseTuiRecipeCssKey = null;
     }
 }
 
@@ -66,6 +59,8 @@ export function updateTuiStatusBadgeUI(wv) {
 export async function setWebviewTuiMode(wv, enable) {
     if (!wv) return false;
     const willEnable = Boolean(enable);
+    const opEpoch = (wv.__miseTuiOpEpoch = (wv.__miseTuiOpEpoch || 0) + 1);
+    if (!Array.isArray(wv.__miseTuiCssKeys)) wv.__miseTuiCssKeys = [];
 
     if (willEnable) {
         // Suspend Dark Reader whilst TUI Mode is active to prevent double inversion
@@ -83,30 +78,46 @@ export async function setWebviewTuiMode(wv, enable) {
             wv.__miseReaderActive = false;
         }
 
+        if (wv.__miseTuiOpEpoch !== opEpoch) return false;
+
         wv.__miseTuiModeEnabled = true;
         const currentUrl = typeof wv.getURL === 'function' ? (wv.getURL() || '') : '';
         const recipe = getMatchingTuiRecipe(currentUrl);
         wv.__miseTuiRecipeName = recipe ? recipe.name : null;
 
         await removeTuiInsertedCss(wv);
+        if (wv.__miseTuiOpEpoch !== opEpoch || !wv.__miseTuiModeEnabled) return false;
 
         const isLight = isLightInterfaceActive();
         if (typeof wv.insertCSS === 'function') {
             try {
-                wv.__miseTuiCssKey = await wv.insertCSS(buildUniversalTuiCSS(isLight));
+                const universalKey = await wv.insertCSS(buildUniversalTuiCSS(isLight));
+                if (universalKey) wv.__miseTuiCssKeys.push(universalKey);
+                if (wv.__miseTuiOpEpoch !== opEpoch || !wv.__miseTuiModeEnabled) {
+                    await removeTuiInsertedCss(wv);
+                    return false;
+                }
                 if (recipe && typeof recipe.css === 'function') {
-                    wv.__miseTuiRecipeCssKey = await wv.insertCSS(recipe.css(isLight));
+                    const recipeKey = await wv.insertCSS(recipe.css(isLight));
+                    if (recipeKey) wv.__miseTuiCssKeys.push(recipeKey);
+                    if (wv.__miseTuiOpEpoch !== opEpoch || !wv.__miseTuiModeEnabled) {
+                        await removeTuiInsertedCss(wv);
+                        return false;
+                    }
                 }
             } catch (err) {
                 console.error('Failed to apply TUI Mode CSS:', err);
             }
         }
 
+        if (wv.__miseTuiOpEpoch !== opEpoch || !wv.__miseTuiModeEnabled) return false;
+
         if (typeof wv.executeJavaScript === 'function') {
             const guardScript = buildTuiMediaGuardScript({
                 mediaSelectors: recipe?.mediaSelectors || [],
                 itemSelector: recipe?.itemSelector || '',
-                searchSelector: recipe?.searchSelector || ''
+                searchSelector: recipe?.searchSelector || '',
+                isLightMode: isLight
             });
             await wv.executeJavaScript(guardScript, false).catch(() => {});
         }

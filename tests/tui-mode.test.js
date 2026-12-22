@@ -27,7 +27,9 @@ function readRepoFile(relPath) {
     assert.ok(darkCss.includes('animation: none !important'), 'TUI CSS should disable animations');
     assert.ok(darkCss.includes('transition: none !important'), 'TUI CSS should disable transitions');
     assert.ok(!darkCss.includes('background-image: none !important'), 'TUI CSS must not strip div background-image feeds (e.g. X.com)');
-    assert.ok(!darkCss.includes('button, [role="button"] {\n    color: ' + '#c0caf5' + ' !important;\n    border:'), 'TUI CSS should use border-color instead of forcing extra borders on buttons');
+    assert.ok(darkCss.includes('a.button, button.button'), 'TUI CSS should style primary CTA buttons legibly');
+    assert.ok(darkCss.includes('h1 a, h2 a'), 'TUI CSS should keep headings in foreground colour');
+    assert.ok(!darkCss.includes('button, [role="button"] {\n    color: ' + '#c0caf5' + ' !important;\n    border-color:'), 'TUI CSS must not force border-color on all buttons');
     assert.ok(darkCss.includes('img, video'), 'TUI CSS should style and preserve images and videos');
     assert.ok(!darkCss.includes('visibility: visible !important'), 'TUI CSS must not force hidden/backdrop images visible');
 
@@ -51,6 +53,8 @@ function readRepoFile(relPath) {
     assert.ok(!redditDark.includes('#right-sidebar-container,\nright-sidebar-container,\n[slot="right-sidebar"],\n.side,\nshreddit-async-loader'), 'Reddit must keep the 3rd sidebar column visible');
     assert.ok(redditDark.includes('img.opacity-30') && redditDark.includes('img.blur-xl'), 'Reddit recipe must hide ambient blurred backdrop images');
     assert.ok(!redditDark.includes('img[role="presentation"]'), 'Reddit recipe must not hide legitimate role=presentation feed images');
+    assert.ok(redditDark.includes('article shreddit-post') && redditDark.includes('border: none !important'), 'Reddit recipe must strip inner shreddit-post chrome to avoid double-boxing');
+    assert.ok(redditDark.includes('a[slot="title"]'), 'Reddit recipe must style post titles in foreground colour');
 
     const xDark = xMod.xRecipe.css(false);
     const xLight = xMod.xRecipe.css(true);
@@ -58,9 +62,17 @@ function readRepoFile(relPath) {
     assert.ok(xDark.includes('#7aa2f7') && xDark.includes('#bb9af7'), 'X dark mode should use two distinct accent borders');
     assert.ok(xLight.includes('#2e7de9') && xLight.includes('#7847bd'), 'X light mode should use two distinct accent borders');
     assert.ok(!xDark.match(/\[data-testid="sidebarColumn"\][^}]*display:\s*none/), 'X recipe must keep the 3rd sidebar column visible');
+    assert.ok(xDark.includes('[data-testid="SideNav_NewTweet_Button"]'), 'X recipe must style the Post CTA button legibly');
 
-    // 4. Autoplay guard sandbox test (blocks autoplay, permits explicit user gesture, cleans up cleanly)
+    // 4. Autoplay guard sandbox test + bright CTA button conversion
     let origPlayCalls = 0;
+    const mockCtaBtn = {
+        attrs: {},
+        bg: 'rgb(224, 222, 244)',
+        getAttribute(n) { return this.attrs[n] ?? null; },
+        setAttribute(n, v) { this.attrs[n] = String(v); },
+        removeAttribute(n) { delete this.attrs[n]; }
+    };
     const mockVideo = {
         tagName: 'VIDEO',
         autoplay: true,
@@ -87,12 +99,18 @@ function readRepoFile(relPath) {
         document: {
             documentElement: {},
             activeElement: null,
-            querySelectorAll: (sel) => (sel === 'video' ? [mockVideo] : []),
+            querySelectorAll: (sel) => {
+                if (sel === 'video') return [mockVideo];
+                if (sel === 'button, a, [role="button"]') return [mockCtaBtn];
+                if (sel === '[data-mise-tui-cta="1"]') return mockCtaBtn.attrs['data-mise-tui-cta'] ? [mockCtaBtn] : [];
+                return [];
+            },
             querySelector: () => null,
             getElementById: () => null,
             addEventListener: () => {},
             removeEventListener: () => {}
         },
+        getComputedStyle: (el) => ({ backgroundColor: el.bg || 'transparent' }),
         navigator: { userActivation: { isActive: false } },
         HTMLMediaElement: MockHTMLMediaElement,
         Promise,
@@ -114,6 +132,7 @@ function readRepoFile(relPath) {
     assert.equal(mockVideo.autoplay, false, 'Autoplay property should be false');
     assert.equal(mockVideo.preload, 'metadata', 'Preload should drop from auto to metadata');
     assert.equal(mockVideo.paused, true, 'Playing video without user gesture should pause');
+    assert.equal(mockCtaBtn.getAttribute('data-mise-tui-cta'), '1', 'Bright CTA button should be stamped for dark TUI styling');
 
     // Programmatic play without user activation must be blocked
     await mockVideo.play();
@@ -124,14 +143,19 @@ function readRepoFile(relPath) {
     await mockVideo.play();
     assert.equal(origPlayCalls, 1, 'User-activated play should succeed');
 
-    // Cleanup script restores original prototype play
+    // Cleanup script restores original prototype play and removes CTA attribute
     vm.runInContext(mediaGuardMod.buildTuiCleanupScript(), sandbox);
     assert.equal(sandbox.__miseTuiRuntime, undefined, 'Cleanup should clear runtime state');
+    assert.equal(mockCtaBtn.getAttribute('data-mise-tui-cta'), null, 'Cleanup should remove CTA attribute');
     sandbox.navigator.userActivation.isActive = false;
     await mockVideo.play();
     assert.equal(origPlayCalls, 2, 'Original play should be restored after cleanup');
 
-    // 5. Keybinds (F8 & q, zero Alt), webview-preload, sessionStore, and line budgets
+    // 5. Concurrent TUI enable/disable CSS key cleanup (X.com SPA navigation race guard)
+    const tuiModeSrc = readRepoFile('modules/tuiMode.js');
+    assert.ok(tuiModeSrc.includes('__miseTuiCssKeys') && tuiModeSrc.includes('__miseTuiOpEpoch'), 'tuiMode.js must track all CSS keys in an array with opEpoch race guard');
+
+    // 6. Keybinds (F8 & q, zero Alt), webview-preload, sessionStore, and line budgets
     const keybinds = require('../keybinds.js');
     assert.equal(keybinds.getDefaultKeybinds()['toggle-tui-mode'], 'F8');
     assert.equal(keybinds.getActionForInput({ type: 'keyDown', key: 'F8', code: 'F8', control: false, alt: false, shift: false, meta: false }), 'toggle-tui-mode');
