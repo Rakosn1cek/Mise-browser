@@ -167,3 +167,5 @@ The Command Palette and Preferences subsystems are decoupled into focused vanill
 | **Cycle WebRTC Privacy Policy** | - | `cycle-webrtc-policy` | Cycles through available WebRTC leak prevention policies on the fly. |
 | **Toggle WebRTC Leak Protection** | - | `toggle-webrtc-protection` | Quick toggle between strict proxy-safe and balanced policies. |
 | **Inspect WebRTC Privacy Status** | - | `inspect-webrtc-status` | Displays currently active WebRTC IP policy in the status bar. |
+| **Manage Blocked Sites** | - | `manage-blocked-sites` | Opens the Blocked Sites list in Preferences to block domains and subdomains across all workspaces. |
+| **Block Current Domain** | - | `block-current-domain` | Adds the active tab hostname to Blocked Sites (removing it from Trusted Sites if present) and blocks access immediately. |

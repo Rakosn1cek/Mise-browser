@@ -6,6 +6,16 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 
 ***
 
+## v1.14.0 (2026-12-22)
+
+* Added user-managed **Blocked Sites** (`blocked_domains`) with a host-chrome warning modal across all workspaces, OS-level **System Policy** enforcement (`/etc/mise-browser/policies.json`), local `scryptSync` **Preferences Password Lock**, and **Threat Shield** Ed25519-signed manifests with `ETag`/`304` conditional caching and compact delta updates.
+* Added **Interactive TUI Mode** (`F8` / `q`, experimental and unpolished) with a two-tier universal monospace engine, autoplay guard, and site recipes for Reddit, X, and WhatsApp (welcoming user-reported issues and improvement ideas).
+* Added **NixOS / Nix Flake** support (`flake.nix`), keyless **Cosign** signing, **SLSA Build Provenance**, **SPDX SBOM** (`mise-browser-sbom.spdx.json`), outbound network egress documentation, clean unload and DOM storage flushing before tab hibernation, and dependency updates (`undici` v8, `acorn`, `adblocker`, `electron-builder`, `electron-updater`).
+
+[Full release notes for v1.14.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.14.0)
+
+***
+
 ## v1.13.0 (2026-12-19)
 
 * Added moveable address bar placement (**Bottom (Status Bar)**, **Top**, or **Sidebar**), drag-to-resize sidebar (`180px` to `420px`) with compact pinned tab rows, and full Zen Mode (`z`) with smooth sidebar and Zen transitions.
@@ -43,16 +53,6 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 * Resolved History Overlay header layout issues and improved renderer memory cleanup.
 
 [Full release notes for v1.10.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.10.0)
-
-***
-
-## v1.9.0 (2026-11-29)
-
-* Added the interactive **X.509 Site Certificate Inspector** (`Ctrl + Shift + K`) with live TLS verification from the status bar.
-* Improved **Task Manager** accuracy to label Chromium utility services and site-isolated subframe renderers.
-* Modularised `userContent` subsystems and added Discord community integration.
-
-[Full release notes for v1.9.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.9.0)
 
 ***
 

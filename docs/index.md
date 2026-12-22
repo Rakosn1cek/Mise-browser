@@ -46,7 +46,7 @@ features:
     </ul>
     <div class="dl-actions">
       <a class="dl-btn dl-btn-primary" href="/guide/mise-sentinel">Read the Sentinel Guide</a>
-      <a class="dl-btn" href="/releases">See v1.13.0 Release Notes</a>
+      <a class="dl-btn" href="/releases">See v1.14.0 Release Notes</a>
     </div>
   </div>
   <div class="sentinel-spotlight-media">
@@ -92,6 +92,7 @@ Keep your hands on the home row. Every major workflow is reachable via concise, 
 | `Ctrl + \` | Swap Panes | Swap active page and split page positions |
 | `Ctrl + Shift + R` / `u` | Restore Tab | Reopen the most recently closed tab in the active workspace |
 | `F2` | Rename Tab | Set a custom inline label on the active sidebar tab |
+| `F8` / `q` | TUI Mode (Experimental) | Toggle calm monospace view with autoplay guard and site recipes |
 | `z` | Zen Mode | Hide or show the sidebar completely for distraction-free browsing |
 | `s` then `1` to `9` | Tab Jump | Focus `#TabList` and jump directly to numbered tabs |
 | `Ctrl + Tab` | Focus Nav Bar | Focus sidebar navigation buttons without showing tab badges |
@@ -109,7 +110,7 @@ Keep your hands on the home row. Every major workflow is reachable via concise, 
 
 ## Cross-Platform Downloads
 
-Mise Browser publishes pre-built standalone packages for **Linux** (AppImage, Tarball, Arch AUR), **Windows** (NSIS Setup `.exe` & Portable ZIP), and **macOS** (Apple Silicon & Intel DMG/ZIP).
+Mise Browser publishes pre-built standalone packages for **Linux** (AppImage, Tarball, Arch AUR, NixOS Flake), **Windows** (NSIS Setup `.exe` & Portable ZIP), and **macOS** (Apple Silicon & Intel DMG/ZIP).
 
 <div class="dl-actions" style="margin: 16px 0 20px 0;">
   <a class="dl-btn dl-btn-primary" href="/downloads">Go to Downloads Page</a>

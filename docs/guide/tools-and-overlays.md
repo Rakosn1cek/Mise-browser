@@ -81,7 +81,7 @@ When enabled in Preferences (**F1** or **Ctrl + H**) under **Privacy & Protectio
 ## Interactive TUI Mode (`F8` / `q`) (Experimental)
 
 > [!NOTE]
-> Interactive TUI Mode is currently an experimental, unpolished feature under active refinement. Layout framing and media behaviour may vary across sites.
+> Interactive TUI Mode is currently an experimental, unpolished feature under active refinement. Layout framing and media behaviour may vary across sites; user-reported issues and improvement ideas on GitHub Issues or Discord are warmly welcomed to help shape future updates.
 
 Transform heavy, animation-dense web applications into a calm, keyboard-first terminal view whilst preserving real Chromium authentication, passkeys, end-to-end encryption, and workspace partitioning:
 

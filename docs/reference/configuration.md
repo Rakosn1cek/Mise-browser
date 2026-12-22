@@ -107,7 +107,8 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
         "amazon.co.uk",
         "accounts.google.com",
         "google.com"
-    ]
+    ],
+    "blocked_domains": []
 }
 ```
 
@@ -186,6 +187,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`doh_provider`**: Active DNS-over-HTTPS provider (`off`, `quad9`, `mullvad`, `cloudflare`, or `custom`). Disabled by default (`off`), relying on the host operating system's standard resolver.
 - **`doh_custom_url`**: Custom HTTPS endpoint URL for DNS resolution when `doh_provider` is set to `custom` (e.g. `https://dns.example.com/dns-query`). Must use the `https://` scheme and remain within 512 characters.
 - **`trusted_domains`**: Array of domains exempted from tracker blocking and fingerprint spoofing.
+- **`blocked_domains`**: Array of normalised domains and subdomains blocked unconditionally across every workspace, including `MisePrivateProfile`. Takes precedence over `trusted_domains` and automatically removes any conflicting entry from `trusted_domains` when added.
 - **`external_notes_command`**: Optional command or executable used to open notes and clippings (e.g. `obsidian`, `logseq`, `code`, `nvim`). When empty, uses system default Markdown handler. Path resolution is strictly confined to the application configuration directory, safeguarding against directory traversal. Modifying this setting via the interface or IPC triggers an interactive native confirmation prompt before persisting to disk.
 - **`custom_search_aliases`**: Key-value map of custom search prefixes and URL templates (with `%s` query placeholder). Typing `<alias> <query>` in the address bar (such as `aur hyprland` or `gh mise`) bypasses fallback engines and routes queries straight to the destination. Users can configure, override, or extend default built-ins directly in Preferences.
 
@@ -239,6 +241,10 @@ Maintains persistent workspaces, URLs, titles, Dark Reader preferences, and slee
         "Work": [true],
         "Personal": [false]
     },
+    "tab_tui_mode": {
+        "Work": [false],
+        "Personal": [false]
+    },
     "tab_pinned": {
         "Work": [true],
         "Personal": [false]
@@ -262,7 +268,7 @@ Maintains persistent workspaces, URLs, titles, Dark Reader preferences, and slee
 
 ### Session Files & Atomic Resilience
 
-- **`session.json`**: The primary session state file. To prevent data corruption during sudden system shutdowns or power cuts, Mise writes updates to a temporary file (`session.json.tmp`) and swaps it via an atomic POSIX rename operation. Contains persistent tab URLs, active tab indices, titles, `tab_custom_titles` (custom sidebar tab names, kept in-memory only for Private), dark reader preferences, pinned tabs, and `workspace_visuals` (custom accent colours and single-character glyph badges per workspace). Visual identities for the volatile Private profile are filtered out on disk.
+- **`session.json`**: The primary session state file. To prevent data corruption during sudden system shutdowns or power cuts, Mise writes updates to a temporary file (`session.json.tmp`) and swaps it via an atomic POSIX rename operation. Contains persistent tab URLs, active tab indices, titles, `tab_custom_titles` (custom sidebar tab names, kept in-memory only for Private), dark reader preferences, `tab_tui_mode` per-tab TUI Mode flags, pinned tabs, and `workspace_visuals` (custom accent colours and single-character glyph badges per workspace). Visual identities for the volatile Private profile are filtered out on disk.
 - **`session.json.bak`**: A rolling backup journal automatically updated before every primary session flush. If `session.json` is missing or corrupted, Mise automatically recovers the previous state from this journal.
 - **`session_sentinel.json`**: A lifecycle sentinel file recording whether the previous browser process terminated cleanly (`"clean_exit": true`). If an abrupt crash, kill signal, or power failure occurs, the sentinel detects `clean_exit: false` on startup, engages crash recovery mode, forces background tabs to sleep to avert memory spikes, and displays a status bar notice.
 
@@ -309,3 +315,10 @@ Maintains persistent hardware and sensor permissions per domain for non-private 
 
 - **`notifications.json`**: Persists up to 50 recent notifications (downloads, system alerts, and web events) across restarts using atomic writes with `0600` POSIX permissions. Any `http:` or `https:` URLs stored in `details` or `actionPayload` undergo sensitive query and hash token scrubbing. Notifications emitted inside the volatile `Private` workspace or non-persistent profiles are tagged `ephemeral` and never written to disk.
 - **`recent-downloads.json`**: Main-process allowlist storing up to 50 canonical realpaths of completed downloads from persistent workspaces (`0600` POSIX permissions). Enables clicking "Open" on restored download notifications after restart whilst rejecting untracked filesystem paths. Downloads initiated from `MisePrivateProfile` are never recorded.
+
+---
+
+## 8. System Policy & Preferences Lock (`/etc/mise-browser/policies.json` & `preferences-lock.json`)
+
+- **`/etc/mise-browser/policies.json`**: Optional root-owned, non-world-writable JSON file on Linux that enforces allowlisted security and privacy keys (`allow_local_certificates`, `allow_local_documents`, `doh_provider`, `doh_custom_url`, `webrtc_policy`, `threat_protection`, `threat_shield_tier`, `threat_shield_realtime_lookup`, `translation_enabled`, `blocked_domains`, `trusted_domains`, `sentinel_enabled`, `sentinel_social_guard`, `keep_history`). Managed keys override `config.json`, reject IPC writes, and show a `"Managed by system policy"` badge in Preferences.
+- **`preferences-lock.json`**: Local `0600` JSON file storing a salted `scryptSync` password hash when **Preferences Password Lock** is enabled. Locks Privacy & Protection controls and Permission Vault overrides on shared devices with session unlock, manual re-lock, and configurable idle auto-lock.
