@@ -147,3 +147,22 @@ Mise combines the rendering speed of Chromium and Electron with custom modular s
 * [Discord Community](https://discord.gg/zR4H7PNWJu)
 * [GitHub Discussions & Source](https://github.com/Rakosn1cek/Mise-browser)
 * [Email Developer (rakosn1cek@zohomail.eu)](mailto:rakosn1cek@zohomail.eu?subject=%5BMise%20Browser%20Feedback%5D)
+
+***
+
+<div class="support-card">
+  <div class="support-card-copy">
+    <h3>Support Independent Development</h3>
+    <p>Mise Browser is an independent, telemetry-free open-source project. If Mise improves your daily workflow, you can support ongoing development.</p>
+  </div>
+  <a class="support-btn" href="https://www.buymeacoffee.com/Rakosn1cek" target="_blank" rel="noopener noreferrer">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+      <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+      <line x1="6" y1="1" x2="6" y2="4"></line>
+      <line x1="10" y1="1" x2="10" y2="4"></line>
+      <line x1="14" y1="1" x2="14" y2="4"></line>
+    </svg>
+    <span>Buy Me a Coffee</span>
+  </a>
+</div>

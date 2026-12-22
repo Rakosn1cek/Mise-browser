@@ -5,6 +5,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/Rakosn1cek/Mise-browser?logo=github&label=release)](https://github.com/Rakosn1cek/Mise-browser/releases/latest)
 [![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://misebrowser.com/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Buy Me A Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-7aa2f7?logo=buy-me-a-coffee&logoColor=16161e)](https://www.buymeacoffee.com/Rakosn1cek)
 
 Named after the Czech word for *"mission"* (pronounced *mee-seh*), Mise pairs modern Chromium web compatibility with a lean, inspectable architecture designed for intentional, mouse-free browsing across Linux, macOS, and Windows.
 
@@ -190,6 +191,12 @@ Opt-in static analysis is provided natively by **Mise Sentinel** (`main/sentinel
 * [GitHub Discussions](https://github.com/Rakosn1cek/Mise-browser/discussions)
 * [Reddit (r/mise_browser)](https://www.reddit.com/r/mise_browser/)
 * [Mastodon (@misebrowser@mastodon.social)](https://mastodon.social/@misebrowser)
+
+### Support Development
+
+Mise Browser is an independent, telemetry-free open-source project. If Mise helps your daily workflow, you can support ongoing development:
+
+[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-1f2335?style=for-the-badge&logo=buy-me-a-coffee&logoColor=7aa2f7)](https://www.buymeacoffee.com/Rakosn1cek)
 
 ***
 

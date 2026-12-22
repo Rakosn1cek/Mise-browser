@@ -191,3 +191,58 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Support Development card and Tokyo Night Buy Me a Coffee button */
+.support-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin: 24px 0;
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid var(--vp-c-border);
+  background-color: var(--vp-c-bg-alt);
+}
+
+.support-card-copy {
+  max-width: 560px;
+}
+
+.support-card-copy h3 {
+  margin: 0 0 6px 0 !important;
+  font-size: 1.05rem;
+}
+
+.support-card-copy p {
+  margin: 0 !important;
+  font-size: 0.92rem;
+  color: var(--vp-c-text-2);
+}
+
+.support-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none !important;
+  border: 1px solid var(--vp-c-brand-1);
+  background-color: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1) !important;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.support-btn:hover {
+  background-color: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+  color: #16161e !important;
+}
+
+.support-btn svg {
+  flex-shrink: 0;
+}
