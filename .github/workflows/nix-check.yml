@@ -1,0 +1,50 @@
+name: Nix Flake Check
+
+on:
+  push:
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/nix-check.yml'
+  pull_request:
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/nix-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nix-build:
+    name: Flake check & build (x86_64-linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Setup Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Run nix flake check
+        run: nix flake check
+
+      - name: Build default package
+        run: nix build .#mise-browser --print-build-logs
+
+      - name: Verify built output layout
+        run: |
+          test -x result/bin/mise-browser
+          test -f result/share/applications/mise-browser.desktop
+          test -f result/share/metainfo/io.github.rakosn1cek.mise-browser.metainfo.xml
+          test -f result/share/icons/hicolor/48x48/apps/mise-browser.png
+          test -f result/share/icons/hicolor/128x128/apps/mise-browser.png
+          test -f result/share/icons/hicolor/256x256/apps/mise-browser.png

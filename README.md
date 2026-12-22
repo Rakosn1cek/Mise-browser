@@ -63,6 +63,7 @@ Pre-built standalone binaries and packages are compiled and published for Linux,
 | Platform | Format | Architecture | Direct Download | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **Arch Linux** | AUR | x86_64 | [mise-browser-bin](https://aur.archlinux.org/packages/mise-browser-bin) | Native Arch package (`yay -S mise-browser-bin`) |
+| **NixOS / Nix** | Flake | x86_64, aarch64 | [flake.nix](flake.nix) | Run directly (`nix run github:Rakosn1cek/Mise-browser`) |
 | **Linux** | AppImage | x64 | [Mise.Browser-1.13.0.AppImage](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.13.0/Mise.Browser-1.13.0.AppImage) | Portable executable (`chmod +x` and run) |
 | **Linux** | tar.gz | x64 | [mise-browser-1.13.0.tar.gz](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.13.0/mise-browser-1.13.0.tar.gz) | Standalone tarball archive |
 | **macOS** | DMG | Apple Silicon (arm64) | [Mise.Browser-1.13.0-arm64.dmg](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.13.0/Mise.Browser-1.13.0-arm64.dmg) | Drag and drop installer |
@@ -77,6 +78,19 @@ Pre-built standalone binaries and packages are compiled and published for Linux,
 yay -S mise-browser-bin
 # or
 paru -S mise-browser-bin
+```
+
+### NixOS / Nix Flakes
+
+```bash
+# Run directly without installing
+nix run github:Rakosn1cek/Mise-browser
+
+# Install into your user profile
+nix profile install github:Rakosn1cek/Mise-browser
+
+# Enter a local development shell
+nix develop
 ```
 
 ### Quick Run (Linux AppImage)

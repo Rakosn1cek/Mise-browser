@@ -32,6 +32,29 @@ cd mise-browser-bin
 makepkg -si
 ```
 
+### NixOS / Nix Flakes
+
+Run Mise Browser directly on NixOS or any Nix-enabled distribution:
+
+```bash
+nix run github:Rakosn1cek/Mise-browser
+```
+
+To add Mise Browser declaratively to a NixOS system or Home Manager configuration, add the repository as a flake input:
+
+```nix
+inputs.mise-browser.url = "github:Rakosn1cek/Mise-browser";
+```
+
+Then include `inputs.mise-browser.packages.${pkgs.system}.default` in `environment.systemPackages` or `home.packages`.
+
+For local development and testing on NixOS, use the included development shell (pairing with `mpv` and `yt-dlp` on your system if you use Media Offload):
+
+```bash
+nix develop
+electron . --log-level=3
+```
+
 ### Linux (Distro-Agnostic AppImage & Tarball)
 
 The AppImage runs out of the box on Ubuntu, Debian, Fedora, Arch Linux, openSUSE, and any standard modern Linux distribution without package managers or root privileges.
@@ -91,6 +114,7 @@ Mise includes an integrated background delta update subsystem powered by `electr
 - **Manual Check**: Run **Check for Updates** in the Command Centre (`Ctrl+P`) or click the **Check for Updates** button in Preferences (`Ctrl+H`).
 - **Package Manager & Source Installs**:
   - **Arch Linux (AUR)**: Update alongside system packages (`yay -Syu` or `paru`).
+  - **NixOS / Nix Flakes**: Run `nix flake update mise-browser` and rebuild your system or profile.
   - **Linux AppImage / macOS / Windows**: Automatic in-app background delta updates handle upgrades automatically once installed; standalone installers remain available on GitHub Releases.
   - **Source Installs**: Unpackaged source builds bypass live downloads cleanly and update via `git pull && npm install` in your repository folder.
 

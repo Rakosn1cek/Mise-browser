@@ -89,6 +89,16 @@ yay -S mise-browser-bin
 paru -S mise-browser-bin
 ```
 
+### NixOS (Flakes)
+
+Run directly or install into your profile via Nix Flakes:
+
+```bash
+nix run github:Rakosn1cek/Mise-browser
+# or
+nix profile install github:Rakosn1cek/Mise-browser
+```
+
 ### AppImage
 
 ```bash
