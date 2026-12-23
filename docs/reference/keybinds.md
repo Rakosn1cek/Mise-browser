@@ -24,7 +24,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 | **Ctrl + Shift + N** | `toggle-notifications` | Opens the Notifications & Activity overlay |
 | **Ctrl + Shift + T** | `toggle-task-manager` | Opens the Task Manager (Tab Resource Inspector) overlay |
 | **Ctrl + W** | `focus-webview` | Moves focus directly into the active web page |
-| **Ctrl + Shift + Z** | `toggle-zen-mode` | Toggles sidebar expansion or pin mode |
+| **Ctrl + Shift + Z** | `toggle-zen-mode` | Toggles Zen Mode (hide / show sidebar) |
 | **Ctrl + P** | `toggle-palette` | Opens the Command Palette |
 | **Ctrl + Shift + P** | `toggle-private-mode`| Switches focus to or from the permanent Private workspace |
 | **Ctrl + H** | `toggle-help` | Opens the Preferences and settings overlay |

@@ -122,6 +122,14 @@ async function runTests() {
 
         const rendererMod = await import(pathToFileURL(rendererPath).href);
         assert.equal(typeof rendererMod.toggleZenMode, 'function', 'renderer.js must export toggleZenMode');
+        assert(
+            /case\s*'toggle-zen-mode':\s*toggleZenMode\(\);\s*break;/.test(rendererSource),
+            'renderer.js must route toggle-zen-mode master shortcut to toggleZenMode()'
+        );
+        assert(
+            !/case\s*'toggle-zen-mode':\s*toggleSidebarExpansion\(\)/.test(rendererSource),
+            'renderer.js must not route toggle-zen-mode master shortcut to toggleSidebarExpansion()'
+        );
 
         // Enter Zen Mode
         rendererMod.toggleZenMode();
@@ -204,16 +212,21 @@ async function runTests() {
         console.log('✓ sidebarController.js #TabList z key handling and guards verified');
     }
 
-    // 5. Command Palette toggle-zen-mode entry exposes shortcut 'z' without colliding with toggle-sidebar-expansion
+    // 5. Command Palette toggle-zen-mode entry binds Ctrl+Shift+Z without colliding with toggle-sidebar-expansion
     {
         const navCommandsSource = fs.readFileSync(path.join(__dirname, '../modules/overlays/commands/navigationCommands.js'), 'utf8');
         const zenBlockMatch = navCommandsSource.match(/\{\s*id:\s*'toggle-zen-mode'[\s\S]*?\}/);
         assert(zenBlockMatch, 'navigationCommands.js must define toggle-zen-mode command');
-        assert(zenBlockMatch[0].includes("shortcut: 'z'"), 'toggle-zen-mode command must specify shortcut: z');
-        assert(!zenBlockMatch[0].includes('actionId:'), 'toggle-zen-mode command must not bind actionId toggle-zen-mode (reserved for Ctrl+Shift+Z)');
+        assert(zenBlockMatch[0].includes("shortcut: 'Ctrl+Shift+Z'"), 'toggle-zen-mode command must specify shortcut: Ctrl+Shift+Z');
+        assert(zenBlockMatch[0].includes("actionId: 'toggle-zen-mode'"), 'toggle-zen-mode command must bind actionId toggle-zen-mode');
+
+        const expansionBlockMatch = navCommandsSource.match(/\{\s*id:\s*'toggle-sidebar-expansion'[\s\S]*?\}/);
+        assert(expansionBlockMatch, 'navigationCommands.js must define toggle-sidebar-expansion command');
+        assert(!expansionBlockMatch[0].includes("actionId: 'toggle-zen-mode'"), 'toggle-sidebar-expansion command must not bind actionId toggle-zen-mode');
 
         const keybinds = require('../keybinds.js');
         assert.equal(keybinds.DEFAULT_KEYBINDS['toggle-zen-mode'], 'Ctrl+Shift+Z', 'Ctrl+Shift+Z must remain intact in keybinds.js');
+        assert(keybinds.ACTION_METADATA['toggle-zen-mode'].label.includes('Zen Mode'), 'keybinds.js ACTION_METADATA toggle-zen-mode label must reference Zen Mode');
         console.log('✓ Command Palette shortcut metadata and keybinds.js separation verified');
     }
 

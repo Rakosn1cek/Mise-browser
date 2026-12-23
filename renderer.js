@@ -177,7 +177,7 @@ if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
             case 'toggle-find': toggleInPageSearch(); break; case 'find-next': findInPageNext(); break; case 'find-previous': findInPagePrevious(); break;
             case 'remove-tab': handleTabRemoval(); break;
             case 'restore-closed-tab': restoreLastClosedTab(); break;
-            case 'toggle-zen-mode': toggleSidebarExpansion(); break;
+            case 'toggle-zen-mode': toggleZenMode(); break;
             case 'toggle-sidebar-collapse-mode': applySidebarMode(args[0]); break;
             case 'set-quickmark': promptQuickmark('set'); break;
             case 'jump-quickmark': promptQuickmark('jump'); break;
