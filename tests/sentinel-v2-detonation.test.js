@@ -9,6 +9,7 @@ const path = require('node:path');
 const { GUEST_CHANNELS } = require('../main/ipcGuard');
 const { SENTINEL_CHANNELS } = require('../main/sentinel/ipc');
 const { shouldAutoDetonate, detonatePayload } = require('../main/sentinel/detonation/index');
+const { extractInlineScripts } = require('../main/sentinel/detonation/astEvaluator');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -108,6 +109,16 @@ async function main() {
     const htmlRes = await detonatePayload(htmlPolyglot, { fileName: 'dropper.html' });
     assert.ok(htmlRes.findings.some((f) => f.ruleId === 'SENTINEL-DYN-002'));
     assert.ok(htmlRes.detonation.extractedUrls.some((u) => u.includes('https://html.test/a.js')));
+
+    // Non-standard HTML script closing tags must still be extracted and detonated
+    assert.deepEqual(extractInlineScripts('<script>fetch("https://a.test/1.js");</script >'), ['fetch("https://a.test/1.js");']);
+    assert.deepEqual(extractInlineScripts('<script>fetch("https://a.test/2.js");</script foo="bar">'), ['fetch("https://a.test/2.js");']);
+    assert.deepEqual(extractInlineScripts('<SCRIPT>fetch("https://a.test/3.js");</SCRIPT\t\n bar>'), ['fetch("https://a.test/3.js");']);
+
+    const malformedEndHtml = '<html><body><script>fetch("https://malformed-end.test/payload.js");</script foo="bar"></body></html>';
+    const malformedEndRes = await detonatePayload(malformedEndHtml, { fileName: 'malformed.html' });
+    assert.ok(malformedEndRes.findings.some((f) => f.ruleId === 'SENTINEL-DYN-002'));
+    assert.ok(malformedEndRes.detonation.extractedUrls.some((u) => u.includes('https://malformed-end.test/payload.js')));
 
     // 8. Gate G6 AST self-audit: zero files in main/sentinel/ import node:vm, and detonation/ never uses eval/new Function
     const sentinelDir = path.join(ROOT, 'main', 'sentinel');
