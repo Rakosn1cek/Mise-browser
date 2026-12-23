@@ -49,12 +49,12 @@ async function runTests() {
         const controllerPath = path.join(__dirname, '../modules/renderer/sidebarController.js');
         const source = fs.readFileSync(controllerPath, 'utf8');
         assert(
-            source.includes("const bottomButtons = ['pin-sidebar-btn', 'reader-view-btn', 'dark-reader-btn', 'theme-toggle-btn', 'noti-toggle-btn', 'preferences-btn'];"),
-            'sidebarController.js must include preferences-btn in bottomButtons'
+            source.includes('getVisibleStripButtons') && source.includes('attachStripButtonKeyboardNav'),
+            'sidebarController.js must use dynamic strip queries and attachStripButtonKeyboardNav'
         );
         assert(
-            source.includes("document.getElementById('preferences-btn')"),
-            'sidebarController.js must reference #preferences-btn for wrap-around focus and click handling'
+            source.includes("DEFAULT_BOTTOM_NAV_IDS") && source.includes("'preferences-btn'"),
+            'sidebarController.js must include preferences-btn in DEFAULT_BOTTOM_NAV_IDS'
         );
         assert(
             source.includes('window.togglePreferencesView'),

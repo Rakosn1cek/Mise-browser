@@ -41,6 +41,33 @@ const DEFAULT_FILTER_LISTS = {
     custom_urls: []
 };
 
+const DEFAULT_SIDEBAR_BUTTONS = {
+    top: ['back', 'forward', 'new-tab', 'split-view', 'workspaces'],
+    bottom: ['pin-sidebar', 'reader-view', 'dark-reader', 'website-theme', 'notifications', 'preferences']
+};
+
+const VALID_SIDEBAR_BUTTON_IDS = new Set([
+    'back',
+    'forward',
+    'new-tab',
+    'split-view',
+    'workspaces',
+    'pin-sidebar',
+    'reader-view',
+    'dark-reader',
+    'website-theme',
+    'notifications',
+    'preferences',
+    'reload',
+    'bookmarks',
+    'history',
+    'notes',
+    'downloads',
+    'command-palette',
+    'zen-mode',
+    'tui-mode'
+]);
+
 const DEFAULT_CONFIG = {
     disable_gpu: false,
     ignore_gpu_blocklist: false,
@@ -60,6 +87,10 @@ const DEFAULT_CONFIG = {
     tab_sleep_timeout_minutes: 15,
     sidebar_auto_collapse: true,
     sidebar_width: 260,
+    sidebar_buttons: {
+        top: [...DEFAULT_SIDEBAR_BUTTONS.top],
+        bottom: [...DEFAULT_SIDEBAR_BUTTONS.bottom]
+    },
     show_status_bar: true,
     address_bar_position: 'bottom',
     show_clock: true,
@@ -115,6 +146,37 @@ function clampSidebarWidth(value) {
         return SIDEBAR_WIDTH_DEFAULT;
     }
     return Math.max(SIDEBAR_WIDTH_MIN, Math.min(SIDEBAR_WIDTH_MAX, Math.round(value)));
+}
+
+function normaliseSidebarButtons(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return {
+            top: [...DEFAULT_SIDEBAR_BUTTONS.top],
+            bottom: [...DEFAULT_SIDEBAR_BUTTONS.bottom]
+        };
+    }
+
+    const rawTop = Array.isArray(value.top) ? value.top : DEFAULT_SIDEBAR_BUTTONS.top;
+    const rawBottom = Array.isArray(value.bottom) ? value.bottom : DEFAULT_SIDEBAR_BUTTONS.bottom;
+    const seen = new Set();
+    const top = [];
+    const bottom = [];
+
+    for (const id of rawTop) {
+        if (typeof id === 'string' && VALID_SIDEBAR_BUTTON_IDS.has(id) && !seen.has(id)) {
+            seen.add(id);
+            top.push(id);
+        }
+    }
+
+    for (const id of rawBottom) {
+        if (typeof id === 'string' && VALID_SIDEBAR_BUTTON_IDS.has(id) && !seen.has(id)) {
+            seen.add(id);
+            bottom.push(id);
+        }
+    }
+
+    return { top, bottom };
 }
 const VALID_WEBRTC_POLICIES = new Set([
     'default_public_interface_only',
@@ -231,6 +293,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
                 ? parsed.address_bar_position
                 : DEFAULT_CONFIG.address_bar_position,
             sidebar_width: clampSidebarWidth(parsed.sidebar_width),
+            sidebar_buttons: normaliseSidebarButtons(parsed.sidebar_buttons),
             switch_to_link_tab: typeof parsed.switch_to_link_tab === 'boolean' ? parsed.switch_to_link_tab : true,
             filter_lists: {
                 ...DEFAULT_FILTER_LISTS,
@@ -603,6 +666,22 @@ function validateConfigPatch(patch, options = {}) {
             case 'sidebar_width': {
                 if (typeof val === 'number' && Number.isFinite(val)) {
                     clean[key] = clampSidebarWidth(val);
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'sidebar_buttons': {
+                const isPlainObject = Boolean(val && typeof val === 'object' && !Array.isArray(val));
+                const hasTop = isPlainObject && Object.hasOwn(val, 'top');
+                const hasBottom = isPlainObject && Object.hasOwn(val, 'bottom');
+                const validArrays = isPlainObject &&
+                    (hasTop || hasBottom) &&
+                    (!hasTop || Array.isArray(val.top)) &&
+                    (!hasBottom || Array.isArray(val.bottom));
+                if (validArrays) {
+                    clean[key] = normaliseSidebarButtons(val);
                 } else {
                     rejected.push(key);
                 }
@@ -1063,11 +1142,14 @@ function shouldEnableTransparentWindow(cfg) {
 module.exports = {
     DEFAULT_THEME_COLORS,
     DEFAULT_FILTER_LISTS,
+    DEFAULT_SIDEBAR_BUTTONS,
+    VALID_SIDEBAR_BUTTON_IDS,
     DEFAULT_CONFIG,
     SIDEBAR_WIDTH_MIN,
     SIDEBAR_WIDTH_MAX,
     SIDEBAR_WIDTH_DEFAULT,
     clampSidebarWidth,
+    normaliseSidebarButtons,
     CONFIG_DIR,
     CONFIG_PATH,
     resolveConfigDir,

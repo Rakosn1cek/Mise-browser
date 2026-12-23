@@ -77,6 +77,7 @@ export default defineConfig({
           { text: 'Keyboard & Modal Navigation', link: '/guide/navigation' },
           { text: 'Address Bar, Search & Calculator', link: '/guide/address-bar-and-search' },
           { text: 'Layout, Tabs & Split View', link: '/guide/layout-and-tabs' },
+          { text: 'Sidebar Settings', link: '/guide/sidebar-settings' },
           { text: 'Built-in Tools & Overlays', link: '/guide/tools-and-overlays' },
           { text: 'Workspaces & Containers', link: '/guide/workspaces-and-containers' },
           { text: 'True Tab Hibernation', link: '/guide/tab-hibernation' },

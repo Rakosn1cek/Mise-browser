@@ -161,25 +161,123 @@ export async function toggleSidebarPin() {
     }
 }
 
+const DEFAULT_TOP_NAV_IDS = ['back-btn', 'forward-btn', 'toggle-nav-btn', 'split-toggle-btn', 'menu-btn'];
+const DEFAULT_BOTTOM_NAV_IDS = ['pin-sidebar-btn', 'reader-view-btn', 'dark-reader-btn', 'theme-toggle-btn', 'noti-toggle-btn', 'preferences-btn'];
+const boundStripButtons = new WeakSet();
+
+function isStripButtonVisible(btn) {
+    if (!btn) return false;
+    if (btn.classList?.contains?.('noti-idle-hidden')) return false;
+    if (btn.style?.display === 'none') return false;
+    return true;
+}
+
+export function getVisibleStripButtons(stripSelector, fallbackIds = []) {
+    if (typeof document === 'undefined') return [];
+    const queried = typeof document.querySelectorAll === 'function'
+        ? Array.from(document.querySelectorAll(`${stripSelector} .nav-icon-button`)).filter(isStripButtonVisible)
+        : [];
+    if (queried.length > 0) return queried;
+    return fallbackIds.map((id) => document.getElementById(id)).filter(isStripButtonVisible);
+}
+
+function getTabListFocusTarget() {
+    return document.querySelector('#TabList li.selected') || document.querySelector('#TabList li');
+}
+
+export function attachStripButtonKeyboardNav(btn) {
+    if (!btn || boundStripButtons.has(btn) || typeof btn.addEventListener !== 'function') return;
+    boundStripButtons.add(btn);
+
+    btn.addEventListener('keydown', (e) => {
+        if (state.dashboardActive || state.bookmarksActive || state.paletteActive || state.preferencesActive || state.historyActive || state.notesActive || state.taskManagerActive || state.securityConsoleActive) return;
+
+        const topBtns = getVisibleStripButtons('.nav-action-layout', DEFAULT_TOP_NAV_IDS);
+        const bottomBtns = getVisibleStripButtons('.bottom-theme-layout', DEFAULT_BOTTOM_NAV_IDS);
+        const inTop = topBtns.includes(btn) || Boolean(btn.closest?.('.nav-action-layout'));
+        const stripBtns = inTop ? topBtns : bottomBtns;
+        const idx = stripBtns.indexOf(btn);
+        if (idx === -1) return;
+
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            const sidebar = document.getElementById('Sidebar');
+            if (sidebar) sidebar.classList.remove('expanded');
+            focusActiveWebview();
+            return;
+        }
+
+        if (inTop) {
+            if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                stripBtns[(idx + 1) % stripBtns.length]?.focus();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                stripBtns[(idx - 1 + stripBtns.length) % stripBtns.length]?.focus();
+            } else if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
+                e.preventDefault();
+                const tabTarget = getTabListFocusTarget();
+                if (tabTarget) {
+                    tabTarget.focus();
+                } else if (bottomBtns.length > 0) {
+                    bottomBtns[0].focus();
+                }
+            } else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) {
+                e.preventDefault();
+                if (bottomBtns.length > 0) {
+                    bottomBtns[bottomBtns.length - 1].focus();
+                } else {
+                    getTabListFocusTarget()?.focus();
+                }
+            }
+            return;
+        }
+
+        if (e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey && idx < stripBtns.length - 1)) {
+            e.preventDefault();
+            stripBtns[(idx + 1) % stripBtns.length]?.focus();
+        } else if (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey && idx > 0)) {
+            e.preventDefault();
+            stripBtns[(idx - 1 + stripBtns.length) % stripBtns.length]?.focus();
+        } else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey && idx === 0)) {
+            e.preventDefault();
+            const tabTarget = getTabListFocusTarget();
+            if (tabTarget) {
+                tabTarget.focus();
+            } else if (topBtns.length > 0) {
+                topBtns[0].focus();
+            }
+        } else if (e.key === 'Tab' && !e.shiftKey && idx === stripBtns.length - 1) {
+            e.preventDefault();
+            if (topBtns.length > 0) {
+                topBtns[0].focus();
+            } else {
+                getTabListFocusTarget()?.focus();
+            }
+        }
+    });
+}
+
 export function focusSidebar() {
     const activeEl = document.activeElement;
     const isInsideTabList = activeEl && (activeEl.closest('#TabList') || activeEl.id === 'TabList');
     const isInsideNavAction = activeEl && activeEl.closest('.nav-action-layout');
     const isInsideBottomLayout = activeEl && activeEl.closest('.bottom-theme-layout');
+    const topBtns = getVisibleStripButtons('.nav-action-layout', DEFAULT_TOP_NAV_IDS);
+    const bottomBtns = getVisibleStripButtons('.bottom-theme-layout', DEFAULT_BOTTOM_NAV_IDS);
+    const firstStripBtn = topBtns[0] || bottomBtns[0] || null;
 
     if (isInsideTabList) {
-        const backBtn = document.getElementById('back-btn') || document.getElementById('toggle-nav-btn');
-        if (backBtn) backBtn.focus();
+        if (firstStripBtn) firstStripBtn.focus();
     } else if (isInsideNavAction || isInsideBottomLayout) {
-        const selectedTab = document.querySelector('#TabList li.selected') || document.querySelector('#TabList li');
+        const selectedTab = getTabListFocusTarget();
         if (selectedTab) selectedTab.focus();
     } else {
-        const selectedTab = document.querySelector('#TabList li.selected') || document.querySelector('#TabList li');
+        const selectedTab = getTabListFocusTarget();
         if (selectedTab) {
             selectedTab.focus();
-        } else {
-            const navBtn = document.getElementById('back-btn') || document.getElementById('toggle-nav-btn');
-            if (navBtn) navBtn.focus();
+        } else if (firstStripBtn) {
+            firstStripBtn.focus();
         }
     }
 }
@@ -205,73 +303,9 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
         pinSidebarBtn.onclick = () => toggleSidebarPin();
     }
 
-    const topNavIds = ['back-btn', 'forward-btn', 'toggle-nav-btn', 'split-toggle-btn', 'menu-btn'];
-    topNavIds.forEach((id, idx) => {
-        const btn = document.getElementById(id);
-        if (!btn) return;
-
-        btn.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowRight') {
-                e.preventDefault();
-                const nextIdx = (idx + 1) % topNavIds.length;
-                document.getElementById(topNavIds[nextIdx])?.focus();
-            } else if (e.key === 'ArrowLeft') {
-                e.preventDefault();
-                const prevIdx = (idx - 1 + topNavIds.length) % topNavIds.length;
-                document.getElementById(topNavIds[prevIdx])?.focus();
-            } else if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
-                e.preventDefault();
-                const selectedTab = document.querySelector('#TabList li.selected') || document.querySelector('#TabList li');
-                if (selectedTab) selectedTab.focus();
-            } else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) {
-                e.preventDefault();
-                const lastBottomBtn = document.getElementById('preferences-btn') || document.getElementById('noti-toggle-btn') || document.getElementById('pin-sidebar-btn');
-                if (lastBottomBtn) lastBottomBtn.focus();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                const sidebar = document.getElementById('Sidebar');
-                if (sidebar) sidebar.classList.remove('expanded');
-                focusActiveWebview();
-            }
-        });
-    });
-
-    const bottomButtons = ['pin-sidebar-btn', 'reader-view-btn', 'dark-reader-btn', 'theme-toggle-btn', 'noti-toggle-btn', 'preferences-btn'];
-    bottomButtons.forEach((id, idx) => {
-        const btn = document.getElementById(id);
-        if (!btn) return;
-
-        btn.addEventListener('keydown', (e) => {
-            if (state.dashboardActive || state.bookmarksActive || state.paletteActive || state.preferencesActive || state.historyActive || state.notesActive || state.taskManagerActive || state.securityConsoleActive) return;
-            if (e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey && idx < bottomButtons.length - 1)) {
-                e.preventDefault();
-                const nextBtn = document.getElementById(bottomButtons[idx + 1]);
-                if (nextBtn) nextBtn.focus();
-            } else if (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey && idx > 0)) {
-                e.preventDefault();
-                const prevBtn = document.getElementById(bottomButtons[idx - 1]);
-                if (prevBtn) prevBtn.focus();
-            } else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey && idx === 0)) {
-                e.preventDefault();
-                const selectedTab = document.querySelector('#TabList li.selected') || document.querySelector('#TabList li');
-                if (selectedTab) {
-                    selectedTab.focus();
-                } else {
-                    const backBtn = document.getElementById('back-btn');
-                    if (backBtn) backBtn.focus();
-                }
-            } else if (e.key === 'Tab' && !e.shiftKey && idx === bottomButtons.length - 1) {
-                e.preventDefault();
-                const backBtn = document.getElementById('back-btn');
-                if (backBtn) backBtn.focus();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                const sidebar = document.getElementById('Sidebar');
-                if (sidebar) sidebar.classList.remove('expanded');
-                focusActiveWebview();
-            }
-        });
-    });
+    const topNavBtns = getVisibleStripButtons('.nav-action-layout', DEFAULT_TOP_NAV_IDS);
+    const bottomNavBtns = getVisibleStripButtons('.bottom-theme-layout', DEFAULT_BOTTOM_NAV_IDS);
+    [...topNavBtns, ...bottomNavBtns].forEach((btn) => attachStripButtonKeyboardNav(btn));
 
     const tabListContainer = document.getElementById('TabList');
     if (tabListContainer) {
@@ -288,12 +322,12 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
 
             if (e.key === 'Tab') {
                 e.preventDefault();
+                const topBtns = getVisibleStripButtons('.nav-action-layout', DEFAULT_TOP_NAV_IDS);
+                const bottomBtns = getVisibleStripButtons('.bottom-theme-layout', DEFAULT_BOTTOM_NAV_IDS);
                 if (e.shiftKey) {
-                    const backBtn = document.getElementById('back-btn') || document.getElementById('toggle-nav-btn');
-                    if (backBtn) backBtn.focus();
+                    (topBtns[0] || bottomBtns[0])?.focus();
                 } else {
-                    const pinBtn = document.getElementById('pin-sidebar-btn');
-                    if (pinBtn) pinBtn.focus();
+                    (bottomBtns[0] || topBtns[0])?.focus();
                 }
                 return;
             }
@@ -311,8 +345,9 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                     tabItems.forEach((item, idx) => item.setAttribute('tabindex', idx === currentIdx ? '0' : '-1'));
                     tabItems[currentIdx].focus();
                 } else {
-                    const pinBtn = document.getElementById('pin-sidebar-btn');
-                    if (pinBtn) pinBtn.focus();
+                    const bottomBtns = getVisibleStripButtons('.bottom-theme-layout', DEFAULT_BOTTOM_NAV_IDS);
+                    const topBtns = getVisibleStripButtons('.nav-action-layout', DEFAULT_TOP_NAV_IDS);
+                    (bottomBtns[0] || topBtns[0])?.focus();
                 }
             } else if (e.key === 'ArrowUp' || e.key === 'k') {
                 e.preventDefault();
@@ -321,8 +356,9 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                     tabItems.forEach((item, idx) => item.setAttribute('tabindex', idx === currentIdx ? '0' : '-1'));
                     tabItems[currentIdx].focus();
                 } else {
-                    const backBtn = document.getElementById('back-btn') || document.getElementById('toggle-nav-btn');
-                    if (backBtn) backBtn.focus();
+                    const topBtns = getVisibleStripButtons('.nav-action-layout', DEFAULT_TOP_NAV_IDS);
+                    const bottomBtns = getVisibleStripButtons('.bottom-theme-layout', DEFAULT_BOTTOM_NAV_IDS);
+                    (topBtns[0] || bottomBtns[0])?.focus();
                 }
             } else if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -335,8 +371,9 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                 }
             } else if (e.key === 'ArrowLeft') {
                 e.preventDefault();
-                const backBtn = document.getElementById('back-btn') || document.getElementById('toggle-nav-btn');
-                if (backBtn) backBtn.focus();
+                const topBtns = getVisibleStripButtons('.nav-action-layout', DEFAULT_TOP_NAV_IDS);
+                const bottomBtns = getVisibleStripButtons('.bottom-theme-layout', DEFAULT_BOTTOM_NAV_IDS);
+                (topBtns[0] || bottomBtns[0])?.focus();
             } else if (e.key === 'ArrowRight' || e.key === 'l') {
                 e.preventDefault();
                 const targetIdx = focusedListItem ? tabItems.indexOf(focusedListItem) : currentIdx;

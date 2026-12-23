@@ -360,6 +360,23 @@ body.sidebar-pinned #WorkspaceBadge {
     margin: 0;
 }
 
+.nav-strip-slot {
+    position: relative;
+    flex-shrink: 0;
+    height: 28px;
+    margin: 6px 0;
+    transition: opacity 0.16s ease, height 0.22s cubic-bezier(0.2, 0, 0, 1), margin 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .nav-strip-slot,
+.nav-strip-slot.strip-empty {
+    height: 0;
+    margin: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
 .nav-action-layout {
     display: flex;
     flex-wrap: wrap;
@@ -368,10 +385,10 @@ body.sidebar-pinned #WorkspaceBadge {
     align-items: center;
     flex-shrink: 0;
     opacity: 0;
-    max-height: 0;
+    max-height: 28px;
     overflow: hidden;
     pointer-events: none;
-    transition: opacity 0.16s ease, max-height 0.22s cubic-bezier(0.2, 0, 0, 1), margin 0.22s cubic-bezier(0.2, 0, 0, 1);
+    transition: opacity 0.16s ease, max-height 0.22s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.18s ease, background-color 0.18s ease;
     margin: 0;
 }
 
@@ -384,9 +401,25 @@ body.sidebar-auto-collapse #Sidebar.expanded .nav-action-layout,
 body.sidebar-auto-collapse #Sidebar:focus-within .nav-action-layout,
 body.sidebar-pinned .nav-action-layout {
     opacity: 1;
-    max-height: 64px;
+    max-height: 28px;
     pointer-events: auto;
-    margin: 6px 0;
+}
+
+.nav-strip-slot.has-overflow:hover .nav-action-layout,
+.nav-strip-slot.has-overflow:focus-within .nav-action-layout {
+    position: absolute;
+    top: 0;
+    left: -4px;
+    right: -4px;
+    width: auto !important;
+    z-index: 40;
+    max-height: 220px;
+    overflow: visible;
+    padding: 6px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
 /* Sidebar Address Bar Mount */
@@ -451,6 +484,48 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     border-color: var(--accent);
 }
 
+.nav-icon-button.noti-idle-hidden {
+    display: none;
+}
+
+.strip-overflow-indicator {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--bg-sidebar) 88%, var(--accent) 12%);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+    pointer-events: none;
+    z-index: 5;
+}
+
+.nav-strip-slot.has-overflow:not(:hover):not(:focus-within) .nav-action-layout,
+.bottom-strip-slot.has-overflow:not(:hover):not(:focus-within) .bottom-theme-layout {
+    box-sizing: border-box;
+    padding-right: 34px;
+}
+
+.bottom-strip-slot .strip-overflow-indicator {
+    top: calc(50% + 4px);
+}
+
+.nav-strip-slot.has-overflow:not(:hover):not(:focus-within) .strip-overflow-indicator,
+.bottom-strip-slot.has-overflow:not(:hover):not(:focus-within) .strip-overflow-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .strip-overflow-indicator {
+    display: none !important;
+}
+
 #update-indicator-btn {
     color: var(--accent);
     border-color: var(--accent);
@@ -476,6 +551,9 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     #right-content,
     #WorkspaceHeader,
     #WorkspaceLabel,
+    .nav-strip-slot,
+    .bottom-strip-slot,
+    .strip-overflow-indicator,
     .nav-action-layout,
     .sidebar-address-bar-slot,
     #TabList li,
@@ -690,26 +768,60 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     outline-offset: -1px;
 }
 
+.bottom-strip-slot {
+    position: relative;
+    flex-shrink: 0;
+    height: 35px;
+    margin-top: auto;
+    transition: height 0.22s cubic-bezier(0.2, 0, 0, 1), opacity 0.16s ease, margin 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.bottom-strip-slot.strip-empty {
+    height: 0;
+    margin-top: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
 .bottom-theme-layout {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
-    margin-top: auto;
     flex-shrink: 0;
     align-items: center;
     justify-content: flex-start;
-    transition: padding 0.22s cubic-bezier(0.2, 0, 0, 1), border-color 0.22s ease, max-height 0.22s cubic-bezier(0.2, 0, 0, 1);
+    max-height: 35px;
+    overflow: hidden;
+    transition: padding 0.22s cubic-bezier(0.2, 0, 0, 1), border-color 0.22s ease, max-height 0.22s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
 body.sidebar-auto-collapse #Sidebar .bottom-theme-layout {
     width: calc(var(--sidebar-width, 260px) - 20px);
     overflow: hidden;
-    max-height: 76px;
+    max-height: 35px;
 }
 
-body.sidebar-auto-collapse #Sidebar .bottom-theme-layout button:not(#pin-sidebar-btn) {
+.bottom-strip-slot.has-overflow:hover .bottom-theme-layout,
+.bottom-strip-slot.has-overflow:focus-within .bottom-theme-layout {
+    position: absolute;
+    bottom: 0;
+    left: -4px;
+    right: -4px;
+    width: auto !important;
+    z-index: 40;
+    max-height: 220px;
+    overflow: visible;
+    padding: 6px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.45);
+}
+
+body.sidebar-auto-collapse #Sidebar .bottom-theme-layout button:not([data-collapsed-anchor="true"]) {
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.16s ease 0.05s;
 }
 
@@ -718,10 +830,14 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     border-top-color: transparent;
 }
 
-body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .bottom-theme-layout button:not(#pin-sidebar-btn) {
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .bottom-theme-layout button:not([data-collapsed-anchor="true"]) {
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.1s ease 0s;
+}
+
+body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within) .bottom-strip-slot.strip-empty {
+    display: none;
 }
 
 #pin-sidebar-btn.pin-active {

@@ -1,0 +1,242 @@
+/* Preferences: Customisable Sidebar Buttons Editor */
+
+.sidebar-buttons-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px dashed var(--border);
+    padding-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sidebar-buttons-header h2 {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 0;
+}
+
+.sidebar-buttons-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.sidebar-buttons-stats-badge {
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    font-size: 11px;
+}
+
+.sidebar-buttons-prefs-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: color-mix(in srgb, #e0af68 12%, transparent);
+    border-left: 3px solid #e0af68;
+    color: var(--text);
+    font-size: 12px;
+}
+
+.sidebar-buttons-prefs-hint kbd {
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-size: 11px;
+    color: var(--accent);
+}
+
+.sidebar-buttons-live-status {
+    min-height: 18px;
+    font-size: 11px;
+    color: var(--accent);
+    opacity: 0.9;
+}
+
+.sidebar-buttons-board {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(240px, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+@media (max-width: 720px) {
+    .sidebar-buttons-board {
+        grid-template-columns: 1fr;
+    }
+}
+
+.sidebar-buttons-right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sidebar-buttons-zone {
+    background: color-mix(in srgb, var(--bg-main) 78%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.sidebar-buttons-zone.drag-over {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--bg-main));
+}
+
+.sidebar-buttons-zone-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+}
+
+.sidebar-buttons-zone-header h3 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.3px;
+}
+
+.sidebar-buttons-zone-count {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    border-radius: 999px;
+    padding: 1px 7px;
+}
+
+.sidebar-buttons-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 54px;
+}
+
+.sidebar-buttons-empty-msg {
+    padding: 12px 10px;
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    font-size: 11px;
+    color: var(--text);
+    opacity: 0.65;
+    text-align: center;
+}
+
+.sidebar-button-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    background: var(--bg-overlay);
+    border: 1px solid var(--border);
+    color: var(--text);
+    cursor: grab;
+    outline: none;
+    user-select: none;
+    transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+}
+
+.sidebar-button-card:hover {
+    border-color: var(--accent);
+    background: var(--selected);
+}
+
+.sidebar-button-card:focus-visible,
+.sidebar-button-card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--bg-overlay), 0 0 8px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.sidebar-button-card.dragging {
+    opacity: 0.45;
+    cursor: grabbing;
+}
+
+.sidebar-button-card.drop-before {
+    box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.sidebar-button-grip {
+    font-size: 11px;
+    opacity: 0.45;
+    flex-shrink: 0;
+}
+
+.sidebar-button-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.sidebar-button-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.sidebar-button-label {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-button-tag {
+    font-size: 10px;
+    color: var(--accent);
+    opacity: 0.85;
+}
+
+.sidebar-button-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.sidebar-button-mini-btn {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    cursor: pointer;
+    opacity: 0.8;
+    transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.sidebar-button-mini-btn:hover,
+.sidebar-button-mini-btn:focus-visible {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--selected);
+    opacity: 1;
+    outline: none;
+}

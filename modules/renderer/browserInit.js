@@ -55,6 +55,7 @@ import { initWindowControls } from '../windowControls.js';
 
 import { initThemeState, toggleWebviewTheme } from './themeController.js';
 import { applySidebarMode, applySidebarWidth, setupSidebarListeners } from './sidebarController.js';
+import { applySidebarButtonsLayout, initSidebarStripOverflowObserver } from './sidebarButtons.js';
 import { setupWorkspaceListeners } from './workspaceController.js';
 import { setupPageSearchListeners } from './pageSearch.js';
 import { preloadTemplates } from '../templateLoader.js';
@@ -254,7 +255,9 @@ export async function initializeBrowser() {
     initThemeState(initialCfg, savedTheme);
 
     setupCoreUIListeners();
+    applySidebarButtonsLayout(initialCfg?.sidebar_buttons);
     setupSidebarListeners();
+    initSidebarStripOverflowObserver();
     setupWorkspaceListeners();
     setupPageSearchListeners();
 

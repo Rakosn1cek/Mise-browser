@@ -141,7 +141,7 @@ Object.assign(window, {
     displayAddressOverlay, applyAddressBarPosition, setAddressBarPosition, cycleAddressBarPosition, triggerLinkHints, triggerGlanceHints, openPeekModal, closePeekModal,
     toggleInPageSearch, findInPageNext, findInPagePrevious, toggleDownloadShelf, toggleStatusBar, toggleClock, toggleWindowControls,
     cycleClockFormat, toggleZenMode, toggleSidebarExpansion, toggleSidebarPin, applySidebarMode, resetSidebarWidth,
-    toggleInterfaceTheme, toggleWebviewTheme, togglePreferencesView, toggleHistoryOverlay,
+    toggleInterfaceTheme, toggleWebviewTheme, togglePreferencesView, toggleHistoryOverlay, toggleNotesOverlay,
     handlePrivateBrowsingStateShift, togglePrivateWorkspace, executeSurgicalCookieWipe,
     executeGlobalCacheWipe, toggleDiagnosticsView, toggleDiagnosticsRecording, cycleWebRTCPolicy,
     toggleWebRTCProtection, setWebRTCPolicy, inspectWebRTCStatus, toggleActiveDevTools,
@@ -202,7 +202,7 @@ if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
                 break;
             }
             case 'focus-sidebar': focusSidebar(); break;
-            case 'focus-nav-buttons': (document.getElementById('back-btn') || document.getElementById('toggle-nav-btn'))?.focus(); break;
+            case 'focus-nav-buttons': (document.querySelector('.nav-action-layout .nav-icon-button:not(.noti-idle-hidden)') || document.querySelector('.bottom-theme-layout .nav-icon-button:not(.noti-idle-hidden)') || document.getElementById('back-btn') || document.getElementById('toggle-nav-btn'))?.focus(); break;
             case 'focus-webview': focusActiveWebview(); break;
             case 'trigger-hints': triggerLinkHints(); break;
             case 'trigger-glance': triggerGlanceHints(); break;

@@ -22,6 +22,10 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "tab_sleep_timeout_minutes": 15,
     "sidebar_auto_collapse": true,
     "sidebar_width": 260,
+    "sidebar_buttons": {
+        "top": ["back", "forward", "new-tab", "split-view", "workspaces"],
+        "bottom": ["pin-sidebar", "reader-view", "dark-reader", "website-theme", "notifications", "preferences"]
+    },
     "startup_behavior": "restore",
     "switch_to_link_tab": true,
     "show_status_bar": true,

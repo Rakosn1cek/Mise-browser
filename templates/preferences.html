@@ -19,6 +19,10 @@
                                 <i class="fa-solid fa-palette"></i>
                                 <span>Appearance & Visual Theme</span>
                             </button>
+                            <button type="button" class="settings-tab-btn" role="tab" id="tab-btn-sidebar-buttons" data-tab="tab-sidebar-buttons" aria-selected="false" aria-controls="tab-sidebar-buttons">
+                                <i class="fa-solid fa-grip"></i>
+                                <span>Sidebar Buttons</span>
+                            </button>
                             <button type="button" class="settings-tab-btn" role="tab" id="tab-btn-privacy" data-tab="tab-privacy" aria-selected="false" aria-controls="tab-privacy">
                                 <i class="fa-solid fa-shield-halved"></i>
                                 <span>Privacy & Protection</span>
@@ -972,6 +976,59 @@
                                     <button id="setting-open-diagnostics-btn" class="settings-action-btn" style="background-color: var(--accent); color: var(--bg-main); font-weight: bold; padding: 8px 16px; border-radius: 4px; border: none; cursor: pointer;">
                                         <i class="fa-solid fa-stethoscope"></i> Open Diagnostics Hub
                                     </button>
+                                </div>
+                            </section>
+
+                            <!-- Sidebar Buttons Editor Section -->
+                            <section class="settings-section" id="tab-sidebar-buttons" role="tabpanel" aria-labelledby="tab-btn-sidebar-buttons" style="display: none;">
+                                <div class="sidebar-buttons-header">
+                                    <h2>Sidebar Buttons</h2>
+                                    <div class="sidebar-buttons-header-actions">
+                                        <span id="sidebar-buttons-stats-badge" class="slider-val-badge sidebar-buttons-stats-badge">Top 5 · Bottom 6</span>
+                                        <button type="button" id="sidebar-buttons-reset-btn" class="settings-action-btn keybinds-danger-btn" title="Restore default Top and Bottom strip buttons">
+                                            <i class="fa-solid fa-rotate-left"></i> Reset to Defaults
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="keybinds-advisory">
+                                    <i class="fa-solid fa-grip" style="color: var(--accent); margin-right: 8px; font-size: 14px;"></i>
+                                    <span><strong>Drag or use keyboard:</strong> Drag buttons between <strong>Available</strong>, <strong>Top Nav</strong>, and <strong>Bottom Nav</strong>. With keyboard: <strong>Arrows</strong> or <strong>h/j/k/l</strong> to select, <strong>Shift + Arrows</strong> or <strong>Shift + h/j/k/l</strong> to move or reorder, <strong>Enter</strong> to add, and <strong>Delete</strong> to hide.</span>
+                                </div>
+
+                                <div id="sidebar-buttons-prefs-hidden-hint" class="sidebar-buttons-prefs-hint" role="note" style="display: none;">
+                                    <i class="fa-solid fa-circle-info"></i>
+                                    <span>Preferences button is hidden from the sidebar. You can always reopen Preferences with <kbd>Ctrl+H</kbd> or <kbd>F1</kbd>.</span>
+                                </div>
+
+                                <div id="sidebar-buttons-live-status" class="sidebar-buttons-live-status" role="status" aria-live="polite"></div>
+
+                                <div class="sidebar-buttons-board">
+                                    <div class="sidebar-buttons-zone" data-zone="available">
+                                        <div class="sidebar-buttons-zone-header">
+                                            <h3>Available Buttons</h3>
+                                            <span id="sidebar-buttons-count-available" class="sidebar-buttons-zone-count">0</span>
+                                        </div>
+                                        <div id="sidebar-buttons-list-available" class="sidebar-buttons-list" data-zone="available" role="listbox" aria-label="Available sidebar buttons"></div>
+                                    </div>
+
+                                    <div class="sidebar-buttons-right-col">
+                                        <div class="sidebar-buttons-zone" data-zone="top">
+                                            <div class="sidebar-buttons-zone-header">
+                                                <h3>Top Navigation Strip</h3>
+                                                <span id="sidebar-buttons-count-top" class="sidebar-buttons-zone-count">0</span>
+                                            </div>
+                                            <div id="sidebar-buttons-list-top" class="sidebar-buttons-list" data-zone="top" role="listbox" aria-label="Top navigation strip buttons"></div>
+                                        </div>
+
+                                        <div class="sidebar-buttons-zone" data-zone="bottom">
+                                            <div class="sidebar-buttons-zone-header">
+                                                <h3>Bottom Navigation Strip</h3>
+                                                <span id="sidebar-buttons-count-bottom" class="sidebar-buttons-zone-count">0</span>
+                                            </div>
+                                            <div id="sidebar-buttons-list-bottom" class="sidebar-buttons-list" data-zone="bottom" role="listbox" aria-label="Bottom navigation strip buttons"></div>
+                                        </div>
+                                    </div>
                                 </div>
                             </section>
 

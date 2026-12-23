@@ -121,7 +121,7 @@ const mainJs = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
     );
 
     const collapsedBottomBtnsMatch = sidebarCss.match(
-        /body\.sidebar-auto-collapse\s+#Sidebar:not\(:hover\):not\(\.expanded\):not\(:focus-within\)\s+\.bottom-theme-layout\s+button:not\(#pin-sidebar-btn\)\s*\{([^}]*)\}/
+        /body\.sidebar-auto-collapse\s+#Sidebar:not\(:hover\):not\(\.expanded\):not\(:focus-within\)\s+\.bottom-theme-layout\s+button:not\(\[data-collapsed-anchor="true"\]\)\s*\{([^}]*)\}/
     );
     assert(collapsedBottomBtnsMatch, 'Collapsed bottom toolbar buttons rule must exist');
     assert(

@@ -9,6 +9,7 @@ import { renderSearchAliasesUI, setupSearchEnginePreferencesListeners } from './
 import { ensureOverlayMounted } from '../templateLoader.js';
 import { normalizeEmailHandler, launchEmailComposer } from '../emailHandler.js';
 import { initKeybindEditor } from './keybindEditor.js';
+import { renderSidebarButtonsEditor, setupSidebarButtonsEditorListeners } from './sidebarButtonsEditor.js';
 import { setupPermissionVaultListeners } from './permissions.js';
 import { syncTranslationPreferencesUI, setupTranslationPreferencesListeners } from './translationPrefs.js';
 import { syncThreatShieldPreferencesUI, setupThreatShieldPreferencesListeners } from './threatShieldPrefs.js';
@@ -230,8 +231,8 @@ export async function syncPreferencesUI(customConfig = null) {
 
     setCheckboxState('setting-theme-toggle', document.body.classList.contains('dark-mode'));
     setCheckboxState('setting-private-toggle', state.sessionState?.current_workspace === 'Private');
-
     syncVisualSettingsInputs(cfg);
+    if (cfg?.sidebar_buttons) renderSidebarButtonsEditor(cfg.sidebar_buttons);
 
     if (window.miseAPI && typeof window.miseAPI.getKeybinds === 'function') {
         try {
@@ -239,15 +240,10 @@ export async function syncPreferencesUI(customConfig = null) {
             if (keybinds) syncShortcutReferenceBadges(keybinds);
         } catch (err) {}
     }
-
     await syncVersionBadge();
-
-    if (typeof window.renderPermissionsVaultView === 'function') {
-        window.renderPermissionsVaultView();
-    }
+    if (typeof window.renderPermissionsVaultView === 'function') window.renderPermissionsVaultView();
     await syncPolicyAndLockUI();
 }
-
 let activePreferencesTab = 'tab-performance';
 
 export function switchPreferencesTab(targetTabId) {
@@ -285,6 +281,8 @@ export function switchPreferencesTab(targetTabId) {
         window.renderPermissionsVaultView();
     } else if (activePreferencesTab === 'tab-keybinds' && typeof window.renderKeybindEditorView === 'function') {
         window.renderKeybindEditorView();
+    } else if (activePreferencesTab === 'tab-sidebar-buttons') {
+        renderSidebarButtonsEditor();
     }
 }
 
@@ -502,6 +500,7 @@ export function setupPreferencesListeners() {
     setupVisualSettingsListeners();
     if (typeof window !== 'undefined') window.syncShortcutReferenceBadges = syncShortcutReferenceBadges;
     initKeybindEditor();
+    setupSidebarButtonsEditorListeners();
     setupSearchEnginePreferencesListeners();
     setupPermissionVaultListeners();
     setupTranslationPreferencesListeners();

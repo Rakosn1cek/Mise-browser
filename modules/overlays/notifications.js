@@ -4,6 +4,7 @@
 import { state } from '../state.js';
 import { escapeHtml, focusActiveWebview } from '../utils.js';
 import { ensureOverlayMounted, mountOverlaySync } from '../templateLoader.js';
+import { syncNotificationsButtonVisibility } from '../renderer/sidebarButtons.js';
 
 const MAX_NOTIFICATIONS = 50;
 const VALID_FILTERS = ['all', 'downloads', 'system', 'web'];
@@ -496,6 +497,7 @@ function updateUnreadIndicators() {
         bellBtn.classList.toggle('has-unread', unreadCount > 0);
     }
 
+    syncNotificationsButtonVisibility(unreadCount);
     updateCategoryCountBadges();
 }
 
