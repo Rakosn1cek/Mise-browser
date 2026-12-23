@@ -54,6 +54,7 @@ import { initClock } from '../clock.js';
 import { initWindowControls } from '../windowControls.js';
 
 import { initThemeState, toggleWebviewTheme } from './themeController.js';
+import { applySeasonalTheme } from '../seasonal.js';
 import { applySidebarMode, applySidebarWidth, setupSidebarListeners } from './sidebarController.js';
 import { applySidebarButtonsLayout, initSidebarStripOverflowObserver } from './sidebarButtons.js';
 import { setupWorkspaceListeners } from './workspaceController.js';
@@ -320,15 +321,18 @@ export async function initializeBrowser() {
             toggleStatusBar(false);
         }
         applyAddressBarPosition(initialCfg.address_bar_position || 'bottom');
+        applySeasonalTheme(initialCfg.seasonal_theme || 'auto');
     } else if (window.miseAPI && typeof window.miseAPI.getBrowserSettings === 'function') {
         window.miseAPI.getBrowserSettings().then((cfg) => {
             if (cfg && cfg.show_status_bar === false) {
                 toggleStatusBar(false);
             }
             applyAddressBarPosition(cfg?.address_bar_position || 'bottom');
+            applySeasonalTheme(cfg?.seasonal_theme || 'auto');
         }).catch(() => {});
     } else {
         applyAddressBarPosition('bottom');
+        applySeasonalTheme('auto');
     }
 
     if (window.miseAPI && typeof window.miseAPI.getAppVersion === 'function') {

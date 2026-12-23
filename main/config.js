@@ -96,6 +96,7 @@ const DEFAULT_CONFIG = {
     show_clock: true,
     clock_format: 'datetime',
     theme_colors: { ...DEFAULT_THEME_COLORS },
+    seasonal_theme: 'auto',
     enable_diagnostics: false,
     show_window_controls: false,
     external_notes_command: '',
@@ -137,6 +138,7 @@ const DEFAULT_CONFIG = {
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
 const VALID_STARTUP_BEHAVIORS = new Set(['restore', 'dashboard', 'new-tab']);
 const VALID_ADDRESS_BAR_POSITIONS = new Set(['bottom', 'top', 'sidebar']);
+const VALID_SEASONAL_THEMES = new Set(['auto', 'christmas', 'off']);
 const SIDEBAR_WIDTH_MIN = 180;
 const SIDEBAR_WIDTH_MAX = 420;
 const SIDEBAR_WIDTH_DEFAULT = 260;
@@ -292,6 +294,9 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             address_bar_position: VALID_ADDRESS_BAR_POSITIONS.has(parsed.address_bar_position)
                 ? parsed.address_bar_position
                 : DEFAULT_CONFIG.address_bar_position,
+            seasonal_theme: VALID_SEASONAL_THEMES.has(parsed.seasonal_theme)
+                ? parsed.seasonal_theme
+                : DEFAULT_CONFIG.seasonal_theme,
             sidebar_width: clampSidebarWidth(parsed.sidebar_width),
             sidebar_buttons: normaliseSidebarButtons(parsed.sidebar_buttons),
             switch_to_link_tab: typeof parsed.switch_to_link_tab === 'boolean' ? parsed.switch_to_link_tab : true,
@@ -656,6 +661,15 @@ function validateConfigPatch(patch, options = {}) {
 
             case 'address_bar_position': {
                 if (typeof val === 'string' && VALID_ADDRESS_BAR_POSITIONS.has(val)) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'seasonal_theme': {
+                if (typeof val === 'string' && VALID_SEASONAL_THEMES.has(val)) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
@@ -1145,6 +1159,7 @@ module.exports = {
     DEFAULT_SIDEBAR_BUTTONS,
     VALID_SIDEBAR_BUTTON_IDS,
     DEFAULT_CONFIG,
+    VALID_SEASONAL_THEMES,
     SIDEBAR_WIDTH_MIN,
     SIDEBAR_WIDTH_MAX,
     SIDEBAR_WIDTH_DEFAULT,

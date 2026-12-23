@@ -5,6 +5,7 @@ import { state } from '../state.js';
 import { focusActiveWebview, escapeHtml } from '../utils.js';
 import { spawnTabWithUrl } from '../webview.js';
 import { syncVisualSettingsInputs, setupVisualSettingsListeners } from '../theme.js';
+import { setSeasonalTheme } from '../seasonal.js';
 import { renderSearchAliasesUI, setupSearchEnginePreferencesListeners } from './searchEngine.js';
 import { ensureOverlayMounted } from '../templateLoader.js';
 import { normalizeEmailHandler, launchEmailComposer } from '../emailHandler.js';
@@ -164,6 +165,7 @@ export async function syncPreferencesUI(customConfig = null) {
 
             setCheckboxState('setting-status-bar-toggle', cfg.show_status_bar !== false);
             setFieldValue('setting-address-bar-position', cfg.address_bar_position || 'bottom');
+            setFieldValue('setting-seasonal-theme', cfg.seasonal_theme || 'auto');
             setCheckboxState('setting-clock-toggle', cfg.show_clock !== false);
             setCheckboxState('setting-window-controls-toggle', !!cfg.show_window_controls);
             setCheckboxState('setting-diagnostics-toggle', !!cfg.enable_diagnostics);
@@ -555,6 +557,7 @@ export function setupPreferencesListeners() {
                 sidebar_auto_collapse: el('setting-sidebar-collapse-toggle')?.checked ?? true,
                 startup_behavior: el('setting-startup-behavior')?.value ?? 'restore',
                 address_bar_position: el('setting-address-bar-position')?.value ?? 'bottom',
+                seasonal_theme: el('setting-seasonal-theme')?.value ?? 'auto',
                 switch_to_link_tab: el('setting-switch-to-link-tab-toggle')?.checked ?? true,
                 email_handler: el('setting-email-handler')?.value ?? 'system',
                 spellchecker_language: el('setting-spellchecker-language')?.value ?? 'en-GB',
@@ -596,13 +599,7 @@ export function setupPreferencesListeners() {
     }
 
     const statusBarToggle = document.getElementById('setting-status-bar-toggle');
-    if (statusBarToggle) {
-        statusBarToggle.onchange = () => {
-            if (typeof window.toggleStatusBar === 'function') {
-                window.toggleStatusBar(statusBarToggle.checked);
-            }
-        };
-    }
+    if (statusBarToggle) statusBarToggle.onchange = () => { if (typeof window.toggleStatusBar === 'function') window.toggleStatusBar(statusBarToggle.checked); };
     const addressBarPosSelect = document.getElementById('setting-address-bar-position');
     if (addressBarPosSelect) {
         addressBarPosSelect.onchange = async () => {
@@ -614,14 +611,10 @@ export function setupPreferencesListeners() {
             }
         };
     }
+    const seasonalThemeSelect = document.getElementById('setting-seasonal-theme');
+    if (seasonalThemeSelect) seasonalThemeSelect.onchange = () => setSeasonalTheme(seasonalThemeSelect.value, { persist: true });
     const clockToggle = document.getElementById('setting-clock-toggle');
-    if (clockToggle) {
-        clockToggle.onchange = () => {
-            if (typeof window.toggleClock === 'function') {
-                window.toggleClock(clockToggle.checked);
-            }
-        };
-    }
+    if (clockToggle) clockToggle.onchange = () => { if (typeof window.toggleClock === 'function') window.toggleClock(clockToggle.checked); };
     const windowControlsToggle = document.getElementById('setting-window-controls-toggle');
     if (windowControlsToggle) {
         windowControlsToggle.onchange = () => {

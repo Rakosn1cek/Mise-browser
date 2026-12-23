@@ -43,6 +43,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "spellchecker_language": "en-GB",
     "theme": "dark",
     "webview_theme": "dark",
+    "seasonal_theme": "auto",
     "theme_colors": {
         "dark": {
             "accent": "#7aa2f7",

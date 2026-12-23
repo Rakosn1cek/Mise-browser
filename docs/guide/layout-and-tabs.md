@@ -15,6 +15,7 @@ To dedicate maximum horizontal screen real estate to web content, Mise features 
 * **Drag to Resize**: Drag the right edge of the expanded sidebar to adjust its width between 180px and 420px (capped at 40% of narrow viewports). Double-click the resize edge or run **Reset Sidebar Width** in the Command Palette to restore the default 260px.
 * **Customisable Navigation Strips**: Configure which buttons appear in the Top and Bottom sidebar strips under **Preferences -> Sidebar Buttons** (see [Sidebar Settings](/guide/sidebar-settings)).
 * **Desktop Transparency & Optional Blur**: Lowering **Sidebar Opacity** below 100% (down to 5%) in Preferences switches Mise to a transparent, frameless window on restart so the desktop wallpaper and windows behind it show through the sidebar. Backdrop blur can be toggled independently via **Sidebar Backdrop Blur** (and paired with native compositor blur such as Hyprland window rules).
+* **Seasonal Visuals**: Configurable under **Preferences -> Appearance & Visual Theme** (`Auto (by date)`, `Christmas`, or `Off`). During the Christmas window (1 December to 6 January) or when manually enabled, the sidebar watermark displays a festive Santa-hat variant of the Mise logo, and static frosted snowflakes appear whenever **Sidebar Opacity** is lowered below 100% (hidden when the sidebar is collapsed).
 
 ***
 
