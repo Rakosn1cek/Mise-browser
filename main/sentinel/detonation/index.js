@@ -115,6 +115,8 @@ function runEphemeralWorker(code, timeoutMs) {
         const finish = (payload) => {
             if (settled) return;
             settled = true;
+            if (payload && payload.limitHit === 'TIMEOUT') timedOut = true;
+            if (payload && payload.limitHit === 'MEMORY') memoryExceeded = true;
             if (killTimer) clearTimeout(killTimer);
             if (worker) {
                 worker.terminate().catch(() => {});

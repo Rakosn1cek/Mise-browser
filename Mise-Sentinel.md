@@ -88,11 +88,11 @@ Sentinel automatically inspects package manifests whether pasted into the Scanne
 * **Archive `node_modules/` Smuggling**: Inspects ZIP, TAR, and TGZ containers for bundled `node_modules/` directories (`ARC-004`), nested `package.json` lifecycle hooks, and embedded native binaries or install scripts (`ARC-005`).
 * **Opt-In Registry Intelligence (`sentinel_pkg_intel`)**: When explicitly enabled (and never in Private Mode), checks `registry.npmjs.org`, `pypi.org`, and `crates.io` to flag non-existent ("hallucinated") packages (`SC-011`) or newly published packages under 7 days old (`SC-012`).
 
-### E. Sandboxed Dynamic Detonation
-Static AST rules can be evaded by runtime-concatenated strings (such as `'fe' + 'tch'`). To inspect a suspicious script dynamically:
-1. Paste or load the script in the **Scanner** tab and click **Detonate in Sandbox**.
-2. Sentinel spawns an ephemeral `worker_threads` worker with a hermetic null-prototype `node:vm` context, frozen prototype intrinsics, strict V8 heap limits (`32 MB` old generation, `8 MB` young generation), and a hard **1.5 s** wall-clock kill timer (`worker.terminate()`).
-3. The sandbox has zero filesystem, `child_process`, network, or Electron IPC access. Instrumented stubs record:
+### E. Sandboxed Dynamic Inspection (AST Sandbox)
+Static AST rules can be evaded by runtime-concatenated strings (such as `'fe' + 'tch'`). To inspect a suspicious script dynamically without executing untrusted code in V8:
+1. Paste or load the script in the **Scanner** tab and click **Inspect Dynamically (AST Sandbox)**.
+2. Sentinel spawns an ephemeral `worker_threads` worker running a zero-execution bounded ESTree AST evaluator (`acorn`) over isolated `Map`-backed environments, with zero `node:vm` usage and zero V8 execution of untrusted code. Deterministic interpreter caps (`50,000` AST steps, `4 MB` synthetic allocation cap, `32` call-depth limit) sit inside `32 MB` / `8 MB` worker V8 heap limits and a hard **1.5 s** wall-clock kill timer (`worker.terminate()`).
+3. The AST sandbox has zero filesystem, `child_process`, network, or Electron IPC access, and covers common JavaScript obfuscation and loader patterns rather than full ES runtime emulation. Instrumented stubs record:
    * `SENTINEL-DYN-001`: Runtime `eval`, `Function`, or string timer assembly.
    * `SENTINEL-DYN-002`: Attempted outbound `fetch`, `XMLHttpRequest`, `WebSocket`, or `navigator.sendBeacon` URLs.
    * `SENTINEL-DYN-003`: Runtime DOM/script injection (`document.write`, `createElement('script')`), Blob synthesis, or ActiveX/WScript calls.
@@ -145,7 +145,7 @@ Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard
 * **Lazy Worker Pool** (`main/sentinel/workerPool.js`): Spawns the analysis worker only on first scan and tears it down automatically after 60 seconds of idle time.
 * **Host-Only IPC** (`main/sentinel/ipc.js`, `main/ipcGuard.js`): Every `sentinel:*` IPC channel is restricted to the trusted host browser frame and rejected from guest webviews.
 * **Safe UI Rendering** (`modules/overlays/securityConsole.js`, `modules/overlays/sentinelPreview.js`): All Security Console views and Pre-Click Risk Preview pills render strictly via `document.createElement` and `textContent` with zero `innerHTML`.
-* **Gate G6 Isolation Boundary**: Only `main/sentinel/detonation/sandboxWorker.js` imports `node:vm`, confined inside a disposable `worker_threads` worker with strict V8 heap limits and hard wall-clock termination.
+* **Gate G6 Isolation Boundary**: Zero files in `main/sentinel/` import `node:vm` or execute untrusted payloads via V8 `eval`/`Function`. Dynamic inspection in `main/sentinel/detonation/astEvaluator.js` walks parsed ESTree AST nodes inside a disposable `worker_threads` worker with deterministic step/allocation budgets, strict V8 heap limits, and hard wall-clock termination.
 
 ***
 

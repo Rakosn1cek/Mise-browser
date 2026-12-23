@@ -94,15 +94,15 @@ Sentinel automatically inspects package manifests whether pasted into the Scanne
 * **Archive `node_modules/` Inspection**: Detects bundled `node_modules/` directories inside ZIP, TAR, and TGZ archives (`ARC-004`), nested lifecycle hooks, and embedded native binaries or install scripts (`ARC-005`).
 * **Opt-In Registry Checks**: When `sentinel_pkg_intel` is enabled (and never in Private Mode), checks `registry.npmjs.org`, `pypi.org`, and `crates.io` for non-existent packages (`SC-011`) and newly published packages under 7 days old (`SC-012`).
 
-### Sandboxed Dynamic Detonation
-To catch runtime-assembled payloads (such as `'fe' + 'tch'`) that evade static AST rules:
+### Sandboxed Dynamic Inspection (AST Sandbox)
+To catch runtime-assembled payloads (such as `'fe' + 'tch'`) that evade static AST rules without executing untrusted code in V8:
 
-1. Paste the script in the **Scanner** tab and click **Detonate in Sandbox**.
-2. Sentinel spawns an ephemeral `worker_threads` worker with a null-prototype `node:vm` context, frozen prototype intrinsics, `32 MB` / `8 MB` V8 heap caps, and a hard **1.5 s** kill timer (`worker.terminate()`).
-3. Instrumented VM stubs capture runtime `eval`/`Function` assembly (`DYN-001`), outbound `fetch`/`XHR`/`WebSocket` URLs (`DYN-002`), DOM/script injection (`DYN-003`), and WebAssembly instantiation (`DYN-004`), feeding extracted strings back into static scanning and kill-chain correlation.
+1. Paste the script in the **Scanner** tab and click **Inspect Dynamically (AST Sandbox)**.
+2. Sentinel spawns an ephemeral `worker_threads` worker running a zero-execution bounded ESTree AST evaluator (`acorn`) over isolated `Map`-backed environments, with zero `node:vm` usage. Deterministic interpreter caps (`50,000` steps, `4 MB` allocation cap, `32` call-depth limit) sit inside `32 MB` / `8 MB` V8 heap caps and a hard **1.5 s** kill timer (`worker.terminate()`).
+3. Instrumented stubs capture runtime `eval`/`Function` assembly (`DYN-001`), outbound `fetch`/`XHR`/`WebSocket` URLs (`DYN-002`), DOM/script injection (`DYN-003`), and WebAssembly instantiation (`DYN-004`), feeding extracted strings back into static scanning and kill-chain correlation.
 
-::: warning STRICT ISOLATION BOUNDARY
-The detonation worker has zero filesystem, `child_process`, network, or Electron IPC access. Infinite loops and memory bombs are terminated cleanly within the 1.5 s and 32 MB bounds.
+::: warning ZERO-EXECUTION ISOLATION BOUNDARY
+The AST sandbox never compiles or executes untrusted JavaScript in V8 (`node:vm` is not used) and has zero filesystem, `child_process`, network, or Electron IPC access. It covers common JS obfuscation and loader patterns rather than full ES runtime emulation; infinite loops and memory bombs are halted cleanly within deterministic step, allocation, and 1.5 s bounds.
 :::
 
 ### Active Quarantine Vault
