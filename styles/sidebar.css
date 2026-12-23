@@ -416,7 +416,7 @@ body.sidebar-pinned .nav-action-layout {
     max-height: 220px;
     overflow: visible;
     padding: 6px;
-    background: var(--bg-sidebar);
+    background-color: color-mix(in srgb, var(--bg-sidebar) clamp(88%, var(--sidebar-opacity, 100%), 100%), transparent);
     border: 1px solid var(--border);
     border-radius: 6px;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
@@ -815,10 +815,22 @@ body.sidebar-auto-collapse #Sidebar .bottom-theme-layout {
     max-height: 220px;
     overflow: visible;
     padding: 6px;
-    background: var(--bg-sidebar);
+    background-color: color-mix(in srgb, var(--bg-sidebar) clamp(88%, var(--sidebar-opacity, 100%), 100%), transparent);
     border: 1px solid var(--border);
     border-radius: 6px;
     box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.45);
+}
+
+body.sidebar-translucent:not(.no-gpu) .nav-strip-slot.has-overflow:hover .nav-action-layout,
+body.sidebar-translucent:not(.no-gpu) .nav-strip-slot.has-overflow:focus-within .nav-action-layout,
+body.sidebar-translucent:not(.no-gpu) .bottom-strip-slot.has-overflow:hover .bottom-theme-layout,
+body.sidebar-translucent:not(.no-gpu) .bottom-strip-slot.has-overflow:focus-within .bottom-theme-layout,
+body.sidebar-alpha:not(.no-gpu) .nav-strip-slot.has-overflow:hover .nav-action-layout,
+body.sidebar-alpha:not(.no-gpu) .nav-strip-slot.has-overflow:focus-within .nav-action-layout,
+body.sidebar-alpha:not(.no-gpu) .bottom-strip-slot.has-overflow:hover .bottom-theme-layout,
+body.sidebar-alpha:not(.no-gpu) .bottom-strip-slot.has-overflow:focus-within .bottom-theme-layout {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
 }
 
 body.sidebar-auto-collapse #Sidebar .bottom-theme-layout button:not([data-collapsed-anchor="true"]) {
