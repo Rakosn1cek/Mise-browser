@@ -27,7 +27,7 @@ Named after the Czech word for *"mission"* (pronounced *mee-seh*), Mise pairs mo
 ## Key Highlights
 
 * **True Tab Hibernation**: Detaches idle `<webview>` tags completely from the DOM across all workspaces, terminating idle renderer processes and cutting RAM usage by 60% or more while restoring URLs, titles, and scroll positions on demand.
-* **Auto-Collapsing Vertical Strip & Zen Mode**: Collapses into a 36px icon strip and expands on hover or shortcut without layout shifts, with drag-to-resize width (`180px` to `420px`), compact pinned tabs, inline tab renaming (`F2`), and full Zen Mode (`z`).
+* **Auto-Collapsing Vertical Strip & Zen Mode**: Collapses into a 36px icon strip and expands on hover or shortcut without layout shifts, with drag-to-resize width (`180px` to `420px`), compact pinned tabs, customisable Top and Bottom navigation strips (19 controls, floating overflow, auto-hiding notifications bell), inline tab renaming (`F2`), and full Zen Mode (`z`).
 * **Multi-Account Container Partitions**: Isolates each workspace in its own persistent Electron partition (`persist:work`, `persist:personal`) with live cookie auditing and on-demand container purging.
 * **Mouse-Free Navigation**: Vim NORMAL mode, Link Hints (`f`), Vim-style in-page search (`/` with `n`/`N` and SmartCase), moveable address bar placement, restore last closed tab (`Ctrl + Shift + R` / `u`), offline Zen Bento New Tab Deck (`Ctrl + T`), and an interactive Keybind Editor synced to `keybinds.json`.
 * **Ephemeral Tab Peek ("Glance")**: Floating link preview window (`Shift + Click` or `gh` hint) that dismisses on `Escape` without memory residue or promotes to a permanent tab with `Ctrl + Enter`.
@@ -153,6 +153,7 @@ Comprehensive user guides, release archives, and configuration references are ho
 * [Downloads](https://misebrowser.com/downloads) & [Releases](https://misebrowser.com/releases)
 * [Mouse-Free Navigation & Link Hints](https://misebrowser.com/guide/navigation)
 * [Layout, Split View & Tabs](https://misebrowser.com/guide/layout-and-tabs)
+* [Sidebar Settings](https://misebrowser.com/guide/sidebar-settings)
 * [Address Bar & Search Aliases](https://misebrowser.com/guide/address-bar-and-search)
 * [Tools, Notes & Overlays](https://misebrowser.com/guide/tools-and-overlays)
 * [Workspaces & Multi-Account Containers](https://misebrowser.com/guide/workspaces-and-containers)

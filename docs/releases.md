@@ -6,6 +6,16 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 
 ***
 
+## v1.15.0 (2026-12-23)
+
+* **Mise Sentinel Bounded AST Sandbox**: Replaced `node:vm` in dynamic payload inspection with a zero-execution bounded ESTree AST evaluator (`acorn`) over isolated `Map`-backed environments inside a disposable `worker_threads` worker (`50,000` AST steps, `4 MB` synthetic allocation cap, `32` call-depth limit, `32 MB` / `8 MB` V8 heap caps, and a hard `1.5 s` kill timer) with zero filesystem, `child_process`, network, or IPC access.
+* **Customisable Sidebar Navigation Strips**: Added **Preferences -> Sidebar Buttons** (`sidebar_buttons` in `config.json`) with 19 configurable controls across Top and Bottom strips, mouse drag-and-drop and Arrow/Vim keyboard reordering, floating single-row overflow expansion (`+N` badge) styled to match sidebar appearance settings, empty-strip collapse, and a `36px` auto-collapse anchor.
+* **Auto-Hiding Notifications Bell & Docs**: Added automatic hiding of the sidebar Notifications bell when unread count is `0` (reappearing on new unread activity), updated Sentinel threat documentation, and added the `sidebarButtons` regression test suite.
+
+[Full release notes for v1.15.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.15.0)
+
+***
+
 ## v1.14.0 (2026-12-22)
 
 * Added user-managed **Blocked Sites** (`blocked_domains`) with a host-chrome warning modal across all workspaces, OS-level **System Policy** enforcement (`/etc/mise-browser/policies.json`), local `scryptSync` **Preferences Password Lock**, and **Threat Shield** Ed25519-signed manifests with `ETag`/`304` conditional caching and compact delta updates.
@@ -43,16 +53,6 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 * Hardened **Threat Shield** and refined sidebar Preferences controls and Windows `file://` URL handling.
 
 [Full release notes for v1.11.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.11.0)
-
-***
-
-## v1.10.0 (2026-12-06)
-
-* Moved storage writes to asynchronous queues and deferred non-critical startup initialisation for faster cold boots.
-* Optimised the `webRequest` network hot-path, adblocker worker filtering, and batched guest bootstrap IPC.
-* Resolved History Overlay header layout issues and improved renderer memory cleanup.
-
-[Full release notes for v1.10.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.10.0)
 
 ***
 

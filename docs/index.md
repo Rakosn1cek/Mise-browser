@@ -42,11 +42,11 @@ features:
     <ul>
       <li><strong>Explainable Attack Narratives</strong>: Plain-English kill-chain stages and decoded obfuscation layers instead of cryptic hex dumps.</li>
       <li><strong>ClickFix &amp; Social Engineering Guard</strong>: Intercepts silent clipboard hijacking, lookalike domains, and deceptive overlays locally.</li>
-      <li><strong>Sandboxed Dynamic Detonation</strong>: Executes obfuscated snippets inside a hardened, time-bounded VM with zero filesystem or network access.</li>
+      <li><strong>Sandboxed Dynamic Inspection (AST Sandbox)</strong>: Evaluates obfuscated snippets inside a zero-execution bounded ESTree AST sandbox (zero <code>node:vm</code>) with zero filesystem or network access.</li>
     </ul>
     <div class="dl-actions">
       <a class="dl-btn dl-btn-primary" href="/guide/mise-sentinel">Read the Sentinel Guide</a>
-      <a class="dl-btn" href="/releases">See v1.14.0 Release Notes</a>
+      <a class="dl-btn" href="/releases">See v1.15.0 Release Notes</a>
     </div>
   </div>
   <div class="sentinel-spotlight-media">

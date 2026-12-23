@@ -24,6 +24,7 @@ Review persisted download records, browser system alerts, and foreground website
 * **Filter Categories**: Press **1** through **4** (or **h** / **l** / **Left** / **Right**) to switch between **All**, **Downloads**, **System**, and **Web** events.
 * **Persisted History**: Completed download entries and system alerts are persisted in `~/.config/mise-browser/notifications.json` (up to 50 items) so they remain accessible after restarting Mise Browser.
 * **Persisted Global Mute**: Right-click the sidebar bell button to mute or unmute notifications across restarts. Whilst muted, desktop alerts and site notification prompts are suppressed.
+* **Auto-Hiding Sidebar Bell**: The Notifications bell in the sidebar hides automatically when the unread count is `0` and reappears when new unread notifications arrive. You can also move or remove it under **Preferences -> Sidebar Buttons** (see [Sidebar Settings](/guide/sidebar-settings)).
 * **Foreground Web Alerts & Platform Limits**: Websites granted notification permission in standard workspaces populate the **Web** tab when they raise foreground `Notification` alerts on awake tabs. Background W3C Web Push (Google FCM, used by services such as Reddit and X.com) is unsupported by upstream Electron, and hibernated tabs suspend background web polling until reactivated.
 
 ***

@@ -260,8 +260,31 @@
                 <img src="icons/Mise-logo48.png" alt="Mise Logo">
                 <h1>What's New in Mise v1.14.0</h1>
             </div>
-            <p class="subtitle">The v1.14.0 Security, Supply-Chain &amp; Experimental TUI Milestone: User-managed Blocked Sites, OS-level System Policy enforcement and local Preferences Password Lock, Ed25519-signed Threat Shield manifests with delta updates, keyless Cosign and SLSA Build Provenance, NixOS Flake support, clean hibernation unload and DOM storage flushing, and an experimental Interactive TUI Mode (<kbd>F8</kbd> / <kbd>q</kbd>).</p>
+            <p class="subtitle">New in v1.15.0: Customisable Sidebar Navigation Strips (19 controls, drag-and-drop and keyboard reordering, floating overflow), an auto-hiding Notifications bell, and Mise Sentinel's zero-execution bounded ESTree AST sandbox (replacing <code>node:vm</code>). All v1.14.0 highlights are kept below due to the short interval between releases.</p>
         </header>
+
+        <section class="feature-card">
+            <h2 class="feature-title">New in v1.15.0: Customisable Sidebar Navigation Strips &amp; Auto-Hiding Bell</h2>
+            <p class="feature-desc">
+                Tailor the Top and Bottom sidebar strips to your workflow without sacrificing vertical tab space.
+            </p>
+            <ul class="feature-points">
+                <li><strong>19 Configurable Controls:</strong> Open <strong>Preferences -&gt; Sidebar Buttons</strong> (<kbd>Ctrl + H</kbd>) to add, hide, or move buttons freely between the Top and Bottom strips, saved live under <code>sidebar_buttons</code> in <code>config.json</code>.</li>
+                <li><strong>Mouse &amp; Keyboard Editing:</strong> Reorder with drag-and-drop or Arrow/Vim keys (<kbd>Shift + Arrows</kbd> / <kbd>Shift + H/J/K/L</kbd>, <kbd>Enter</kbd>/<kbd>Space</kbd>, <kbd>Delete</kbd>/<kbd>Backspace</kbd>).</li>
+                <li><strong>Floating Single-Row Strips &amp; Auto-Hiding Bell:</strong> Overflowing strips display a <code>+N</code> badge and expand as floating overlays styled to match sidebar appearance settings, empty strips collapse to zero height, and the Notifications bell hides automatically when unread count is <code>0</code>.</li>
+            </ul>
+        </section>
+
+        <section class="feature-card">
+            <h2 class="feature-title">New in v1.15.0: Zero-Execution Bounded AST Sandbox for Mise Sentinel</h2>
+            <p class="feature-desc">
+                Hardened dynamic payload inspection with zero V8 execution of untrusted code.
+            </p>
+            <ul class="feature-points">
+                <li><strong>Zero <code>node:vm</code> Execution:</strong> Replaced <code>node:vm</code> in Sentinel's dynamic inspection with a bounded ESTree AST evaluator (<code>acorn</code>) over isolated <code>Map</code>-backed environments inside a disposable <code>worker_threads</code> worker.</li>
+                <li><strong>Deterministic Resource Caps:</strong> Enforces <code>50,000</code> AST steps, a <code>4 MB</code> synthetic allocation cap, and a <code>32</code> call-depth limit inside <code>32 MB</code> / <code>8 MB</code> V8 heap caps and a hard <code>1.5 s</code> kill timer, with zero filesystem, <code>child_process</code>, network, or IPC access.</li>
+            </ul>
+        </section>
 
         <section class="feature-card">
             <h2 class="feature-title">Security &amp; Access Control: Domain Blocking, System Policy &amp; Preferences Lock</h2>
