@@ -1,0 +1,50 @@
+[
+  {
+    "id": "benign-sh-installer",
+    "description": "Clean Linux shell helper script using standard coreutils",
+    "fileType": "sh",
+    "content": "#!/usr/bin/env sh\nset -eu\nPREFIX=\"${1:-/usr/local}\"\necho \"Installing assets into $PREFIX\"\nmkdir -p \"$PREFIX/share/doc/example\"\ncp -f README.md \"$PREFIX/share/doc/example/README.md\"\n"
+  },
+  {
+    "id": "benign-arch-pkgbuild",
+    "description": "Clean Arch Linux PKGBUILD for a local utility",
+    "fileType": "sh",
+    "content": "pkgname=mise-example\npkgver=1.2.0\npkgrel=1\npkgdesc='Example utility package'\narch=('x86_64')\nlicense=('GPL-3.0-or-later')\ndepends=('glibc')\nsource=(\"https://example.org/${pkgname}-${pkgver}.tar.gz\")\nsha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')\n\npackage() {\n  cd \"$srcdir/$pkgname-$pkgver\"\n  install -Dm755 bin/example \"$pkgdir/usr/bin/example\"\n}\n"
+  },
+  {
+    "id": "benign-package-json",
+    "description": "Clean npm package.json manifest",
+    "fileType": "json",
+    "content": "{\n  \"name\": \"mise-sample-pkg\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Minimal sample package\",\n  \"main\": \"index.js\",\n  \"scripts\": {\n    \"test\": \"node test.js\"\n  },\n  \"license\": \"GPL-3.0-or-later\"\n}\n"
+  },
+  {
+    "id": "benign-node-module",
+    "description": "Clean Node.js CommonJS utility module",
+    "fileType": "js",
+    "content": "'use strict';\n\nconst path = require('node:path');\n\nfunction normaliseJoin(baseDir, leaf) {\n  const target = path.resolve(baseDir, leaf);\n  if (!target.startsWith(path.resolve(baseDir))) {\n    throw new Error('Path escapes base directory');\n  }\n  return target;\n}\n\nmodule.exports = { normaliseJoin };\n"
+  },
+  {
+    "id": "benign-python-script",
+    "description": "Clean Python CLI helper",
+    "fileType": "py",
+    "content": "#!/usr/bin/env python3\nimport json\nimport sys\n\ndef main():\n    data = {'status': 'ok', 'count': len(sys.argv) - 1}\n    print(json.dumps(data))\n\nif __name__ == '__main__':\n    main()\n"
+  },
+  {
+    "id": "benign-html-snippet",
+    "description": "Clean static HTML documentation fragment",
+    "fileType": "html",
+    "content": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Mise Browser Guide</title>\n</head>\n<body>\n  <main><h1>Welcome</h1><p>Local documentation page.</p></main>\n</body>\n</html>\n"
+  },
+  {
+    "id": "benign-makefile",
+    "description": "Clean C/C++ project Makefile",
+    "fileType": "any",
+    "content": "CC ?= cc\nCFLAGS ?= -O2 -Wall -Wextra\n\nall: app\n\napp: main.c\n\t$(CC) $(CFLAGS) -o app main.c\n\nclean:\n\trm -f app\n"
+  },
+  {
+    "id": "benign-powershell-check",
+    "description": "Clean PowerShell environment status script",
+    "fileType": "ps1",
+    "content": "$ErrorActionPreference = 'Stop'\n$version = $PSVersionTable.PSVersion.ToString()\nWrite-Output \"PowerShell version: $version\"\nGet-Date -Format 'yyyy-MM-dd'\n"
+  }
+]

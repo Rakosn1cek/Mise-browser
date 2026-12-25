@@ -126,6 +126,7 @@ The AST sandbox never compiles or executes untrusted JavaScript in V8 (`node:vm`
 ### Community Rule Intelligence Network
 * **Feed Audit Tab**: Inspect every installed signed community rule, its author, creation date, category, false-positive notes, test vectors, and Ed25519 signature. Feeds missing provenance fields or failing Ed25519 verification or anti-rollback checks are rejected.
 * **Submit Rule Candidate**: Manually generate a locally PII-scrubbed JSON bundle (redacting home directory paths, usernames, emails, SSH keys, Bearer tokens, and API keys) and preview it before copying or opening a pre-filled GitHub Issue. Disabled in Private Mode.
+* **Automated Signed Feed & Triage Pipeline**: Scheduled GitHub Actions workflows assemble upstream OpenSSF Malicious Packages (`OSV.dev` `MAL-*`) and Abuse.ch MalwareBazaar SHA-256 indicators alongside curated YARA rules, run `YaraEngine` compilation, `testVectors`, and benign-corpus anti-false-positive checks, monotonically increment `manifest.version`, sign with Ed25519, and publish `sentinel-feed.json` and `sentinel-feed.sig` to the rolling `sentinel-feeds` release. Community `sentinel-rule-candidate` issues are automatically triaged for PII hygiene, provenance, and benign-corpus safety.
 
 ### Social Engineering & ClickFix Guard (Sentinel v3)
 Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard`) in **Preferences > Sentinel** for 100% local, zero-telemetry protection against human-targeted deception (safe in Private Mode):
