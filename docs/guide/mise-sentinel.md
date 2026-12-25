@@ -53,7 +53,7 @@ You can open the **Mise Sentinel Security Console** from anywhere in Mise Browse
 ## 3. Step-by-Step Usage Guide
 
 ### Workspace Security Postures & Status Bar Shield Pill
-Bind one of four security postures to each container workspace (`persist:workspace_<id>`) via the Workspace Dashboard (`Ctrl + Shift + W`), Shift+Clicking `#StatusBarSentinel`, or running `Cycle Active Workspace Sentinel Posture` in the Command Palette:
+Bind one of four security postures to each container workspace (`persist:workspace_<id>`) via **Preferences > Sentinel**, the Workspace Dashboard (`Ctrl + Shift + W`), Shift+Clicking `#StatusBarSentinel`, or running `Cycle Active Workspace Sentinel Posture` in the Command Palette:
 
 * **`Standard` (`STD`)**: Balanced local Sentinel protection inheriting global Preferences.
 * **`Hardened / Banking` (`HARD`)**: Forces `sentinel_social_guard` and `sentinel_auto_quarantine` whilst disabling outbound Sentinel lookups.

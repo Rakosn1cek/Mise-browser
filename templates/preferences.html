@@ -901,6 +901,21 @@
                                                 <span class="toggle-slider"></span>
                                             </label>
                                         </div>
+                                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                            <div class="setting-info">
+                                                <span class="setting-label">Workspace Security Posture <span id="setting-sentinel-posture-workspace" class="slider-val-badge" style="margin-left: 6px; font-size: 11px;">Workspace 1</span></span>
+                                                <span class="setting-desc" id="setting-sentinel-posture-desc">Choose the Sentinel protection posture for the active workspace.</span>
+                                            </div>
+                                            <div style="display: flex; align-items: center; gap: 8px;">
+                                                <select id="setting-sentinel-workspace-posture" class="settings-select" aria-label="Workspace Security Posture" disabled>
+                                                    <option value="standard">Standard (STD)</option>
+                                                    <option value="hardened">Hardened / Banking (HARD)</option>
+                                                    <option value="research">Research / Triage (TRIAGE)</option>
+                                                    <option value="engineering">Engineering / Supply-Chain (ENG)</option>
+                                                </select>
+                                                <button type="button" id="setting-sentinel-cycle-posture-btn" class="settings-action-btn" title="Cycle to the next Sentinel posture" disabled>Cycle</button>
+                                            </div>
+                                        </div>
                                         <div style="padding-left: 14px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 8px;">
                                             <span class="setting-label" style="font-size: 12px;">Sentinel Online Checks (Off by Default, Disabled in Private Mode)</span>
                                             <div style="display: flex; justify-content: space-between; align-items: center;">
