@@ -21,7 +21,8 @@ export const REGISTERED_TEMPLATES = Object.freeze({
     'task-manager': 'templates/task-manager.html',
     'certificate-modal': 'templates/certificate-modal.html',
     'translation-card': 'templates/translation-card.html',
-    'security-console': 'templates/security-console.html'
+    'security-console': 'templates/security-console.html',
+    'sentinel-onboarding': 'templates/sentinel-onboarding.html'
 });
 
 /**

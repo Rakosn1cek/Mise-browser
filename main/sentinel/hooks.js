@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { stripExecBits } = require('./quarantine');
 const { isRawIpHost } = require('./urlSafety');
+const { resolveEffectiveSentinelPolicy } = require('./postures');
 
 const MAX_CACHED_REPORTS = 50;
 const LOCAL_PREFLIGHT_EXTS = new Set(['.html', '.htm', '.xhtml', '.svg', '.txt']);
@@ -176,6 +177,8 @@ async function handleCompletedDownload({
     fileName = '',
     originUrl = '',
     isPrivate = false,
+    workspace = '',
+    partition = '',
     getMainWindow,
     sendNotification,
     threatShield,
@@ -187,7 +190,11 @@ async function handleCompletedDownload({
     }
 
     const cfg = loadBrowserConfig();
-    if (!cfg || cfg.sentinel_enabled !== true) {
+    const resolvedWorkspace = isPrivate
+        ? 'Private'
+        : (workspace || (typeof sentinel.getActiveWorkspace === 'function' ? sentinel.getActiveWorkspace() : ''));
+    const effective = resolveEffectiveSentinelPolicy(cfg, resolvedWorkspace, { isPrivate, partition });
+    if (!effective.enabled) {
         return null;
     }
 
@@ -197,13 +204,17 @@ async function handleCompletedDownload({
         downloadId,
         filePath,
         filename: fileName || path.basename(filePath),
-        status: 'scanning'
+        status: 'scanning',
+        posture: effective.posture
     });
 
-    const rawReport = await sentinel.scanFile(filePath, { fileName: fileName || path.basename(filePath) });
+    const rawReport = await sentinel.scanFile(filePath, {
+        fileName: fileName || path.basename(filePath),
+        skipStats: true
+    });
     const report = elevateOriginRisk(rawReport, originUrl, threatShield, {
         fileName: fileName || path.basename(filePath),
-        socialGuardEnabled: cfg.sentinel_social_guard === true
+        socialGuardEnabled: effective.socialGuard
     });
     const canonical = resolveCanonicalPath(filePath);
 
@@ -211,7 +222,7 @@ async function handleCompletedDownload({
     let quarantineRecord = null;
 
     if (report.verdict === 'danger') {
-        if (cfg.sentinel_auto_quarantine === true && !isPrivate) {
+        if (effective.autoQuarantine && !effective.inMemoryQuarantineOnly) {
             quarantineRecord = await sentinel.quarantineFile(filePath, {
                 fileName: fileName || path.basename(filePath),
                 originUrl,
@@ -239,7 +250,14 @@ async function handleCompletedDownload({
         }
     }
 
-    const cachedEntry = { ...report, status, quarantineRecord };
+    if (typeof sentinel.recordScanOutcome === 'function') {
+        sentinel.recordScanOutcome(report, {
+            quarantined: status === 'quarantined',
+            blocked: report.verdict === 'danger'
+        });
+    }
+
+    const cachedEntry = { ...report, status, quarantineRecord, posture: effective.posture };
     setBounded(downloadReportsById, downloadId, cachedEntry);
     setBounded(downloadReportsByPath, canonical, cachedEntry);
 
@@ -248,6 +266,7 @@ async function handleCompletedDownload({
         filePath,
         filename: fileName || path.basename(filePath),
         status,
+        posture: effective.posture,
         verdict: report.verdict,
         score: report.score,
         report: cachedEntry,

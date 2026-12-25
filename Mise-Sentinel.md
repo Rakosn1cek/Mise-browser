@@ -9,16 +9,16 @@
 
 ## 1. Enabling & Configuring Mise Sentinel
 
-Mise Sentinel is **disabled by default** so users who do not need it pay zero resource cost.
+Mise Sentinel is **enabled by default** (`sentinel_enabled: true`) with a lazy worker pool that incurs **zero CPU or RAM cost when idle** (spawning only on the first scan and shutting down after 60 seconds of inactivity). You can turn it off anytime in Preferences:
 
 1. Open Preferences (`Ctrl + H` or `?`).
 2. Select the **Sentinel** tab.
-3. Toggle **Mise Sentinel Security Suite** on.
-4. Optionally enable any child capabilities:
+3. Toggle **Mise Sentinel Security Suite** on or off.
+4. Optionally enable any child capabilities or workspace postures:
 
 | Config Key (`config.json`) | Default | Description | Private Mode Behaviour |
 | :--- | :--- | :--- | :--- |
-| `sentinel_enabled` | `false` | Master switch for the worker-isolated Sentinel engine and UI | Allowed (local-only) |
+| `sentinel_enabled` | `true` | Master switch for the worker-isolated Sentinel engine and UI | Allowed (local-only) |
 | `sentinel_auto_quarantine` | `false` | Automatically moves `Danger` downloads into `0o600` quarantine storage | In-memory only (zero disk writes) |
 | `sentinel_os_av_enabled` | `false` | Requests a second opinion from installed ClamAV, Defender, or Gatekeeper | Allowed (local OS binary) |
 | `sentinel_hash_reputation` | `false` | Opt-in SHA-256 hash-only lookup against CIRCL hashlookup / MalwareBazaar | **Unconditionally disabled** |
@@ -26,6 +26,9 @@ Mise Sentinel is **disabled by default** so users who do not need it pay zero re
 | `sentinel_signed_feeds` | `false` | Opt-in Ed25519-signed community rule & hash feed updates | **Unconditionally disabled** |
 | `sentinel_preclick_preview` | `false` | Opt-in 300 ms hover-intent risk preview pill on supported code hosts | **Unconditionally disabled** |
 | `sentinel_social_guard` | `false` | Opt-in local-only Social Engineering & ClickFix clipboard, BitB, and lookalike domain guard | Allowed (local-only) |
+| `sentinel_workspace_postures` | `{}` | Per-workspace Sentinel posture map (`standard`, `hardened`, `research`, `engineering`) | Private Mode stays local-only |
+| `sentinel_status_badge` | `true` | Shows the `#StatusBarSentinel` posture and threat-counter pill in `#StatusBar` | Shown (`STD` / local-only) |
+| `sentinel_onboarding_seen` | `false` | Records whether the 3-tier trial protection selector has been shown | Shared read-only |
 | `sentinel_muted_rules` | `[]` | Array of rule IDs muted by the user (toggled with `s` in the Report view) | Shared read-only |
 
 ***
@@ -38,10 +41,20 @@ You can launch the **Mise Sentinel Security Console** in four ways:
 2. **Preferences**: Under **Sentinel -> Mise Sentinel Security Suite**, click **Open Security Console** or **Open Quarantine Vault**.
 3. **Link Context Menu**: Right-click any HTTPS link on a supported code host (`github.com`, `raw.githubusercontent.com`, `gitlab.com`, `codeberg.org`, `gist.github.com`, `gist.githubusercontent.com`, `pastebin.com`) and select **Scan Link with Mise Sentinel**.
 4. **Download & Alert Chips**: Click **Open Report** on any scanned download chip, **Inspect** on a clipboard alert notification, or **Inspect in Security Console** on a Pre-Click Risk Preview pill.
+5. **Status Bar Shield Pill (`#StatusBarSentinel`)**: Left-click to open the Security Console, or Shift+Click / right-click to cycle the active workspace posture (`STD`, `HARD`, `TRIAGE`, `ENG`).
 
 ***
 
 ## 3. Core Workflows & Instructions
+
+### Workspace Security Postures & Onboarding Selector
+Attach one of four Sentinel security postures to any container workspace via the Workspace Dashboard, `#StatusBarSentinel`, or `Cycle Active Workspace Sentinel Posture` in the Command Palette:
+* **`Standard` (`STD`)**: Balanced local protection inheriting global Preferences.
+* **`Hardened / Banking` (`HARD`)**: Forces `sentinel_social_guard` and `sentinel_auto_quarantine` with zero outbound Sentinel lookups.
+* **`Research / Triage` (`TRIAGE`)**: Forces `sentinel_social_guard` and `sentinel_preclick_preview` whilst keeping downloads unmoved for manual triage.
+* **`Engineering / Supply-Chain` (`ENG`)**: Prioritises package manifest auditing and code-host Pre-Click Risk Previews.
+
+Private Mode (`MisePrivateProfile`) always enforces local-only operation (no network lookups, no disk quarantine writes) regardless of posture. Use `Configure Mise Sentinel Protection Level` in the Command Palette to open the 3-tier selector (`Minimal / Off`, `Balanced Guard`, `Full Sentinel`) anytime.
 
 ### A. Scanning Pasted Scripts & Remote URLs
 1. Open the Security Console to the **Scanner** tab.

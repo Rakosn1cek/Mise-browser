@@ -19,11 +19,13 @@ let statusBarEl = null;
 let modeBadgeEl = null;
 let targetUrlEl = null;
 let securityBadgeEl = null;
+let sentinelBadgeEl = null;
 let partitionBadgeEl = null;
 let mediaOffloadBadgeEl = null;
 let qrBadgeEl = null;
 let updateBadgeEl = null;
 let unsubscribeUpdateDownloaded = null;
+let unsubscribeSentinelStatus = null;
 let permissionsBadgeEl = null;
 let permissionsPopoverEl = null;
 let popoverDomainEl = null;
@@ -48,6 +50,115 @@ let currentMode = 'NORMAL';
 
 const MAX_TRACKED_THREAT_TABS = 200;
 const MAX_TRACKED_THREAT_HOSTS = 20;
+const SENTINEL_POSTURE_ORDER = ['standard', 'hardened', 'research', 'engineering'];
+const SENTINEL_POSTURE_META = {
+    standard: { label: 'Standard', shortLabel: 'STD' },
+    hardened: { label: 'Hardened / Banking', shortLabel: 'HARD' },
+    research: { label: 'Research / Triage', shortLabel: 'TRIAGE' },
+    engineering: { label: 'Engineering / Supply-Chain', shortLabel: 'ENG' }
+};
+
+export function renderSentinelStatusBadge(statusPayload = null) {
+    if (!sentinelBadgeEl) sentinelBadgeEl = document.getElementById('StatusBarSentinel');
+    if (!sentinelBadgeEl) return;
+
+    if (statusPayload && typeof statusPayload === 'object') {
+        if (typeof statusPayload.enabled === 'boolean') state.sentinelEnabled = statusPayload.enabled;
+        if (typeof statusPayload.statusBadgeEnabled === 'boolean') state.sentinelStatusBadge = statusPayload.statusBadgeEnabled;
+        if (typeof statusPayload.posture === 'string' && SENTINEL_POSTURE_META[statusPayload.posture]) {
+            state.sentinelActivePosture = statusPayload.posture;
+        }
+        if (statusPayload.sessionStats && typeof statusPayload.sessionStats === 'object') {
+            state.sentinelSessionStats = { ...statusPayload.sessionStats };
+        }
+        if (statusPayload.effectivePolicy && typeof statusPayload.effectivePolicy === 'object') {
+            state.sentinelPreclickPreview = Boolean(statusPayload.effectivePolicy.preclickPreview);
+            state.sentinelSocialGuard = Boolean(statusPayload.effectivePolicy.socialGuard);
+        }
+    }
+
+    if (state.sentinelStatusBadge === false) {
+        sentinelBadgeEl.style.display = 'none';
+        return;
+    }
+
+    sentinelBadgeEl.style.display = '';
+    const textEl = sentinelBadgeEl.querySelector('.status-badge-text');
+    const posture = SENTINEL_POSTURE_META[state.sentinelActivePosture] ? state.sentinelActivePosture : 'standard';
+    const meta = SENTINEL_POSTURE_META[posture];
+    const stats = state.sentinelSessionStats || {};
+    const blockedCount = (Number(stats.blocked) || 0) + (Number(stats.quarantined) || 0);
+    const activeWs = (statusPayload && statusPayload.workspace) || state.sessionState?.current_workspace || 'Workspace 1';
+
+    if (!state.sentinelEnabled) {
+        if (textEl) textEl.textContent = 'OFF';
+        sentinelBadgeEl.className = 'status-badge status-badge-sentinel sentinel-off';
+        sentinelBadgeEl.title = 'Mise Sentinel is disabled (Click to open Preferences)';
+        return;
+    }
+
+    if (textEl) {
+        textEl.textContent = blockedCount > 0 ? `${meta.shortLabel} · ${blockedCount}` : meta.shortLabel;
+    }
+    const alertCls = blockedCount > 0 ? ' sentinel-alert' : '';
+    sentinelBadgeEl.className = `status-badge status-badge-sentinel sentinel-${posture}${alertCls}`;
+    sentinelBadgeEl.title = `Mise Sentinel (${activeWs}: ${meta.label})${blockedCount > 0 ? ` - ${blockedCount} threat(s) handled` : ''} (Click: Security Console, Shift+Click: Cycle Posture)`;
+}
+
+export async function syncSentinelStatusBadge(workspaceName, isPrivate = false) {
+    const ws = workspaceName || state.sessionState?.current_workspace || 'Workspace 1';
+    const priv = Boolean(isPrivate || ws === 'Private' || state.globalPrivateModeActive);
+    const fallbackPosture = (state.sentinelWorkspacePostures && state.sentinelWorkspacePostures[ws]) || 'standard';
+    state.sentinelActivePosture = SENTINEL_POSTURE_META[fallbackPosture] ? fallbackPosture : 'standard';
+
+    if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.sentinelGetStatus === 'function') {
+        try {
+            const status = await window.miseAPI.sentinelGetStatus({ workspace: ws, isPrivate: priv });
+            renderSentinelStatusBadge(status);
+            return status;
+        } catch {
+            // Fall back to local state rendering when IPC is unavailable
+        }
+    }
+    renderSentinelStatusBadge();
+    return null;
+}
+
+export async function cycleActiveWorkspaceSentinelPosture() {
+    const ws = state.sessionState?.current_workspace || 'Workspace 1';
+    if (ws === 'Private' || state.globalPrivateModeActive) {
+        setTargetUrl('Private profile posture is fixed to local-only', 2500);
+        return null;
+    }
+    const current = (state.sentinelWorkspacePostures && state.sentinelWorkspacePostures[ws]) || state.sentinelActivePosture || 'standard';
+    const idx = SENTINEL_POSTURE_ORDER.indexOf(current);
+    const nextPosture = SENTINEL_POSTURE_ORDER[(idx + 1) % SENTINEL_POSTURE_ORDER.length];
+
+    if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.sentinelSetWorkspacePosture === 'function') {
+        try {
+            const res = await window.miseAPI.sentinelSetWorkspacePosture({ workspace: ws, posture: nextPosture });
+            if (!res || res.success !== true) {
+                if (res && res.reason === 'MANAGED_BY_POLICY') {
+                    setTargetUrl('Sentinel workspace posture is managed by system policy', 3000);
+                }
+                return res;
+            }
+            if (!state.sentinelWorkspacePostures) state.sentinelWorkspacePostures = {};
+            state.sentinelWorkspacePostures[ws] = res.posture;
+            state.sentinelActivePosture = res.posture;
+            renderSentinelStatusBadge({
+                workspace: ws,
+                posture: res.posture,
+                effectivePolicy: res.effectivePolicy
+            });
+            setTargetUrl(`Sentinel posture for ${ws}: ${SENTINEL_POSTURE_META[res.posture].label}`, 2500);
+            return res;
+        } catch {
+            return null;
+        }
+    }
+    return null;
+}
 const subresourceThreatsByWcId = new Map();
 let unsubscribeThreatSubresourceBlocked = null;
 
@@ -109,6 +220,7 @@ export function initStatusBar() {
     modeBadgeEl = document.getElementById('StatusBarMode');
     targetUrlEl = document.getElementById('StatusBarUrl');
     securityBadgeEl = document.getElementById('StatusBarSecurity');
+    sentinelBadgeEl = document.getElementById('StatusBarSentinel');
     partitionBadgeEl = document.getElementById('StatusBarPartition');
     mediaOffloadBadgeEl = document.getElementById('StatusBarMediaOffload');
     qrBadgeEl = document.getElementById('StatusBarQr');
@@ -122,7 +234,7 @@ export function initStatusBar() {
 
     if (!statusBarEl) return;
 
-    for (const badge of [partitionBadgeEl, modeBadgeEl, permissionsBadgeEl, securityBadgeEl, mediaOffloadBadgeEl, qrBadgeEl, updateBadgeEl]) {
+    for (const badge of [partitionBadgeEl, modeBadgeEl, permissionsBadgeEl, sentinelBadgeEl, securityBadgeEl, mediaOffloadBadgeEl, qrBadgeEl, updateBadgeEl]) {
         if (!badge) continue;
         badge.tabIndex = 0;
         if (typeof badge.setAttribute === 'function') {
@@ -196,6 +308,42 @@ export function initStatusBar() {
                 window.toggleCertificateModal();
             }
         });
+    }
+
+    if (sentinelBadgeEl && typeof sentinelBadgeEl.addEventListener === 'function') {
+        sentinelBadgeEl.addEventListener('click', async (e) => {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            if (e && e.shiftKey) {
+                await cycleActiveWorkspaceSentinelPosture();
+                return;
+            }
+            if (state.sentinelEnabled && typeof window.openSecurityConsole === 'function') {
+                window.openSecurityConsole({ tab: 'scanner' });
+            } else if (typeof window.togglePreferencesView === 'function') {
+                window.togglePreferencesView();
+            }
+        });
+        sentinelBadgeEl.addEventListener('contextmenu', async (e) => {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            await cycleActiveWorkspaceSentinelPosture();
+        });
+    }
+
+    if (unsubscribeSentinelStatus) {
+        try { unsubscribeSentinelStatus(); } catch (_) {}
+        unsubscribeSentinelStatus = null;
+    }
+    if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.onSentinelStatusUpdated === 'function') {
+        const unsub = window.miseAPI.onSentinelStatusUpdated((status) => {
+            renderSentinelStatusBadge(status);
+        });
+        if (typeof unsub === 'function') {
+            unsubscribeSentinelStatus = unsub;
+        }
+    }
+    if (typeof window !== 'undefined') {
+        window.cycleActiveWorkspaceSentinelPosture = cycleActiveWorkspaceSentinelPosture;
     }
 
     // Attach click handler on permissions badge to toggle popover
@@ -652,6 +800,8 @@ export function updatePartitionBadge(workspaceName, isPrivate) {
     const key = privateProfile ? 'private' : `workspace:${ws}:${visual?.color}:${visual?.glyph}`;
     if (key === lastPartitionKey) return;
     lastPartitionKey = key;
+
+    syncSentinelStatusBadge(ws || 'Private', privateProfile);
 
     if (privateProfile) {
         partitionBadgeEl.innerHTML = '<i class="fa-solid fa-user-secret"></i><span class="status-badge-text">Private Profile</span>';

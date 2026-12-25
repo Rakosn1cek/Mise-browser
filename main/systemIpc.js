@@ -61,7 +61,9 @@ function registerSystemIpc(ipcMain, options = {}) {
     getUpdater().setMainWindowGetter(resolveWindow);
     require('./sentinel/ipc').registerSentinelIpc(ipcMain, {
         getSentinel: options.getSentinel,
-        loadBrowserConfig: config.loadBrowserConfig
+        loadBrowserConfig: config.loadBrowserConfig,
+        updateBrowserConfig: config.updateBrowserConfig,
+        getMainWindow: resolveWindow
     });
 
     registerGuestAssetsIpc(ipcMain);

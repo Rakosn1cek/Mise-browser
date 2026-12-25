@@ -12,16 +12,16 @@ Mise Sentinel runs **100% locally by default** and never claims a file is guaran
 
 ![Mise Sentinel Preferences Settings](/screenshots/sentinel-settings.webp)
 
-Mise Sentinel is **disabled by default** so users who do not need active payload inspection pay zero resource cost.
+Mise Sentinel is **enabled by default** (`sentinel_enabled: true`) with a lazy worker pool that incurs **zero CPU or RAM overhead when idle** (spawning only on the first scan and shutting down after 60 seconds of inactivity). You can turn it off at any time in Preferences:
 
 1. Open **Preferences** (`Ctrl + H` or `?`).
 2. Navigate to the **Sentinel** tab.
-3. Toggle **Mise Sentinel Security Suite** on.
-4. Enable any optional sub-features you require:
+3. Toggle **Mise Sentinel Security Suite** on or off.
+4. Enable any optional sub-features or workspace postures you require:
 
 | Setting | Config Key | Default | Private Mode Behaviour |
 | :--- | :--- | :--- | :--- |
-| **Mise Sentinel Security Suite** | `sentinel_enabled` | `false` | Allowed (local-only) |
+| **Mise Sentinel Security Suite** | `sentinel_enabled` | `true` | Allowed (local-only) |
 | **Auto-Quarantine Danger Verdicts** | `sentinel_auto_quarantine` | `false` | In-memory only (zero disk writes) |
 | **OS Antivirus Second Opinion** | `sentinel_os_av_enabled` | `false` | Allowed (ClamAV / Defender / Gatekeeper) |
 | **Hash-Only Reputation** | `sentinel_hash_reputation` | `false` | **Disabled** |
@@ -29,6 +29,8 @@ Mise Sentinel is **disabled by default** so users who do not need active payload
 | **Signed Rule & Hash Feed Updates** | `sentinel_signed_feeds` | `false` | **Disabled** |
 | **Pre-Click Risk Preview on Hover** | `sentinel_preclick_preview` | `false` | **Disabled** |
 | **Social Engineering & ClickFix Guard** | `sentinel_social_guard` | `false` | Allowed (local-only) |
+| **Workspace Security Postures** | `sentinel_workspace_postures` | `{}` | Private Mode always stays local-only |
+| **Status Bar Shield Pill** | `sentinel_status_badge` | `true` | Shown (`STD` / local-only) |
 
 See [Configuration Files](/reference/configuration) for full JSON schema details.
 
@@ -44,10 +46,21 @@ You can open the **Mise Sentinel Security Console** from anywhere in Mise Browse
 * **Preferences**: Click **Open Security Console** or **Open Quarantine Vault** under **Sentinel**.
 * **Right-Click Context Menu**: Right-click any HTTPS link on GitHub, GitLab, Codeberg, Gist, or Pastebin and choose **Scan Link with Mise Sentinel**.
 * **Download & Alert Badges**: Click **Open Report** on a download chip, **Inspect** on a clipboard warning notification, or **Inspect in Security Console** on a Pre-Click Risk Preview pill.
+* **Status Bar Shield Pill (`#StatusBarSentinel`)**: Left-click the shield pill in `#StatusBar` to open the Security Console, or Shift+Click / right-click to cycle the active workspace posture.
 
 ***
 
 ## 3. Step-by-Step Usage Guide
+
+### Workspace Security Postures & Status Bar Shield Pill
+Bind one of four security postures to each container workspace (`persist:workspace_<id>`) via the Workspace Dashboard (`Ctrl + Shift + W`), Shift+Clicking `#StatusBarSentinel`, or running `Cycle Active Workspace Sentinel Posture` in the Command Palette:
+
+* **`Standard` (`STD`)**: Balanced local Sentinel protection inheriting global Preferences.
+* **`Hardened / Banking` (`HARD`)**: Forces `sentinel_social_guard` and `sentinel_auto_quarantine` whilst disabling outbound Sentinel lookups.
+* **`Research / Triage` (`TRIAGE`)**: Forces `sentinel_social_guard` and `sentinel_preclick_preview` whilst keeping downloads unmoved for manual triage.
+* **`Engineering / Supply-Chain` (`ENG`)**: Prioritises package manifest auditing and code-host Pre-Click Risk Previews.
+
+In **Private Mode** (`MisePrivateProfile`), outbound network lookups (`preclickPreview`, `hashReputation`, `pkgIntel`, `signedFeeds`) and disk quarantine writes remain unconditionally disabled regardless of posture. You can also open the 3-tier selector (`Minimal / Off`, `Balanced Guard`, `Full Sentinel`) anytime via `Configure Mise Sentinel Protection Level` in the Command Palette.
 
 ### Scanning Pasted Scripts & Remote URLs
 1. Open the **Scanner** tab in the Security Console.

@@ -3,8 +3,20 @@
 
 'use strict';
 
+const {
+    POSTURE_DEFINITIONS,
+    POSTURE_ORDER,
+    isValidWorkspaceKey,
+    isValidPostureId,
+    getWorkspacePostureId,
+    resolveEffectiveSentinelPolicy
+} = require('./postures');
+const policy = require('../policy');
+
 const SENTINEL_CHANNELS = Object.freeze([
     'sentinel:get-status',
+    'sentinel:get-workspace-posture',
+    'sentinel:set-workspace-posture',
     'sentinel:scan-text',
     'sentinel:scan-file',
     'sentinel:scan-remote-url',
@@ -34,18 +46,126 @@ function assertSentinelEnabled(loadBrowserConfig) {
     }
 }
 
-function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
+function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBrowserConfig, getMainWindow } = {}) {
     if (!ipcMain || typeof getSentinel !== 'function') return;
 
-    ipcMain.handle('sentinel:get-status', async () => {
+    function bindWindowGetter() {
+        if (typeof getMainWindow !== 'function') return;
+        const s = getSentinel();
+        if (s && typeof s.setMainWindowGetter === 'function') {
+            s.setMainWindowGetter(getMainWindow);
+        }
+    }
+
+    function resolveContextPolicy(payload = {}) {
         const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
+        const workspace = payload && typeof payload.workspace === 'string' && payload.workspace
+            ? payload.workspace
+            : 'Workspace 1';
+        return {
+            cfg,
+            workspace,
+            effective: resolveEffectiveSentinelPolicy(cfg, workspace, {
+                isPrivate: Boolean(payload && payload.isPrivate),
+                partition: payload && typeof payload.partition === 'string' ? payload.partition : ''
+            })
+        };
+    }
+
+    function recordSocialOutcome(result) {
+        if (!result || (result.action !== 'clear' && result.action !== 'block' && result.action !== 'warn')) {
+            return;
+        }
+        const s = getSentinel();
+        if (s && typeof s.recordScanOutcome === 'function') {
+            s.recordScanOutcome(
+                { verdict: result.action === 'warn' ? 'caution' : 'danger' },
+                { blocked: result.action !== 'warn' }
+            );
+        }
+    }
+
+    ipcMain.handle('sentinel:get-status', async (event, payload = {}) => {
+        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
+        const workspace = payload && typeof payload.workspace === 'string' && payload.workspace
+            ? payload.workspace
+            : 'Workspace 1';
         if (!cfg || cfg.sentinel_enabled !== true) {
+            const posture = getWorkspacePostureId(cfg, workspace);
             return {
                 enabled: false,
+                workspace,
+                posture,
+                postureMeta: POSTURE_DEFINITIONS[posture],
+                postureOrder: POSTURE_ORDER,
+                postureDefinitions: POSTURE_DEFINITIONS,
+                statusBadgeEnabled: cfg ? cfg.sentinel_status_badge !== false : true,
+                sessionStats: { scanned: 0, cautioned: 0, blocked: 0, quarantined: 0 },
                 worker: { running: false, workerGeneration: 0, pendingCount: 0, cacheSize: 0 }
             };
         }
-        return getSentinel().getStatus();
+        bindWindowGetter();
+        const s = getSentinel();
+        if (s && typeof s.setActiveWorkspace === 'function' && payload && payload.workspace && !payload.isPrivate) {
+            s.setActiveWorkspace(payload.workspace);
+        }
+        return s.getStatus(payload);
+    });
+
+    ipcMain.handle('sentinel:get-workspace-posture', async (event, payload = {}) => {
+        const { workspace, effective } = resolveContextPolicy(payload);
+        return {
+            workspace,
+            posture: effective.posture,
+            postureMeta: effective.postureMeta,
+            effectivePolicy: effective,
+            managed: policy.isManagedKey('sentinel_workspace_postures')
+        };
+    });
+
+    ipcMain.handle('sentinel:set-workspace-posture', async (event, payload = {}) => {
+        const workspace = payload && typeof payload.workspace === 'string' ? payload.workspace.trim() : '';
+        const posture = payload && typeof payload.posture === 'string' ? payload.posture.trim() : '';
+        if (!isValidWorkspaceKey(workspace) || !isValidPostureId(posture)) {
+            return { success: false, reason: 'INVALID_INPUT' };
+        }
+        if (policy.isManagedKey('sentinel_workspace_postures')) {
+            return { success: false, reason: 'MANAGED_BY_POLICY' };
+        }
+        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
+        const existing = (cfg && cfg.sentinel_workspace_postures && typeof cfg.sentinel_workspace_postures === 'object' && !Array.isArray(cfg.sentinel_workspace_postures))
+            ? cfg.sentinel_workspace_postures
+            : {};
+        const nextMap = { ...existing, [workspace]: posture };
+        const updater = typeof updateBrowserConfig === 'function'
+            ? updateBrowserConfig
+            : require('../config').updateBrowserConfig;
+        const res = updater({ sentinel_workspace_postures: nextMap });
+        if (!res || res.success !== true) {
+            return { success: false, reason: 'UPDATE_REJECTED' };
+        }
+        const nextCfg = res.config || { ...cfg, sentinel_workspace_postures: nextMap };
+        const effective = resolveEffectiveSentinelPolicy(nextCfg, workspace, {
+            isPrivate: Boolean(payload && payload.isPrivate),
+            partition: payload && typeof payload.partition === 'string' ? payload.partition : ''
+        });
+        if (nextCfg.sentinel_enabled === true) {
+            bindWindowGetter();
+            const s = getSentinel();
+            if (s && typeof s.setActiveWorkspace === 'function' && workspace !== 'Private') {
+                s.setActiveWorkspace(workspace);
+            }
+            if (s && typeof s.emitStatusUpdate === 'function') {
+                s.emitStatusUpdate({ workspace });
+            }
+        }
+        return {
+            success: true,
+            workspace,
+            posture: effective.posture,
+            postureMeta: effective.postureMeta,
+            effectivePolicy: effective
+        };
     });
 
     ipcMain.handle('sentinel:scan-text', async (event, payload = {}) => {
@@ -99,18 +219,19 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
 
     ipcMain.handle('sentinel:preview-url', async (event, payload = {}) => {
         assertSentinelEnabled(loadBrowserConfig);
-        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
-        if (!cfg || cfg.sentinel_preclick_preview !== true) {
-            return { status: 'disabled', reason: 'PRECLICK_DISABLED' };
-        }
-        if (payload && (payload.isPrivate === true || payload.partition === 'MisePrivateProfile')) {
+        const { workspace, effective } = resolveContextPolicy(payload);
+        if (effective.isPrivate) {
             return { status: 'disabled', reason: 'PRIVATE_MODE' };
+        }
+        if (!effective.preclickPreview) {
+            return { status: 'disabled', reason: 'PRECLICK_DISABLED' };
         }
         const url = typeof payload.url === 'string' ? payload.url : '';
         if (!url) {
             return { status: 'skipped', reason: 'EMPTY_URL' };
         }
         return getSentinel().previewRemoteUrl(url, {
+            workspace,
             isPrivate: false,
             partition: typeof payload.partition === 'string' ? payload.partition : ''
         });
@@ -158,14 +279,16 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
 
     ipcMain.handle('sentinel:inspect-clipboard', async (event, payload = {}) => {
         assertSentinelEnabled(loadBrowserConfig);
-        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
-        if (!cfg || cfg.sentinel_social_guard !== true) {
+        const { effective } = resolveContextPolicy(payload);
+        if (!effective.socialGuard) {
             return { status: 'disabled', action: 'allow', findings: [] };
         }
         const guard = require('./socialGuard').getDefaultSocialGuard({
             scanText: (text, opts) => getSentinel().scanText(text, opts)
         });
-        return guard.evaluateClipboardWrite(payload);
+        const result = await guard.evaluateClipboardWrite(payload);
+        recordSocialOutcome(result);
+        return result;
     });
 
     ipcMain.handle('sentinel:allow-clipboard-copy', async (event, payload = {}) => {
@@ -179,14 +302,16 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
 
     ipcMain.handle('sentinel:inspect-credential-context', async (event, payload = {}) => {
         assertSentinelEnabled(loadBrowserConfig);
-        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
-        if (!cfg || cfg.sentinel_social_guard !== true) {
+        const { effective } = resolveContextPolicy(payload);
+        if (!effective.socialGuard) {
             return { status: 'disabled', action: 'allow', findings: [] };
         }
         const guard = require('./socialGuard').getDefaultSocialGuard({
             scanText: (text, opts) => getSentinel().scanText(text, opts)
         });
-        return guard.evaluateCredentialForm(payload);
+        const result = await guard.evaluateCredentialForm(payload);
+        recordSocialOutcome(result);
+        return result;
     });
 
     ipcMain.handle('sentinel:allow-social-origin', async (event, payload = {}) => {
@@ -200,14 +325,16 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig } = {}) {
 
     ipcMain.handle('sentinel:inspect-page-trap', async (event, payload = {}) => {
         assertSentinelEnabled(loadBrowserConfig);
-        const cfg = typeof loadBrowserConfig === 'function' ? loadBrowserConfig() : {};
-        if (!cfg || cfg.sentinel_social_guard !== true) {
+        const { effective } = resolveContextPolicy(payload);
+        if (!effective.socialGuard) {
             return { status: 'disabled', action: 'allow', findings: [] };
         }
         const guard = require('./socialGuard').getDefaultSocialGuard({
             scanText: (text, opts) => getSentinel().scanText(text, opts)
         });
-        return guard.evaluatePageTrap(payload);
+        const result = await guard.evaluatePageTrap(payload);
+        recordSocialOutcome(result);
+        return result;
     });
 }
 

@@ -45,10 +45,11 @@ import { openCertificateModal, closeCertificateModal, toggleCertificateModal, is
 import { toggleTaskManagerOverlay, openTaskManagerOverlay, closeTaskManagerOverlay } from '../overlays/taskManager.js';
 import { openSelectionTranslation, closeTranslationCard, isTranslationCardActive } from '../overlays/translationCard.js';
 import { openSecurityConsole, closeSecurityConsole, toggleSecurityConsole, openQuarantineVault } from '../overlays/securityConsole.js';
+import { openSentinelOnboarding, maybePromptSentinelOnboarding } from '../overlays/sentinelOnboarding.js';
 import { initBlockedDomainModalListener } from '../overlays/blockedDomainModal.js';
 import { initSearchEnginePreference } from '../overlays/searchEngine.js';
 import { initDownloadShelf } from '../downloads.js';
-import { initStatusBar, toggleStatusBar, setTargetUrl } from '../statusBar.js';
+import { initStatusBar, toggleStatusBar, setTargetUrl, syncSentinelStatusBadge } from '../statusBar.js';
 import { initPermissionsOverlay } from '../overlays/permissions.js';
 import { initClock } from '../clock.js';
 import { initWindowControls } from '../windowControls.js';
@@ -289,9 +290,19 @@ export async function initializeBrowser() {
     initPermissionsOverlay();
     initClock();
     initWindowControls(initialCfg);
-    state.sentinelEnabled = Boolean(initialCfg && initialCfg.sentinel_enabled === true);
+    state.sentinelEnabled = initialCfg ? initialCfg.sentinel_enabled !== false : true;
+    state.sentinelStatusBadge = initialCfg ? initialCfg.sentinel_status_badge !== false : true;
+    state.sentinelWorkspacePostures = (initialCfg && initialCfg.sentinel_workspace_postures && typeof initialCfg.sentinel_workspace_postures === 'object')
+        ? { ...initialCfg.sentinel_workspace_postures }
+        : {};
     state.sentinelPreclickPreview = Boolean(initialCfg && initialCfg.sentinel_preclick_preview === true);
     state.sentinelSocialGuard = Boolean(initialCfg && initialCfg.sentinel_social_guard === true);
+    const activeWs = state.sessionState?.current_workspace || 'Workspace 1';
+    syncSentinelStatusBadge(activeWs, activeWs === 'Private');
+    if (typeof window !== 'undefined') {
+        window.openSentinelOnboarding = openSentinelOnboarding;
+    }
+    maybePromptSentinelOnboarding(initialCfg);
     initBlockedDomainModalListener();
     restorePeekFromSession();
 

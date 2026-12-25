@@ -333,6 +333,27 @@ export const TOOLS_COMMANDS = [
             }
         }
     },
+    {
+        id: 'cycle-workspace-sentinel-posture',
+        title: 'Cycle Active Workspace Sentinel Posture',
+        desc: 'Switch active workspace between Standard, Hardened, Research, and Engineering postures',
+        details: 'Cycles the Mise Sentinel security posture bound to the current container workspace.',
+        category: 'Tools & Notes',
+        icon: 'fa-solid fa-shield-halved',
+        keywords: ['sentinel', 'posture', 'workspace', 'hardened', 'security', 'triage', 'engineering'],
+        isVisible: () => Boolean(state.sentinelEnabled),
+        action: () => window.cycleActiveWorkspaceSentinelPosture && window.cycleActiveWorkspaceSentinelPosture()
+    },
+    {
+        id: 'configure-sentinel-protection-tier',
+        title: 'Configure Mise Sentinel Protection Level',
+        desc: 'Choose Minimal / Off, Balanced Guard, or Full Sentinel protection',
+        details: 'Opens the 3-tier Mise Sentinel protection selector to enable, tune, or disable Sentinel.',
+        category: 'Tools & Notes',
+        icon: 'fa-solid fa-shield-halved',
+        keywords: ['sentinel', 'onboarding', 'protection', 'minimal', 'balanced', 'full', 'enable', 'disable'],
+        action: () => window.openSentinelOnboarding && window.openSentinelOnboarding()
+    },
 
     // User Scripts & Styles
     {

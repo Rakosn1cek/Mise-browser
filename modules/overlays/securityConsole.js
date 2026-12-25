@@ -6,6 +6,7 @@ import { focusActiveWebview } from '../utils.js';
 import { ensureOverlayMounted } from '../templateLoader.js';
 import { cancelSentinelPreclickPreview } from './sentinelPreview.js';
 import { dismissSocialGuardCard } from './sentinelSocialGuard.js';
+import { syncSentinelStatusBadge } from '../statusBar.js';
 
 const SEVERITY_WEIGHTS = { Critical: 60, High: 25, Medium: 10, Low: 5 };
 const CLEAN_MSG = 'No known threats or suspicious patterns detected.';
@@ -748,10 +749,13 @@ const SENTINEL_CHILD_TOGGLES = [
 export function syncSentinelPreferencesUI(cfg = {}) {
     const enabled = cfg.sentinel_enabled === true;
     state.sentinelEnabled = enabled;
+    state.sentinelStatusBadge = cfg.sentinel_status_badge !== false;
     state.sentinelPreclickPreview = cfg.sentinel_preclick_preview === true;
     state.sentinelSocialGuard = cfg.sentinel_social_guard === true;
     const master = document.getElementById('setting-sentinel-enabled');
     if (master) master.checked = enabled;
+    const badgeToggle = document.getElementById('setting-sentinel-status-badge');
+    if (badgeToggle) badgeToggle.checked = state.sentinelStatusBadge;
 
     for (let i = 0; i < SENTINEL_CHILD_TOGGLES.length; i += 1) {
         const [domId, key] = SENTINEL_CHILD_TOGGLES[i];
@@ -789,6 +793,18 @@ export function setupSentinelPreferenceControls() {
             if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
                 await window.miseAPI.updateBrowserSettings({ sentinel_enabled: enabled });
             }
+            syncSentinelStatusBadge();
+        };
+    }
+
+    const badgeToggle = document.getElementById('setting-sentinel-status-badge');
+    if (badgeToggle) {
+        badgeToggle.onchange = async () => {
+            state.sentinelStatusBadge = badgeToggle.checked;
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ sentinel_status_badge: badgeToggle.checked });
+            }
+            syncSentinelStatusBadge();
         };
     }
 

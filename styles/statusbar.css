@@ -725,3 +725,51 @@ body.light-mode .status-badge-update {
 body.light-mode .status-badge-update:hover {
     background: rgba(76, 175, 80, 0.25);
 }
+
+/* Mise Sentinel Posture Pill */
+.status-badge-sentinel {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg-main) 55%, transparent);
+    color: var(--text);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.status-badge-sentinel:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.status-badge-sentinel.sentinel-standard {
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--accent);
+}
+
+.status-badge-sentinel.sentinel-hardened {
+    border-color: rgba(158, 206, 106, 0.5);
+    color: #9ece6a;
+    background: rgba(158, 206, 106, 0.12);
+}
+
+.status-badge-sentinel.sentinel-research {
+    border-color: rgba(224, 175, 104, 0.5);
+    color: #e0af68;
+    background: rgba(224, 175, 104, 0.12);
+}
+
+.status-badge-sentinel.sentinel-engineering {
+    border-color: rgba(125, 207, 255, 0.5);
+    color: #7dcfff;
+    background: rgba(125, 207, 255, 0.12);
+}
+
+.status-badge-sentinel.sentinel-off {
+    opacity: 0.6;
+    color: var(--text);
+}
+
+.status-badge-sentinel.sentinel-alert {
+    border-color: rgba(247, 118, 142, 0.65);
+    color: #f7768e;
+    background: rgba(247, 118, 142, 0.14);
+}
