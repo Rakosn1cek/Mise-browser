@@ -38,7 +38,7 @@ const ZIP_BOMB_TOTAL_BYTES = 1024 * 1024 * 1024;
 const NODE_MODULES_RE = /(?:^|[\\/])node_modules[\\/]/i;
 const NATIVE_NODE_EXTENSIONS = new Set(['.node', '.so', '.dll', '.exe', '.dylib']);
 const NODE_INSTALL_SCRIPT_EXTENSIONS = new Set(['.sh', '.bash', '.bat', '.cmd', '.ps1']);
-const MANIFEST_BASENAMES = new Set(['package.json', 'requirements.txt', 'cargo.toml']);
+const MANIFEST_BASENAMES = new Set(['package.json', 'requirements.txt', 'cargo.toml', 'pkgbuild']);
 
 const SCRIPT_EXTENSIONS = new Set([
     '.js', '.mjs', '.cjs', '.ts', '.jsx',

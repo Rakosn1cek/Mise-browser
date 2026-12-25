@@ -6,6 +6,7 @@
 const path = require('node:path');
 const { analyseScript } = require('../scripts/index');
 const { scanPackagesForTyposquats } = require('./typosquat');
+const { analysePkgbuild, analyseAurInstall } = require('./pkgbuildParser');
 
 const LIFECYCLE_HOOKS = [
     'preinstall',
@@ -39,6 +40,8 @@ function detectManifestType(text, fileName = '') {
     if (base === 'requirements.txt' || base === 'constraints.txt' || /requirements.*\.txt$/.test(base)) {
         return 'requirements.txt';
     }
+    if (base === 'pkgbuild') return 'PKGBUILD';
+    if (base.endsWith('.install')) return 'aur-install';
 
     if (typeof text === 'string' && (!base || base === 'snippet.txt' || base === 'snippet.sh')) {
         const trimmed = text.trim();
@@ -47,6 +50,12 @@ function detectManifestType(text, fileName = '') {
         }
         if (/^\s*\[package\]/m.test(trimmed) && /^\s*\[(?:dev-|build-)?dependencies\]/m.test(trimmed)) {
             return 'Cargo.toml';
+        }
+        if (/^\s*pkgname=/m.test(trimmed) && /^\s*pkgver=/m.test(trimmed) && (/^\s*source(?:_[A-Za-z0-9_]+)?=\(/m.test(trimmed) || /^\s*package(?:_[A-Za-z0-9_]+)?\s*\(\)/m.test(trimmed))) {
+            return 'PKGBUILD';
+        }
+        if (/^\s*(?:pre|post)_(?:install|upgrade|remove)\s*\(\)/m.test(trimmed)) {
+            return 'aur-install';
         }
     }
 
@@ -453,6 +462,12 @@ function analyseManifest(text, { fileName = '' } = {}) {
     }
     if (manifestType === 'Cargo.toml') {
         return analyseCargoToml(text, { fileName: fileName || 'Cargo.toml' });
+    }
+    if (manifestType === 'PKGBUILD') {
+        return analysePkgbuild(text, { fileName: fileName || 'PKGBUILD' });
+    }
+    if (manifestType === 'aur-install') {
+        return analyseAurInstall(text, { fileName: fileName || 'package.install' });
     }
     return { manifestType: null, findings: [], decodedLayers: [], packages: [] };
 }
