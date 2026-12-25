@@ -121,7 +121,7 @@ function detectProfile(text, fileName = '') {
     if (/^\s*(const|let|var|export|import)\s+|^#!\/usr\/bin\/env\s+node/m.test(head)) {
         return 'javascript';
     }
-    if (/^\s*(@echo\s+off|setlocal\b)/im.test(head)) {
+    if (/^\s*(@echo\s+off|setlocal\b)/im.test(head) || /\b(?:createobject\s*\(|wscript\.shell|msxml2\.xmlhttp|strreverse\s*\()/i.test(head) || /(?:[A-Za-z0-9]\^){3,}[A-Za-z0-9]/.test(head)) {
         return 'batch';
     }
     if (/\bdo\s+shell\s+script\b|\bdisplay\s+dialog\b[^\n]*\bwith\s+hidden\s+answer\b|\bxattr\s+[^\n]*com\.apple\.quarantine\b/i.test(head)) {

@@ -9,6 +9,7 @@ const { analyseJsAst, extractHtmlScripts } = require('./ast/jsAst');
 const { analyseShellAst } = require('./ast/shellAst');
 const { analysePowerShellAst } = require('./ast/powershellAst');
 const { analysePythonAst } = require('./ast/pythonAst');
+const { analyseWindowsScript } = require('./ast/windowsScriptAst');
 const { analyseMacOsScript } = require('../dissectors/macos');
 const { deobfuscateLayers } = require('./deobfuscator');
 const { evaluateKillChain } = require('./killChain');
@@ -36,6 +37,8 @@ function runAstByProfile(text, profileName) {
             return mergeAstPair(analyseShellAst(text), analyseMacOsScript(text));
         case 'powershell':
             return analysePowerShellAst(text);
+        case 'batch':
+            return analyseWindowsScript(text);
         case 'python':
             return analysePythonAst(text);
         default:
