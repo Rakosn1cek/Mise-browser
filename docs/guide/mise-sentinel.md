@@ -12,10 +12,10 @@ Mise Sentinel runs **100% locally by default** and never claims a file is guaran
 
 Use the sub-pages below to explore each area of Mise Sentinel without wading through a single long manual:
 
-* **[Scanning, AST Sandbox & Dissectors](/guide/sentinel-scanning-and-dissectors)**: Script/URL scanner, Pre-Click Risk Preview, Attack Narrative, bounded AST Sandbox, macOS & Windows dissectors, and Quarantine Vault.
+* **[Scanning, AST Sandbox & Dissectors](/guide/sentinel-scanning-and-dissectors)**: Script/URL scanner, Pre-Click Risk Preview, Attack Narrative, bounded AST Sandbox, macOS & Windows dissectors, Quarantine Vault, and Local CDR Download Sanitiser.
 * **[DevShield & Supply-Chain](/guide/sentinel-devshield)**: `package.json`, `requirements.txt`, `Cargo.toml`, Arch Linux AUR `PKGBUILD` & `.install` auditing, GitHub/GitLab `SHA256SUMS` verification, and UserScript Pre-Flight AST auditing.
 * **[Social Guard & Form-Skimmer](/guide/sentinel-social-guard)**: ClickFix clipboard guard, lookalike credential guard, BitB/scareware trap detector, download synergy, and live form-skimmer heuristic.
-* **[Signed Feeds & Community](/guide/sentinel-feeds-and-community)**: Feed Audit tab, PII-scrubbed candidate submission, and the automated Ed25519 signed feed pipeline.
+* **[Signed Feeds & Community](/guide/sentinel-feeds-and-community)**: Feed Audit tab, PII-scrubbed candidate submission, exportable Audit Receipts, and the automated Ed25519 signed feed pipeline.
 
 ***
 

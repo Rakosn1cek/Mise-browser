@@ -75,7 +75,18 @@ Sentinel inspects macOS and Windows infection containers and scripts 100% locall
 
 * Downloads rated `Danger` with **Auto-Quarantine** enabled are atomically moved to `~/.config/mise-browser/quarantine/` with `0o700`/`0o600` permissions and executable bits stripped.
 * In Private Mode (`MisePrivateProfile`), quarantine remains strictly in memory with zero disk writes.
-* Use the **Quarantine Vault** tab to **Inspect Report**, **Restore to Downloads** (with confirmation), or **Delete Permanently**.
+* Use the **Quarantine Vault** tab to **Inspect Report**, **Restore to Downloads** (with confirmation), **Sanitise Clean Copy** (for supported image/SVG/PDF formats), or **Delete Permanently**.
+
+***
+
+## 7. Local CDR Download Sanitiser
+
+Mise Sentinel includes a zero-dependency local Content Disarm and Reconstruction (CDR) sanitiser (`main/sentinel/cdr/sanitiser.js`) that strips active payloads and hidden metadata into an atomic `0o600` `.clean.<ext>` copy without mutating the original or quarantined file:
+
+* **Images (JPEG, PNG, WebP)**: Strips EXIF, GPS, XMP, and comment/text chunks (`APP1`..`APP15`/`COM`, `eXIf`/`tEXt`/`iTXt`/`zTXt`/`tIME`, `EXIF`/`XMP `) plus trailing polyglot bytes, and clears `VP8X` metadata flags.
+* **SVG**: Performs multi-pass disarming of `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<!DOCTYPE>`, `<!ENTITY>`, inline `on*` event handlers, `javascript:`/`vbscript:`/`data:` URIs, and CSS `@import` rules while preserving vector geometry.
+* **PDF**: Performs byte-preserving, equal-length key neutralisation for `/JavaScript`, `/JS`, `/OpenAction`, `/Launch`, `/AA`, `/RichMedia`, `/SubmitForm`, `/ImportData`, and `/EmbeddedFile` so `xref` byte offsets remain intact.
+* **Where to Trigger**: Click **Sanitise Copy** on supported download chips or **Sanitise Clean Copy** in the **Quarantine Vault** tab (Private Mode requires explicit user confirmation before writing to disk).
 
 ***
 

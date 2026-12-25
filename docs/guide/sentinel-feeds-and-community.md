@@ -27,6 +27,15 @@ Mise Sentinel keeps threat definitions up to date using Ed25519-signed manifests
 
 ***
 
+## 4. Exportable PII-Scrubbed Audit Receipts
+
+From the Security Console **Report** tab, click **Copy Receipt (MD)** or **Export Receipt (JSON)** (`mise-sentinel-audit-receipt-v1`) to generate a shareable incident summary for bug trackers or compliance tickets:
+
+* Reuses `scrubPiiText` and `scrubSensitiveUrl` to redact home paths, usernames, email addresses, SSH keys, Bearer tokens, and API tokens automatically.
+* Excludes raw `decodedLayers` payload bodies, masks the workspace name in Private Mode (`Private`, omitting `remoteUrl`), and performs zero automatic disk writes.
+
+***
+
 ## Related Sentinel Pages
 
 * [Overview & Setup](/guide/mise-sentinel)

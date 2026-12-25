@@ -115,8 +115,10 @@ Static AST rules can be evaded by runtime-concatenated strings (such as `'fe' + 
 ### F. Active Quarantine Vault
 1. Downloads flagged as `Danger` with **Auto-Quarantine** enabled are atomically moved to `~/.config/mise-browser/quarantine/` with `0o700`/`0o600` permissions and executable bits stripped.
 2. In **Private Mode** (`MisePrivateProfile`), quarantine stays strictly in memory with zero disk writes.
-3. Open the **Quarantine Vault** tab to **Inspect Report**, **Restore to Downloads** (with explicit confirmation), or **Delete Permanently**.
+3. Open the **Quarantine Vault** tab to **Inspect Report**, **Restore to Downloads** (with explicit confirmation), **Sanitise Clean Copy**, or **Delete Permanently**.
 4. Attempting to open a `Danger` download from the download shelf requires explicit confirmation via **Open Anyway**.
+5. **Local CDR Download Sanitiser (`main/sentinel/cdr/sanitiser.js`)**: Zero-dependency local sanitisation for JPEG, PNG, WebP, SVG, and PDF files (triggered via **Sanitise Copy** on download chips or **Sanitise Clean Copy** in the Quarantine Vault) writes an atomic `0o600` `.clean.<ext>` copy without modifying the original file.
+6. **Exportable Audit Receipts (`main/sentinel/receipts.js`)**: Use **Copy Receipt (MD)** or **Export Receipt (JSON)** in the **Report** tab to export a PII-scrubbed incident summary (`mise-sentinel-audit-receipt-v1`) with raw `decodedLayers` bodies excluded and Private Mode context masked.
 
 ### G. Community Rule Intelligence Network (Feed Audit & Candidate Export)
 1. Open the **Feed Audit** tab in the Security Console to inspect every locally installed signed community rule alongside its full provenance metadata (`id`, `author`, `createdAt`, `description`, `category`, `falsePositiveNotes`, `testVectors`, and `signature`).
