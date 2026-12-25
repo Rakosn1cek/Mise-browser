@@ -127,6 +127,12 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
     assert(readmeContent.includes(`Download Packages (v${pkg.version})`), 'README must reflect current package version');
     assert(readmeContent.includes(`Latest Release**: [**v${pkg.version}**]`), 'README latest release badge must match package version');
 
+    const downloadsContent = fs.readFileSync(path.join(rootDir, 'docs', 'downloads.md'), 'utf8');
+    assert(downloadsContent.includes(`/download/v${pkg.version}/Mise.Browser-${pkg.version}-arm64.dmg`), 'downloads.md must keep -arm64 DMG URL');
+    assert(downloadsContent.includes(`/download/v${pkg.version}/Mise.Browser-${pkg.version}-arm64-mac.zip`), 'downloads.md must keep -arm64 ZIP URL');
+    assert(!downloadsContent.includes(`/download/v${pkg.version}/Mise.Browser-${pkg.version}.dmg`), 'downloads.md must not strip -arm64 from DMG URL');
+    assert(!downloadsContent.includes(`/download/v${pkg.version}/Mise.Browser-${pkg.version}-mac.zip`), 'downloads.md must not strip -arm64 from ZIP URL');
+
     console.log('✓ Version synchronisation automation verified');
 }
 
