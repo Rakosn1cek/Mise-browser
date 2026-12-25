@@ -8,6 +8,14 @@ Welcome to the Mise Browser technical publication, featuring architectural essay
 
 Commentary on browser culture, trust models, security realities, and deliberate software craftsmanship.
 
+### [Local-First Browser Security vs. Cloud Safe Browsing: Why Threat Analysis Belongs on Your Machine](./local-first-browser-security.md)
+
+Why mainstream cloud reputation checks trade user privacy for convenience, why opaque "AI security" banners mislead users, and how Mise Sentinel delivers deterministic, zero-telemetry defence locally.
+
+`Perspectives` · `Browser Security` · `Mise Sentinel` · `Privacy Architecture` · `Mise Browser`
+
+---
+
 ### [The Vault Inside the Attack Surface: Why Mise Deliberately Has No Built-In Password Manager](./why-mise-has-no-password-manager.md)
 
 Why storing credentials inside the software that executes untrusted web code is an architectural contradiction, how infostealers and invisible form scrapers exploit in-browser vaults, and why Mise pairs with dedicated external managers instead.
@@ -37,6 +45,14 @@ Why mainstream browsers pushed DoH to centralise query routing, the persistent m
 Deep dives into the most challenging bugs, feature failures, and architectural lessons encountered during the development of Mise Browser.
 
 Each chronicle follows the development anatomy: **Problem** → **Attempted Solution** → **The Bug / Fail** → **The Architectural Fix**.
+
+### [Building a Zero-Execution JavaScript Sandbox Without node:vm](./zero-execution-js-sandbox.md)
+
+How string concatenation and dynamic `Function` assembly evade static AST scanners, why Node.js `node:vm` is a broken security boundary, and how Mise Sentinel evaluates untrusted scripts inside a zero-execution ESTree interpreter.
+
+`Security Architecture` · `AST Analysis` · `Worker Threads` · `Mise Sentinel` · `Mise Browser`
+
+---
 
 ### [Why Mise Will Not Add Horizontal Tabs: Defending a Single, Clean Layout](./why-mise-will-not-add-horizontal-tabs.md)
 
