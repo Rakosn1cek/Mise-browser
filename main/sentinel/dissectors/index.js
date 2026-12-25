@@ -6,6 +6,8 @@
 const { dissectBinary } = require('./binary');
 const { dissectDocument, isOoxmlZip } = require('./documents');
 const { dissectArchive } = require('./archives');
+const { dissectMacOsContainer } = require('./macos');
+const { dissectWindowsContainer } = require('./windowsContainers');
 const { evaluateKillChain } = require('../scripts/killChain');
 
 const NATIVE_BIN_FORMATS = new Set(['elf', 'appimage', 'pe', 'macho', 'desktop', 'lnk']);
@@ -66,6 +68,20 @@ function dissectBuffer(buffer, { fileName = '' } = {}) {
                 mergeResults(findings, decodedLayers, seenKeys, arcRes);
                 Object.assign(metadata, arcRes.metadata);
                 format = binRes.format === 'polyglot' ? `${arcRes.format}+polyglot` : arcRes.format;
+            } else {
+                const macRes = dissectMacOsContainer(buf, { fileName });
+                if (macRes.format !== 'unknown') {
+                    mergeResults(findings, decodedLayers, seenKeys, macRes);
+                    Object.assign(metadata, macRes.metadata);
+                    format = binRes.format === 'polyglot' ? `${macRes.format}+polyglot` : macRes.format;
+                } else {
+                    const winRes = dissectWindowsContainer(buf, { fileName });
+                    if (winRes.format !== 'unknown') {
+                        mergeResults(findings, decodedLayers, seenKeys, winRes);
+                        Object.assign(metadata, winRes.metadata);
+                        format = binRes.format === 'polyglot' ? `${winRes.format}+polyglot` : winRes.format;
+                    }
+                }
             }
         }
     }

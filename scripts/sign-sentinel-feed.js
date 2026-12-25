@@ -59,6 +59,45 @@ function runKeygen(flags) {
     console.log(pubPem.trim());
 }
 
+/**
+ * Validate rules (when present) and sign a Sentinel feed manifest with Ed25519.
+ * @param {object} manifest
+ * @param {string} privPem
+ * @returns {{ formatted: string, sigBase64: string, verified: boolean }}
+ */
+function signFeedManifest(manifest, privPem) {
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+        throw new Error('Manifest must be a JSON object.');
+    }
+
+    if (Array.isArray(manifest.rules) && manifest.rules.length > 0) {
+        const yara = new YaraEngine();
+        yara.loadRuleSet({
+            version: String(manifest.version || '1'),
+            rules: manifest.rules
+        });
+        if (yara.errors.length > 0) {
+            const detail = yara.errors.map((e) => `${e.ruleId || 'unknown'}: ${e.error}`).join('; ');
+            throw new Error(`Invalid YARA rules in feed: ${detail}`);
+        }
+        yara.compile();
+    }
+
+    const formatted = JSON.stringify(manifest, null, 2);
+    const bytes = Buffer.from(formatted, 'utf8');
+    const privateKey = crypto.createPrivateKey(privPem);
+    const publicKey = crypto.createPublicKey(privateKey);
+
+    const sigBuf = crypto.sign(null, bytes, privateKey);
+    const sigBase64 = sigBuf.toString('base64');
+    const verified = crypto.verify(null, bytes, publicKey, sigBuf);
+    if (!verified) {
+        throw new Error('Self-verification of signed feed failed.');
+    }
+
+    return { formatted, sigBase64, verified };
+}
+
 function runSign(flags) {
     const inPath = flags.in ? path.resolve(flags.in) : '';
     const keyPath = flags.key ? path.resolve(flags.key) : '';
@@ -69,28 +108,8 @@ function runSign(flags) {
 
     const rawInput = fs.readFileSync(inPath, 'utf8');
     const manifest = JSON.parse(rawInput);
-    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
-        throw new Error('Manifest must be a JSON object.');
-    }
-
-    if (Array.isArray(manifest.rules)) {
-        const yara = new YaraEngine();
-        yara.loadRuleSet(manifest.rules);
-        yara.compile();
-    }
-
-    const formatted = JSON.stringify(manifest, null, 2);
-    const bytes = Buffer.from(formatted, 'utf8');
     const privPem = fs.readFileSync(keyPath, 'utf8');
-    const privateKey = crypto.createPrivateKey(privPem);
-    const publicKey = crypto.createPublicKey(privateKey);
-
-    const sigBuf = crypto.sign(null, bytes, privateKey);
-    const sigBase64 = sigBuf.toString('base64');
-    const verified = crypto.verify(null, bytes, publicKey, sigBuf);
-    if (!verified) {
-        throw new Error('Self-verification of signed feed failed.');
-    }
+    const { formatted, sigBase64, verified } = signFeedManifest(manifest, privPem);
 
     fs.mkdirSync(outDir, { recursive: true, mode: 0o755 });
     const feedOut = path.join(outDir, 'sentinel-feed.json');
@@ -116,4 +135,13 @@ function main() {
     process.exitCode = 1;
 }
 
-main();
+if (require.main === module) {
+    main();
+}
+
+module.exports = {
+    parseArgs,
+    runKeygen,
+    signFeedManifest,
+    runSign
+};

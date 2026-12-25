@@ -27,7 +27,6 @@ body.sidebar-alpha {
     flex-direction: column;
     background-color: var(--bg-main);
     overflow: hidden;
-    transition: margin-left 0.22s cubic-bezier(0.2, 0, 0, 1);
 }
 
 #webview-container {

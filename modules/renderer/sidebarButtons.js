@@ -56,7 +56,7 @@ export const SIDEBAR_BUTTON_CATALOG = [
         domId: 'pin-sidebar-btn',
         label: 'Pin / Auto-Collapse Sidebar',
         icon: 'fa-solid fa-thumbtack',
-        title: 'Pin / Auto-Collapse Sidebar (Ctrl+Shift+Z)',
+        title: 'Pin / Auto-Collapse Sidebar',
         defaultStrip: 'bottom',
         hint: 'Pin sidebar open or auto-collapse'
     },
@@ -165,7 +165,7 @@ export const SIDEBAR_BUTTON_CATALOG = [
         domId: 'zen-mode-btn',
         label: 'Toggle Zen Mode',
         icon: 'fa-solid fa-expand',
-        title: 'Toggle Zen Mode (z)',
+        title: 'Toggle Zen Mode (Ctrl+Shift+Z / z)',
         defaultStrip: 'available',
         hint: 'Hide sidebar for distraction-free view'
     },

@@ -79,7 +79,7 @@ const ACTION_METADATA = {
     'find-previous': { label: 'Find Previous Match', category: 'Web Interaction' },
     'toggle-devtools': { label: 'Toggle Active Webview DevTools', category: 'Web Interaction' },
     'toggle-notes': { label: 'Open Quick Notes Overlay', category: 'Navigation & Workspaces' },
-    'toggle-zen-mode': { label: 'Toggle Sidebar Expansion (Expand/Collapse)', category: 'Navigation & Workspaces' },
+    'toggle-zen-mode': { label: 'Toggle Zen Mode (Hide / Show Sidebar)', category: 'Navigation & Workspaces' },
     'set-quickmark': { label: 'Set Quickmark', category: 'Web Interaction' },
     'jump-quickmark': { label: 'Jump to Quickmark', category: 'Web Interaction' },
     'add-bookmark': { label: 'Add Current Page to Bookmarks', category: 'Web Interaction' },

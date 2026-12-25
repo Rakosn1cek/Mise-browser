@@ -7,6 +7,7 @@ const { isLocalOrPrivateHost } = require('./urlUtils');
 const { isValidDoHUrl } = require('./dohResolver');
 const policy = require('./policy');
 const preferencesLock = require('./preferencesLock');
+const { validateWorkspacePosturesMap } = require('./sentinel/postures');
 
 const DEFAULT_THEME_COLORS = {
     dark: {
@@ -96,6 +97,7 @@ const DEFAULT_CONFIG = {
     show_clock: true,
     clock_format: 'datetime',
     theme_colors: { ...DEFAULT_THEME_COLORS },
+    seasonal_theme: 'auto',
     enable_diagnostics: false,
     show_window_controls: false,
     external_notes_command: '',
@@ -123,7 +125,7 @@ const DEFAULT_CONFIG = {
     translation_target_language: 'en',
     translation_api_key: '',
     translation_warning_acknowledged: false,
-    sentinel_enabled: false,
+    sentinel_enabled: true,
     sentinel_auto_quarantine: false,
     sentinel_os_av_enabled: false,
     sentinel_hash_reputation: false,
@@ -131,12 +133,16 @@ const DEFAULT_CONFIG = {
     sentinel_signed_feeds: false,
     sentinel_preclick_preview: false,
     sentinel_social_guard: false,
-    sentinel_muted_rules: []
+    sentinel_muted_rules: [],
+    sentinel_workspace_postures: {},
+    sentinel_status_badge: true,
+    sentinel_onboarding_seen: false
 };
 
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
 const VALID_STARTUP_BEHAVIORS = new Set(['restore', 'dashboard', 'new-tab']);
 const VALID_ADDRESS_BAR_POSITIONS = new Set(['bottom', 'top', 'sidebar']);
+const VALID_SEASONAL_THEMES = new Set(['auto', 'christmas', 'off']);
 const SIDEBAR_WIDTH_MIN = 180;
 const SIDEBAR_WIDTH_MAX = 420;
 const SIDEBAR_WIDTH_DEFAULT = 260;
@@ -292,6 +298,9 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             address_bar_position: VALID_ADDRESS_BAR_POSITIONS.has(parsed.address_bar_position)
                 ? parsed.address_bar_position
                 : DEFAULT_CONFIG.address_bar_position,
+            seasonal_theme: VALID_SEASONAL_THEMES.has(parsed.seasonal_theme)
+                ? parsed.seasonal_theme
+                : DEFAULT_CONFIG.seasonal_theme,
             sidebar_width: clampSidebarWidth(parsed.sidebar_width),
             sidebar_buttons: normaliseSidebarButtons(parsed.sidebar_buttons),
             switch_to_link_tab: typeof parsed.switch_to_link_tab === 'boolean' ? parsed.switch_to_link_tab : true,
@@ -315,6 +324,12 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
                 : DEFAULT_CONFIG.translation_target_language,
             translation_api_key: typeof parsed.translation_api_key === 'string' ? parsed.translation_api_key.trim().slice(0, 256) : '',
             translation_warning_acknowledged: typeof parsed.translation_warning_acknowledged === 'boolean' ? parsed.translation_warning_acknowledged : false,
+            sentinel_workspace_postures: (() => {
+                const res = validateWorkspacePosturesMap(parsed.sentinel_workspace_postures);
+                return res.valid ? res.value : {};
+            })(),
+            sentinel_status_badge: typeof parsed.sentinel_status_badge === 'boolean' ? parsed.sentinel_status_badge : true,
+            sentinel_onboarding_seen: typeof parsed.sentinel_onboarding_seen === 'boolean' ? parsed.sentinel_onboarding_seen : false,
             theme_colors: {
                 dark: { ...DEFAULT_THEME_COLORS.dark, ...(parsed.theme_colors?.dark || {}) },
                 light: { ...DEFAULT_THEME_COLORS.light, ...(parsed.theme_colors?.light || {}) }
@@ -663,6 +678,15 @@ function validateConfigPatch(patch, options = {}) {
                 break;
             }
 
+            case 'seasonal_theme': {
+                if (typeof val === 'string' && VALID_SEASONAL_THEMES.has(val)) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
             case 'sidebar_width': {
                 if (typeof val === 'number' && Number.isFinite(val)) {
                     clean[key] = clampSidebarWidth(val);
@@ -803,9 +827,21 @@ function validateConfigPatch(patch, options = {}) {
             case 'sentinel_pkg_intel':
             case 'sentinel_signed_feeds':
             case 'sentinel_preclick_preview':
-            case 'sentinel_social_guard': {
+            case 'sentinel_social_guard':
+            case 'sentinel_status_badge':
+            case 'sentinel_onboarding_seen': {
                 if (typeof val === 'boolean') {
                     clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'sentinel_workspace_postures': {
+                const res = validateWorkspacePosturesMap(val);
+                if (res.valid) {
+                    clean[key] = res.value;
                 } else {
                     rejected.push(key);
                 }
@@ -1145,6 +1181,7 @@ module.exports = {
     DEFAULT_SIDEBAR_BUTTONS,
     VALID_SIDEBAR_BUTTON_IDS,
     DEFAULT_CONFIG,
+    VALID_SEASONAL_THEMES,
     SIDEBAR_WIDTH_MIN,
     SIDEBAR_WIDTH_MAX,
     SIDEBAR_WIDTH_DEFAULT,

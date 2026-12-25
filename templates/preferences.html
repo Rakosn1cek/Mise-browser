@@ -471,6 +471,19 @@
                                     </label>
                                 </div>
 
+                                <!-- Seasonal Visuals -->
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Seasonal Visuals</span>
+                                        <span class="setting-desc">Display seasonal sidebar accents (such as the Christmas logo hat and snowflakes when sidebar opacity is below 100%).</span>
+                                    </div>
+                                    <select id="setting-seasonal-theme" class="settings-select">
+                                        <option value="auto">Auto (by date)</option>
+                                        <option value="christmas">Christmas</option>
+                                        <option value="off">Off</option>
+                                    </select>
+                                </div>
+
                                 <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px;">
                                     <button id="setting-reset-theme-btn" class="settings-action-btn" style="background-color: transparent; border: 1px solid var(--border); color: var(--text); padding: 8px 16px; border-radius: 4px; cursor: pointer;">
                                         Reset Colours to Default
@@ -877,6 +890,31 @@
                                                 <input type="checkbox" id="setting-sentinel-social-guard" disabled>
                                                 <span class="toggle-slider"></span>
                                             </label>
+                                        </div>
+                                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                                            <div class="setting-info">
+                                                <span class="setting-label">Show Sentinel Shield Pill in Status Bar</span>
+                                                <span class="setting-desc">Displays the active workspace posture and session blocked threat count in the bottom status bar.</span>
+                                            </div>
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="setting-sentinel-status-badge">
+                                                <span class="toggle-slider"></span>
+                                            </label>
+                                        </div>
+                                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                            <div class="setting-info">
+                                                <span class="setting-label">Workspace Security Posture <span id="setting-sentinel-posture-workspace" class="slider-val-badge" style="margin-left: 6px; font-size: 11px;">Workspace 1</span></span>
+                                                <span class="setting-desc" id="setting-sentinel-posture-desc">Choose the Sentinel protection posture for the active workspace.</span>
+                                            </div>
+                                            <div style="display: flex; align-items: center; gap: 8px;">
+                                                <select id="setting-sentinel-workspace-posture" class="settings-select" aria-label="Workspace Security Posture" disabled>
+                                                    <option value="standard">Standard (STD)</option>
+                                                    <option value="hardened">Hardened / Banking (HARD)</option>
+                                                    <option value="research">Research / Triage (TRIAGE)</option>
+                                                    <option value="engineering">Engineering / Supply-Chain (ENG)</option>
+                                                </select>
+                                                <button type="button" id="setting-sentinel-cycle-posture-btn" class="settings-action-btn" title="Cycle to the next Sentinel posture" disabled>Cycle</button>
+                                            </div>
                                         </div>
                                         <div style="padding-left: 14px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 8px;">
                                             <span class="setting-label" style="font-size: 12px;">Sentinel Online Checks (Off by Default, Disabled in Private Mode)</span>

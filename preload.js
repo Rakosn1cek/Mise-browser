@@ -221,7 +221,9 @@ contextBridge.exposeInMainWorld('miseAPI', {
     translateText: (text, targetLang) => ipcRenderer.invoke('mise:translate-text', { text, targetLang }),
     getTranslationConfig: () => ipcRenderer.invoke('mise:get-translation-config'),
     fetchPartitionFavicon: (url, partition) => ipcRenderer.invoke('fetch-partition-favicon', { url, partition }),
-    sentinelGetStatus: () => ipcRenderer.invoke('sentinel:get-status'),
+    sentinelGetStatus: (payload) => ipcRenderer.invoke('sentinel:get-status', payload),
+    sentinelGetWorkspacePosture: (payload) => ipcRenderer.invoke('sentinel:get-workspace-posture', payload),
+    sentinelSetWorkspacePosture: (payload) => ipcRenderer.invoke('sentinel:set-workspace-posture', payload),
     sentinelScanText: (payload) => ipcRenderer.invoke('sentinel:scan-text', payload),
     sentinelDetonateText: (payload) => ipcRenderer.invoke('sentinel:detonate-text', payload),
     sentinelGetFeedAudit: () => ipcRenderer.invoke('sentinel:feed-audit'),
@@ -232,6 +234,8 @@ contextBridge.exposeInMainWorld('miseAPI', {
     sentinelListQuarantine: () => ipcRenderer.invoke('sentinel:quarantine-list'),
     sentinelRestoreQuarantine: (payload) => ipcRenderer.invoke('sentinel:quarantine-restore', payload),
     sentinelDeleteQuarantine: (payload) => ipcRenderer.invoke('sentinel:quarantine-delete', payload),
+    sentinelSanitiseFile: (payload) => ipcRenderer.invoke('sentinel:sanitise-file', payload),
+    sentinelExportAuditReceipt: (payload) => ipcRenderer.invoke('sentinel:export-audit-receipt', payload),
     sentinelConfirmOpen: (payload) => ipcRenderer.invoke('sentinel:confirm-open', payload),
     sentinelGetDownloadReport: (payload) => ipcRenderer.invoke('sentinel:get-download-report', payload),
     sentinelPreflightLocalDocument: (payload) => ipcRenderer.invoke('sentinel:preflight-local-document', payload),
@@ -242,6 +246,7 @@ contextBridge.exposeInMainWorld('miseAPI', {
     sentinelInspectPageTrap: (payload) => ipcRenderer.invoke('sentinel:inspect-page-trap', payload),
     onSentinelDownloadScan: (callback) => ipcRenderer.on('sentinel-download-scan', (_event, data) => callback(data)),
     onSentinelClipboardWarning: (callback) => ipcRenderer.on('sentinel-clipboard-warning', (_event, data) => callback(data)),
-    onSentinelOpenBlocked: (callback) => ipcRenderer.on('sentinel-open-blocked', (_event, data) => callback(data))
+    onSentinelOpenBlocked: (callback) => ipcRenderer.on('sentinel-open-blocked', (_event, data) => callback(data)),
+    onSentinelStatusUpdated: (callback) => ipcRenderer.on('sentinel-status-updated', (_event, data) => callback(data))
 });
 

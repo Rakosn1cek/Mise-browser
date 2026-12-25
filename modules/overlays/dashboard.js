@@ -5,6 +5,7 @@ import { transferTab } from '../tabTransfer.js';
 import { ensureOverlayMounted, mountOverlaySync } from '../templateLoader.js';
 import { setupWorkspaceListeners, fetchWorkspaceCookieCounts, purgeWorkspaceCookies } from '../renderer/workspaceController.js';
 import { resolveWorkspaceVisual, validateAccentColor, sanitizeGlyph, TOKYO_NIGHT_PALETTE, DEFAULT_ACCENT_COLOR } from '../workspaceVisuals.js';
+import { syncSentinelStatusBadge } from '../statusBar.js';
 
 let currentDialogMode = 'create';
 let renameTargetWorkspace = '';
@@ -285,6 +286,52 @@ export function buildDashboardTree(anchorWsName = null) {
         actionsDiv.style.gap = '6px';
 
         if (!isPrivate) {
+            const postureSelect = document.createElement('select');
+            postureSelect.className = 'dashboard-posture-select';
+            postureSelect.title = 'Mise Sentinel Security Posture';
+            postureSelect.setAttribute('aria-label', `Sentinel posture for ${wsName}`);
+            postureSelect.style.background = 'var(--bg-main)';
+            postureSelect.style.color = 'var(--text)';
+            postureSelect.style.border = '1px solid var(--border)';
+            postureSelect.style.borderRadius = '4px';
+            postureSelect.style.fontSize = '11px';
+            postureSelect.style.padding = '1px 4px';
+            const postureChoices = [
+                ['standard', 'STD'],
+                ['hardened', 'HARD'],
+                ['research', 'TRIAGE'],
+                ['engineering', 'ENG']
+            ];
+            const currentPosture = (state.sentinelWorkspacePostures && state.sentinelWorkspacePostures[wsName]) || 'standard';
+            for (let pi = 0; pi < postureChoices.length; pi += 1) {
+                const opt = document.createElement('option');
+                opt.value = postureChoices[pi][0];
+                opt.textContent = postureChoices[pi][1];
+                if (postureChoices[pi][0] === currentPosture) opt.selected = true;
+                postureSelect.appendChild(opt);
+            }
+            postureSelect.addEventListener('click', (e) => e.stopPropagation());
+            postureSelect.addEventListener('mousedown', (e) => e.stopPropagation());
+            postureSelect.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') e.stopPropagation();
+            });
+            postureSelect.addEventListener('change', async () => {
+                const nextPosture = postureSelect.value;
+                if (window.miseAPI && typeof window.miseAPI.sentinelSetWorkspacePosture === 'function') {
+                    const res = await window.miseAPI.sentinelSetWorkspacePosture({ workspace: wsName, posture: nextPosture });
+                    if (res && res.success) {
+                        if (!state.sentinelWorkspacePostures) state.sentinelWorkspacePostures = {};
+                        state.sentinelWorkspacePostures[wsName] = res.posture;
+                        if (wsName === state.sessionState.current_workspace) {
+                            syncSentinelStatusBadge(wsName, false);
+                        }
+                    } else {
+                        postureSelect.value = currentPosture;
+                    }
+                }
+            });
+            actionsDiv.appendChild(postureSelect);
+
             // Trigger inline edit mode
             const activateRenameMode = () => {
                 const input = document.createElement('input');

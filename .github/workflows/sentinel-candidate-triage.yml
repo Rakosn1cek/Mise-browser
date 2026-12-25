@@ -1,0 +1,43 @@
+name: Sentinel Candidate Triage
+
+on:
+  issues:
+    types: [opened, labeled, edited]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  triage-candidate:
+    name: Validate Sentinel Rule Candidate
+    runs-on: ubuntu-latest
+    if: contains(github.event.issue.labels.*.name, 'sentinel-rule-candidate') || contains(github.event.issue.labels.*.name, 'sentinel-rule')
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run automated candidate triage
+        id: triage
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          set +e
+          node scripts/triage-sentinel-candidate.js --body-env ISSUE_BODY --out-report .tmp-triage.md
+          STATUS=$?
+          echo "exit_code=$STATUS" >> "$GITHUB_OUTPUT"
+
+      - name: Post triage report comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          if [ -f .tmp-triage.md ]; then
+            gh issue comment "$ISSUE_NUMBER" --body-file .tmp-triage.md
+          fi

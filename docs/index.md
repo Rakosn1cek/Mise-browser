@@ -21,7 +21,7 @@ hero:
 
 features:
   - title: Mise Sentinel Security Suite
-    details: Opt-in local-only static and dynamic payload analyser for downloads, pasted commands, and remote scripts with ClickFix social engineering defence, pre-click link previews, and an isolated Quarantine Vault.
+    details: Local-first static and dynamic payload analyser (enabled by default, toggleable in Preferences) with workspace security postures, macOS and Windows dissectors, DevShield, live form-skimmer guard, local CDR sanitiser, and Quarantine Vault.
   - title: Multi-Account Containers
     details: Every workspace runs inside an isolated persistent Chromium partition with custom accent colours and glyph badges. Audit stored cookie counts and purge containers on demand with zero cross-contamination.
   - title: True Tab Hibernation
@@ -40,13 +40,13 @@ features:
     <h2>Mise Sentinel: Local-Only Threat Analysis</h2>
     <p>Modern attacks target the human and the shell, not just the browser sandbox. <strong>Mise Sentinel</strong> inspects downloads, pasted shell snippets, package manifests (<code>package.json</code>, <code>requirements.txt</code>, <code>Cargo.toml</code>), and remote raw scripts inside an isolated worker thread with zero telemetry and zero idle cost when disabled.</p>
     <ul>
-      <li><strong>Explainable Attack Narratives</strong>: Plain-English kill-chain stages and decoded obfuscation layers instead of cryptic hex dumps.</li>
-      <li><strong>ClickFix &amp; Social Engineering Guard</strong>: Intercepts silent clipboard hijacking, lookalike domains, and deceptive overlays locally.</li>
-      <li><strong>Sandboxed Dynamic Inspection (AST Sandbox)</strong>: Evaluates obfuscated snippets inside a zero-execution bounded ESTree AST sandbox (zero <code>node:vm</code>) with zero filesystem or network access.</li>
+      <li><strong>Workspace Security Postures &amp; Cross-Platform Dissectors</strong>: Bind <code>Standard</code>, <code>Hardened / Banking</code>, <code>Research / Triage</code>, or <code>Engineering / Supply-Chain</code> postures per workspace, inspect macOS/Windows lures and AUR <code>PKGBUILD</code>s, and verify GitHub/GitLab <code>SHA256SUMS</code>.</li>
+      <li><strong>ClickFix, Live Form-Skimmer &amp; UserScript Guard</strong>: Intercepts silent clipboard hijacking, lookalike domains, deceptive overlays, Magecart form skimmers, and risky UserScripts locally.</li>
+      <li><strong>AST Sandbox, Local CDR Sanitiser &amp; Audit Receipts</strong>: Evaluates obfuscated snippets inside a zero-execution bounded ESTree AST sandbox (zero <code>node:vm</code>), strips active payloads from images/SVG/PDFs locally, and exports PII-scrubbed receipts.</li>
     </ul>
     <div class="dl-actions">
       <a class="dl-btn dl-btn-primary" href="/guide/mise-sentinel">Read the Sentinel Guide</a>
-      <a class="dl-btn" href="/releases">See v1.15.0 Release Notes</a>
+      <a class="dl-btn" href="/releases">See v1.16.0 Release Notes</a>
     </div>
   </div>
   <div class="sentinel-spotlight-media">
@@ -93,7 +93,7 @@ Keep your hands on the home row. Every major workflow is reachable via concise, 
 | `Ctrl + Shift + R` / `u` | Restore Tab | Reopen the most recently closed tab in the active workspace |
 | `F2` | Rename Tab | Set a custom inline label on the active sidebar tab |
 | `F8` / `q` | TUI Mode (Experimental) | Toggle calm monospace view with autoplay guard and site recipes |
-| `z` | Zen Mode | Hide or show the sidebar completely for distraction-free browsing |
+| `Ctrl + Shift + Z` / `z` | Zen Mode | Hide or show the sidebar completely for distraction-free browsing |
 | `s` then `1` to `9` | Tab Jump | Focus `#TabList` and jump directly to numbered tabs |
 | `Ctrl + Tab` | Focus Nav Bar | Focus sidebar navigation buttons without showing tab badges |
 | `Ctrl + Shift + W` | Workspace Dashboard | Visualise, transfer tabs, and manage isolated containers |

@@ -1,6 +1,6 @@
 # Mise Sentinel Security Suite
 
-**Mise Sentinel** is Mise Browser's opt-in, local-only static analysis module. It statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated `worker_threads` worker, with **zero CPU or RAM cost when disabled**.
+**Mise Sentinel** is Mise Browser's local-first static and dynamic analysis module (enabled by default with a Preferences opt-out). It statically analyses downloads, scripts, packages, and links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated `worker_threads` worker, with **zero CPU or RAM cost when disabled**.
 
 > [!NOTE]
 > **Honest Threat Model**: Mise Sentinel runs 100% locally by default and never claims a file is guaranteed "safe". Clean scans report `"No known threats or suspicious patterns detected."` Optional online checks are disabled by default and unconditionally blocked in Private Mode (`MisePrivateProfile`).
@@ -9,16 +9,16 @@
 
 ## 1. Enabling & Configuring Mise Sentinel
 
-Mise Sentinel is **disabled by default** so users who do not need it pay zero resource cost.
+Mise Sentinel is **enabled by default** (`sentinel_enabled: true`) with a lazy worker pool that incurs **zero CPU or RAM cost when idle** (spawning only on the first scan and shutting down after 60 seconds of inactivity). You can turn it off anytime in Preferences:
 
 1. Open Preferences (`Ctrl + H` or `?`).
 2. Select the **Sentinel** tab.
-3. Toggle **Mise Sentinel Security Suite** on.
-4. Optionally enable any child capabilities:
+3. Toggle **Mise Sentinel Security Suite** on or off.
+4. Optionally enable any child capabilities or workspace postures:
 
 | Config Key (`config.json`) | Default | Description | Private Mode Behaviour |
 | :--- | :--- | :--- | :--- |
-| `sentinel_enabled` | `false` | Master switch for the worker-isolated Sentinel engine and UI | Allowed (local-only) |
+| `sentinel_enabled` | `true` | Master switch for the worker-isolated Sentinel engine and UI | Allowed (local-only) |
 | `sentinel_auto_quarantine` | `false` | Automatically moves `Danger` downloads into `0o600` quarantine storage | In-memory only (zero disk writes) |
 | `sentinel_os_av_enabled` | `false` | Requests a second opinion from installed ClamAV, Defender, or Gatekeeper | Allowed (local OS binary) |
 | `sentinel_hash_reputation` | `false` | Opt-in SHA-256 hash-only lookup against CIRCL hashlookup / MalwareBazaar | **Unconditionally disabled** |
@@ -26,22 +26,35 @@ Mise Sentinel is **disabled by default** so users who do not need it pay zero re
 | `sentinel_signed_feeds` | `false` | Opt-in Ed25519-signed community rule & hash feed updates | **Unconditionally disabled** |
 | `sentinel_preclick_preview` | `false` | Opt-in 300 ms hover-intent risk preview pill on supported code hosts | **Unconditionally disabled** |
 | `sentinel_social_guard` | `false` | Opt-in local-only Social Engineering & ClickFix clipboard, BitB, and lookalike domain guard | Allowed (local-only) |
+| `sentinel_workspace_postures` | `{}` | Per-workspace Sentinel posture map (`standard`, `hardened`, `research`, `engineering`) | Private Mode stays local-only |
+| `sentinel_status_badge` | `true` | Shows the `#StatusBarSentinel` posture and threat-counter pill in `#StatusBar` | Shown (`STD` / local-only) |
+| `sentinel_onboarding_seen` | `false` | Records whether the 3-tier first-run protection selector has been shown | Shared read-only |
 | `sentinel_muted_rules` | `[]` | Array of rule IDs muted by the user (toggled with `s` in the Report view) | Shared read-only |
 
 ***
 
 ## 2. Opening the Security Console
 
-You can launch the **Mise Sentinel Security Console** in four ways:
+You can launch the **Mise Sentinel Security Console** in five ways:
 
 1. **Command Palette**: Press `Ctrl + P` (or `:`) and search `Open Mise Sentinel Security Console`, `Open Mise Sentinel Quarantine Vault`, or `Scan Clipboard with Mise Sentinel`.
 2. **Preferences**: Under **Sentinel -> Mise Sentinel Security Suite**, click **Open Security Console** or **Open Quarantine Vault**.
 3. **Link Context Menu**: Right-click any HTTPS link on a supported code host (`github.com`, `raw.githubusercontent.com`, `gitlab.com`, `codeberg.org`, `gist.github.com`, `gist.githubusercontent.com`, `pastebin.com`) and select **Scan Link with Mise Sentinel**.
 4. **Download & Alert Chips**: Click **Open Report** on any scanned download chip, **Inspect** on a clipboard alert notification, or **Inspect in Security Console** on a Pre-Click Risk Preview pill.
+5. **Status Bar Shield Pill (`#StatusBarSentinel`)**: Left-click to open the Security Console, or Shift+Click / right-click to cycle the active workspace posture (`STD`, `HARD`, `TRIAGE`, `ENG`).
 
 ***
 
 ## 3. Core Workflows & Instructions
+
+### Workspace Security Postures & Onboarding Selector
+Attach one of four Sentinel security postures to any container workspace via **Preferences > Sentinel**, the Workspace Dashboard, `#StatusBarSentinel`, or `Cycle Active Workspace Sentinel Posture` in the Command Palette:
+* **`Standard` (`STD`)**: Balanced local protection inheriting global Preferences.
+* **`Hardened / Banking` (`HARD`)**: Forces `sentinel_social_guard` and `sentinel_auto_quarantine` with zero outbound Sentinel lookups.
+* **`Research / Triage` (`TRIAGE`)**: Forces `sentinel_social_guard` and `sentinel_preclick_preview` whilst keeping downloads unmoved for manual triage.
+* **`Engineering / Supply-Chain` (`ENG`)**: Prioritises package manifest auditing and code-host Pre-Click Risk Previews.
+
+Private Mode (`MisePrivateProfile`) always enforces local-only operation (no network lookups, no disk quarantine writes) regardless of posture. Use `Configure Mise Sentinel Protection Level` in the Command Palette to open the 3-tier selector (`Minimal / Off`, `Balanced Guard`, `Full Sentinel`) anytime.
 
 ### A. Scanning Pasted Scripts & Remote URLs
 1. Open the Security Console to the **Scanner** tab.
@@ -102,8 +115,10 @@ Static AST rules can be evaded by runtime-concatenated strings (such as `'fe' + 
 ### F. Active Quarantine Vault
 1. Downloads flagged as `Danger` with **Auto-Quarantine** enabled are atomically moved to `~/.config/mise-browser/quarantine/` with `0o700`/`0o600` permissions and executable bits stripped.
 2. In **Private Mode** (`MisePrivateProfile`), quarantine stays strictly in memory with zero disk writes.
-3. Open the **Quarantine Vault** tab to **Inspect Report**, **Restore to Downloads** (with explicit confirmation), or **Delete Permanently**.
+3. Open the **Quarantine Vault** tab to **Inspect Report**, **Restore to Downloads** (with explicit confirmation), **Sanitise Clean Copy**, or **Delete Permanently**.
 4. Attempting to open a `Danger` download from the download shelf requires explicit confirmation via **Open Anyway**.
+5. **Local CDR Download Sanitiser (`main/sentinel/cdr/sanitiser.js`)**: Zero-dependency local sanitisation for JPEG, PNG, WebP, SVG, and PDF files (triggered via **Sanitise Copy** on download chips or **Sanitise Clean Copy** in the Quarantine Vault) writes an atomic `0o600` `.clean.<ext>` copy without modifying the original file.
+6. **Exportable Audit Receipts (`main/sentinel/receipts.js`)**: Use **Copy Receipt (MD)** or **Export Receipt (JSON)** in the **Report** tab to export a PII-scrubbed incident summary (`mise-sentinel-audit-receipt-v1`) with raw `decodedLayers` bodies excluded and Private Mode context masked.
 
 ### G. Community Rule Intelligence Network (Feed Audit & Candidate Export)
 1. Open the **Feed Audit** tab in the Security Console to inspect every locally installed signed community rule alongside its full provenance metadata (`id`, `author`, `createdAt`, `description`, `category`, `falsePositiveNotes`, `testVectors`, and `signature`).
@@ -118,6 +133,7 @@ Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard
 * **Local Credential & Lookalike Domain Guard (`SENTINEL-SE-004` to `SE-008`)**: Evaluates password, OTP, and payment inputs on focus/submit against Punycode/IDN homoglyphs, brand and bookmark lookalikes, cross-origin form actions, raw-IP/free-hosting schemes, and unvisited origins (skipped in Private Mode).
 * **Browser-in-the-Browser (BitB) & Scareware Trap Detector (`SENTINEL-SE-009` to `SE-011`)**: Event-driven detection of fake OAuth overlays, fullscreen dialog/notification scareware bursts, and deceptive browser update lures, offering a one-click **Exit Fullscreen & Close Tab** escape action.
 * **Download Synergy & Narrative (`SENTINEL-SE-012`)**: Correlates downloads from flagged social-engineering origins or disguised double-extension filenames into the Attack Narrative.
+* **Live Form-Skimmer Heuristic (`SENTINEL-SE-013`)**: Flags cross-origin `POST`, `PUT`, `PATCH`, `sendBeacon`, or sensitive `GET` dispatches sent within `2,500 ms` of password or payment-card input, with zero guest DOM mutation and zero telemetry.
 
 ***
 
@@ -132,10 +148,14 @@ Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard
 | `SENTINEL-DOC-*` | Document Dissectors | HTML smuggling (`HTML-001`), comment payloads (`HTML-002`), HTA (`HTA-001`), SVG scripts (`SVG-001`), PDF `/JS` & `/Launch`, OLE2/OOXML macros |
 | `SENTINEL-BIN-*` | Binary Dissectors | ELF/PE/Mach-O magic mismatch (`BIN-001`), `.desktop`/`.lnk` shortcuts, RTL/double-extension spoofing (`BIN-005`, `BIN-006`), polyglots (`BIN-007`) |
 | `SENTINEL-ARC-*` | Archive Dissectors | Zip Slip (`ARC-001`), encrypted entries (`ARC-002`), zip bombs (`ARC-003`), scripts & `node_modules/` (`ARC-004`), nesting limits & `node_modules/` binaries/hooks (`ARC-005`) |
-| `SENTINEL-SC-001`..`012` | Supply Chain | npm lifecycle hooks, remote/VCS deps, Python index hijacks, Cargo `build.rs`, typosquatting, non-existent/new packages |
+| `SENTINEL-SC-001`..`013` | Supply Chain & DevShield | npm lifecycle hooks, remote/VCS deps, Python index hijacks, Cargo `build.rs`, typosquatting, non-existent/new packages, GitHub/GitLab `SHA256SUMS` mismatch (`SC-013`) |
+| `SENTINEL-AUR-001`..`005` | Arch Linux AUR | `PKGBUILD` function bodies (`AUR-001`), raw-IP/HTTP/shortener `source=()` (`AUR-002`), `'SKIP'` checksums (`AUR-003`), `.install` hooks (`AUR-004`), `install=` traversal (`AUR-005`) |
+| `SENTINEL-US-001`..`003` | UserScript Pre-Flight | Cookie/storage exfiltration (`US-001`), `@connect *` with `eval`/`Function` (`US-002`), wildcard `@match` remote `<script>` injection (`US-003`) |
 | `SENTINEL-DYN-001`..`004` | Dynamic Sandbox | Runtime `eval`/`Function`, outbound `fetch`/XHR/WS URLs, DOM/script injection, WASM instantiation |
 | `SENTINEL-KC-001`..`004` | Kill-Chain Correlator | Multi-stage dropper (`KC-001`), stealth persistence (`KC-002`), covert exfiltration (`KC-003`), fetch-and-execute (`KC-004`) |
-| `SENTINEL-SE-001`..`012` | Social Engineering Guard | ClickFix clipboard cradles (`SE-001`..`003`), lookalike/cross-origin credential forms (`SE-004`..`008`), BitB/scareware traps (`SE-009`..`011`), download lure synergy (`SE-012`) |
+| `SENTINEL-SE-001`..`013` | Social Engineering & Skimmer Guard | ClickFix clipboard cradles (`SE-001`..`003`), lookalike/cross-origin credential forms (`SE-004`..`008`), BitB/scareware traps (`SE-009`..`011`), download lure synergy (`SE-012`), live form-skimmer (`SE-013`) |
+| `SENTINEL-MAC-001`..`006` | macOS Dissectors | `.dmg` (`koly`) & `.pkg` (XAR) lures (`MAC-001`..`003`), Gatekeeper `xattr`/`spctl` bypass (`MAC-004`), `osascript` shell execution (`MAC-005`), AMOS/Keychain infostealer staging (`MAC-006`) |
+| `SENTINEL-WIN-001`..`012` | Windows Dissectors & Scripts | ISO 9660 & VHD/VHDX MotW-bypass containers (`WIN-001`..`003`), deep `.lnk` UNC/hidden/icon spoofing (`WIN-004`..`006`), `.bat`/`.cmd` caret/slice deobfuscation & LOLBins (`WIN-007`..`009`), VBScript/WSF `WScript.Shell`, `XMLHTTP`/`ADODB.Stream`, `Chr()`/`StrReverse()` (`WIN-010`..`012`) |
 | `SENTINEL-AV-*` | Signatures & YARA | EICAR test string, credential path signatures, LOLBin markers |
 
 ***

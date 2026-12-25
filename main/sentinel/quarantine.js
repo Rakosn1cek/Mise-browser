@@ -208,6 +208,15 @@ function createQuarantineVault({
         };
     }
 
+    async function getQuarantineFilePath(id) {
+        assertValidUuid(id);
+        const record = await getQuarantineRecord(id);
+        return {
+            qPath: path.join(vaultDir, `${id}.quarantine`),
+            record
+        };
+    }
+
     async function deleteQuarantined(id) {
         assertValidUuid(id);
         const qPath = path.join(vaultDir, `${id}.quarantine`);
@@ -224,6 +233,7 @@ function createQuarantineVault({
         quarantineFile,
         listQuarantined,
         getQuarantineRecord,
+        getQuarantineFilePath,
         restoreQuarantined,
         deleteQuarantined
     };

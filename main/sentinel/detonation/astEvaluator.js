@@ -36,16 +36,56 @@ function parseProgram(source) {
     }
 }
 
+function isHtmlTagBoundary(ch) {
+    return ch === '>' || ch === '/' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f';
+}
+
 function extractInlineScripts(source) {
     const raw = String(source || '');
-    if (!/<script\b/i.test(raw)) return [raw];
+    // ASCII-only lowercasing preserves 1-to-1 UTF-16 string indices.
+    const lower = raw.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+    if (lower.indexOf('<script') === -1) return [raw];
+
     const scripts = [];
-    const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-    let match;
-    while ((match = re.exec(raw)) !== null) {
-        const body = match[1] ? match[1].trim() : '';
+    let pos = 0;
+
+    while (pos < lower.length) {
+        const openStart = lower.indexOf('<script', pos);
+        if (openStart === -1) break;
+
+        const afterOpen = lower[openStart + 7];
+        if (!afterOpen || !isHtmlTagBoundary(afterOpen)) {
+            pos = openStart + 7;
+            continue;
+        }
+
+        const openEnd = lower.indexOf('>', openStart + 7);
+        if (openEnd === -1) break;
+
+        let closeTagStart = -1;
+        let closeTagEnd = -1;
+        let closeSearch = openEnd + 1;
+        while (closeSearch < lower.length) {
+            const candidate = lower.indexOf('</script', closeSearch);
+            if (candidate === -1) break;
+            const afterClose = lower[candidate + 8];
+            if (afterClose && isHtmlTagBoundary(afterClose)) {
+                const gt = lower.indexOf('>', candidate + 8);
+                if (gt !== -1) {
+                    closeTagStart = candidate;
+                    closeTagEnd = gt;
+                }
+                break;
+            }
+            closeSearch = candidate + 8;
+        }
+        if (closeTagStart === -1) break;
+
+        const body = raw.slice(openEnd + 1, closeTagStart).trim();
         if (body) scripts.push(body);
+        pos = closeTagEnd + 1;
     }
+
     return scripts.length > 0 ? scripts : [raw];
 }
 
@@ -864,5 +904,6 @@ function evaluateInAstSandbox(code, timeoutMs = 1400) {
 }
 
 module.exports = {
-    evaluateInAstSandbox
+    evaluateInAstSandbox,
+    extractInlineScripts
 };

@@ -85,7 +85,17 @@ export default defineConfig({
           { text: 'External Password Managers', link: '/guide/password-managers' },
           { text: 'Notes, Bookmarks & Quickmarks', link: '/guide/notes-and-bookmarks' },
           { text: 'Terminal Security & Mise Sentinel', link: '/guide/terminal-oversight' },
-          { text: 'Mise Sentinel Security Suite', link: '/guide/mise-sentinel' },
+          {
+            text: 'Mise Sentinel Security Suite',
+            collapsed: false,
+            items: [
+              { text: 'Overview & Setup', link: '/guide/mise-sentinel' },
+              { text: 'Scanning, Sandbox & Dissectors', link: '/guide/sentinel-scanning-and-dissectors' },
+              { text: 'DevShield & Supply-Chain', link: '/guide/sentinel-devshield' },
+              { text: 'Social Guard & Form-Skimmer', link: '/guide/sentinel-social-guard' },
+              { text: 'Signed Feeds & Community', link: '/guide/sentinel-feeds-and-community' }
+            ]
+          },
           { text: 'User Scripts & Styles', link: '/guide/user-scripts-and-styles' },
           { text: 'Community Scripts', link: '/guide/community-scripts' },
           { text: 'Benchmarking & Resources', link: '/guide/benchmarks' }

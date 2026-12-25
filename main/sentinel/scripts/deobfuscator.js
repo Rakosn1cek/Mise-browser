@@ -107,9 +107,9 @@ function extractCandidates(text, hints) {
         for (let i = 0; i < hints.length; i += 1) {
             const h = hints[i];
             if (!h || typeof h.raw !== 'string') continue;
-            if (h.method === 'fromCharCode') {
+            if (h.method === 'fromCharCode' || h.method === 'applescript-shell' || h.method === 'plain-text') {
                 if (isPlausibleText(h.raw)) {
-                    candidates.push({ method: 'fromCharCode', decoded: h.raw, line: h.line || 1 });
+                    candidates.push({ method: h.method, decoded: h.raw, line: h.line || 1 });
                 }
             } else if (h.method === 'utf16le-base64') {
                 const decoded = decodeBase64(h.raw, true) || decodeBase64(h.raw, false);

@@ -1,0 +1,81 @@
+name: Mise Sentinel Signed Feed
+
+on:
+  schedule:
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-feed:
+    name: Build & Sign Sentinel Feed
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check signing key availability
+        id: check-key
+        env:
+          SENTINEL_FEED_SIGNING_KEY: ${{ secrets.SENTINEL_FEED_SIGNING_KEY }}
+        run: |
+          if [ -n "$SENTINEL_FEED_SIGNING_KEY" ]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "SENTINEL_FEED_SIGNING_KEY is not configured; skipping Sentinel feed build."
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check-key.outputs.has_key == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        if: steps.check-key.outputs.has_key == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare workspace and signing key
+        if: steps.check-key.outputs.has_key == 'true'
+        env:
+          SENTINEL_FEED_SIGNING_KEY: ${{ secrets.SENTINEL_FEED_SIGNING_KEY }}
+          SENTINEL_CURATED_RULES_B64: ${{ secrets.SENTINEL_CURATED_RULES_B64 }}
+        run: |
+          mkdir -p .tmp-keys .tmp-prev .tmp-out
+          printf '%s\n' "$SENTINEL_FEED_SIGNING_KEY" > .tmp-keys/priv.pem
+          chmod 600 .tmp-keys/priv.pem
+          if [ -n "$SENTINEL_CURATED_RULES_B64" ]; then
+            printf '%s' "$SENTINEL_CURATED_RULES_B64" | base64 -d > .tmp-prev/curated-rules.json
+          fi
+
+      - name: Download previous rolling Sentinel feed
+        if: steps.check-key.outputs.has_key == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download sentinel-feeds --dir .tmp-prev --pattern 'sentinel-feed.json' || true
+
+      - name: Build, validate, and sign Sentinel feed
+        if: steps.check-key.outputs.has_key == 'true'
+        run: |
+          if [ -f .tmp-prev/curated-rules.json ]; then
+            node scripts/build-sentinel-feed.js build --out-dir .tmp-out --prev-dir .tmp-prev --curated .tmp-prev/curated-rules.json --key .tmp-keys/priv.pem
+          else
+            node scripts/build-sentinel-feed.js build --out-dir .tmp-out --prev-dir .tmp-prev --key .tmp-keys/priv.pem
+          fi
+
+      - name: Clean up signing key
+        if: always()
+        run: |
+          rm -rf .tmp-keys
+
+      - name: Publish rolling Sentinel feed release
+        if: steps.check-key.outputs.has_key == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view sentinel-feeds >/dev/null 2>&1; then
+            gh release upload sentinel-feeds .tmp-out/sentinel-feed.json .tmp-out/sentinel-feed.sig --clobber
+          else
+            gh release create sentinel-feeds .tmp-out/sentinel-feed.json .tmp-out/sentinel-feed.sig --title "Mise Sentinel Threat Feeds" --notes "Automated Ed25519-signed Mise Sentinel threat feeds."
+          fi

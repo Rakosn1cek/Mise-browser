@@ -28,7 +28,7 @@ const mainJs = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
     console.log('✓ notes.css free of hard-cut Zen Mode sidebar rule');
 }
 
-// 2. layout.css must size #right-content via flex: 1 1 0% with margin-left transition and no width: 100vw !important
+// 2. layout.css must size #right-content via flex: 1 1 0% without animating margin-left or forcing 100vw !important
 {
     const rightContentMatch = layoutCss.match(/#right-content\s*\{([^}]*)\}/);
     assert(rightContentMatch, 'styles/layout.css must define #right-content');
@@ -36,8 +36,8 @@ const mainJs = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
     assert(rightContentBody.includes('flex: 1 1 0%;'), '#right-content must use flex: 1 1 0%;');
     assert(rightContentBody.includes('min-width: 0;'), '#right-content must set min-width: 0;');
     assert(
-        /transition:[^;]*margin-left\s+0\.22s/.test(rightContentBody),
-        '#right-content must transition margin-left smoothly'
+        !/transition:[^;]*margin-left/.test(rightContentBody),
+        '#right-content must not animate margin-left (prevents per-frame webview resize glitch)'
     );
 
     const zenRightMatch = layoutCss.match(/body\.zen-mode\s+#right-content\s*\{([^}]*)\}/);
@@ -49,15 +49,14 @@ const mainJs = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
     console.log('✓ layout.css flex sizing and Zen Mode transition verified');
 }
 
-// 3. sidebar.css must implement smooth Zen Mode transitions without display: none
+// 3. sidebar.css must implement compositor Zen Mode transitions without negative margin-left reflow or display: none
 {
     const zenSidebarMatch = sidebarCss.match(/body\.zen-mode\s+#Sidebar\s*\{([^}]*)\}/);
     assert(zenSidebarMatch, 'styles/sidebar.css must define body.zen-mode #Sidebar');
     const zenSidebarBody = zenSidebarMatch[1];
-    assert(
-        zenSidebarBody.includes('margin-left: calc(-1 * var(--sidebar-width, 260px));'),
-        'body.zen-mode #Sidebar must slide out via negative --sidebar-width margin-left'
-    );
+    assert(zenSidebarBody.includes('position: absolute;'), 'body.zen-mode #Sidebar must use position: absolute; to avoid flex reflow');
+    assert(zenSidebarBody.includes('transform: translateX(-100%);'), 'body.zen-mode #Sidebar must slide out via transform: translateX(-100%)');
+    assert(!zenSidebarBody.includes('margin-left: calc(-1 * var(--sidebar-width'), 'body.zen-mode #Sidebar must not use negative margin-left');
     assert(zenSidebarBody.includes('opacity: 0;'), 'body.zen-mode #Sidebar must fade opacity to 0');
     assert(zenSidebarBody.includes('visibility: hidden;'), 'body.zen-mode #Sidebar must hide visibility after transition');
     assert(!zenSidebarBody.includes('display: none'), 'body.zen-mode #Sidebar must not use display: none');

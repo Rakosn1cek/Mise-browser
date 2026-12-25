@@ -15,7 +15,7 @@ Open **Preferences** (`Ctrl + H` or `F1`) and select the **Sidebar Buttons** tab
 | **New Tab / Navigation** | Top Strip | Open the address bar or a new tab |
 | **Toggle Split View** | Top Strip | Toggle dual split view (`Ctrl + Shift + S`; right-click cycles orientation) |
 | **Workspaces Dashboard** | Top Strip | Open the Workspace Dashboard |
-| **Pin / Auto-Collapse Sidebar** | Bottom Strip | Toggle between 36px auto-collapse and pinned sidebar (`Ctrl + Shift + Z`) |
+| **Pin / Auto-Collapse Sidebar** | Bottom Strip | Toggle between 36px auto-collapse and pinned sidebar |
 | **Toggle Reader View** | Bottom Strip | Distil the active article into Reader View (`F9` / `e`) |
 | **Toggle Dark Reader** | Bottom Strip | Toggle per-tab Dark Reader filter (`Ctrl + D` / `d`) |
 | **Website Dark/Light Theme** | Bottom Strip | Switch preferred website colour scheme |
@@ -27,7 +27,7 @@ Open **Preferences** (`Ctrl + H` or `F1`) and select the **Sidebar Buttons** tab
 | **Quick Notes** | Available | Open Quick Notes & reminders (`Ctrl + N`) |
 | **Downloads Shelf** | Available | Toggle the Downloads shelf (`Ctrl + Shift + D`) |
 | **Command Centre** | Available | Open the Command Palette (`Ctrl + P`) |
-| **Toggle Zen Mode** | Available | Hide the sidebar for distraction-free reading (`z`) |
+| **Toggle Zen Mode** | Available | Hide the sidebar for distraction-free reading (`Ctrl + Shift + Z` / `z`) |
 | **Toggle TUI Mode** | Available | Switch the active tab to terminal-style text mode (`F8`) |
 
 > [!NOTE]

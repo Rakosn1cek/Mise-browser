@@ -31,13 +31,17 @@ const { extractHtmlScripts } = require('../main/sentinel/scripts/ast/jsAst');
 
 async function main() {
     // 1. Validate Sentinel config keys and defaults
-    assert.equal(config.DEFAULT_CONFIG.sentinel_enabled, false);
+    assert.equal(config.DEFAULT_CONFIG.sentinel_enabled, true);
     assert.equal(config.DEFAULT_CONFIG.sentinel_auto_quarantine, false);
     assert.equal(config.DEFAULT_CONFIG.sentinel_os_av_enabled, false);
     assert.equal(config.DEFAULT_CONFIG.sentinel_hash_reputation, false);
     assert.equal(config.DEFAULT_CONFIG.sentinel_pkg_intel, false);
     assert.equal(config.DEFAULT_CONFIG.sentinel_signed_feeds, false);
     assert.deepEqual(config.DEFAULT_CONFIG.sentinel_muted_rules, []);
+
+    const optOut = config.validateConfigPatch({ sentinel_enabled: false });
+    assert.equal(optOut.clean.sentinel_enabled, false);
+    assert.deepEqual(optOut.rejected, []);
 
     const { clean, rejected } = config.validateConfigPatch({
         sentinel_enabled: true,

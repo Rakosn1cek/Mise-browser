@@ -625,6 +625,8 @@ function configureDownloads(targetSession, options = {}) {
                     fileName: finalFilename,
                     originUrl: typeof item.getURL === 'function' ? item.getURL() : '',
                     isPrivate,
+                    workspace: typeof options.workspace === 'string' ? options.workspace : '',
+                    partition: typeof options.partition === 'string' ? options.partition : '',
                     getMainWindow,
                     sendNotification,
                     threatShield: require('./threatShield').threatShield,

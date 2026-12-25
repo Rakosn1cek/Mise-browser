@@ -243,9 +243,13 @@ async function main() {
         assert.ok(html.includes('id="SentinelPanelFeeds"'));
 
         const consoleJs = fs.readFileSync(path.join(ROOT, 'modules', 'overlays', 'securityConsole.js'), 'utf8');
+        const feedAuditJs = fs.readFileSync(path.join(ROOT, 'modules', 'overlays', 'sentinel', 'feedAuditView.js'), 'utf8');
         assert.equal(consoleJs.includes('innerHTML'), false);
+        assert.equal(feedAuditJs.includes('innerHTML'), false);
         assert.ok(consoleJs.includes('refreshFeedAudit'));
         assert.ok(consoleJs.includes('previewRuleCandidate'));
+        assert.ok(feedAuditJs.includes('refreshFeedAudit'));
+        assert.ok(feedAuditJs.includes('previewRuleCandidate'));
 
         const facadeLines = fs.readFileSync(path.join(ROOT, 'main', 'sentinel', 'index.js'), 'utf8').split(/\r?\n/).length;
         assert.ok(facadeLines < 150, `main/sentinel/index.js exceeded 150 lines (${facadeLines})`);

@@ -43,6 +43,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "spellchecker_language": "en-GB",
     "theme": "dark",
     "webview_theme": "dark",
+    "seasonal_theme": "auto",
     "theme_colors": {
         "dark": {
             "accent": "#7aa2f7",
@@ -89,7 +90,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "translation_target_language": "en",
     "translation_api_key": "",
     "translation_warning_acknowledged": false,
-    "sentinel_enabled": false,
+    "sentinel_enabled": true,
     "sentinel_auto_quarantine": false,
     "sentinel_os_av_enabled": false,
     "sentinel_hash_reputation": false,
@@ -98,6 +99,9 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "sentinel_preclick_preview": false,
     "sentinel_social_guard": false,
     "sentinel_muted_rules": [],
+    "sentinel_workspace_postures": {},
+    "sentinel_status_badge": true,
+    "sentinel_onboarding_seen": false,
     "trusted_certificates": [],
     "filter_lists": {
         "easylist": true,
@@ -140,6 +144,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`spellchecker_language`**: Dictionary language used for input spellchecking (e.g. `en-GB`, `en-US`, `en-CA`, `en-AU`, `cs`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `pl`, or `disabled`).
 - **`theme`**: Interface theme preference (`dark` for Tokyo Night or `light`).
 - **`webview_theme`**: Website native theme preference (`dark` or `light`), toggled via the sidebar theme button.
+- **`seasonal_theme`**: Controls optional seasonal sidebar visuals (`"auto"`, `"christmas"`, or `"off"`). Defaults to `"auto"` (active between 1 December and 6 January), rendering the festive sidebar watermark and frosted snowflakes when sidebar opacity is below 100%.
 - **`allow_local_certificates`**: When `true` (default), permits connections to self-signed TLS certificates on private subnets and local endpoints (192.168.*, 10.*, 172.16-31.*, localhost, .local) for home servers, Cockpit, Proxmox, TrueNAS, and routers. Users on untrusted public Wi-Fi or hostile corporate LANs can set this to `false` in Preferences (or via `/etc/mise-browser/policies.json`) to require strict CA validation on local subnets; connections using local self-signed trust display the `LOCAL TLS` badge in `#StatusBarSecurity`.
 - **`allow_local_documents`**: When `true`, permits viewing local documents (`.html`, `.htm`, `.xhtml`, `.txt`, `.svg`, `.pdf`) on demand. Kept `false` by default to uphold Zero-Trust local filesystem isolation, restricting access to safe user directories whilst rejecting sensitive system paths (`/etc`, `/proc`, `/sys`), hidden credential stores, and executable scripts.
 - **`threat_protection`**: Local Threat Shield toggle (`true` by default on fresh configurations). When `true`, blocks known phishing, scam, and malware domains across both main-frame navigations and subresources using local threat intelligence refreshed every 4 hours. Evaluated 100% locally with zero outbound URL telemetry.
@@ -158,7 +163,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`translation_target_language`**: Target ISO language code for translations (defaults to `en`).
 - **`translation_api_key`**: Optional API key string (maximum 256 characters) sent in the JSON payload to protected LibreTranslate or custom compatible servers.
 - **`translation_warning_acknowledged`**: Boolean recording whether the user has acknowledged the translation operational security notice (`false` by default).
-- **`sentinel_enabled`**: Opt-in master switch for **Mise Sentinel** (`false` by default). When enabled, statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated worker thread.
+- **`sentinel_enabled`**: Master switch for **Mise Sentinel** (`true` by default, with a Preferences toggle to disable cleanly). Statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry) inside a lazy isolated worker thread (zero RAM/CPU overhead when idle or disabled).
 - **`sentinel_auto_quarantine`**: Automatically moves `Danger` downloads into `0o600` quarantine storage under `~/.config/mise-browser/quarantine/` (`false` by default; in-memory only in `MisePrivateProfile`).
 - **`sentinel_os_av_enabled`**: Requests an optional local second opinion from an installed host OS scanner such as ClamAV, Defender, or Gatekeeper (`false` by default).
 - **`sentinel_hash_reputation`**: Opt-in SHA-256 hash-only lookup against CIRCL hashlookup / MalwareBazaar (`false` by default; unconditionally disabled in `MisePrivateProfile`).
@@ -167,6 +172,9 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`sentinel_preclick_preview`**: Opt-in 300 ms hover-intent risk preview pill on supported code hosts (`false` by default; unconditionally disabled in `MisePrivateProfile`).
 - **`sentinel_social_guard`**: Opt-in local-only Social Engineering & ClickFix clipboard, BitB, and lookalike domain guard (`false` by default; allowed in `MisePrivateProfile`).
 - **`sentinel_muted_rules`**: Array of Sentinel rule IDs muted by the user (`[]` by default).
+- **`sentinel_workspace_postures`**: Object mapping workspace names to Sentinel security postures (`standard`, `hardened`, `research`, `engineering`; `{}` by default, maximum 64 entries).
+- **`sentinel_status_badge`**: Displays the `#StatusBarSentinel` posture and session threat-counter pill in `#StatusBar` (`true` by default).
+- **`sentinel_onboarding_seen`**: Boolean tracking whether the 3-tier first-run protection selector has been shown (`false` by default).
 - **`trusted_certificates`**: Array of host and port endpoints explicitly permitted to bypass TLS certificate verification (e.g. `["192.168.1.61:9090"]`).
 - **`filter_lists`**: Object configuring active adblocking and tracker filter list subscriptions:
   - **`easylist`**: Enables core EasyList ad and banner blocking rules (default: `true`).
@@ -324,5 +332,5 @@ Maintains persistent hardware and sensor permissions per domain for non-private 
 
 ## 8. System Policy & Preferences Lock (`/etc/mise-browser/policies.json` & `preferences-lock.json`)
 
-- **`/etc/mise-browser/policies.json`**: Optional root-owned, non-world-writable JSON file on Linux that enforces allowlisted security and privacy keys (`allow_local_certificates`, `allow_local_documents`, `doh_provider`, `doh_custom_url`, `webrtc_policy`, `threat_protection`, `threat_shield_tier`, `threat_shield_realtime_lookup`, `translation_enabled`, `blocked_domains`, `trusted_domains`, `sentinel_enabled`, `sentinel_social_guard`, `keep_history`). Managed keys override `config.json`, reject IPC writes, and show a `"Managed by system policy"` badge in Preferences.
+- **`/etc/mise-browser/policies.json`**: Optional root-owned, non-world-writable JSON file on Linux that enforces allowlisted security and privacy keys (`allow_local_certificates`, `allow_local_documents`, `doh_provider`, `doh_custom_url`, `webrtc_policy`, `threat_protection`, `threat_shield_tier`, `threat_shield_realtime_lookup`, `translation_enabled`, `blocked_domains`, `trusted_domains`, `sentinel_enabled`, `sentinel_social_guard`, `sentinel_workspace_postures`, `keep_history`). Managed keys override `config.json`, reject IPC writes, and show a `"Managed by system policy"` badge in Preferences.
 - **`preferences-lock.json`**: Local `0600` JSON file storing a salted `scryptSync` password hash when **Preferences Password Lock** is enabled. Locks Privacy & Protection controls and Permission Vault overrides on shared devices with session unlock, manual re-lock, and configurable idle auto-lock.

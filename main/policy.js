@@ -20,6 +20,7 @@ const POLICY_ALLOWLIST = new Set([
     'trusted_domains',
     'sentinel_enabled',
     'sentinel_social_guard',
+    'sentinel_workspace_postures',
     'keep_history'
 ]);
 

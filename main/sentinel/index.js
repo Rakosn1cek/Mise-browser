@@ -10,11 +10,15 @@ const { createQuarantineVault } = require('./quarantine');
 const { fetchRemoteScript } = require('./remote');
 const { createPreclickPreviewService } = require('./preview');
 const { createIntelClient } = require('./intel');
+const postures = require('./postures');
 
 let harness = null;
 let vault = null;
 let intel = null;
 let previewService = null;
+
+function emitStatusUpdate(opts = {}) { postures.emitStatusUpdate(getStatus(opts)); }
+function recordScanOutcome(report, opts = {}) { postures.recordScanOutcome(report, opts); emitStatusUpdate(); }
 
 function isEnabled() {
     const cfg = config.loadBrowserConfig();
@@ -53,37 +57,22 @@ function getPreviewService() {
     return previewService;
 }
 
-function getStatus() {
+function getStatus(opts = {}) {
     const cfg = config.loadBrowserConfig();
-    const enabled = Boolean(cfg && cfg.sentinel_enabled === true);
     const workerStats = harness ? harness.getStats() : { running: false, workerGeneration: 0, pendingCount: 0, cacheSize: 0 };
-    return {
-        enabled,
-        autoQuarantine: Boolean(cfg && cfg.sentinel_auto_quarantine === true),
-        osAvEnabled: Boolean(cfg && cfg.sentinel_os_av_enabled === true),
-        hashReputation: Boolean(cfg && cfg.sentinel_hash_reputation === true),
-        pkgIntel: Boolean(cfg && cfg.sentinel_pkg_intel === true),
-        signedFeeds: Boolean(cfg && cfg.sentinel_signed_feeds === true),
-        preclickPreview: Boolean(cfg && cfg.sentinel_preclick_preview === true),
-        socialGuard: Boolean(cfg && cfg.sentinel_social_guard === true),
-        mutedRules: Array.isArray(cfg && cfg.sentinel_muted_rules) ? cfg.sentinel_muted_rules.slice() : [],
-        worker: workerStats
-    };
+    return postures.buildSentinelStatusPayload(cfg, opts, workerStats);
 }
 
-async function scanText(text, opts = {}) {
+async function runScan(method, target, opts = {}) {
     assertEnabled();
-    const cfg = config.loadBrowserConfig();
-    const mutedRules = opts.mutedRules || cfg.sentinel_muted_rules || [];
-    return getHarness().scanText(text, { ...opts, mutedRules });
+    const mutedRules = opts.mutedRules || config.loadBrowserConfig().sentinel_muted_rules || [];
+    const report = await getHarness()[method](target, { ...opts, mutedRules });
+    if (!opts || opts.skipStats !== true) recordScanOutcome(report);
+    return report;
 }
 
-async function scanFile(filePath, opts = {}) {
-    assertEnabled();
-    const cfg = config.loadBrowserConfig();
-    const mutedRules = opts.mutedRules || cfg.sentinel_muted_rules || [];
-    return getHarness().scanFile(filePath, { ...opts, mutedRules });
-}
+function scanText(text, opts = {}) { return runScan('scanText', text, opts); }
+function scanFile(filePath, opts = {}) { return runScan('scanFile', filePath, opts); }
 
 async function scanRemoteUrl(rawUrl, opts = {}) {
     assertEnabled();
@@ -94,9 +83,13 @@ async function scanRemoteUrl(rawUrl, opts = {}) {
 
 async function previewRemoteUrl(rawUrl, opts = {}) {
     assertEnabled();
-    const cfg = config.loadBrowserConfig();
-    if (!cfg || cfg.sentinel_preclick_preview !== true) return { status: 'disabled', reason: 'PRECLICK_DISABLED' };
-    if (opts && (opts.isPrivate === true || opts.partition === 'MisePrivateProfile')) return { status: 'disabled', reason: 'PRIVATE_MODE' };
+    const workspace = (opts && typeof opts.workspace === 'string' && opts.workspace) ? opts.workspace : postures.getActiveWorkspace();
+    const effective = postures.resolveEffectiveSentinelPolicy(config.loadBrowserConfig(), workspace, {
+        isPrivate: Boolean(opts && opts.isPrivate),
+        partition: opts && typeof opts.partition === 'string' ? opts.partition : ''
+    });
+    if (effective.isPrivate) return { status: 'disabled', reason: 'PRIVATE_MODE' };
+    if (!effective.preclickPreview) return { status: 'disabled', reason: 'PRECLICK_DISABLED' };
     return getPreviewService().previewUrl(rawUrl, opts);
 }
 
@@ -131,6 +124,13 @@ async function shutdown() {
 module.exports = {
     isEnabled,
     getStatus,
+    setMainWindowGetter: postures.setMainWindowGetter,
+    setActiveWorkspace: postures.setActiveWorkspace,
+    getActiveWorkspace: postures.getActiveWorkspace,
+    getSessionStats: postures.getSessionStats,
+    resetSessionStatsForTesting: postures.resetSessionStatsForTesting,
+    recordScanOutcome,
+    emitStatusUpdate,
     getIntel,
     scanText,
     scanFile,
@@ -139,6 +139,7 @@ module.exports = {
     detonateText,
     getFeedAudit,
     buildRuleCandidate,
+    getVault,
     quarantineFile,
     listQuarantined,
     restoreQuarantined,

@@ -134,6 +134,9 @@ If no `@match` or `@include` is supplied, the script runs across all standard `h
    * **Dedicated Style Queries**: CSS style queries use a separate `get-user-styles-for-url` channel to prevent unnecessary token generation for style matches.
    * **Main-World Registry Protection**: GM bridge helper functions are captured in a closed scope at wrapper initialisation to guard against prototype manipulation or registry tampering by page scripts.
 
+5. **UserScript Pre-Flight AST Audit (Mise Sentinel)**:
+   Before third-party `.user.js` files execute, Mise Sentinel runs a local JavaScript AST and Kill-Chain audit (`SENTINEL-US-001` to `US-003`) to flag suspicious cookie/storage exfiltration, wildcard `@connect *` paired with `eval`/`Function`, or wildcard `@match` rules injecting remote `<script>` elements. See [DevShield & Supply-Chain Defence](/guide/sentinel-devshield) for details.
+
 ---
 
 ## Supported Userscript APIs (`GM_*` and `GM.*`)

@@ -1,0 +1,36 @@
+<div id="SentinelOnboardingOverlay" class="sentinel-onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="SentinelOnboardingTitle" style="display: none;">
+    <div class="sentinel-onboarding-dialog">
+        <div class="sentinel-onboarding-header">
+            <div class="sentinel-onboarding-title-wrap">
+                <i class="fa-solid fa-shield-halved sentinel-onboarding-icon" aria-hidden="true"></i>
+                <div>
+                    <h2 id="SentinelOnboardingTitle" class="sentinel-onboarding-title">Choose Your Mise Sentinel Protection Level</h2>
+                    <p class="sentinel-onboarding-subtitle">100% local by default, zero telemetry, changeable anytime in Preferences.</p>
+                </div>
+            </div>
+            <button type="button" id="SentinelOnboardingCloseBtn" class="sentinel-onboarding-close" title="Close (Escape)" aria-label="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="sentinel-tier-grid">
+            <button type="button" class="sentinel-tier-card" data-tier="minimal">
+                <span class="sentinel-tier-name">Minimal / Off</span>
+                <span class="sentinel-tier-desc">Disables Mise Sentinel completely. Zero background worker threads and zero scan overhead.</span>
+            </button>
+
+            <button type="button" class="sentinel-tier-card sentinel-tier-recommended" data-tier="balanced">
+                <span class="sentinel-tier-badge">Recommended</span>
+                <span class="sentinel-tier-name">Balanced Guard</span>
+                <span class="sentinel-tier-desc">Local download, script, and ClickFix clipboard protection with zero outbound Sentinel requests.</span>
+            </button>
+
+            <button type="button" class="sentinel-tier-card" data-tier="full">
+                <span class="sentinel-tier-name">Full Sentinel</span>
+                <span class="sentinel-tier-desc">Adds Auto-Quarantine for Danger verdicts and hover Pre-Click Risk Previews on code hosts (disabled in Private Mode).</span>
+            </button>
+        </div>
+
+        <p class="sentinel-onboarding-footer">Private Mode always remains 100% local and in-memory, with network checks and disk quarantine disabled.</p>
+    </div>
+</div>

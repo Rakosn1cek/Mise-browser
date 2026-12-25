@@ -69,12 +69,22 @@ function reloadScripts() {
             try {
                 const code = fs.readFileSync(filePath, 'utf8');
                 const meta = parseUserScriptMetadata(code, entry.name);
+                let sentinelAudit = null;
+                let auditFindings = [];
+                try {
+                    const { auditUserScript } = require('../sentinel/supplyChain/userscriptAudit');
+                    const audit = auditUserScript(code, { fileName: entry.name, meta });
+                    sentinelAudit = audit.summary;
+                    auditFindings = audit.findings;
+                } catch {}
                 nextScripts.push({
                     name: meta.name,
                     filename: entry.name,
                     filePath,
                     code,
-                    meta
+                    meta,
+                    sentinelAudit,
+                    auditFindings
                 });
             } catch (fileErr) {
                 console.error(`Failed to read user script ${entry.name}:`, fileErr);
