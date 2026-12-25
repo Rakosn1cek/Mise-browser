@@ -30,6 +30,7 @@ const {
     initializeMemoryWatcher
 } = require('./systemIpc/systemToolsIpc');
 const { registerTranslationIpc } = require('./systemIpc/translationIpc');
+const { registerMobileSyncIpc } = require('./systemIpc/mobileSyncIpc');
 
 let updaterModule = null;
 function getUpdater() {
@@ -78,6 +79,7 @@ function registerSystemIpc(ipcMain, options = {}) {
         getSentinel: options.getSentinel
     });
     registerTranslationIpc(ipcMain);
+    registerMobileSyncIpc(ipcMain, { resolveWindow, sendNotification, areNotificationsEnabled });
 }
 
 module.exports = {

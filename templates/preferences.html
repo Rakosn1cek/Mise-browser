@@ -844,6 +844,73 @@
                                         <button id="setting-apply-filters-btn" class="settings-action-btn">Apply & Update Filters</button>
                                     </div>
                                 </div>
+
+                                <!-- Mise Mobile Zero-Cloud Sync -->
+                                <div style="margin-top: 20px; padding-top: 15px; border-top: 1px dashed var(--border);">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                        <h3 style="margin: 0; font-size: 15px; color: var(--accent); display: flex; align-items: center; gap: 8px;">
+                                            <i class="fa-solid fa-mobile-screen-button"></i>
+                                            <span>Mise Mobile (Zero-Cloud Sync)</span>
+                                        </h3>
+                                        <span id="mobile-sync-status-badge" class="slider-val-badge" style="font-size: 11px;">Stopped (Opt-In Off)</span>
+                                    </div>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Enable Local Mobile Sync Server</span>
+                                        <span class="setting-desc">Opt-in end-to-end encrypted LAN/VPN sync hub for Mise Mobile (Android). Binds zero ports when disabled.</span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-mobile-sync-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Bind Interface</span>
+                                        <span class="setting-desc">Network interface used when Mobile Sync is active.</span>
+                                    </div>
+                                    <select id="setting-mobile-sync-bind-address" class="settings-select">
+                                        <option value="0.0.0.0">All Interfaces (LAN + VPN)</option>
+                                        <option value="tailscale">Tailscale / VPN Only</option>
+                                    </select>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Sync Read-Only Desktop History</span>
+                                        <span class="setting-desc">Opt-in: share up to the latest 500 non-private history entries with paired mobile devices.</span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-mobile-sync-history">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Send to Mise Desktop Behaviour</span>
+                                        <span class="setting-desc">Choose whether links shared from Android open immediately or queue in Notifications.</span>
+                                    </div>
+                                    <select id="setting-mobile-sync-inbox-mode" class="settings-select">
+                                        <option value="open">Open in Active Workspace</option>
+                                        <option value="queue">Queue Only (Toast/Notifications)</option>
+                                    </select>
+                                </div>
+
+                                <div class="setting-item setting-item-stacked">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 8px;">
+                                        <span class="setting-label">Paired Android Devices</span>
+                                        <div style="display: flex; gap: 8px;">
+                                            <button type="button" id="mobile-sync-pair-btn" class="settings-action-btn" disabled>Pair New Device (QR)</button>
+                                            <button type="button" id="mobile-sync-cancel-pair-btn" class="settings-action-btn" style="display: none;">Cancel QR</button>
+                                        </div>
+                                    </div>
+                                    <div id="mobile-sync-qr-container" style="display: none; margin-bottom: 10px;"></div>
+                                    <div id="mobile-sync-peers-list" style="width: 100%;"></div>
+                                </div>
                             </section>
 
                             <!-- Mise Sentinel Security Suite Section -->

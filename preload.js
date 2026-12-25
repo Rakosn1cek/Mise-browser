@@ -247,6 +247,18 @@ contextBridge.exposeInMainWorld('miseAPI', {
     onSentinelDownloadScan: (callback) => ipcRenderer.on('sentinel-download-scan', (_event, data) => callback(data)),
     onSentinelClipboardWarning: (callback) => ipcRenderer.on('sentinel-clipboard-warning', (_event, data) => callback(data)),
     onSentinelOpenBlocked: (callback) => ipcRenderer.on('sentinel-open-blocked', (_event, data) => callback(data)),
-    onSentinelStatusUpdated: (callback) => ipcRenderer.on('sentinel-status-updated', (_event, data) => callback(data))
+    onSentinelStatusUpdated: (callback) => ipcRenderer.on('sentinel-status-updated', (_event, data) => callback(data)),
+    mobileSyncGetStatus: () => ipcRenderer.invoke('mobile-sync:get-status'),
+    mobileSyncSetEnabled: (enabled) => ipcRenderer.invoke('mobile-sync:set-enabled', enabled),
+    mobileSyncStartPairing: () => ipcRenderer.invoke('mobile-sync:start-pairing'),
+    mobileSyncCancelPairing: () => ipcRenderer.invoke('mobile-sync:cancel-pairing'),
+    mobileSyncListPeers: () => ipcRenderer.invoke('mobile-sync:list-peers'),
+    mobileSyncRenamePeer: (deviceId, name) => ipcRenderer.invoke('mobile-sync:rename-peer', { deviceId, name }),
+    mobileSyncRevokePeer: (deviceId) => ipcRenderer.invoke('mobile-sync:revoke-peer', { deviceId }),
+    onMobileSyncInbox: (callback) => {
+        const handler = (_event, data) => callback(data);
+        ipcRenderer.on('mobile-sync-inbox', handler);
+        return () => ipcRenderer.removeListener('mobile-sync-inbox', handler);
+    }
 });
 

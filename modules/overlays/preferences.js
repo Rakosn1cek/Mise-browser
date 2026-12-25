@@ -17,6 +17,7 @@ import { syncThreatShieldPreferencesUI, setupThreatShieldPreferencesListeners } 
 import { syncBlockedDomainsPreferencesUI, setupBlockedDomainsPreferencesListeners } from './blockedDomainsPrefs.js';
 import { syncSentinelPreferencesUI, setupSentinelPreferenceControls } from './securityConsole.js';
 import { syncPolicyAndLockUI, setupPreferencesLockListeners } from './preferencesLockUi.js';
+import { syncMobileSyncPreferencesUI, setupMobileSyncPreferencesListeners } from './mobileSync.js';
 export { syncVisualSettingsInputs };
 
 let preferencesActive = false;
@@ -190,6 +191,7 @@ export async function syncPreferencesUI(customConfig = null) {
             setCheckboxState('setting-clear-cache-on-close', cfg.clear_cache_on_close === true);
             syncTranslationPreferencesUI(cfg);
             syncSentinelPreferencesUI(cfg);
+            await syncMobileSyncPreferencesUI(cfg);
 
             setFieldValue('setting-trusted-certificates', Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates.join('\n') : '');
             setFieldValue('setting-notes-command', cfg.external_notes_command || '');
@@ -862,6 +864,7 @@ export function setupPreferencesListeners() {
     if (diagToggle) diagToggle.onchange = async () => { if (window.toggleDiagnosticsRecording) await window.toggleDiagnosticsRecording(diagToggle.checked); };
     const openDiagBtn = document.getElementById('setting-open-diagnostics-btn');
     if (openDiagBtn) openDiagBtn.onclick = () => { togglePreferencesView(); if (window.toggleDiagnosticsView) window.toggleDiagnosticsView(); };
+    setupMobileSyncPreferencesListeners();
 }
 
 export async function togglePreferencesView(options = {}) {

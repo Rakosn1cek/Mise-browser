@@ -21,7 +21,8 @@ const POLICY_ALLOWLIST = new Set([
     'sentinel_enabled',
     'sentinel_social_guard',
     'sentinel_workspace_postures',
-    'keep_history'
+    'keep_history',
+    'mobile_sync_enabled'
 ]);
 
 let policyPathOverride = null;

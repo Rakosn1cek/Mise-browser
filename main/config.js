@@ -136,7 +136,13 @@ const DEFAULT_CONFIG = {
     sentinel_muted_rules: [],
     sentinel_workspace_postures: {},
     sentinel_status_badge: true,
-    sentinel_onboarding_seen: false
+    sentinel_onboarding_seen: false,
+    mobile_sync_enabled: false,
+    mobile_sync_port: 47890,
+    mobile_sync_bind_address: '0.0.0.0',
+    mobile_sync_device_name: '',
+    mobile_sync_history: false,
+    mobile_sync_inbox_mode: 'open'
 };
 
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
@@ -614,7 +620,9 @@ function validateConfigPatch(patch, options = {}) {
             case 'global_notifications_enabled':
             case 'clear_cache_on_close':
             case 'translation_enabled':
-            case 'translation_warning_acknowledged': {
+            case 'translation_warning_acknowledged':
+            case 'mobile_sync_enabled':
+            case 'mobile_sync_history': {
                 if (typeof val === 'boolean') {
                     clean[key] = val;
                 } else {
@@ -750,6 +758,52 @@ function validateConfigPatch(patch, options = {}) {
 
             case 'last_seen_version': {
                 if (val === null || (typeof val === 'string' && val.length <= 32)) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'mobile_sync_port': {
+                if (Number.isInteger(val) && (val === 0 || (val >= 1024 && val <= 65535))) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'mobile_sync_bind_address': {
+                if (typeof val === 'string') {
+                    const trimmed = val.trim();
+                    if (trimmed === '0.0.0.0' || trimmed === 'tailscale' || /^\d{1,3}(\.\d{1,3}){3}$/.test(trimmed)) {
+                        clean[key] = trimmed;
+                    } else {
+                        rejected.push(key);
+                    }
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'mobile_sync_device_name': {
+                if (typeof val === 'string') {
+                    clean[key] = val
+                        .replace(/[\x00-\x1f\x7f]/g, ' ')
+                        .replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                        .slice(0, 64);
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'mobile_sync_inbox_mode': {
+                if (val === 'open' || val === 'queue') {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
