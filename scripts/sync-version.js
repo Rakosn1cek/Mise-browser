@@ -181,11 +181,11 @@ if (fs.existsSync(docsDownloadsPath)) {
         `/download/v${version}/Mise.Browser-${version}-arm64-mac.zip`
     );
     downloadsMd = downloadsMd.replace(
-        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+\.dmg/g,
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-(?![0-9a-zA-Z.-]+-arm64\.dmg)[0-9a-zA-Z.-]+\.dmg/g,
         `/download/v${version}/Mise.Browser-${version}.dmg`
     );
     downloadsMd = downloadsMd.replace(
-        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+-mac\.zip/g,
+        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-(?![0-9a-zA-Z.-]+-arm64-mac\.zip)[0-9a-zA-Z.-]+-mac\.zip/g,
         `/download/v${version}/Mise.Browser-${version}-mac.zip`
     );
     downloadsMd = downloadsMd.replace(

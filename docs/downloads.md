@@ -29,17 +29,8 @@ Pre-built standalone binaries are published for **Linux**, **Windows**, and **ma
     <h3>macOS (Apple Silicon)</h3>
     <p>DMG installer or standalone ZIP bundle for Apple Silicon (<code>arm64</code>) Macs.</p>
     <div class="dl-actions">
-      <a class="dl-btn dl-btn-primary" href="https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.15.0/Mise.Browser-1.15.0.dmg">Download DMG (arm64)</a>
-      <a class="dl-btn" href="https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.15.0/Mise.Browser-1.15.0-mac.zip">Download ZIP (arm64)</a>
-    </div>
-  </div>
-
-  <div class="download-card">
-    <h3>macOS (Intel)</h3>
-    <p>DMG installer or standalone ZIP bundle for Intel (<code>x64</code>) Macs.</p>
-    <div class="dl-actions">
-      <a class="dl-btn dl-btn-primary" href="https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.15.0/Mise.Browser-1.15.0.dmg">Download DMG (x64)</a>
-      <a class="dl-btn" href="https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.15.0/Mise.Browser-1.15.0-mac.zip">Download ZIP (x64)</a>
+      <a class="dl-btn dl-btn-primary" href="https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.15.0/Mise.Browser-1.15.0-arm64.dmg">Download DMG (arm64)</a>
+      <a class="dl-btn" href="https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.15.0/Mise.Browser-1.15.0-arm64-mac.zip">Download ZIP (arm64)</a>
     </div>
   </div>
 </div>
