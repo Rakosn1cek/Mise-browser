@@ -235,6 +235,7 @@ contextBridge.exposeInMainWorld('miseAPI', {
     sentinelRestoreQuarantine: (payload) => ipcRenderer.invoke('sentinel:quarantine-restore', payload),
     sentinelDeleteQuarantine: (payload) => ipcRenderer.invoke('sentinel:quarantine-delete', payload),
     sentinelSanitiseFile: (payload) => ipcRenderer.invoke('sentinel:sanitise-file', payload),
+    sentinelExportAuditReceipt: (payload) => ipcRenderer.invoke('sentinel:export-audit-receipt', payload),
     sentinelConfirmOpen: (payload) => ipcRenderer.invoke('sentinel:confirm-open', payload),
     sentinelGetDownloadReport: (payload) => ipcRenderer.invoke('sentinel:get-download-report', payload),
     sentinelPreflightLocalDocument: (payload) => ipcRenderer.invoke('sentinel:preflight-local-document', payload),

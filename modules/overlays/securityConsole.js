@@ -350,6 +350,58 @@ async function toggleSuppressSelected() {
     renderReport();
 }
 
+async function exportCurrentAuditReceipt(format) {
+    const statusEl = document.getElementById('SentinelReceiptStatus');
+    if (!currentReport) {
+        if (statusEl) statusEl.textContent = 'Run a scan before exporting a receipt.';
+        return;
+    }
+    if (!window.miseAPI || typeof window.miseAPI.sentinelExportAuditReceipt !== 'function') {
+        if (statusEl) statusEl.textContent = 'Receipt export API unavailable.';
+        return;
+    }
+
+    const workspace = state.sessionState?.current_workspace || 'Workspace 1';
+    const isPrivate = Boolean(state.globalPrivateModeActive || workspace === 'Private');
+
+    try {
+        const res = await window.miseAPI.sentinelExportAuditReceipt({
+            report: currentReport,
+            format,
+            workspace,
+            isPrivate
+        });
+        if (!res || !res.allowed || typeof res.content !== 'string') {
+            if (statusEl) statusEl.textContent = 'Unable to build audit receipt.';
+            return;
+        }
+
+        const redactedCount = res.redactions && typeof res.redactions.count === 'number' ? res.redactions.count : 0;
+        if (format === 'json' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof Blob !== 'undefined') {
+            const blob = new Blob([res.content], { type: 'application/json' });
+            const objUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = objUrl;
+            link.download = res.suggestedFileName || 'sentinel-receipt.json';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+            if (statusEl) statusEl.textContent = `Exported JSON receipt (${redactedCount} PII item(s) scrubbed).`;
+            return;
+        }
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(res.content);
+            if (statusEl) statusEl.textContent = `Copied ${format.toUpperCase()} receipt (${redactedCount} PII item(s) scrubbed).`;
+        } else if (statusEl) {
+            statusEl.textContent = `Prepared ${format.toUpperCase()} receipt (${redactedCount} PII item(s) scrubbed).`;
+        }
+    } catch (err) {
+        if (statusEl) statusEl.textContent = err && err.message ? err.message : 'Receipt export failed.';
+    }
+}
+
 async function refreshQuarantineList() {
     const listEl = document.getElementById('SentinelQuarantineList');
     const statusEl = document.getElementById('SentinelQuarantineStatus');
@@ -657,6 +709,8 @@ function initSecurityConsole() {
         showDecodedLayers = !showDecodedLayers;
         renderReport();
     });
+    document.getElementById('SentinelCopyReceiptMdBtn')?.addEventListener('click', () => exportCurrentAuditReceipt('markdown').catch(() => {}));
+    document.getElementById('SentinelExportReceiptJsonBtn')?.addEventListener('click', () => exportCurrentAuditReceipt('json').catch(() => {}));
     document.getElementById('SentinelRefreshQuarantineBtn')?.addEventListener('click', () => refreshQuarantineList().catch(() => {}));
     document.getElementById('SentinelRefreshFeedsBtn')?.addEventListener('click', () => refreshFeedAudit().catch(() => {}));
     document.getElementById('SentinelPreviewCandidateBtn')?.addEventListener('click', () => previewRuleCandidate().catch(() => {}));

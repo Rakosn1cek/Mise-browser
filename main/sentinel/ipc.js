@@ -38,7 +38,8 @@ const SENTINEL_CHANNELS = Object.freeze([
     'sentinel:allow-social-origin',
     'sentinel:inspect-page-trap',
     'sentinel:inspect-form-skimmer',
-    'sentinel:sanitise-file'
+    'sentinel:sanitise-file',
+    'sentinel:export-audit-receipt'
 ]);
 
 function assertSentinelEnabled(loadBrowserConfig) {
@@ -397,6 +398,19 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
             saved: Boolean(res.supported && res.destPath),
             fromQuarantine: false
         };
+    });
+
+    ipcMain.handle('sentinel:export-audit-receipt', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const { workspace, effective } = resolveContextPolicy(payload);
+        return require('./receipts').buildAuditReceipt(payload.report || {}, {
+            format: payload.format,
+            workspace,
+            posture: effective.posture,
+            isPrivate: effective.isPrivate,
+            appVersion: typeof payload.appVersion === 'string' ? payload.appVersion : '',
+            cdrSummary: payload.cdrSummary || null
+        });
     });
 }
 

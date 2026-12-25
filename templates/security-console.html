@@ -52,7 +52,12 @@
                 <div id="SentinelNarrativeCard" class="sentinel-narrative-card" style="display: none;"></div>
                 <div class="sentinel-report-toolbar">
                     <span class="sentinel-shortcut-hint">Keys: j/k navigate, s suppress rule, l toggle decoded layers, q/Esc close</span>
-                    <button type="button" id="SentinelToggleLayersBtn" class="sentinel-btn">Decoded Layers (l)</button>
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <span id="SentinelReceiptStatus" class="sentinel-status-text"></span>
+                        <button type="button" id="SentinelCopyReceiptMdBtn" class="sentinel-btn">Copy Receipt (MD)</button>
+                        <button type="button" id="SentinelExportReceiptJsonBtn" class="sentinel-btn">Export Receipt (JSON)</button>
+                        <button type="button" id="SentinelToggleLayersBtn" class="sentinel-btn">Decoded Layers (l)</button>
+                    </div>
                 </div>
                 <div class="sentinel-report-split">
                     <div id="SentinelFindingsList" class="sentinel-findings-list"></div>
