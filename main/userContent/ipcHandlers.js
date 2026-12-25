@@ -123,7 +123,11 @@ function initializeUserContent(configDir, mainWindow, options = {}) {
         return {
             scriptsCount: scripts.length,
             stylesCount: styles.length,
-            scripts: scripts.map(s => ({ name: s.name, filename: s.filename })),
+            scripts: scripts.map(s => ({
+                name: s.name,
+                filename: s.filename,
+                sentinelAudit: s.sentinelAudit || null
+            })),
             styles: styles.map(s => ({ name: s.name, filename: s.filename }))
         };
     });
