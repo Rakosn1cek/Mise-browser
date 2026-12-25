@@ -34,7 +34,8 @@ const SENTINEL_CHANNELS = Object.freeze([
     'sentinel:allow-clipboard-copy',
     'sentinel:inspect-credential-context',
     'sentinel:allow-social-origin',
-    'sentinel:inspect-page-trap'
+    'sentinel:inspect-page-trap',
+    'sentinel:inspect-form-skimmer'
 ]);
 
 function assertSentinelEnabled(loadBrowserConfig) {
@@ -333,6 +334,20 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
             scanText: (text, opts) => getSentinel().scanText(text, opts)
         });
         const result = await guard.evaluatePageTrap(payload);
+        recordSocialOutcome(result);
+        return result;
+    });
+
+    ipcMain.handle('sentinel:inspect-form-skimmer', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const { effective } = resolveContextPolicy(payload);
+        if (!effective.socialGuard) {
+            return { status: 'disabled', action: 'allow', findings: [] };
+        }
+        const guard = require('./socialGuard').getDefaultSocialGuard({
+            scanText: (text, opts) => getSentinel().scanText(text, opts)
+        });
+        const result = guard.evaluateFormSkimmer(payload);
         recordSocialOutcome(result);
         return result;
     });

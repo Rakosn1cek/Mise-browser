@@ -37,7 +37,8 @@ const CATEGORY_MITIGATIONS = {
     'html-smuggling': 'Do not open the synthesised download; HTML smuggling drops payloads client-side to bypass network filters.',
     'supply-chain': 'Inspect package lifecycle hooks, external URLs, and package names before running npm, pip, or cargo install.',
     'macos-container': 'Do not mount or run untrusted macOS .dmg/.pkg installers that strip Gatekeeper quarantine attributes or execute postinstall scripts.',
-    'motw-bypass': 'Do not mount untrusted ISO, VHD, or VHDX disk images containing executables or shortcuts; these containers are commonly used to bypass Windows Mark-of-the-Web warnings.'
+    'motw-bypass': 'Do not mount untrusted ISO, VHD, or VHDX disk images containing executables or shortcuts; these containers are commonly used to bypass Windows Mark-of-the-Web warnings.',
+    'form-skimmer': 'Close the tab or block the third-party origin immediately; never submit passwords or payment card details on pages dispatching sensitive input to unrelated third-party hosts.'
 };
 
 const RULE_MITIGATIONS = {

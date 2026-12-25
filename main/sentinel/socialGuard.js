@@ -6,6 +6,7 @@
 const crypto = require('node:crypto');
 const { evaluateCredentialContext, extractRegistrableDomain } = require('./domainGuard');
 const { evaluateTrapSignals } = require('./trapGuard');
+const { evaluateFormSkimmerSignal } = require('./skimmerGuard');
 const { buildAttackNarrative } = require('./narrative');
 
 const MAX_CLIPBOARD_BYTES = 8192;
@@ -440,6 +441,21 @@ function createSocialGuard({
         return res;
     }
 
+    function evaluateFormSkimmer(payload = {}) {
+        const origin = normaliseOrigin(payload.origin || payload.pageOrigin || payload.url);
+        if (origin !== 'unknown' && allowedOrigins.has(origin)) {
+            return { status: 'allowed_session', action: 'allow', findings: [] };
+        }
+        if (!checkRateLimit(origin)) {
+            return { status: 'rate_limited', action: 'allow', findings: [] };
+        }
+        const res = evaluateFormSkimmerSignal(payload);
+        if (res && res.action === 'warn') {
+            recordActiveFlags(origin, res.findings);
+        }
+        return res;
+    }
+
     function resetState() {
         rateLimitsByOrigin.clear();
         pendingOverrides.clear();
@@ -452,6 +468,7 @@ function createSocialGuard({
         consumeOverrideAndCopy,
         evaluateCredentialForm,
         evaluatePageTrap,
+        evaluateFormSkimmer,
         allowOriginForSession,
         getActiveFlagsForOrigin,
         resetState
