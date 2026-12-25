@@ -530,14 +530,21 @@ function readLnkStringData(buf, offset, isUnicode) {
     return { value, nextOffset: dataStart + byteLen };
 }
 
+const REMOTE_UNC_OR_WEBDAV_RE = /(?:\\\\[^\s\\]+\\[^\s\\]+|https?:\/\/[^\s"']+)/i;
+const SPOOFED_ICON_RE = /(?:shell32|imageres|acrobat|pdf|winword|excel)\.(?:dll|exe|ico)/i;
+const PADDING_ARG_RE = /\s{40,}/;
+
 function parseLnkFile(buf, fileName) {
     const findings = [];
     const decodedLayers = [];
+    const showCommand = buf.length >= 0x40 ? buf.readUInt32LE(0x3C) : 1;
     const lnk = {
         targetPath: '',
         relativePath: '',
         workingDir: '',
-        arguments: ''
+        arguments: '',
+        iconLocation: '',
+        showCommand
     };
 
     if (!isLnkBuffer(buf)) {
@@ -551,6 +558,7 @@ function parseLnkFile(buf, fileName) {
     const hasRelPath = (linkFlags & 0x08) !== 0;
     const hasWorkingDir = (linkFlags & 0x10) !== 0;
     const hasArguments = (linkFlags & 0x20) !== 0;
+    const hasIconLocation = (linkFlags & 0x40) !== 0;
     const isUnicode = (linkFlags & 0x80) !== 0;
 
     let offset = 76;
@@ -589,9 +597,15 @@ function parseLnkFile(buf, fileName) {
         lnk.arguments = res.value;
         offset = res.nextOffset;
     }
+    if (hasIconLocation) {
+        const res = readLnkStringData(buf, offset, isUnicode);
+        lnk.iconLocation = res.value;
+        offset = res.nextOffset;
+    }
 
     const combinedCmd = [lnk.targetPath || lnk.relativePath, lnk.arguments].filter(Boolean).join(' ').trim();
-    if (combinedCmd && LOLBIN_RE.test(combinedCmd)) {
+    const hasLolbin = Boolean(combinedCmd && LOLBIN_RE.test(combinedCmd));
+    if (hasLolbin) {
         const isPs = /\b(powershell|pwsh)\b/i.test(combinedCmd) || /-(?:enc|encodedcommand)\b/i.test(combinedCmd);
         const profile = isPs ? 'powershell' : 'shell';
         const res = analyseScript(combinedCmd, {
@@ -619,6 +633,47 @@ function parseLnkFile(buf, fileName) {
             line: 1,
             explanation: 'Windows .lnk shortcut invokes a script interpreter or living-off-the-land binary.',
             snippet: combinedCmd.slice(0, 140)
+        });
+    }
+
+    const remotePaths = [lnk.targetPath, lnk.relativePath, lnk.workingDir, lnk.arguments, lnk.iconLocation]
+        .find((val) => val && REMOTE_UNC_OR_WEBDAV_RE.test(val));
+    if (remotePaths) {
+        findings.push({
+            ruleId: 'SENTINEL-WIN-004',
+            name: 'Windows Shortcut References Remote UNC or WebDAV Path',
+            category: 'shortcut-execution',
+            severity: 'High',
+            stage: 'staging',
+            line: 1,
+            explanation: 'Windows .lnk shortcut points to a remote SMB/UNC share or HTTP WebDAV resource.',
+            snippet: remotePaths.slice(0, 140)
+        });
+    }
+
+    if ((hasLolbin && (showCommand === 7 || showCommand === 0)) || PADDING_ARG_RE.test(lnk.arguments)) {
+        findings.push({
+            ruleId: 'SENTINEL-WIN-005',
+            name: 'Hidden Window or Argument-Padded Windows Shortcut',
+            category: 'defence-evasion',
+            severity: 'High',
+            stage: 'evasion',
+            line: 1,
+            explanation: 'Windows .lnk shortcut uses a hidden/minimised ShowCommand or excessive whitespace argument padding to conceal its command.',
+            snippet: `showCommand=${showCommand} ${combinedCmd.slice(0, 100)}`.trim()
+        });
+    }
+
+    if (hasLolbin && lnk.iconLocation && SPOOFED_ICON_RE.test(lnk.iconLocation)) {
+        findings.push({
+            ruleId: 'SENTINEL-WIN-006',
+            name: 'Windows Shortcut Masquerading with Document or System Icon',
+            category: 'spoofing',
+            severity: 'Medium',
+            stage: 'evasion',
+            line: 1,
+            explanation: 'Windows .lnk shortcut executes a LOLBin whilst displaying a document or system folder icon.',
+            snippet: lnk.iconLocation.slice(0, 140)
         });
     }
 

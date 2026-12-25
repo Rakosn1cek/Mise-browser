@@ -11,6 +11,8 @@ const { analyseManifest, detectManifestType } = require('../supplyChain/manifest
 const { YaraEngine } = require('../signatures/yaraEngine');
 const { loadMergedBaselineRules } = require('../feeds');
 const { dissectBinary, inspectFilenameSpoofing, detectBinaryMagic } = require('./binary');
+const { dissectMacOsContainer } = require('./macos');
+const { dissectWindowsContainer } = require('./windowsContainers');
 
 let cachedArchiveYara = null;
 function getArchiveYara() {
@@ -337,6 +339,22 @@ function inspectExtractedPayload(data, entryName, depth, containerName, state) {
         }
         for (let i = 0; i < nested.decodedLayers.length; i += 1) {
             state.decodedLayers.push(nested.decodedLayers[i]);
+        }
+        return;
+    }
+
+    if (ext === '.iso' || ext === '.vhd' || ext === '.vhdx') {
+        const winRes = dissectWindowsContainer(data, { fileName: fullLabel });
+        for (let i = 0; i < winRes.findings.length; i += 1) {
+            state.findings.push(winRes.findings[i]);
+        }
+        return;
+    }
+
+    if (ext === '.dmg' || ext === '.pkg') {
+        const macRes = dissectMacOsContainer(data, { fileName: fullLabel });
+        for (let i = 0; i < macRes.findings.length; i += 1) {
+            state.findings.push(macRes.findings[i]);
         }
         return;
     }
