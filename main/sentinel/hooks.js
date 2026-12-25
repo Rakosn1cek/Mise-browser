@@ -8,6 +8,7 @@ const path = require('node:path');
 const { stripExecBits } = require('./quarantine');
 const { isRawIpHost } = require('./urlSafety');
 const { resolveEffectiveSentinelPolicy } = require('./postures');
+const { verifyReleaseDownloadChecksum } = require('./supplyChain/releaseChecksum');
 
 const MAX_CACHED_REPORTS = 50;
 const LOCAL_PREFLIGHT_EXTS = new Set(['.html', '.htm', '.xhtml', '.svg', '.txt']);
@@ -183,7 +184,8 @@ async function handleCompletedDownload({
     sendNotification,
     threatShield,
     sentinel,
-    loadBrowserConfig
+    loadBrowserConfig,
+    fetchImpl
 } = {}) {
     if (!filePath || typeof loadBrowserConfig !== 'function' || !sentinel) {
         return null;
@@ -216,6 +218,41 @@ async function handleCompletedDownload({
         fileName: fileName || path.basename(filePath),
         socialGuardEnabled: effective.socialGuard
     });
+
+    if (effective.pkgIntel === true && !isPrivate && originUrl) {
+        try {
+            const checksumRes = await verifyReleaseDownloadChecksum({
+                originUrl,
+                filePath,
+                actualSha256: report.sha256,
+                isPrivate,
+                enabled: true,
+                fetchImpl
+            });
+            if (checksumRes && (checksumRes.status === 'verified' || checksumRes.status === 'mismatch')) {
+                report.hashVerification = checksumRes;
+                if (checksumRes.status === 'mismatch') {
+                    report.findings = Array.isArray(report.findings) ? report.findings.slice() : [];
+                    report.findings.push({
+                        ruleId: 'SENTINEL-SC-013',
+                        name: 'Release Checksum Mismatch (SHA256SUMS)',
+                        category: 'supply-chain',
+                        severity: 'Critical',
+                        stage: 'execution',
+                        line: 1,
+                        explanation: `Downloaded release asset SHA-256 (${checksumRes.actualHash}) does not match sibling checksum (${checksumRes.expectedHash}).`,
+                        snippet: checksumRes.assetName,
+                        suppressed: false
+                    });
+                    report.verdict = 'danger';
+                    report.score = Math.max(Number(report.score) || 0, 90);
+                }
+            }
+        } catch {
+            // Do not fail download completion if checksum lookup errors transiently
+        }
+    }
+
     const canonical = resolveCanonicalPath(filePath);
 
     let status = report.verdict;
@@ -257,7 +294,13 @@ async function handleCompletedDownload({
         });
     }
 
-    const cachedEntry = { ...report, status, quarantineRecord, posture: effective.posture };
+    const cachedEntry = {
+        ...report,
+        status,
+        quarantineRecord,
+        posture: effective.posture,
+        hashVerification: report.hashVerification || null
+    };
     setBounded(downloadReportsById, downloadId, cachedEntry);
     setBounded(downloadReportsByPath, canonical, cachedEntry);
 
@@ -269,6 +312,7 @@ async function handleCompletedDownload({
         posture: effective.posture,
         verdict: report.verdict,
         score: report.score,
+        hashVerification: cachedEntry.hashVerification,
         report: cachedEntry,
         quarantineRecord
     });
