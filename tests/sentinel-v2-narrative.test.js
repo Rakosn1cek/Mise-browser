@@ -108,9 +108,11 @@ function read(rel) {
     assert.ok(html.includes('id="SentinelNarrativeCard"'));
 
     const consoleJs = read('modules/overlays/securityConsole.js');
+    const reportJs = read('modules/overlays/sentinel/reportView.js');
     assert.equal(consoleJs.includes('innerHTML'), false, 'securityConsole.js must never use innerHTML');
-    assert.ok(consoleJs.includes('renderNarrativeCard'));
-    assert.ok(consoleJs.includes('jumpToFinding'));
+    assert.equal(reportJs.includes('innerHTML'), false, 'reportView.js must never use innerHTML');
+    assert.ok(reportJs.includes('renderNarrativeCard'));
+    assert.ok(reportJs.includes('jumpToFinding'));
 
     const css = read('styles/overlays/securityConsole.css');
     assert.ok(css.includes('.sentinel-narrative-card'));

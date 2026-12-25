@@ -41,10 +41,21 @@ function read(rel) {
     assert.equal(sentinelCss.includes('#787c99'), false, 'securityConsole.css must not hardcode #787c99');
 
     const consoleJs = read('modules/overlays/securityConsole.js');
+    const sentinelUiFiles = [
+        consoleJs,
+        read('modules/overlays/sentinel/domUtils.js'),
+        read('modules/overlays/sentinel/reportView.js'),
+        read('modules/overlays/sentinel/quarantineView.js'),
+        read('modules/overlays/sentinel/feedAuditView.js'),
+        read('modules/overlays/sentinel/sentinelPreferences.js')
+    ];
     assert.ok(consoleJs.includes("'#webview-container'"));
-    assert.equal(consoleJs.includes('innerHTML'), false, 'securityConsole.js must never use innerHTML');
-    assert.ok(consoleJs.includes('textContent'), 'securityConsole.js must render via textContent');
-    assert.ok(consoleJs.includes('state.sentinelEnabled'));
+    for (const src of sentinelUiFiles) {
+        assert.equal(src.includes('innerHTML'), false, 'Sentinel UI modules must never use innerHTML');
+    }
+    const combinedUi = sentinelUiFiles.join('\n');
+    assert.ok(combinedUi.includes('textContent'), 'Sentinel UI modules must render via textContent');
+    assert.ok(combinedUi.includes('state.sentinelEnabled'));
     assert.ok(consoleJs.includes("e.key === 'j'") && consoleJs.includes("e.key === 'k'"));
     assert.ok(consoleJs.includes("e.key === 's'") && consoleJs.includes("e.key === 'l'"));
     assert.ok(consoleJs.includes('focusActiveWebview'), 'securityConsole.js must restore focus to active webview on close');
