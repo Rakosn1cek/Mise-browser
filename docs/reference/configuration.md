@@ -144,6 +144,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`spellchecker_language`**: Dictionary language used for input spellchecking (e.g. `en-GB`, `en-US`, `en-CA`, `en-AU`, `cs`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `pl`, or `disabled`).
 - **`theme`**: Interface theme preference (`dark` for Tokyo Night or `light`).
 - **`webview_theme`**: Website native theme preference (`dark` or `light`), toggled via the sidebar theme button.
+- **`seasonal_theme`**: Controls optional seasonal sidebar visuals (`"auto"`, `"christmas"`, or `"off"`). Defaults to `"auto"` (active between 1 December and 6 January), rendering the festive sidebar watermark and frosted snowflakes when sidebar opacity is below 100%.
 - **`allow_local_certificates`**: When `true` (default), permits connections to self-signed TLS certificates on private subnets and local endpoints (192.168.*, 10.*, 172.16-31.*, localhost, .local) for home servers, Cockpit, Proxmox, TrueNAS, and routers. Users on untrusted public Wi-Fi or hostile corporate LANs can set this to `false` in Preferences (or via `/etc/mise-browser/policies.json`) to require strict CA validation on local subnets; connections using local self-signed trust display the `LOCAL TLS` badge in `#StatusBarSecurity`.
 - **`allow_local_documents`**: When `true`, permits viewing local documents (`.html`, `.htm`, `.xhtml`, `.txt`, `.svg`, `.pdf`) on demand. Kept `false` by default to uphold Zero-Trust local filesystem isolation, restricting access to safe user directories whilst rejecting sensitive system paths (`/etc`, `/proc`, `/sys`), hidden credential stores, and executable scripts.
 - **`threat_protection`**: Local Threat Shield toggle (`true` by default on fresh configurations). When `true`, blocks known phishing, scam, and malware domains across both main-frame navigations and subresources using local threat intelligence refreshed every 4 hours. Evaluated 100% locally with zero outbound URL telemetry.
@@ -173,7 +174,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`sentinel_muted_rules`**: Array of Sentinel rule IDs muted by the user (`[]` by default).
 - **`sentinel_workspace_postures`**: Object mapping workspace names to Sentinel security postures (`standard`, `hardened`, `research`, `engineering`; `{}` by default, maximum 64 entries).
 - **`sentinel_status_badge`**: Displays the `#StatusBarSentinel` posture and session threat-counter pill in `#StatusBar` (`true` by default).
-- **`sentinel_onboarding_seen`**: Boolean tracking whether the 3-tier trial protection selector has been shown (`false` by default).
+- **`sentinel_onboarding_seen`**: Boolean tracking whether the 3-tier first-run protection selector has been shown (`false` by default).
 - **`trusted_certificates`**: Array of host and port endpoints explicitly permitted to bypass TLS certificate verification (e.g. `["192.168.1.61:9090"]`).
 - **`filter_lists`**: Object configuring active adblocking and tracker filter list subscriptions:
   - **`easylist`**: Enables core EasyList ad and banner blocking rules (default: `true`).

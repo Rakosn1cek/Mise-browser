@@ -6,6 +6,16 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 
 ***
 
+## v1.16.0 (2026-12-25)
+
+* **Mise Sentinel v4.0 to v4.3**: Enabled `sentinel_enabled` by default with zero idle overhead and a clean Preferences opt-out, and introduced Workspace Security Postures (`Standard`, `Hardened / Banking`, `Research / Triage`, `Engineering / Supply-Chain`), the `#StatusBarSentinel` shield pill, and a 3-tier first-run protection selector. Added cross-platform macOS (`.dmg`, `.pkg`, `osascript`, Gatekeeper bypass, AMOS lures) and Windows (`.iso`, `.vhd`/`.vhdx`, deep `.lnk`, `.bat`/`.cmd` deobfuscation, VBScript/WSF, LOLBins) dissectors, **DevShield** (Arch AUR `PKGBUILD`/`.install`, GitHub/GitLab `SHA256SUMS` verification, UserScript pre-flight AST audit), **Live Form-Skimmer Guard** (`SE-013`), **Local CDR Download Sanitiser** (JPEG/PNG/WebP/SVG/PDF), **PII-Scrubbed Audit Receipts** (Markdown/JSON), modular Sentinel VitePress docs, and automated Ed25519 signed feed/triage/CVE workflows.
+* **Seasonal Visuals & Zen Mode Fix**: Added optional seasonal sidebar visuals (`seasonal_theme`: `auto`, `christmas`, or `off`) with a festive logo watermark and frosted snowflakes when sidebar opacity is below 100%, and routed `Ctrl + Shift + Z` cleanly to Zen Mode without webview resize glitches.
+* **Sentinel Modularisation & Hardening**: Extracted `archive` dissectors (`zipParser`, `tarParser`, `packageArchives`, `shared`), `shortcuts.js`, and modular `securityConsole` UI views; replaced script-tag regex with linear boundary scanning; and restored `arm64` macOS download links in `scripts/sync-version.js`.
+
+[Full release notes for v1.16.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.16.0)
+
+***
+
 ## v1.15.0 (2026-12-23)
 
 * **Mise Sentinel Bounded AST Sandbox**: Replaced `node:vm` in dynamic payload inspection with a zero-execution bounded ESTree AST evaluator (`acorn`) over isolated `Map`-backed environments inside a disposable `worker_threads` worker (`50,000` AST steps, `4 MB` synthetic allocation cap, `32` call-depth limit, `32 MB` / `8 MB` V8 heap caps, and a hard `1.5 s` kill timer) with zero filesystem, `child_process`, network, or IPC access.
@@ -43,16 +53,6 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 * Updated **Reader View** (`Ctrl + Shift + E`) to export distilled articles as standalone titled Markdown files under `notes/`, scoped tab jump badges strictly to `#TabList`, aligned overlays flush to the top edge, and launched the redesigned `misebrowser.com` documentation portal.
 
 [Full release notes for v1.12.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.12.0)
-
-***
-
-## v1.11.0 (2026-12-12)
-
-* Introduced the **Mise Sentinel Security Suite**: local-only static and dynamic script analysis, Ed25519-signed rule feeds, Security Console, Quarantine Vault, Pre-Click Risk Preview, and Supply-Chain manifest checks.
-* Added **Sentinel v3 Social Engineering & ClickFix Guard** (`SE-001` to `SE-012`) to intercept hidden clipboard tampering, lookalike domains, and deceptive overlays.
-* Hardened **Threat Shield** and refined sidebar Preferences controls and Windows `file://` URL handling.
-
-[Full release notes for v1.11.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.11.0)
 
 ***
 

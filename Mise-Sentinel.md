@@ -1,6 +1,6 @@
 # Mise Sentinel Security Suite
 
-**Mise Sentinel** is Mise Browser's opt-in, local-only static analysis module. It statically analyses downloads, pastes, and gist links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated `worker_threads` worker, with **zero CPU or RAM cost when disabled**.
+**Mise Sentinel** is Mise Browser's local-first static and dynamic analysis module (enabled by default with a Preferences opt-out). It statically analyses downloads, scripts, packages, and links against known attack patterns before they touch disk (local-only, zero telemetry) inside an isolated `worker_threads` worker, with **zero CPU or RAM cost when disabled**.
 
 > [!NOTE]
 > **Honest Threat Model**: Mise Sentinel runs 100% locally by default and never claims a file is guaranteed "safe". Clean scans report `"No known threats or suspicious patterns detected."` Optional online checks are disabled by default and unconditionally blocked in Private Mode (`MisePrivateProfile`).
@@ -28,14 +28,14 @@ Mise Sentinel is **enabled by default** (`sentinel_enabled: true`) with a lazy w
 | `sentinel_social_guard` | `false` | Opt-in local-only Social Engineering & ClickFix clipboard, BitB, and lookalike domain guard | Allowed (local-only) |
 | `sentinel_workspace_postures` | `{}` | Per-workspace Sentinel posture map (`standard`, `hardened`, `research`, `engineering`) | Private Mode stays local-only |
 | `sentinel_status_badge` | `true` | Shows the `#StatusBarSentinel` posture and threat-counter pill in `#StatusBar` | Shown (`STD` / local-only) |
-| `sentinel_onboarding_seen` | `false` | Records whether the 3-tier trial protection selector has been shown | Shared read-only |
+| `sentinel_onboarding_seen` | `false` | Records whether the 3-tier first-run protection selector has been shown | Shared read-only |
 | `sentinel_muted_rules` | `[]` | Array of rule IDs muted by the user (toggled with `s` in the Report view) | Shared read-only |
 
 ***
 
 ## 2. Opening the Security Console
 
-You can launch the **Mise Sentinel Security Console** in four ways:
+You can launch the **Mise Sentinel Security Console** in five ways:
 
 1. **Command Palette**: Press `Ctrl + P` (or `:`) and search `Open Mise Sentinel Security Console`, `Open Mise Sentinel Quarantine Vault`, or `Scan Clipboard with Mise Sentinel`.
 2. **Preferences**: Under **Sentinel -> Mise Sentinel Security Suite**, click **Open Security Console** or **Open Quarantine Vault**.
@@ -133,6 +133,7 @@ Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard
 * **Local Credential & Lookalike Domain Guard (`SENTINEL-SE-004` to `SE-008`)**: Evaluates password, OTP, and payment inputs on focus/submit against Punycode/IDN homoglyphs, brand and bookmark lookalikes, cross-origin form actions, raw-IP/free-hosting schemes, and unvisited origins (skipped in Private Mode).
 * **Browser-in-the-Browser (BitB) & Scareware Trap Detector (`SENTINEL-SE-009` to `SE-011`)**: Event-driven detection of fake OAuth overlays, fullscreen dialog/notification scareware bursts, and deceptive browser update lures, offering a one-click **Exit Fullscreen & Close Tab** escape action.
 * **Download Synergy & Narrative (`SENTINEL-SE-012`)**: Correlates downloads from flagged social-engineering origins or disguised double-extension filenames into the Attack Narrative.
+* **Live Form-Skimmer Heuristic (`SENTINEL-SE-013`)**: Flags cross-origin `POST`, `PUT`, `PATCH`, `sendBeacon`, or sensitive `GET` dispatches sent within `2,500 ms` of password or payment-card input, with zero guest DOM mutation and zero telemetry.
 
 ***
 

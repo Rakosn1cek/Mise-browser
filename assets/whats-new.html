@@ -260,77 +260,63 @@
                 <img src="icons/Mise-logo48.png" alt="Mise Logo">
                 <h1>What's New in Mise v1.15.0</h1>
             </div>
-            <p class="subtitle">New in v1.15.0: Customisable Sidebar Navigation Strips (19 controls, drag-and-drop and keyboard reordering, floating overflow), an auto-hiding Notifications bell, and Mise Sentinel's zero-execution bounded ESTree AST sandbox (replacing <code>node:vm</code>). All v1.14.0 highlights are kept below due to the short interval between releases.</p>
+            <p class="subtitle">Mise v1.16.0 delivers Mise Sentinel v4 across four pillars: Workspace Security Postures and default-on local protection, cross-platform macOS and Windows dissectors, DevShield supply-chain and live form-skimmer protection, and local CDR download sanitisation with PII-scrubbed Audit Receipts, alongside optional seasonal visuals and a Zen Mode shortcut fix.</p>
         </header>
 
         <section class="feature-card">
-            <h2 class="feature-title">New in v1.15.0: Customisable Sidebar Navigation Strips &amp; Auto-Hiding Bell</h2>
+            <h2 class="feature-title">Mise Sentinel v4: Workspace Security Postures &amp; Default-On Protection</h2>
             <p class="feature-desc">
-                Tailor the Top and Bottom sidebar strips to your workflow without sacrificing vertical tab space.
+                Bind tailored security postures to each container workspace with zero idle overhead.
             </p>
             <ul class="feature-points">
-                <li><strong>19 Configurable Controls:</strong> Open <strong>Preferences -&gt; Sidebar Buttons</strong> (<kbd>Ctrl + H</kbd>) to add, hide, or move buttons freely between the Top and Bottom strips, saved live under <code>sidebar_buttons</code> in <code>config.json</code>.</li>
-                <li><strong>Mouse &amp; Keyboard Editing:</strong> Reorder with drag-and-drop or Arrow/Vim keys (<kbd>Shift + Arrows</kbd> / <kbd>Shift + H/J/K/L</kbd>, <kbd>Enter</kbd>/<kbd>Space</kbd>, <kbd>Delete</kbd>/<kbd>Backspace</kbd>).</li>
-                <li><strong>Floating Single-Row Strips &amp; Auto-Hiding Bell:</strong> Overflowing strips display a <code>+N</code> badge and expand as floating overlays styled to match sidebar appearance settings, empty strips collapse to zero height, and the Notifications bell hides automatically when unread count is <code>0</code>.</li>
+                <li><strong>Default-On Local Protection:</strong> <code>sentinel_enabled</code> now defaults to <code>true</code> with a lazy worker pool (zero RAM/CPU cost when idle) and a clean Preferences opt-out, paired with a 3-tier first-run protection selector (<code>Minimal / Off</code>, <code>Balanced Guard</code>, <code>Full Sentinel</code>).</li>
+                <li><strong>Four Workspace Postures:</strong> Assign <code>Standard</code>, <code>Hardened / Banking</code>, <code>Research / Triage</code>, or <code>Engineering / Supply-Chain</code> per workspace via Preferences, the Workspace Dashboard, or the Command Palette.</li>
+                <li><strong>Status Bar Shield Pill (<code>#StatusBarSentinel</code>):</strong> Displays the active workspace posture and session threat count; left-click to open the Security Console or Shift+Click to cycle postures.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">New in v1.15.0: Zero-Execution Bounded AST Sandbox for Mise Sentinel</h2>
+            <h2 class="feature-title">Cross-Platform macOS &amp; Windows Dissectors</h2>
             <p class="feature-desc">
-                Hardened dynamic payload inspection with zero V8 execution of untrusted code.
+                100% local, byte-bounded static inspection for macOS and Windows infection vectors.
             </p>
             <ul class="feature-points">
-                <li><strong>Zero <code>node:vm</code> Execution:</strong> Replaced <code>node:vm</code> in Sentinel's dynamic inspection with a bounded ESTree AST evaluator (<code>acorn</code>) over isolated <code>Map</code>-backed environments inside a disposable <code>worker_threads</code> worker.</li>
-                <li><strong>Deterministic Resource Caps:</strong> Enforces <code>50,000</code> AST steps, a <code>4 MB</code> synthetic allocation cap, and a <code>32</code> call-depth limit inside <code>32 MB</code> / <code>8 MB</code> V8 heap caps and a hard <code>1.5 s</code> kill timer, with zero filesystem, <code>child_process</code>, network, or IPC access.</li>
+                <li><strong>macOS Containers &amp; Lures:</strong> Inspects <code>.dmg</code> and <code>.pkg</code> payloads, flags Gatekeeper quarantine removal (<code>xattr</code>, <code>spctl</code>), extracts <code>osascript</code> shell payloads, and catches AMOS-style Keychain infostealer prompts.</li>
+                <li><strong>Windows MotW-Bypass &amp; Script Deobfuscation:</strong> Parses ISO 9660 and VHD/VHDX containers, audits <code>.lnk</code> shortcuts for UNC/WebDAV targets and hidden flags, deobfuscates <code>.bat</code>/<code>.cmd</code> caret and substring tricks, and analyses VBScript/WSF and LOLBin cradles.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Security &amp; Access Control: Domain Blocking, System Policy &amp; Preferences Lock</h2>
+            <h2 class="feature-title">DevShield &amp; Live Form-Skimmer Guard</h2>
             <p class="feature-desc">
-                Stronger local control over blocked sites, managed workstations, and shared devices.
+                Supply-chain integrity checks for developers and real-time local protection against Magecart skimmers.
             </p>
             <ul class="feature-points">
-                <li><strong>User-Managed Blocked Sites (<code>blocked_domains</code>):</strong> Block domains and subdomains across every workspace (including <strong>Private</strong>) via Preferences (<kbd>Ctrl + H</kbd>) or Command Palette actions (<strong>Manage Blocked Sites</strong>, <strong>Block Current Domain</strong>), backed by a host-chrome warning modal, public-suffix guard, and automatic precedence over <code>trusted_domains</code>.</li>
-                <li><strong>OS-Level System Policy (<code>/etc/mise-browser/policies.json</code>):</strong> Linux administrators can deploy a root-owned, non-world-writable policy file to lock allowlisted security and privacy settings with a <em>&ldquo;Managed by system policy&rdquo;</em> badge and strict IPC write rejection.</li>
-                <li><strong>Preferences Password Lock:</strong> Protect Privacy &amp; Protection settings and Permission Vault overrides on shared devices with a local salted <code>scryptSync</code> hash (<code>preferences-lock.json</code>), session unlock, manual re-lock, and idle auto-lock.</li>
+                <li><strong>Arch AUR &amp; Release Checksum Verification:</strong> Audits <code>PKGBUILD</code> and <code>.install</code> files locally and verifies GitHub/GitLab release assets automatically against sibling <code>SHA256SUMS</code> files when <code>sentinel_pkg_intel</code> or the <code>Engineering</code> posture is active.</li>
+                <li><strong>UserScript Pre-Flight AST Audit:</strong> Statically inspects local <code>.user.js</code> files for cookie/storage exfiltration and unsafe <code>@connect *</code> / <code>@match</code> patterns before execution.</li>
+                <li><strong>Live Form-Skimmer Heuristic (<code>SE-013</code>):</strong> Flags cross-origin dispatches within <code>2,500 ms</code> of password or payment-card input with zero guest DOM mutation and zero telemetry.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Supply-Chain Verification &amp; Signed Threat Shield Updates</h2>
+            <h2 class="feature-title">Local CDR Download Sanitiser &amp; Audit Receipts</h2>
             <p class="feature-desc">
-                Verifiable release artefacts and authenticated threat feed updates with minimal bandwidth.
+                Disarm downloaded files locally and export clean incident summaries for bug trackers.
             </p>
             <ul class="feature-points">
-                <li><strong>Signed Threat Shield Manifests &amp; Delta Updates:</strong> Threat Shield now verifies Ed25519-signed update manifests, uses <code>ETag</code> / <code>304</code> conditional caching, and fetches compact delta updates instead of full lists.</li>
-                <li><strong>Keyless Cosign, SLSA Provenance &amp; SPDX SBOM:</strong> Linux release artefacts (<code>.AppImage</code>, <code>.tar.gz</code>) and <code>SHA256SUMS.txt</code> ship with keyless Cosign <code>.bundle</code> signatures, SLSA Build Provenance attestations, and <code>mise-browser-sbom.spdx.json</code>.</li>
-                <li><strong>Outbound Network Egress Inventory:</strong> Documented every optional outbound network connection in <code>SECURITY.md</code> alongside an automated drift-guard test.</li>
+                <li><strong>Zero-Dependency Local CDR:</strong> Click <strong>Sanitise Copy</strong> on download chips or <strong>Sanitise Clean Copy</strong> in the Quarantine Vault to strip EXIF/XMP/comment chunks from JPEG/PNG/WebP, scripts/handlers from SVG, and active actions from PDF into an atomic <code>0o600</code> <code>.clean.&lt;ext&gt;</code> copy.</li>
+                <li><strong>PII-Scrubbed Audit Receipts &amp; Automated Feeds:</strong> Export Markdown or JSON Audit Receipts from the Security Console Report view with home paths, emails, tokens, and Private context redacted, backed by automated Ed25519 signed feed and CVE watch workflows.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Interactive TUI Mode (<kbd>F8</kbd> / <kbd>q</kbd>) (Experimental &amp; Unpolished)</h2>
+            <h2 class="feature-title">Seasonal Visuals, Zen Mode Fix &amp; Sentinel Modularisation</h2>
             <p class="feature-desc">
-                A two-tier monospace terminal view for heavy web apps whilst keeping real Chromium auth, passkeys, and workspace isolation. This feature is still experimental and unpolished, so layout framing and media behaviour may vary across sites; please share any issues or improvement ideas on GitHub Issues or Discord.
+                Optional festive sidebar styling, smoother Zen Mode toggling, and cleaner internal Sentinel modules.
             </p>
             <ul class="feature-points">
-                <li><strong>Tier 1 Universal Engine &amp; Autoplay Guard:</strong> Press <kbd>F8</kbd> globally or <kbd>q</kbd> in Normal Mode to strip animations, shadows, and rounding into Tokyo Night or light-mode monospace styling whilst gating video autoplay until explicit user activation.</li>
-                <li><strong>Tier 2 Site Recipes:</strong> Includes initial recipes for <strong>Reddit</strong>, <strong>X</strong>, and <strong>WhatsApp Web</strong> with alternating post borders, preserved 3-column layouts, and optional <code>j</code>/<code>k</code>, <code>Enter</code>, <code>o</code>, and <code>/</code> navigation.</li>
-                <li><strong>Mode Coordination:</strong> Temporarily suspends Dark Reader whilst active (restoring it on exit) and exits automatically when Reader View opens.</li>
-            </ul>
-        </section>
-
-        <section class="feature-card">
-            <h2 class="feature-title">NixOS Flake, Hibernation Reliability &amp; Core Updates</h2>
-            <p class="feature-desc">
-                Cleaner packaging for NixOS, safer tab hibernation storage flushes, and updated dependencies.
-            </p>
-            <ul class="feature-points">
-                <li><strong>NixOS / Nix Flake Support:</strong> Added <code>flake.nix</code> and CI checks for <code>nix run</code>, <code>nix profile install</code>, and <code>nix develop</code> on <code>x86_64-linux</code> and <code>aarch64-linux</code>.</li>
-                <li><strong>Hibernation Unload &amp; DOM Storage Flush:</strong> Dispatches an isolated real unload and flushes DOM storage cleanly before detaching idle tabs, alongside queued theme writes and a status bar CSS fix.</li>
-                <li><strong>Dependencies &amp; Verification:</strong> Updated <code>undici</code> v8, <code>acorn</code>, <code>@ghostery/adblocker-electron</code>, <code>electron-builder</code>, and <code>electron-updater</code>, backed by <strong>142 automated test suites</strong>.</li>
+                <li><strong>Seasonal Sidebar Visuals (<code>seasonal_theme</code>):</strong> Configurable in Preferences (<code>Auto (by date)</code>, <code>Christmas</code>, or <code>Off</code>), rendering a festive sidebar watermark logo and frosted snowflakes when sidebar opacity is below 100%.</li>
+                <li><strong>Zen Mode &amp; Modularity:</strong> Routed <kbd>Ctrl + Shift + Z</kbd> cleanly to Zen Mode without webview resize glitches, modularised Sentinel archive/shortcut dissectors and Security Console views, and hardened script-tag boundary scanning.</li>
             </ul>
         </section>
 
