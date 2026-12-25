@@ -135,6 +135,12 @@ Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard
 * **BitB & Scareware Trap Detector (`SE-009` to `SE-011`)**: Catches fake OAuth overlays, fullscreen scareware bursts, and deceptive browser update prompts with a one-click **Exit Fullscreen & Close Tab** button.
 * **Download Synergy (`SE-012`)**: Elevates downloads originating from flagged social-engineering pages or using disguised double-extension filenames.
 
+### Cross-Platform macOS & Windows Dissectors (Sentinel v4.1)
+Sentinel inspects macOS and Windows infection containers and scripts 100% locally with strict byte bounds:
+* **macOS Containers & Lures (`SENTINEL-MAC-001` to `006`)**: Inspects `.dmg` (`koly` trailer) and `.pkg` (XAR TOC `preinstall`/`postinstall` scripts), flags Gatekeeper quarantine removal (`xattr -d com.apple.quarantine`, `spctl --master-disable`), extracts `osascript` / `do shell script` payloads, and catches AMOS-style hidden password prompts and Keychain staging.
+* **Windows MotW-Bypass Containers & `.lnk` Auditing (`SENTINEL-WIN-001` to `006`)**: Parses ISO 9660 (`CD001`) directory trees and VHD/VHDX (`conectix`/`vhdxfile`) containers for embedded executables and double-extension lures, and audits `.lnk` shortcuts for remote UNC/WebDAV paths, hidden `ShowCommand` flags, and spoofed document/system icons.
+* **Windows Script Deobfuscation (`SENTINEL-WIN-007` to `012`)**: Statically unwraps `.bat`/`.cmd` caret (`^`) and `%VAR:~start,len%` substring obfuscation, detects Windows LOLBin cradles (`mshta`, `rundll32`, `regsvr32`, `bitsadmin`, `certutil`, `msiexec`, `wmic`), and analyses VBScript/WSF `WScript.Shell`, `XMLHTTP`/`ADODB.Stream`, `Chr()`, and `StrReverse()` payloads.
+
 ***
 
 ## 4. Brand & Licensing Notice

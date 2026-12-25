@@ -48,7 +48,7 @@ You can launch the **Mise Sentinel Security Console** in four ways:
 ## 3. Core Workflows & Instructions
 
 ### Workspace Security Postures & Onboarding Selector
-Attach one of four Sentinel security postures to any container workspace via the Workspace Dashboard, `#StatusBarSentinel`, or `Cycle Active Workspace Sentinel Posture` in the Command Palette:
+Attach one of four Sentinel security postures to any container workspace via **Preferences > Sentinel**, the Workspace Dashboard, `#StatusBarSentinel`, or `Cycle Active Workspace Sentinel Posture` in the Command Palette:
 * **`Standard` (`STD`)**: Balanced local protection inheriting global Preferences.
 * **`Hardened / Banking` (`HARD`)**: Forces `sentinel_social_guard` and `sentinel_auto_quarantine` with zero outbound Sentinel lookups.
 * **`Research / Triage` (`TRIAGE`)**: Forces `sentinel_social_guard` and `sentinel_preclick_preview` whilst keeping downloads unmoved for manual triage.
@@ -149,6 +149,8 @@ Enable **Social Engineering & ClickFix Clipboard Guard** (`sentinel_social_guard
 | `SENTINEL-DYN-001`..`004` | Dynamic Sandbox | Runtime `eval`/`Function`, outbound `fetch`/XHR/WS URLs, DOM/script injection, WASM instantiation |
 | `SENTINEL-KC-001`..`004` | Kill-Chain Correlator | Multi-stage dropper (`KC-001`), stealth persistence (`KC-002`), covert exfiltration (`KC-003`), fetch-and-execute (`KC-004`) |
 | `SENTINEL-SE-001`..`012` | Social Engineering Guard | ClickFix clipboard cradles (`SE-001`..`003`), lookalike/cross-origin credential forms (`SE-004`..`008`), BitB/scareware traps (`SE-009`..`011`), download lure synergy (`SE-012`) |
+| `SENTINEL-MAC-001`..`006` | macOS Dissectors | `.dmg` (`koly`) & `.pkg` (XAR) lures (`MAC-001`..`003`), Gatekeeper `xattr`/`spctl` bypass (`MAC-004`), `osascript` shell execution (`MAC-005`), AMOS/Keychain infostealer staging (`MAC-006`) |
+| `SENTINEL-WIN-001`..`012` | Windows Dissectors & Scripts | ISO 9660 & VHD/VHDX MotW-bypass containers (`WIN-001`..`003`), deep `.lnk` UNC/hidden/icon spoofing (`WIN-004`..`006`), `.bat`/`.cmd` caret/slice deobfuscation & LOLBins (`WIN-007`..`009`), VBScript/WSF `WScript.Shell`, `XMLHTTP`/`ADODB.Stream`, `Chr()`/`StrReverse()` (`WIN-010`..`012`) |
 | `SENTINEL-AV-*` | Signatures & YARA | EICAR test string, credential path signatures, LOLBin markers |
 
 ***
