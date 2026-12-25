@@ -170,6 +170,13 @@ function triageCandidateIssue(issueBody, { benignCorpusPath = DEFAULT_BENIGN_COR
     return buildResult({ passed: false, kind, checks, warnings, errors });
 }
 
+function escapeMarkdownCell(value) {
+    return String(value)
+        .replace(/\\/g, '\\\\')
+        .replace(/\|/g, '\\|')
+        .replace(/\r?\n/g, ' ');
+}
+
 function buildResult({ passed, kind, checks, warnings, errors }) {
     const badge = passed ? 'PASS' : 'FAIL';
     const lines = [
@@ -183,7 +190,7 @@ function buildResult({ passed, kind, checks, warnings, errors }) {
 
     for (let i = 0; i < checks.length; i += 1) {
         const c = checks[i];
-        lines.push(`| ${c.name} | ${c.status} | ${String(c.detail).replace(/\|/g, '\\|')} |`);
+        lines.push(`| ${escapeMarkdownCell(c.name)} | ${escapeMarkdownCell(c.status)} | ${escapeMarkdownCell(c.detail)} |`);
     }
 
     if (warnings.length > 0) {

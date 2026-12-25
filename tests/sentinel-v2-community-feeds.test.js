@@ -20,6 +20,7 @@ const {
     buildRuleCandidateBundle
 } = require('../main/sentinel/feeds');
 const { evaluateKillChain } = require('../main/sentinel/scripts/killChain');
+const { triageCandidateIssue } = require('../scripts/triage-sentinel-candidate');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -253,6 +254,17 @@ async function main() {
 
         const facadeLines = fs.readFileSync(path.join(ROOT, 'main', 'sentinel', 'index.js'), 'utf8').split(/\r?\n/).length;
         assert.ok(facadeLines < 150, `main/sentinel/index.js exceeded 150 lines (${facadeLines})`);
+
+        // 9. Triage Markdown table cells escape backslashes, pipes, and newlines
+        const triagePayload = {
+            schema: 'mise-sentinel-rule-candidate-v1',
+            title: 'Escaping check',
+            category: 'foo\\|bar\nbaz',
+            sampleSnippet: 'echo ok'
+        };
+        const triageRes = triageCandidateIssue(`\`\`\`json\n${JSON.stringify(triagePayload)}\n\`\`\``);
+        assert.equal(triageRes.passed, true);
+        assert.ok(triageRes.reportMarkdown.includes('foo\\\\\\|bar baz'));
 
         console.log('✓ Mise Sentinel Phase V2-5 Community Rule Intelligence Network verified');
     } finally {

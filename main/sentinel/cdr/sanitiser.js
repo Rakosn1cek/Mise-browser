@@ -272,9 +272,40 @@ function isDangerousUri(rawVal) {
     return (
         decoded.startsWith('javascript:') ||
         decoded.startsWith('vbscript:') ||
-        decoded.startsWith('data:text/html') ||
-        decoded.startsWith('data:image/svg+xml')
+        decoded.startsWith('data:')
     );
+}
+
+function sanitiseSvgAttributes(attrs, removedSet) {
+    const selfClosing = /\/\s*$/.test(attrs);
+    const body = selfClosing ? attrs.replace(/\/\s*$/, '') : attrs;
+    const attrRe = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+    const kept = [];
+    let changed = false;
+    let match;
+
+    while ((match = attrRe.exec(body)) !== null) {
+        const [rawAttr, attrName, dq, sq, bare] = match;
+        const lowerName = attrName.toLowerCase();
+        if (/^on[a-z]/i.test(lowerName) || lowerName === 'on') {
+            removedSet.add('svg:inline-event');
+            changed = true;
+            continue;
+        }
+        if (lowerName === 'href' || lowerName === 'xlink:href' || lowerName === 'src') {
+            const val = dq !== undefined ? dq : (sq !== undefined ? sq : (bare || ''));
+            if (isDangerousUri(val)) {
+                removedSet.add('svg:dangerous-uri');
+                changed = true;
+                continue;
+            }
+        }
+        kept.push(rawAttr);
+    }
+
+    if (!changed) return null;
+    const joined = kept.length > 0 ? ` ${kept.join(' ')}` : '';
+    return `${joined}${selfClosing ? ' /' : ''}`;
 }
 
 function sanitiseSvg(buf) {
@@ -320,21 +351,8 @@ function sanitiseSvg(buf) {
 
         text = text.replace(/<([a-zA-Z][\w:-]*)(\s+[^>]*)?>/g, (full, tagName, attrs = '') => {
             if (!attrs) return full;
-            let nextAttrs = attrs.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, () => {
-                removedSet.add('svg:inline-event');
-                return '';
-            });
-            nextAttrs = nextAttrs.replace(
-                /\s+((?:xlink:)?href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-                (attrFull, _attrName, dq, sq, bare) => {
-                    const val = dq !== undefined ? dq : (sq !== undefined ? sq : (bare || ''));
-                    if (isDangerousUri(val)) {
-                        removedSet.add('svg:dangerous-uri');
-                        return '';
-                    }
-                    return attrFull;
-                }
-            );
+            const nextAttrs = sanitiseSvgAttributes(attrs, removedSet);
+            if (nextAttrs === null) return full;
             return `<${tagName}${nextAttrs}>`;
         });
 
@@ -344,7 +362,7 @@ function sanitiseSvg(buf) {
                 return '';
             });
             nextCss = nextCss.replace(
-                /url\s*\(\s*["']?\s*(?:javascript:|vbscript:|data:text\/html|data:image\/svg\+xml)[^)]*\)/gi,
+                /url\s*\(\s*["']?\s*(?:javascript:|vbscript:|data:)[^)]*\)/gi,
                 () => {
                     removedSet.add('svg:style-uri');
                     return 'none';
