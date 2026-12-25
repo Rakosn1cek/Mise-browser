@@ -404,6 +404,29 @@ async function refreshQuarantineList() {
                 await refreshQuarantineList();
             });
 
+            if (
+                /\.(?:jpe?g|png|webp|svg|pdf)$/i.test(rec.originalName || rec.originalPath || '') &&
+                typeof window.miseAPI.sentinelSanitiseFile === 'function'
+            ) {
+                const sanitiseBtn = makeTextEl('button', 'sentinel-btn', 'Sanitise Clean Copy');
+                sanitiseBtn.type = 'button';
+                sanitiseBtn.addEventListener('click', async () => {
+                    const isPrivate = Boolean(state.globalPrivateModeActive || state.sessionState?.current_workspace === 'Private');
+                    const res = await window.miseAPI.sentinelSanitiseFile({
+                        quarantineId: rec.id,
+                        isPrivate,
+                        confirmed: true
+                    });
+                    if (statusEl) {
+                        const stripped = Array.isArray(res && res.removedItems) ? res.removedItems.length : 0;
+                        statusEl.textContent = res && res.saved
+                            ? `Saved clean copy to ${res.destPath} (${stripped} item(s) stripped).`
+                            : 'Unable to sanitise quarantined item.';
+                    }
+                });
+                actions.appendChild(sanitiseBtn);
+            }
+
             const deleteBtn = makeTextEl('button', 'sentinel-btn', 'Delete Permanently');
             deleteBtn.type = 'button';
             deleteBtn.addEventListener('click', async () => {

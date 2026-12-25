@@ -139,6 +139,7 @@ module.exports = {
     detonateText,
     getFeedAudit,
     buildRuleCandidate,
+    getVault,
     quarantineFile,
     listQuarantined,
     restoreQuarantined,

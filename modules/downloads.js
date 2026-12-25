@@ -412,9 +412,11 @@ export function handleDownloadDone(data) {
     }
 }
 
+const CDR_EXT_RE = /\.(?:jpe?g|png|webp|svg|pdf)$/i;
+
 export function handleSentinelDownloadScan(data) {
     if (!data || !data.downloadId) return;
-    const card = document.getElementById(`download-card-${data.downloadId}`);
+    const card = document.getElementById(`dl-card-${data.downloadId}`) || document.getElementById(`download-card-${data.downloadId}`);
     if (!card) return;
 
     let chipRow = card.querySelector('.sentinel-download-chip-row');
@@ -472,6 +474,44 @@ export function handleSentinelDownloadScan(data) {
             }
         });
         chipRow.appendChild(openAnywayBtn);
+    }
+
+    if (
+        data.filePath &&
+        status !== 'scanning' &&
+        status !== 'quarantined' &&
+        CDR_EXT_RE.test(data.filename || data.filePath) &&
+        window.miseAPI &&
+        typeof window.miseAPI.sentinelSanitiseFile === 'function'
+    ) {
+        const cdrBtn = document.createElement('button');
+        cdrBtn.type = 'button';
+        cdrBtn.className = 'sentinel-chip-btn';
+        cdrBtn.textContent = 'Sanitise Copy';
+        cdrBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            cdrBtn.disabled = true;
+            cdrBtn.textContent = 'Sanitising...';
+            try {
+                const res = await window.miseAPI.sentinelSanitiseFile({
+                    filePath: data.filePath,
+                    fileName: data.filename || '',
+                    isPrivate: data.isPrivate === true,
+                    confirmed: true
+                });
+                if (res && res.saved) {
+                    const removedCount = Array.isArray(res.removedItems) ? res.removedItems.length : 0;
+                    cdrBtn.textContent = removedCount > 0 ? `Clean Copy (${removedCount} stripped)` : 'Clean Copy Saved';
+                    cdrBtn.title = res.destPath || '';
+                } else {
+                    cdrBtn.textContent = 'Unsupported';
+                }
+            } catch {
+                cdrBtn.textContent = 'Sanitise Failed';
+                cdrBtn.disabled = false;
+            }
+        });
+        chipRow.appendChild(cdrBtn);
     }
 }
 

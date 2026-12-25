@@ -3,6 +3,8 @@
 
 'use strict';
 
+const os = require('node:os');
+const path = require('node:path');
 const {
     POSTURE_DEFINITIONS,
     POSTURE_ORDER,
@@ -35,7 +37,8 @@ const SENTINEL_CHANNELS = Object.freeze([
     'sentinel:inspect-credential-context',
     'sentinel:allow-social-origin',
     'sentinel:inspect-page-trap',
-    'sentinel:inspect-form-skimmer'
+    'sentinel:inspect-form-skimmer',
+    'sentinel:sanitise-file'
 ]);
 
 function assertSentinelEnabled(loadBrowserConfig) {
@@ -350,6 +353,50 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
         const result = guard.evaluateFormSkimmer(payload);
         recordSocialOutcome(result);
         return result;
+    });
+
+    ipcMain.handle('sentinel:sanitise-file', async (event, payload = {}) => {
+        assertSentinelEnabled(loadBrowserConfig);
+        const isPrivate = Boolean(payload && (payload.isPrivate === true || payload.partition === 'MisePrivateProfile'));
+        if (isPrivate && payload.confirmed !== true) {
+            return { saved: false, supported: true, reason: 'PRIVATE_CONFIRMATION_REQUIRED' };
+        }
+
+        const cdr = require('./cdr/sanitiser');
+        const quarantineId = typeof payload.quarantineId === 'string' ? payload.quarantineId.trim() : '';
+        if (quarantineId) {
+            const s = getSentinel();
+            const vault = (s && typeof s.getVault === 'function')
+                ? s.getVault()
+                : require('./quarantine').createQuarantineVault();
+            const { qPath, record } = await vault.getQuarantineFilePath(quarantineId);
+            const fallbackPath = path.join(os.homedir(), 'Downloads', path.basename(record.originalName || 'file'));
+            const targetDest = (typeof payload.destPath === 'string' && payload.destPath.trim())
+                ? payload.destPath.trim()
+                : cdr.buildCleanCopyPath(record.originalPath || fallbackPath);
+            const res = await cdr.sanitiseFileToCopy(qPath, {
+                destPath: targetDest,
+                fileName: record.originalName || qPath
+            });
+            return {
+                ...res,
+                saved: Boolean(res.supported && res.destPath),
+                fromQuarantine: true,
+                quarantineId: record.id
+            };
+        }
+
+        const filePath = typeof payload.filePath === 'string' ? payload.filePath.trim() : '';
+        if (!filePath) throw new Error('File path or quarantine ID is required.');
+        const res = await cdr.sanitiseFileToCopy(filePath, {
+            destPath: typeof payload.destPath === 'string' ? payload.destPath : '',
+            fileName: typeof payload.fileName === 'string' ? payload.fileName : ''
+        });
+        return {
+            ...res,
+            saved: Boolean(res.supported && res.destPath),
+            fromQuarantine: false
+        };
     });
 }
 
