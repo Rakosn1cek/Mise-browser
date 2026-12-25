@@ -6,7 +6,7 @@ hero:
   text: Keyboard-First. Isolated. Zero Bloat.
   tagline: Built for developers, Linux power users, and privacy minimalists who want Vim-grade control, strict container isolation, true tab hibernation, and local-only threat analysis without AI sidebars, cloud lock-in, or telemetry.
   image:
-    src: /logo.png?v=1.15.0
+    src: /logo.png?v=1.16.0
     alt: Mise Browser Logo
   actions:
     - theme: brand
