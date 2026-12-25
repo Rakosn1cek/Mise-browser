@@ -124,6 +124,9 @@ function detectProfile(text, fileName = '') {
     if (/^\s*(@echo\s+off|setlocal\b)/im.test(head)) {
         return 'batch';
     }
+    if (/\bdo\s+shell\s+script\b|\bdisplay\s+dialog\b[^\n]*\bwith\s+hidden\s+answer\b|\bxattr\s+[^\n]*com\.apple\.quarantine\b/i.test(head)) {
+        return 'macos';
+    }
 
     return 'generic';
 }

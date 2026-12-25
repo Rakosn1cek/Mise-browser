@@ -15,9 +15,11 @@ const OVERRIDE_TTL_MS = 5 * 60 * 1000;
 const MAX_PENDING_OVERRIDES = 20;
 
 const DOWNLOAD_CRADLE_PATTERNS = [
-    /(?:curl|wget)\b[^\n]*\|\s*(?:sh|bash|zsh|dash|ksh)\b/i,
+    /(?:curl|wget)\b[^\n]*\|\s*(?:sh|bash|zsh|dash|ksh|osascript)\b/i,
     /(?:irm|iwr|invoke-webrequest|invoke-restmethod)\b[^\n]*\|\s*(?:iex|invoke-expression)\b/i,
-    /\b(?:mshta|certutil\s+[^\n]*-urlcache|bitsadmin\s+[^\n]*\/transfer)\b/i
+    /\b(?:mshta|certutil\s+[^\n]*-urlcache|bitsadmin\s+[^\n]*\/transfer)\b/i,
+    /\bosascript\b[^\n]*-e\b[^\n]*\bdo\s+shell\s+script\b/i,
+    /\bxattr\b[^\n]*(?:com\.apple\.quarantine|\s-(?:[a-z]*c[a-z]*r|[a-z]*r[a-z]*c)\b)/i
 ];
 
 const OBFUSCATED_EXEC_PATTERNS = [
@@ -38,7 +40,10 @@ const SHELL_CRADLE_RULES = new Set([
     'SENTINEL-SH-008',
     'SENTINEL-SH-012',
     'SENTINEL-PS-002',
-    'SENTINEL-PS-003'
+    'SENTINEL-PS-003',
+    'SENTINEL-MAC-004',
+    'SENTINEL-MAC-005',
+    'SENTINEL-MAC-006'
 ]);
 
 const SHELL_OBFUSCATION_RULES = new Set([

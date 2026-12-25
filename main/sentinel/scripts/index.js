@@ -9,8 +9,20 @@ const { analyseJsAst, extractHtmlScripts } = require('./ast/jsAst');
 const { analyseShellAst } = require('./ast/shellAst');
 const { analysePowerShellAst } = require('./ast/powershellAst');
 const { analysePythonAst } = require('./ast/pythonAst');
+const { analyseMacOsScript } = require('../dissectors/macos');
 const { deobfuscateLayers } = require('./deobfuscator');
 const { evaluateKillChain } = require('./killChain');
+
+function mergeAstPair(primary, secondary) {
+    const mergedStages = new Set(primary.stages || []);
+    for (const s of (secondary.stages || [])) mergedStages.add(s);
+    return {
+        parsed: Boolean(primary.parsed || secondary.parsed),
+        findings: [...(primary.findings || []), ...(secondary.findings || [])],
+        extractedPayloads: [...(primary.extractedPayloads || []), ...(secondary.extractedPayloads || [])],
+        stages: mergedStages
+    };
+}
 
 function runAstByProfile(text, profileName) {
     switch (profileName) {
@@ -19,8 +31,9 @@ function runAstByProfile(text, profileName) {
         case 'html':
             return extractHtmlScripts(text);
         case 'shell':
+            return mergeAstPair(analyseShellAst(text), analyseMacOsScript(text));
         case 'macos':
-            return analyseShellAst(text);
+            return mergeAstPair(analyseShellAst(text), analyseMacOsScript(text));
         case 'powershell':
             return analysePowerShellAst(text);
         case 'python':
