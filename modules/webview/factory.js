@@ -45,8 +45,18 @@ import { handleTargetUrlHover, cancelSentinelPreclickPreview } from '../overlays
 import { showSocialGuardCard } from '../overlays/sentinelSocialGuard.js';
 
 let cachedHinterCode = null;
+let cachedWebviewPreloadPath = null;
 let cachedErrorPathname = null;
 let cachedNewTabPathname = null;
+
+function setTabLoadingUI(currentWS, liveIdx, isLoading) {
+    if (state.sessionState.current_workspace !== currentWS || liveIdx < 0) return;
+    if (typeof document === 'undefined') return;
+    const targetLi = document.querySelectorAll('#TabList li')[liveIdx];
+    if (targetLi) {
+        targetLi.classList.toggle('tab-loading', Boolean(isLoading));
+    }
+}
 
 function isCanonicalInternalPageUrl(rawUrl, kind) {
     if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.startsWith('file:')) return false;
@@ -170,7 +180,12 @@ export function createWebView(url, currentWS, idx) {
     if (!state.activeViewsCache[currentWS]) state.activeViewsCache[currentWS] = [];
     const webview = document.createElement('webview');
     state.activeViewsCache[currentWS][idx] = webview;
-    webview.setAttribute('preload', window.miseAPI.getWebviewPreloadPath());
+    if (!cachedWebviewPreloadPath && window.miseAPI && typeof window.miseAPI.getWebviewPreloadPath === 'function') {
+        cachedWebviewPreloadPath = window.miseAPI.getWebviewPreloadPath();
+    }
+    if (cachedWebviewPreloadPath) {
+        webview.setAttribute('preload', cachedWebviewPreloadPath);
+    }
     webview.setAttribute('allowpopups', '');
     
     if (getWorkspacePartition(currentWS) === 'MisePrivateProfile' || state.globalPrivateModeActive || isTargetPrivateDomain(url)) {
@@ -460,6 +475,8 @@ export function createWebView(url, currentWS, idx) {
     }, listenerOptions);
 
     webview.addEventListener('render-process-gone', (e) => {
+        const liveIdx = getLiveTabIndex(webview, currentWS, idx);
+        setTabLoadingUI(currentWS, liveIdx, false);
         handleWebviewCrash(webview, e);
     }, listenerOptions);
 
@@ -507,6 +524,7 @@ export function createWebView(url, currentWS, idx) {
             if (!state.tabActivityTimestamps[currentWS]) state.tabActivityTimestamps[currentWS] = [];
             state.tabActivityTimestamps[currentWS][liveIdx] = Date.now();
             updateTabMediaIndicator(currentWS, liveIdx, false, false);
+            setTabLoadingUI(currentWS, liveIdx, true);
         }
     }, listenerOptions);
 
@@ -578,8 +596,16 @@ export function createWebView(url, currentWS, idx) {
         syncNewTabTelemetry(webview, currentWS);
     }, listenerOptions);
 
+    webview.addEventListener('did-fail-load', () => {
+        if (webview.__miseHibernating || webview.__miseDestroyed) return;
+        const liveIdx = getLiveTabIndex(webview, currentWS, idx);
+        setTabLoadingUI(currentWS, liveIdx, false);
+    }, listenerOptions);
+
     webview.addEventListener('did-stop-loading', () => {
         if (webview.__miseHibernating || webview.__miseDestroyed) return;
+        const liveIdx = getLiveTabIndex(webview, currentWS, idx);
+        setTabLoadingUI(currentWS, liveIdx, false);
         try {
             const liveTitle = webview.getTitle();
             if (liveTitle && liveTitle !== 'about:blank') {

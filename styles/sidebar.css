@@ -966,6 +966,36 @@ body.sidebar-auto-collapse #Sidebar:not(:hover):not(.expanded):not(:focus-within
     transition: opacity 0.16s ease 0.04s;
 }
 
+#TabList li.tab-loading {
+    overflow: hidden;
+}
+
+#TabList li.tab-loading::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 40%;
+    height: 2px;
+    background-color: var(--accent, #7aa2f7);
+    opacity: 0.85;
+    pointer-events: none;
+    animation: mise-tab-load-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes mise-tab-load-slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(350%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #TabList li.tab-loading::after {
+        width: 100%;
+        animation: none;
+        opacity: 0.55;
+    }
+}
+
 .tab-shield-btn {
     background: transparent;
     border: none;
