@@ -25,13 +25,18 @@ function canonicaliseBookmarkUrl(rawUrl) {
     }
 }
 
+function toIntMs(val, fallback = 0) {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.floor(n) : fallback;
+}
+
 function normaliseBookmarkEntry(item) {
     if (!item || typeof item !== 'object') return null;
     const url = canonicaliseBookmarkUrl(item.url);
     if (!url) return null;
     const title = typeof item.title === 'string' ? item.title.trim().slice(0, 300) : '';
-    const updatedAt = Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : 0;
-    const createdAt = Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : updatedAt;
+    const updatedAt = toIntMs(item.updatedAt, 0);
+    const createdAt = toIntMs(item.createdAt, updatedAt);
     return {
         url,
         title: title || url,
@@ -41,9 +46,9 @@ function normaliseBookmarkEntry(item) {
 }
 
 function normaliseTombstoneTimestamp(entry) {
-    if (typeof entry === 'number' && Number.isFinite(entry)) return entry;
+    if (typeof entry === 'number' && Number.isFinite(entry)) return Math.floor(entry);
     if (entry && typeof entry === 'object' && Number.isFinite(Number(entry.deletedAt))) {
-        return Number(entry.deletedAt);
+        return Math.floor(Number(entry.deletedAt));
     }
     return 0;
 }
@@ -110,7 +115,7 @@ function normaliseNoteEntry(raw) {
     if (typeof raw.content !== 'string') return null;
     if (Buffer.byteLength(raw.content, 'utf8') > MAX_NOTE_SIZE) return null;
 
-    const mtimeMs = Number.isFinite(Number(raw.mtimeMs)) ? Number(raw.mtimeMs) : 0;
+    const mtimeMs = toIntMs(raw.mtimeMs, 0);
     const contentHash = sha256Hex(raw.content);
     const baseSha256 = typeof raw.baseSha256 === 'string' && raw.baseSha256 ? raw.baseSha256 : null;
 
@@ -125,11 +130,11 @@ function normaliseNoteEntry(raw) {
 
 function normaliseNoteTombstone(entry) {
     if (typeof entry === 'number' && Number.isFinite(entry)) {
-        return { deletedAt: entry, sha256: null };
+        return { deletedAt: Math.floor(entry), sha256: null };
     }
     if (entry && typeof entry === 'object' && Number.isFinite(Number(entry.deletedAt))) {
         return {
-            deletedAt: Number(entry.deletedAt),
+            deletedAt: Math.floor(Number(entry.deletedAt)),
             sha256: typeof entry.sha256 === 'string' ? entry.sha256 : null
         };
     }
@@ -242,7 +247,7 @@ function mergeNotes({
         const conflictNote = {
             filename: conflictFilename,
             content: mNote.content,
-            mtimeMs: mNote.mtimeMs || nowMs,
+            mtimeMs: toIntMs(mNote.mtimeMs || nowMs, 0),
             sha256: mNote.sha256,
             baseSha256: null
         };
@@ -403,7 +408,7 @@ function buildDesktopHistorySnapshot(historyItems, config) {
         if (!item || typeof item !== 'object') continue;
         const cleanUrl = canonicaliseBookmarkUrl(scrubSensitiveUrl(item.url));
         if (!cleanUrl) continue;
-        const timestamp = Number.isFinite(Number(item.timestamp)) ? Number(item.timestamp) : 0;
+        const timestamp = toIntMs(item.timestamp, 0);
         const title = typeof item.title === 'string' && item.title.trim() ? item.title.trim().slice(0, 300) : cleanUrl;
         valid.push({ url: cleanUrl, title, timestamp });
     }
@@ -497,7 +502,7 @@ function mergeSyncPayload({
         },
         responsePayload: {
             v: 1,
-            syncedAt: nowMs,
+            syncedAt: toIntMs(nowMs, Date.now()),
             bookmarks: bookmarksRes.merged,
             quickmarks,
             notes: notesRes.merged.map(({ filename, content, mtimeMs, sha256 }) => ({

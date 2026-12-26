@@ -183,6 +183,121 @@ async function run() {
     assert.ok(prefsJs.includes('syncMobileSyncPreferencesUI'));
     assert.ok(prefsJs.includes('setupMobileSyncPreferencesListeners'));
 
+    // 4. handleSync with realistic store return shapes ({ success, notes }, { success, reminders }, readCurrentSession)
+    {
+        const tmpSyncDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-sync-handle-'));
+        try {
+            const savedNotesCalls = [];
+            const updatedRemindersCalls = [];
+            const savedRemindersCalls = [];
+            const syncCfg = {
+                mobile_sync_enabled: true,
+                mobile_sync_history: false,
+                search_engine: 'https://duckduckgo.com/?q=%s',
+                custom_search_aliases: {}
+            };
+            const syncController = createMobileSyncController({
+                configModule: {
+                    CONFIG_DIR: tmpSyncDir,
+                    loadBrowserConfig: () => syncCfg,
+                    updateBrowserConfig: () => ({ success: true }),
+                    validateConfigPatch: () => ({})
+                },
+                policyModule: { isManagedKey: () => false },
+                preferencesLockModule: { isConfigKeyLocked: () => false },
+                peerStoreFactory: ({ configDir }) => {
+                    const { createPeerStore } = require('../main/sync/peerStore');
+                    return createPeerStore({
+                        configDir,
+                        cryptoAdapter: {
+                            encrypt: (b) => b.toString('base64'),
+                            decrypt: (s) => Buffer.from(s, 'base64')
+                        }
+                    });
+                },
+                storageModule: {
+                    readBookmarks: () => [{ url: 'https://archlinux.org/', title: 'Arch Linux', createdAt: 1000, updatedAt: 1000 }],
+                    saveBookmarks: () => true,
+                    readQuickmarks: () => ({}),
+                    searchHistory: () => []
+                },
+                notesStoreModule: {
+                    listNotes: () => ({
+                        success: true,
+                        notes: [{ filename: 'Quick Notes.md', updatedAt: 1000 }]
+                    }),
+                    readNoteFile: (fn) => ({ success: true, filename: fn, content: 'Desktop note' }),
+                    saveNoteFile: (opts) => {
+                        savedNotesCalls.push(opts);
+                        return { success: true };
+                    },
+                    deleteNoteFile: () => ({ success: true })
+                },
+                remindersStoreModule: {
+                    listReminders: () => ({
+                        success: true,
+                        reminders: [{
+                            id: 'rem_1',
+                            title: 'Standup',
+                            message: '',
+                            triggerAt: '2026-12-27T09:00:00.000Z',
+                            status: 'pending',
+                            createdAt: '2026-12-26T08:00:00.000Z',
+                            updatedAt: '2026-12-26T08:00:00.000Z',
+                            triggeredAt: null
+                        }]
+                    }),
+                    updateReminder: (id, rem) => {
+                        updatedRemindersCalls.push({ id, rem });
+                        return { success: true };
+                    },
+                    saveReminder: (rem) => {
+                        savedRemindersCalls.push(rem);
+                        return { success: true };
+                    },
+                    deleteReminder: () => ({ success: true })
+                },
+                sessionStoreModule: {
+                    readCurrentSession: () => ({
+                        workspaces: { Default: ['https://mise.example/'] },
+                        tab_titles: { Default: { 'https://mise.example/': 'Mise' } },
+                        tab_custom_titles: {},
+                        workspace_visuals: { Default: { color: '#7aa2f7', glyph: 'D' } }
+                    })
+                }
+            });
+
+            const res = await syncController.handleSync({
+                bookmarks: [{ url: 'https://mobile.example/', title: 'Mobile', createdAt: 2000, updatedAt: 2000 }],
+                notes: [{ filename: 'Mobile Note.md', content: 'Hello from phone', mtimeMs: 2000, sha256: 'abc' }],
+                reminders: [{
+                    id: 'rem_2',
+                    title: 'Phone Reminder',
+                    message: '',
+                    triggerAt: '2026-12-27T10:00:00.000Z',
+                    status: 'pending',
+                    createdAt: '2026-12-26T08:30:00.000Z',
+                    updatedAt: '2026-12-26T08:30:00.000Z',
+                    triggeredAt: null
+                }]
+            });
+
+            assert.equal(res.bookmarks.length, 2);
+            assert.equal(res.notes.length, 2);
+            assert.equal(res.reminders.length, 2);
+            assert.equal(res.desktopTabs.length, 1);
+            assert.equal(res.desktopTabs[0].name, 'Default');
+            assert.equal(savedNotesCalls.length, 1);
+            assert.equal(savedNotesCalls[0].filename, 'Mobile Note.md');
+            assert.equal(savedNotesCalls[0].allowOverwrite, true);
+            assert.equal(updatedRemindersCalls.length, 0);
+            assert.equal(savedRemindersCalls.length, 1);
+            assert.equal(savedRemindersCalls[0].id, 'rem_2');
+        } finally {
+            fs.rmSync(tmpSyncDir, { recursive: true, force: true });
+        }
+    }
+
     console.log('mobile-sync-ipc-and-policy.test.js: all assertions passed');
 }
 

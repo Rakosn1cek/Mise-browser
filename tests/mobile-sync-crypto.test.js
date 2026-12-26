@@ -186,4 +186,31 @@ const vector = JSON.parse(fs.readFileSync(vectorPath, 'utf8'));
     }
 }
 
+// 6. peerStore local 0o600 AES-256-GCM fallback when Electron safeStorage is unavailable
+{
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mise-peer-fallback-'));
+    try {
+        const store = createPeerStore({ configDir: tmpDir });
+        const keyBytes = Buffer.alloc(32, 0x5A);
+        store.upsertPeer({ deviceId: 'android-fallback-1', name: 'Pixel', sharedKey: keyBytes, pairedAt: 3000 });
+
+        const keyFile = path.join(tmpDir, 'mobile-sync.key');
+        assert.equal(fs.existsSync(keyFile), true);
+        if (process.platform !== 'win32') {
+            assert.equal(fs.statSync(keyFile).mode & 0o777, 0o600);
+        }
+
+        const peersRaw = JSON.parse(fs.readFileSync(path.join(tmpDir, 'mobile-peers.json'), 'utf8'));
+        const encryptedKey = peersRaw.peers['android-fallback-1'].encryptedKey;
+        assert.ok(encryptedKey.startsWith('local:'));
+        assert.equal(encryptedKey.includes(keyBytes.toString('base64')), false);
+
+        const reloaded = store.getPeer('android-fallback-1');
+        assert.ok(reloaded);
+        assert.deepEqual(reloaded.sharedKey, keyBytes);
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+}
+
 console.log('mobile-sync-crypto.test.js: all assertions passed');

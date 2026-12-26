@@ -163,15 +163,28 @@ export function setupMobileSyncPreferencesListeners() {
                 return;
             }
             if (qrContainer) {
-                const svg = generateQrSvg(JSON.stringify(res.payload), { size: 200, ecc: 'M' });
+                const payloadJson = JSON.stringify(res.payload);
+                const svg = generateQrSvg(payloadJson, { size: 280, ecc: 'L' });
                 const hostsText = Array.isArray(res.payload.hosts) && res.payload.hosts.length > 0
                     ? res.payload.hosts.join(', ')
                     : 'No LAN/VPN IP detected';
                 qrContainer.innerHTML = `<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 6px;">
                     ${svg}
                     <div style="font-size: 12px; color: var(--text-dim);">Scan in Mise Mobile within 120s (${escapeHtml(hostsText)}:${res.payload.port})</div>
+                    <button type="button" id="mobile-sync-copy-payload-btn" class="settings-action-btn" style="padding: 4px 10px; font-size: 12px;">Copy Pairing JSON</button>
                 </div>`;
                 qrContainer.style.display = 'block';
+                const copyBtn = document.getElementById('mobile-sync-copy-payload-btn');
+                if (copyBtn) {
+                    copyBtn.onclick = async () => {
+                        try {
+                            await navigator.clipboard.writeText(payloadJson);
+                            showNotificationToast('Pairing JSON copied to clipboard.', 'fa-clipboard');
+                        } catch (_) {
+                            showNotificationToast('Failed to copy pairing JSON.', 'fa-triangle-exclamation');
+                        }
+                    };
+                }
             }
             if (cancelBtn) cancelBtn.style.display = 'inline-block';
         };

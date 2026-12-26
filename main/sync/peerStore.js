@@ -1,5 +1,6 @@
 // Multi-device peer key store and 30-day deletion tombstones for Mise Mobile sync
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { atomicWriteFileSync } = require('../atomicFile');
@@ -24,7 +25,21 @@ function sanitiseDeviceName(rawName, fallback = 'Android Device') {
     return cleaned || fallback;
 }
 
-function createDefaultCryptoAdapter() {
+function getOrCreateLocalWrappingKey(configDir) {
+    const keyPath = path.join(configDir, 'mobile-sync.key');
+    if (fs.existsSync(keyPath)) {
+        const keyBuf = Buffer.from(fs.readFileSync(keyPath, 'utf8').trim(), 'base64');
+        if (keyBuf.length !== 32) {
+            throw new Error('Corrupt local mobile-sync.key length.');
+        }
+        return keyBuf;
+    }
+    const keyBuf = crypto.randomBytes(32);
+    atomicWriteFileSync(keyPath, keyBuf.toString('base64'), { mode: 0o600 });
+    return keyBuf;
+}
+
+function createDefaultCryptoAdapter(configDir) {
     let safeStorage = null;
     try {
         safeStorage = require('electron').safeStorage;
@@ -32,20 +47,46 @@ function createDefaultCryptoAdapter() {
         safeStorage = null;
     }
 
-    function ensureAvailable() {
-        if (!safeStorage || typeof safeStorage.isEncryptionAvailable !== 'function' || !safeStorage.isEncryptionAvailable()) {
-            throw new Error('OS keyring encryption (safeStorage) is unavailable for mobile sync keys.');
-        }
+    function hasSafeStorage() {
+        return Boolean(
+            safeStorage &&
+            typeof safeStorage.isEncryptionAvailable === 'function' &&
+            safeStorage.isEncryptionAvailable()
+        );
     }
 
     return {
         encrypt(buf) {
-            ensureAvailable();
-            return safeStorage.encryptString(buf.toString('base64')).toString('base64');
+            if (hasSafeStorage()) {
+                return `ss:${safeStorage.encryptString(buf.toString('base64')).toString('base64')}`;
+            }
+            // Fall back to a 0o600 local AES-256-GCM wrapping key when no OS keyring daemon is active
+            const wrapKey = getOrCreateLocalWrappingKey(configDir);
+            const iv = crypto.randomBytes(12);
+            const cipher = crypto.createCipheriv('aes-256-gcm', wrapKey, iv);
+            const ct = Buffer.concat([cipher.update(buf), cipher.final()]);
+            const tag = cipher.getAuthTag();
+            return `local:${iv.toString('base64')}:${tag.toString('base64')}:${ct.toString('base64')}`;
         },
         decrypt(encoded) {
-            ensureAvailable();
-            const base64 = safeStorage.decryptString(Buffer.from(encoded, 'base64'));
+            if (typeof encoded === 'string' && encoded.startsWith('local:')) {
+                const parts = encoded.split(':');
+                if (parts.length !== 4) {
+                    throw new Error('Malformed local encrypted mobile sync key.');
+                }
+                const wrapKey = getOrCreateLocalWrappingKey(configDir);
+                const iv = Buffer.from(parts[1], 'base64');
+                const tag = Buffer.from(parts[2], 'base64');
+                const ct = Buffer.from(parts[3], 'base64');
+                const decipher = crypto.createDecipheriv('aes-256-gcm', wrapKey, iv);
+                decipher.setAuthTag(tag);
+                return Buffer.concat([decipher.update(ct), decipher.final()]);
+            }
+            if (!hasSafeStorage()) {
+                throw new Error('OS keyring encryption (safeStorage) is unavailable for mobile sync keys.');
+            }
+            const payload = typeof encoded === 'string' && encoded.startsWith('ss:') ? encoded.slice(3) : encoded;
+            const base64 = safeStorage.decryptString(Buffer.from(payload, 'base64'));
             return Buffer.from(base64, 'base64');
         }
     };
@@ -67,7 +108,7 @@ function readJsonObject(filePath, fallback) {
 function createPeerStore({ configDir = config.CONFIG_DIR, cryptoAdapter } = {}) {
     const peersPath = path.join(configDir, 'mobile-peers.json');
     const tombstonesPath = path.join(configDir, 'sync-tombstones.json');
-    const adapter = cryptoAdapter || createDefaultCryptoAdapter();
+    const adapter = cryptoAdapter || createDefaultCryptoAdapter(configDir);
 
     function loadPeersMap() {
         const data = readJsonObject(peersPath, { version: 1, peers: {} });

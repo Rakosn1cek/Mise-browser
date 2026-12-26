@@ -51,9 +51,19 @@ function createMobileSyncController({
         return peerStore;
     }
 
+    function extractNotesList(raw) {
+        if (Array.isArray(raw)) return raw;
+        return (raw && Array.isArray(raw.notes)) ? raw.notes : [];
+    }
+
+    function extractRemindersList(raw) {
+        if (Array.isArray(raw)) return raw;
+        return (raw && Array.isArray(raw.reminders)) ? raw.reminders : [];
+    }
+
     function loadDesktopNotes() {
         const notesStore = getNotesStore();
-        const list = notesStore.listNotes();
+        const list = extractNotesList(notesStore.listNotes());
         const notes = [];
         for (const item of list) {
             if (!item || !item.filename) continue;
@@ -69,13 +79,16 @@ function createMobileSyncController({
         return notes;
     }
 
-    function persistDesktopNotes(mergedNotes, tombstones) {
+    function persistDesktopNotes(mergedNotes, tombstones, existingNotesByName = new Map()) {
         const notesStore = getNotesStore();
-        const existing = new Set((notesStore.listNotes() || []).map(n => n.filename));
+        const existing = new Set(extractNotesList(notesStore.listNotes()).map(n => n && n.filename).filter(Boolean));
         const mergedNames = new Set(mergedNotes.map(n => n.filename));
 
         for (const note of mergedNotes) {
-            notesStore.saveNoteFile(note.filename, note.content);
+            const prevContent = existingNotesByName.get(note.filename);
+            if (prevContent !== note.content) {
+                notesStore.saveNoteFile({ filename: note.filename, content: note.content, allowOverwrite: true });
+            }
         }
         for (const name of existing) {
             if (!mergedNames.has(name) && tombstones && Object.hasOwn(tombstones, name)) {
@@ -86,11 +99,28 @@ function createMobileSyncController({
 
     function persistDesktopReminders(mergedReminders, tombstones) {
         const remindersStore = getRemindersStore();
-        const existing = remindersStore.listReminders() || [];
+        const existing = extractRemindersList(remindersStore.listReminders());
+        const existingById = new Map(existing.filter(r => r && r.id).map(r => [r.id, r]));
         const mergedIds = new Set(mergedReminders.map(r => r.id));
 
         for (const rem of mergedReminders) {
-            remindersStore.saveReminder(rem);
+            const prev = existingById.get(rem.id);
+            if (prev) {
+                const changed = prev.title !== rem.title ||
+                    prev.message !== rem.message ||
+                    prev.triggerAt !== rem.triggerAt ||
+                    prev.status !== rem.status ||
+                    prev.triggeredAt !== rem.triggeredAt;
+                if (changed) {
+                    if (typeof remindersStore.updateReminder === 'function') {
+                        remindersStore.updateReminder(rem.id, rem);
+                    } else {
+                        remindersStore.saveReminder(rem);
+                    }
+                }
+            } else {
+                remindersStore.saveReminder(rem);
+            }
         }
         for (const rem of existing) {
             if (rem && rem.id && !mergedIds.has(rem.id) && tombstones && Object.hasOwn(tombstones, rem.id)) {
@@ -118,12 +148,21 @@ function createMobileSyncController({
         const remindersStore = getRemindersStore();
         const sessionStore = getSessionStore();
 
+        const desktopNotes = loadDesktopNotes();
+        const existingNotesByName = new Map(desktopNotes.map(n => [n.filename, n.content]));
+        const desktopReminders = remindersStore.listReminders
+            ? extractRemindersList(remindersStore.listReminders())
+            : [];
+        const sessionData = sessionStore.readCurrentSession
+            ? sessionStore.readCurrentSession()
+            : (sessionStore.readSession ? sessionStore.readSession() : {});
+
         const desktopState = {
             bookmarks: storage.readBookmarks ? storage.readBookmarks() : [],
             quickmarks: storage.readQuickmarks ? storage.readQuickmarks() : {},
-            notes: loadDesktopNotes(),
-            reminders: remindersStore.listReminders ? remindersStore.listReminders() : [],
-            sessionData: sessionStore.readSession ? sessionStore.readSession() : {},
+            notes: desktopNotes,
+            reminders: desktopReminders,
+            sessionData: sessionData || {},
             history: storage.searchHistory ? storage.searchHistory('') : []
         };
 
@@ -137,7 +176,7 @@ function createMobileSyncController({
         if (storage.saveBookmarks) {
             storage.saveBookmarks(result.desktopUpdates.bookmarks);
         }
-        persistDesktopNotes(result.desktopUpdates.notes, result.tombstones.note);
+        persistDesktopNotes(result.desktopUpdates.notes, result.tombstones.note, existingNotesByName);
         persistDesktopReminders(result.desktopUpdates.reminders, result.tombstones.reminder);
         persistTombstones(store, result.tombstones);
 

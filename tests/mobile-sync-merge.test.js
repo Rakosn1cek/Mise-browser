@@ -188,21 +188,25 @@ const {
 
     const full = mergeSyncPayload({
         desktopState: {
-            bookmarks: [{ url: 'https://mise.example/', title: 'Mise', updatedAt: 100 }],
+            bookmarks: [{ url: 'https://mise.example/', title: 'Mise', updatedAt: 100.75 }],
             quickmarks: { m: { url: 'https://mise.example/', title: 'Mise' } },
-            notes: [{ filename: 'Quick Notes.md', content: 'Hello', mtimeMs: 100 }],
+            notes: [{ filename: 'Quick Notes.md', content: 'Hello', mtimeMs: 1798158752318.839 }],
             reminders: [],
             sessionData: { workspaces: { Default: ['https://mise.example/'], Private: ['https://hidden.example/'] } },
-            history: [{ url: 'https://mise.example/', title: 'Mise', timestamp: 500 }]
+            history: [{ url: 'https://mise.example/', title: 'Mise', timestamp: 500.42 }]
         },
         mobilePayload: {},
         config: cfg,
-        nowMs: 1000
+        nowMs: 1000.9
     });
 
     assert.equal(full.responsePayload.desktopTabs.length, 1);
     assert.deepEqual(full.responsePayload.blockedSites, ['example.com', 'ads.test']);
     assert.equal(full.responsePayload.history.length, 1);
+    assert.equal(Number.isInteger(full.responsePayload.syncedAt), true);
+    assert.equal(Number.isInteger(full.responsePayload.notes[0].mtimeMs), true);
+    assert.equal(Number.isInteger(full.responsePayload.bookmarks[0].updatedAt), true);
+    assert.equal(Number.isInteger(full.responsePayload.history[0].timestamp), true);
 }
 
 console.log('mobile-sync-merge.test.js: all assertions passed');
