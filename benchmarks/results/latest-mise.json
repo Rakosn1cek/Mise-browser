@@ -1,19 +1,19 @@
 {
   "target": "mise",
   "label": "Mise Browser",
-  "timestamp": "20261126-092455",
+  "timestamp": "20261226-135104",
   "tab_count": 10,
   "sample_duration_s": 5,
   "process_count": 18,
-  "pss_mb": 802.0810546875,
-  "rss_mb": 2605.5429687500,
-  "uss_mb": 567.0351562500,
-  "shared_mb": 2038.5078125000,
-  "cpu_percent": 4.3856985545,
+  "pss_mb": 916.4628906250,
+  "rss_mb": 2641.9296875000,
+  "uss_mb": 723.2890625000,
+  "shared_mb": 1918.6406250000,
+  "cpu_percent": 12.9561300941,
   "roles": {
-    "main_pss_mb": 158.41015625,
-    "gpu_pss_mb": 100.6240234375,
-    "renderer_pss_mb": 510.212890625,
-    "utility_pss_mb": 32.833984375
+    "main_pss_mb": 158.98046875,
+    "gpu_pss_mb": 75.9951171875,
+    "renderer_pss_mb": 645.8525390625,
+    "utility_pss_mb": 35.634765625
   }
 }

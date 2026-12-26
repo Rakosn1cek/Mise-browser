@@ -301,7 +301,13 @@ export function renderWorkspaceUI(targetTabToFocus = null) {
         } else {
             const existingWebview = state.activeViewsCache[currentWS][idx];
             attachShieldToggleListener(li, existingWebview);
-            updateTabShieldStatus(li, existingWebview.getURL(), state.trustedDomains || []);
+            let liveUrl = url;
+            try {
+                if (typeof existingWebview.getURL === 'function') {
+                    liveUrl = existingWebview.getURL() || url;
+                }
+            } catch (_) {}
+            updateTabShieldStatus(li, liveUrl, state.trustedDomains || []);
         }
     });
 
