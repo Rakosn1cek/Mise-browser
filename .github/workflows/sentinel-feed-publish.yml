@@ -77,5 +77,5 @@ jobs:
           if gh release view sentinel-feeds >/dev/null 2>&1; then
             gh release upload sentinel-feeds .tmp-out/sentinel-feed.json .tmp-out/sentinel-feed.sig --clobber
           else
-            gh release create sentinel-feeds .tmp-out/sentinel-feed.json .tmp-out/sentinel-feed.sig --title "Mise Sentinel Threat Feeds" --notes "Automated Ed25519-signed Mise Sentinel threat feeds."
+            gh release create sentinel-feeds .tmp-out/sentinel-feed.json .tmp-out/sentinel-feed.sig --latest=false --title "Mise Sentinel Threat Feeds" --notes "Automated Ed25519-signed Mise Sentinel threat feeds."
           fi
