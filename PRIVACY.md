@@ -36,7 +36,8 @@ All data created during your browsing sessions is stored strictly on your local 
 | `permissions.json` | Granular per-domain hardware sensor permissions (`0600`) | Plaintext JSON |
 | `notifications.json` | Persisted notification feed for non-private workspaces (max 50, `0600`) | Plaintext JSON |
 | `recent-downloads.json` | Canonical path allowlist for recent non-private downloads (max 50, `0600`) | Plaintext JSON |
-| `mobile-peers.json` | Paired Android device keys for opt-in Mobile Sync (`0600`, Mise Mobile in development) | Encrypted via `safeStorage` |
+| `mobile-peers.json` | Paired Android device keys for opt-in Mobile Sync (`0600`, Mise Mobile in development) | Encrypted via `safeStorage` (or `0600` local AES-256-GCM `mobile-sync.key` fallback) |
+| `mobile-sync.key` | Local AES-256-GCM wrapping key for Mobile Sync when OS keyring `safeStorage` is unavailable (`0600`) | Random 256-bit key |
 | `sync-tombstones.json` | 30-day deletion tombstones for opt-in Mobile Sync (`0600`, Mise Mobile in development) | Plaintext JSON |
 | `user.css` | Optional user stylesheet overrides | Plaintext CSS |
 | `user.js` | Optional user script automation scripts | Plaintext JavaScript |
