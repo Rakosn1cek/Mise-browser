@@ -289,6 +289,8 @@ export function switchPreferencesTab(targetTabId) {
         window.renderKeybindEditorView();
     } else if (activePreferencesTab === 'tab-sidebar-buttons') {
         renderSidebarButtonsEditor();
+    } else if (activePreferencesTab === 'tab-user-content' && typeof window.renderUserContentTabView === 'function') {
+        window.renderUserContentTabView();
     }
 }
 

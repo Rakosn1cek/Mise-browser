@@ -49,7 +49,8 @@ import { openSentinelOnboarding, maybePromptSentinelOnboarding } from '../overla
 import { initBlockedDomainModalListener } from '../overlays/blockedDomainModal.js';
 import { initSearchEnginePreference } from '../overlays/searchEngine.js';
 import { initDownloadShelf } from '../downloads.js';
-import { initStatusBar, toggleStatusBar, setTargetUrl, syncSentinelStatusBadge } from '../statusBar.js';
+import { initStatusBar, toggleStatusBar, setTargetUrl, syncSentinelStatusBadge, updateUserContentBadge } from '../statusBar.js';
+import { openUserContentManager, toggleUserContentManager, refreshUserContentManager, openUserContentInstallReview, renderUserContentTabView } from '../overlays/userContentManager.js';
 import { initPermissionsOverlay } from '../overlays/permissions.js';
 import { initClock } from '../clock.js';
 import { initWindowControls } from '../windowControls.js';
@@ -96,8 +97,26 @@ export function setupCoreUIListeners() {
             if (kind === 'styles' || kind === 'all') {
                 reapplyActiveUserStyles();
             }
+            refreshUserContentManager();
+            const currentWS = state.sessionState && state.sessionState.current_workspace;
+            const isPrivate = currentWS === 'Private' || !!state.globalPrivateModeActive;
+            const activeLi = document.querySelector('#TabList li.selected');
+            const allTabs = Array.from(document.querySelectorAll('#TabList li'));
+            const idx = activeLi ? allTabs.indexOf(activeLi) : 0;
+            const urls = (state.sessionState && state.sessionState.workspaces && currentWS && state.sessionState.workspaces[currentWS]) || [];
+            updateUserContentBadge(urls[idx] || '', isPrivate);
         });
     }
+
+    if (window.miseAPI && typeof window.miseAPI.onUserContentInstallPrompt === 'function') {
+        window.miseAPI.onUserContentInstallPrompt((review) => {
+            openUserContentInstallReview(review);
+        });
+    }
+
+    window.openUserContentManager = openUserContentManager;
+    window.toggleUserContentManager = toggleUserContentManager;
+    window.renderUserContentTabView = renderUserContentTabView;
 
     loadBookmarksAndQuickmarks();
 }

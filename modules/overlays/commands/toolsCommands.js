@@ -357,6 +357,17 @@ export const TOOLS_COMMANDS = [
 
     // User Scripts & Styles
     {
+        id: 'open-user-content-manager',
+        title: 'Manage User Scripts and Styles',
+        desc: 'Inspect, toggle, edit, and delete installed .user.js scripts and .user.css styles',
+        details: 'Opens the User Scripts and Styles Manager overlay showing active injections on the current tab, Sentinel audit results, and quick enable/disable toggles.',
+        tip: 'Click the code badge in the status bar to jump directly to active scripts and styles.',
+        category: 'User Scripts & Styles',
+        icon: 'fa-solid fa-code',
+        keywords: ['userscript', 'userstyle', 'manager', 'scripts', 'styles', 'toggle', 'violentmonkey', 'stylus'],
+        action: () => window.openUserContentManager && window.openUserContentManager()
+    },
+    {
         id: 'open-scripts-dir',
         title: 'Open User Scripts Directory',
         desc: 'Browse local ~/.config/mise-browser/scripts in file manager',

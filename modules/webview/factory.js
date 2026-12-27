@@ -204,6 +204,7 @@ export function createWebView(url, currentWS, idx) {
     webview.addEventListener('will-navigate', (e) => {
         cancelSentinelPreclickPreview();
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
+        webview.__miseMenuCommands = [];
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
         if (isPdfUrl(e.url)) {
             e.preventDefault();
@@ -333,6 +334,7 @@ export function createWebView(url, currentWS, idx) {
             }
         } catch (_) {}
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
+        webview.__miseMenuCommands = [];
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
         webview.__miseDarkKey = null;
         webview.__miseReaderTranslationCache = null;
@@ -518,6 +520,7 @@ export function createWebView(url, currentWS, idx) {
         cancelSentinelPreclickPreview();
         webview.style.opacity = '1';
         webview.__miseNavigationEpoch = (webview.__miseNavigationEpoch || 0) + 1;
+        webview.__miseMenuCommands = [];
         if (webview.__miseInjectedScriptIds) webview.__miseInjectedScriptIds.clear();
         const liveIdx = getLiveTabIndex(webview, currentWS, idx);
         if (liveIdx >= 0) {
@@ -526,6 +529,11 @@ export function createWebView(url, currentWS, idx) {
             updateTabMediaIndicator(currentWS, liveIdx, false, false);
             setTabLoadingUI(currentWS, liveIdx, true);
         }
+    }, listenerOptions);
+
+    webview.addEventListener('did-navigate', () => {
+        webview.__miseMenuCommands = [];
+        injectMatchingUserContent(webview, { phase: 'document-start' }).catch(() => {});
     }, listenerOptions);
 
     webview.addEventListener('dom-ready', async () => {
@@ -542,7 +550,7 @@ export function createWebView(url, currentWS, idx) {
             }
         } catch (err) {}
 
-        injectMatchingUserContent(webview).catch(() => {});
+        injectMatchingUserContent(webview, { phase: 'dom-ready' }).catch(() => {});
 
         if (webview.__miseDarkReaderEnabled) {
             reapplyWebviewDarkReader(webview).catch(() => {});
@@ -655,6 +663,34 @@ export function createWebView(url, currentWS, idx) {
             handleGuestHintsState(!!e.args[0], currentWS, liveIdx);
         } else if (e.channel === 'guest-passthrough-state') {
             handleGuestPassthroughState(!!e.args[0], currentWS, liveIdx);
+        } else if (e.channel === 'gm-menu-command-register') {
+            const data = e.args[0] || {};
+            const scriptId = typeof data.scriptId === 'string' ? data.scriptId.slice(0, 120) : '';
+            const commandId = Number(data.commandId) || 0;
+            const caption = typeof data.caption === 'string' ? data.caption.slice(0, 120) : '';
+            if (scriptId && commandId && caption) {
+                if (!Array.isArray(webview.__miseMenuCommands)) webview.__miseMenuCommands = [];
+                const key = `${scriptId}:${commandId}`;
+                const existingIdx = webview.__miseMenuCommands.findIndex(c => c.key === key);
+                const entry = {
+                    key,
+                    scriptId,
+                    commandId,
+                    caption,
+                    accessKey: typeof data.accessKey === 'string' ? data.accessKey.slice(0, 16) : ''
+                };
+                if (existingIdx >= 0) {
+                    webview.__miseMenuCommands[existingIdx] = entry;
+                } else if (webview.__miseMenuCommands.length < 50) {
+                    webview.__miseMenuCommands.push(entry);
+                }
+            }
+        } else if (e.channel === 'gm-menu-command-unregister') {
+            const data = e.args[0] || {};
+            const key = `${String(data.scriptId || '')}:${Number(data.commandId) || 0}`;
+            if (Array.isArray(webview.__miseMenuCommands)) {
+                webview.__miseMenuCommands = webview.__miseMenuCommands.filter(c => c.key !== key);
+            }
         } else if (e.channel === 'reader-view-toggled') {
             const data = e.args[0] || {};
             webview.__miseReaderActive = !!data.active;

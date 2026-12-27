@@ -288,7 +288,25 @@ try {
             deleteStorageValueSafe: (token, scriptId, key) => {
                 ipcRenderer.invoke('gm-storage-delete', { token, scriptId, key }).catch(() => {});
             },
-            getStorage: (token, scriptId) => ipcRenderer.invoke('gm-storage-get', { token, scriptId })
+            getStorage: (token, scriptId) => ipcRenderer.invoke('gm-storage-get', { token, scriptId }),
+            registerMenuCommand: (token, scriptId, commandId, caption, accessKey) => {
+                try {
+                    ipcRenderer.sendToHost('gm-menu-command-register', {
+                        scriptId: String(scriptId || ''),
+                        commandId: Number(commandId) || 0,
+                        caption: String(caption || '').slice(0, 120),
+                        accessKey: String(accessKey || '').slice(0, 16)
+                    });
+                } catch (_) {}
+            },
+            unregisterMenuCommand: (token, scriptId, commandId) => {
+                try {
+                    ipcRenderer.sendToHost('gm-menu-command-unregister', {
+                        scriptId: String(scriptId || ''),
+                        commandId: Number(commandId) || 0
+                    });
+                } catch (_) {}
+            }
         });
         if (window.location.protocol === 'http:' || window.location.protocol === 'https:' || window.location.protocol === 'file:') {
             webFrame.executeJavaScript(`(function() {

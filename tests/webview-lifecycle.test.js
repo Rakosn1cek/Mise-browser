@@ -195,13 +195,13 @@ console.log('Running Mise guest webview lifecycle and teardown regression tests.
 
     const allListenersRegex = /webview\.addEventListener\(\s*['"]([a-z-]+)['"]/g;
     const allListeners = [...createWvBody.matchAll(allListenersRegex)].map(m => m[1]);
-    assert.equal(allListeners.length, 19, `Expected exactly 19 addEventListener registrations in createWebView, found ${allListeners.length}`);
+    assert.equal(allListeners.length, 20, `Expected exactly 20 addEventListener registrations in createWebView, found ${allListeners.length}`);
 
     const wiredListenersRegex = /webview\.addEventListener\(\s*['"]([a-z-]+)['"],[\s\S]*?, listenerOptions\);/g;
     const wiredListeners = [...createWvBody.matchAll(wiredListenersRegex)].map(m => m[1]);
-    assert.equal(wiredListeners.length, 19, `All 19 addEventListener registrations must pass listenerOptions, found ${wiredListeners.length}`);
+    assert.equal(wiredListeners.length, 20, `All 20 addEventListener registrations must pass listenerOptions, found ${wiredListeners.length}`);
 
-    console.log('✓ All 19 createWebView event listeners wired with AbortController signal');
+    console.log('✓ All 20 createWebView event listeners wired with AbortController signal');
 }
 
 // 6. Verify getFaviconUrl returns null to eliminate external favicon queries

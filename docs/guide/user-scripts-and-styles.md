@@ -108,14 +108,18 @@ Scripts support standard Greasemonkey/Tampermonkey metadata headers:
 * `@exclude`: Patterns to skip execution on specific paths or subdomains.
 * `@connect`: Declares permitted target hostnames for network requests (e.g. `api.github.com`, `*.example.com`, `self`, or `*`).
 * `@grant`: Declares intended API permissions (e.g. `GM_xmlhttpRequest`, `GM_setValue`).
-* `@run-at`: Determines execution timing (`document-end`, `document-idle`). In the current engine architecture, all scripts execute upon `dom-ready`, so `document-start` scripts run slightly later once the DOM has initialised.
+* `@require`: Declares HTTP/HTTPS helper library URLs cached locally and SHA-256 hash-pinned under `~/.config/mise-browser/script-deps/` at install time.
+* `@resource`: Declares named HTTP/HTTPS assets (`@resource name url`) cached locally with SHA-256 integrity verification and exposed via `GM_getResourceText` / `GM_getResourceURL`.
+* `@noframes`: Marks the script as top-level frame only.
+* `@updateURL` / `@downloadURL`: Enables explicit, user-triggered update checks with a line-diff preview inside the Manager Overlay.
+* `@run-at`: Determines execution timing (`document-start` injected on `did-navigate` before `dom-ready`, `document-end` on `dom-ready`, and `document-idle` deferred after `dom-ready`).
 
-If no `@match` or `@include` is supplied, the script runs across all standard `http://` and `https://` websites.
+If no `@match` or `@include` is supplied, the script fails closed and does not execute on any website.
 
 ### Execution Lifecycle & Scope
 
-1. **DOM-Ready Execution (`@run-at` Timing)**:
-   While the `@run-at` header is parsed for compatibility (`document-start`, `document-end`, `document-idle`), the current engine executes scripts when the webview emits `dom-ready`. Consequently, scripts expecting to run at `document-start` (prior to HTML parsing) execute slightly later once the Document Object Model has initialised.
+1. **Multi-Phase Execution (`@run-at` Timing)**:
+   Scripts with `@run-at document-start` inject on `did-navigate` prior to `dom-ready`, whilst `document-end` scripts execute on `dom-ready` and `document-idle` scripts are scheduled after `dom-ready`.
 
 2. **Top-Level Window Scope**:
    User scripts run exclusively within the top-level page window context. Scripts do not inject into child `<iframe>` elements or nested subframes.
@@ -239,6 +243,16 @@ Mise parses domain and prefix conditions natively, making userstyles from reposi
     }
 }
 ```
+
+---
+
+## User Scripts & Styles Manager
+
+* Open **Preferences -> User Scripts & Styles** (via the sidebar gear button or `?`), run **Manage User Scripts and Styles** in the Command Palette (**Ctrl + P**), or click the active script/style count badge in `#StatusBar`.
+* **Toggle, Edit & Delete**: Enable or disable scripts and styles without renaming files on disk, set per-workspace overrides (keeping script execution disabled in the `Private` profile whilst preserving styles), open files in your external editor, or delete items cleanly.
+* **Create, Import & Review-Before-Install**: Create starter `.user.js` or `.user.css` files directly in the overlay, import local files, or click `.user.js`/`.user.css` web links to inspect `@match`, `@exclude`, `@grant`, `@connect`, Mise Sentinel AST audit verdicts, and source previews before writing anything to disk.
+* **Command Palette Integration (`GM_registerMenuCommand`)**: Menu commands registered by active scripts on the current tab appear directly inside the Command Palette (**Ctrl + P**) under **User Script Commands**.
+* **Manual Updates**: Scripts declaring `@updateURL` or `@downloadURL` expose an explicit **Check Update** button showing a line-diff review before overwriting the local file.
 
 ---
 

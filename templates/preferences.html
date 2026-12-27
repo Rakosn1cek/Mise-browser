@@ -39,6 +39,10 @@
                                 <i class="fa-solid fa-stethoscope"></i>
                                 <span>Diagnostics & System Health</span>
                             </button>
+                            <button type="button" class="settings-tab-btn" role="tab" id="tab-btn-user-content" data-tab="tab-user-content" aria-selected="false" aria-controls="tab-user-content">
+                                <i class="fa-solid fa-code"></i>
+                                <span>User Scripts &amp; Styles</span>
+                            </button>
                             <button type="button" class="settings-tab-btn" role="tab" id="tab-btn-keybinds" data-tab="tab-keybinds" aria-selected="false" aria-controls="tab-keybinds">
                                 <i class="fa-solid fa-keyboard"></i>
                                 <span>Keybinds</span>
@@ -1178,6 +1182,89 @@
                                             </div>
                                             <div id="sidebar-buttons-list-bottom" class="sidebar-buttons-list" data-zone="bottom" role="listbox" aria-label="Bottom navigation strip buttons"></div>
                                         </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- User Scripts & Styles Section -->
+                            <section class="settings-section" id="tab-user-content" role="tabpanel" aria-labelledby="tab-btn-user-content" style="display: none;">
+                                <div class="user-content-tab-heading">
+                                    <h2>User Scripts &amp; Styles <span id="UserContentActiveSummary" class="user-content-active-pill" style="display: none;">0 active</span></h2>
+                                    <div class="user-content-tab-actions">
+                                        <button type="button" id="UserContentCreateBtn" class="settings-action-btn primary" title="Create or paste new script or style"><i class="fa-solid fa-plus"></i> New</button>
+                                        <button type="button" id="UserContentImportBtn" class="settings-action-btn" title="Import .user.js or .user.css file"><i class="fa-solid fa-file-import"></i> Import File</button>
+                                        <button type="button" id="UserContentReloadBtn" class="settings-action-btn" title="Reload all scripts and styles"><i class="fa-solid fa-rotate"></i> Reload</button>
+                                        <button type="button" id="UserContentOpenScriptsBtn" class="settings-action-btn" title="Open scripts folder"><i class="fa-solid fa-file-code"></i> Scripts</button>
+                                        <button type="button" id="UserContentOpenStylesBtn" class="settings-action-btn" title="Open styles folder"><i class="fa-solid fa-paintbrush"></i> Styles</button>
+                                        <button type="button" id="UserContentOpenStorageBtn" class="settings-action-btn" title="Open script storage folder"><i class="fa-solid fa-database"></i> Storage</button>
+                                    </div>
+                                </div>
+                                <p class="setting-desc" style="margin-bottom: 14px;">Manage local <code>.user.js</code> scripts and <code>.user.css</code> styles in <code>~/.config/mise-browser/</code>. Scripts remain disabled in the Private workspace.</p>
+
+                                <div class="user-content-toolbar">
+                                    <div class="user-content-filter-strip" role="tablist" aria-label="User content filters">
+                                        <button type="button" class="user-content-filter-chip active" role="tab" aria-selected="true" data-filter="all">All <span class="user-content-chip-count" data-count-for="all">0</span></button>
+                                        <button type="button" class="user-content-filter-chip" role="tab" aria-selected="false" data-filter="active">Active on Tab <span class="user-content-chip-count" data-count-for="active">0</span></button>
+                                        <button type="button" class="user-content-filter-chip" role="tab" aria-selected="false" data-filter="scripts">Scripts <span class="user-content-chip-count" data-count-for="scripts">0</span></button>
+                                        <button type="button" class="user-content-filter-chip" role="tab" aria-selected="false" data-filter="styles">Styles <span class="user-content-chip-count" data-count-for="styles">0</span></button>
+                                    </div>
+                                    <div class="user-content-search-wrap">
+                                        <i class="fa-solid fa-magnifying-glass"></i>
+                                        <input id="UserContentSearchInput" type="text" class="user-content-search-input" placeholder="Filter by name, filename, or @match..." autocomplete="off" />
+                                    </div>
+                                </div>
+
+                                <div id="UserContentPrivateBanner" class="user-content-private-banner" style="display: none;">
+                                    <i class="fa-solid fa-user-secret"></i>
+                                    <span>Private workspace active: user scripts are disabled; user styles remain active.</span>
+                                </div>
+
+                                <div id="UserContentList" class="user-content-list" tabindex="0"></div>
+                                <div id="UserContentEmptyState" class="user-content-empty-state" style="display: none;">
+                                    <i class="fa-solid fa-code user-content-empty-icon"></i>
+                                    <div class="user-content-empty-title">No matching user scripts or styles</div>
+                                    <div class="user-content-empty-desc">Click New or Import File, or drop .user.js / .user.css files into your scripts or styles folder.</div>
+                                </div>
+
+                                <div id="UserContentCreatePanel" class="user-content-subpanel" style="display: none;">
+                                    <div class="user-content-create-controls">
+                                        <div class="user-content-kind-toggle" role="group" aria-label="Content type">
+                                            <button type="button" class="user-content-filter-chip active" data-create-kind="script">User Script (.user.js)</button>
+                                            <button type="button" class="user-content-filter-chip" data-create-kind="style">User Style (.user.css)</button>
+                                        </div>
+                                        <input id="UserContentCreateFilename" type="text" class="user-content-field-input" placeholder="my-script.user.js" autocomplete="off" />
+                                    </div>
+                                    <textarea id="UserContentCreateCode" class="user-content-editor-textarea" spellcheck="false" placeholder="Paste or write your user script or user style here..."></textarea>
+                                    <div id="UserContentCreateError" class="user-content-inline-error" style="display: none;"></div>
+                                    <div class="user-content-subpanel-actions">
+                                        <button id="UserContentCreateCancelBtn" type="button" class="settings-action-btn">Cancel</button>
+                                        <button id="UserContentCreateReviewBtn" type="button" class="settings-action-btn primary"><i class="fa-solid fa-magnifying-glass"></i> Review &amp; Install</button>
+                                    </div>
+                                </div>
+
+                                <div id="UserContentReviewPanel" class="user-content-subpanel" style="display: none;">
+                                    <div class="user-content-review-header">
+                                        <div class="user-content-review-title-row">
+                                            <span id="UserContentReviewKindBadge" class="user-content-type-badge script">JS</span>
+                                            <strong id="UserContentReviewTitle">Review Before Install</strong>
+                                        </div>
+                                        <div id="UserContentReviewSource" class="user-content-review-source" style="display: none;"></div>
+                                    </div>
+                                    <div class="user-content-review-filename-row">
+                                        <label for="UserContentReviewFilename">Save as:</label>
+                                        <input id="UserContentReviewFilename" type="text" class="user-content-field-input" autocomplete="off" />
+                                    </div>
+                                    <div id="UserContentReviewOverwrite" class="user-content-overwrite-warn" style="display: none;">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        <span>A file with this name already exists and will be overwritten on install.</span>
+                                    </div>
+                                    <div id="UserContentReviewMeta" class="user-content-review-meta"></div>
+                                    <div id="UserContentReviewSentinel" class="user-content-review-sentinel" style="display: none;"></div>
+                                    <pre id="UserContentReviewPreview" class="user-content-review-preview"></pre>
+                                    <div id="UserContentReviewError" class="user-content-inline-error" style="display: none;"></div>
+                                    <div class="user-content-subpanel-actions">
+                                        <button id="UserContentReviewCancelBtn" type="button" class="settings-action-btn">Cancel</button>
+                                        <button id="UserContentReviewConfirmBtn" type="button" class="settings-action-btn primary"><i class="fa-solid fa-check"></i> Confirm Install</button>
                                     </div>
                                 </div>
                             </section>

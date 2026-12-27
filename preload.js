@@ -150,13 +150,22 @@ contextBridge.exposeInMainWorld('miseAPI', {
     revealDownload: (filePath) => ipcRenderer.invoke('reveal-download', filePath),
     getActiveDownloads: () => ipcRenderer.invoke('get-active-downloads'),
     getAppVersion: () => ipcRenderer.invoke('get-app-version'),
-    getUserContentForUrl: (url) => ipcRenderer.invoke('get-user-content-for-url', url),
-    getUserStylesForUrl: (url) => ipcRenderer.invoke('get-user-styles-for-url', url),
+    getUserContentForUrl: (url, workspace) => ipcRenderer.invoke('get-user-content-for-url', url, workspace),
+    getUserStylesForUrl: (url, workspace) => ipcRenderer.invoke('get-user-styles-for-url', url, workspace),
     reloadUserContent: () => ipcRenderer.invoke('reload-user-content'),
     openUserScriptsDir: () => ipcRenderer.invoke('open-user-scripts-dir'),
     openUserStylesDir: () => ipcRenderer.invoke('open-user-styles-dir'),
     openUserScriptStorageDir: () => ipcRenderer.invoke('open-user-script-storage-dir'),
-    getUserContentSummary: () => ipcRenderer.invoke('get-user-content-summary'),
+    getUserContentSummary: (url, workspace) => ipcRenderer.invoke('get-user-content-summary', url, workspace),
+    setUserContentEnabled: (kind, filename, enabled) => ipcRenderer.invoke('set-user-content-enabled', { kind, filename, enabled }),
+    setUserContentWorkspaceOverride: (workspace, kind, filename, enabled) => ipcRenderer.invoke('set-user-content-workspace-override', { workspace, kind, filename, enabled }),
+    checkUserScriptUpdate: (filename) => ipcRenderer.invoke('check-user-script-update', filename),
+    deleteUserContentItem: (kind, filename) => ipcRenderer.invoke('delete-user-content-item', { kind, filename }),
+    openUserContentFile: (kind, filename) => ipcRenderer.invoke('open-user-content-file', { kind, filename }),
+    getUserContentStarter: (kind) => ipcRenderer.invoke('get-user-content-starter', kind),
+    prepareUserContentReview: (payload) => ipcRenderer.invoke('prepare-user-content-review', payload),
+    installUserContent: (payload) => ipcRenderer.invoke('install-user-content', payload),
+    importUserContentFile: (kind) => ipcRenderer.invoke('import-user-content-file', { kind }),
     compactMemory: () => ipcRenderer.invoke('compact-memory'),
     checkForUpdates: (manual) => ipcRenderer.invoke('check-for-updates', manual),
     quitAndInstall: () => ipcRenderer.invoke('quit-and-install'),
@@ -175,6 +184,11 @@ contextBridge.exposeInMainWorld('miseAPI', {
         const handler = (event, kind) => callback(kind);
         ipcRenderer.on('user-content-updated', handler);
         return () => ipcRenderer.removeListener('user-content-updated', handler);
+    },
+    onUserContentInstallPrompt: (callback) => {
+        const handler = (event, review) => callback(review);
+        ipcRenderer.on('user-content-install-prompt', handler);
+        return () => ipcRenderer.removeListener('user-content-install-prompt', handler);
     },
     getSystemDiagnostics: (sessionStats) => ipcRenderer.invoke('get-system-diagnostics', sessionStats),
     clearDiagnosticsLogs: () => ipcRenderer.invoke('clear-diagnostics-logs'),
