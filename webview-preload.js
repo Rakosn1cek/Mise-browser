@@ -1278,10 +1278,132 @@ function isEventInEditable(e) {
 // Modal state variables
 let isPassthroughMode = false;
 let isExplicitInsert = false;
-let lastGTime = 0;
+let pendingVimPrefix = '';
+let pendingVimPrefixTime = 0;
+let pendingVimPrefixTimer = null;
+
+const VIM_IGNORED_KEYS = new Set([
+    'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock',
+    'OS', 'AltGraph', 'Dead', 'Process', 'Unidentified'
+]);
+
+const DEFAULT_COMPILED_VIM_KEYBINDS = {
+    singleKeys: {
+        j: 'scroll-down',
+        k: 'scroll-up',
+        h: 'scroll-left',
+        l: 'scroll-right',
+        G: 'scroll-bottom',
+        i: 'enter-insert',
+        t: 'spawn-tab',
+        x: 'remove-tab',
+        u: 'restore-closed-tab',
+        o: 'toggle-address',
+        r: 'reload-tab',
+        R: 'force-reload-tab',
+        H: 'history-back',
+        L: 'history-forward',
+        p: 'toggle-pin-tab',
+        y: 'yank-url',
+        '/': 'toggle-find',
+        n: 'find-next',
+        N: 'find-previous',
+        f: 'trigger-hints',
+        d: 'toggle-dark-reader',
+        e: 'toggle-reader-view',
+        q: 'toggle-tui-mode',
+        w: 'toggle-dashboard',
+        s: 'focus-sidebar',
+        z: 'toggle-zen-mode',
+        m: 'toggle-tab-audio-mute',
+        M: 'toggle-global-audio-mute',
+        '?': 'toggle-help'
+    },
+    sequences: {
+        gg: 'scroll-top',
+        gh: 'trigger-glance-hints'
+    },
+    sequencePrefixes: ['g'],
+    sequenceTimeoutMs: 500
+};
+
+function normaliseCompiledVimKeymap(raw) {
+    if (!raw || typeof raw !== 'object') {
+        return {
+            singleKeys: Object.assign(Object.create(null), DEFAULT_COMPILED_VIM_KEYBINDS.singleKeys),
+            sequences: Object.assign(Object.create(null), DEFAULT_COMPILED_VIM_KEYBINDS.sequences),
+            sequencePrefixes: new Set(DEFAULT_COMPILED_VIM_KEYBINDS.sequencePrefixes),
+            sequenceTimeoutMs: DEFAULT_COMPILED_VIM_KEYBINDS.sequenceTimeoutMs
+        };
+    }
+
+    const singleKeys = Object.create(null);
+    if (raw.singleKeys && typeof raw.singleKeys === 'object') {
+        for (const [key, action] of Object.entries(raw.singleKeys)) {
+            if (typeof key === 'string' && key.length === 1 && typeof action === 'string' && action) {
+                singleKeys[key] = action;
+            }
+        }
+    }
+
+    const sequences = Object.create(null);
+    const sequencePrefixes = new Set();
+    if (raw.sequences && typeof raw.sequences === 'object') {
+        for (const [seq, action] of Object.entries(raw.sequences)) {
+            if (typeof seq === 'string' && seq.length === 2 && typeof action === 'string' && action) {
+                sequences[seq] = action;
+                sequencePrefixes.add(seq[0]);
+            }
+        }
+    }
+
+    const timeout = Number.isFinite(raw.sequenceTimeoutMs) && raw.sequenceTimeoutMs > 0
+        ? raw.sequenceTimeoutMs
+        : 500;
+
+    return {
+        singleKeys,
+        sequences,
+        sequencePrefixes,
+        sequenceTimeoutMs: timeout
+    };
+}
+
+function clearPendingVimPrefix() {
+    pendingVimPrefix = '';
+    pendingVimPrefixTime = 0;
+    if (pendingVimPrefixTimer !== null) {
+        clearTimeout(pendingVimPrefixTimer);
+        pendingVimPrefixTimer = null;
+    }
+}
+
+let activeVimKeymap = normaliseCompiledVimKeymap(
+    guestBootstrap && guestBootstrap.vimKeybinds ? guestBootstrap.vimKeybinds : null
+);
+
+function applyCompiledVimKeymap(compiled) {
+    clearPendingVimPrefix();
+    activeVimKeymap = normaliseCompiledVimKeymap(compiled);
+}
+
+if (!guestBootstrap || !guestBootstrap.vimKeybinds) {
+    if (typeof ipcRenderer.invoke === 'function') {
+        ipcRenderer.invoke('get-compiled-vim-keybinds')
+            .then((compiled) => {
+                if (compiled) applyCompiledVimKeymap(compiled);
+            })
+            .catch(() => {});
+    }
+}
+
+ipcRenderer.on('vim-keybinds-updated', (_event, compiled) => {
+    applyCompiledVimKeymap(compiled);
+});
 
 // Host passthrough mode synchronisation
 ipcRenderer.on('set-passthrough-mode', (_event, enabled) => {
+    clearPendingVimPrefix();
     isPassthroughMode = !!enabled;
 });
 
@@ -1302,6 +1424,7 @@ function setInputFocusState(focused) {
 
 document.addEventListener('focusin', (e) => {
     if (isEventInEditable(e)) {
+        clearPendingVimPrefix();
         setInputFocusState(true);
     }
 }, true);
@@ -1406,6 +1529,7 @@ window.addEventListener('keydown', (e) => {
 
     // Escape key exits reader view, input fields and explicit insert mode
     if (e.key === 'Escape') {
+        clearPendingVimPrefix();
         const readerOverlay = document.getElementById('mise-reader-overlay');
         if (readerOverlay) {
             e.preventDefault();
@@ -1474,6 +1598,9 @@ window.addEventListener('keydown', (e) => {
     }
 
     const key = e.key;
+    if (typeof key !== 'string' || !key || VIM_IGNORED_KEYS.has(key)) {
+        return;
+    }
 
     function consumeEvent(evt) {
         const keyId = evt.code || evt.key;
@@ -1483,173 +1610,87 @@ window.addEventListener('keydown', (e) => {
         evt.stopImmediatePropagation();
     }
 
-    // Smooth page scrolling
-    if (key === 'j') {
-        consumeEvent(e);
-        scrollPageBy(0, 80);
-        return;
+    function executeVimAction(actionId) {
+        switch (actionId) {
+            case 'scroll-down':
+                scrollPageBy(0, 80);
+                break;
+            case 'scroll-up':
+                scrollPageBy(0, -80);
+                break;
+            case 'scroll-left':
+                scrollPageBy(-80, 0);
+                break;
+            case 'scroll-right':
+                scrollPageBy(80, 0);
+                break;
+            case 'scroll-top':
+                scrollPageTo(0, 0);
+                break;
+            case 'scroll-bottom': {
+                const target = getScrollTarget();
+                const maxY = Math.max(
+                    document.body ? document.body.scrollHeight : 0,
+                    document.documentElement ? document.documentElement.scrollHeight : 0,
+                    target ? (target.scrollHeight || 0) : 0
+                );
+                scrollPageTo(0, maxY);
+                break;
+            }
+            case 'enter-insert':
+                clearPendingVimPrefix();
+                isExplicitInsert = true;
+                setInputFocusState(true);
+                break;
+            case 'yank-url':
+                try {
+                    let currentUrl = window.location.href;
+                    if (isCanonicalAssetPage('get-pdf-viewer-path')) {
+                        try {
+                            const parsed = new URL(currentUrl);
+                            const fileParam = parsed.searchParams.get('file');
+                            if (fileParam) currentUrl = fileParam;
+                        } catch (urlErr) {}
+                    }
+                    navigator.clipboard.writeText(currentUrl).catch(() => {});
+                    ipcRenderer.sendToHost('normal-mode-action', 'yank-url', currentUrl);
+                } catch (err) {}
+                break;
+            default:
+                try { ipcRenderer.sendToHost('normal-mode-action', actionId); } catch (err) {}
+                break;
+        }
     }
-    if (key === 'k') {
-        consumeEvent(e);
-        scrollPageBy(0, -80);
-        return;
-    }
-    if (key === 'd') {
-        consumeEvent(e);
-        try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-dark-reader'); } catch (err) {}
-        return;
-    }
-    if (key === 'e') {
-        consumeEvent(e);
-        try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-reader-view'); } catch (err) {}
-        return;
-    }
-    if (key === 'q') {
-        consumeEvent(e);
-        try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-tui-mode'); } catch (err) {}
-        return;
-    }
-    if (key === 'u') {
-        consumeEvent(e);
-        try { ipcRenderer.sendToHost('normal-mode-action', 'restore-closed-tab'); } catch (err) {}
-        return;
-    }
-    if (key === 'h') {
-        consumeEvent(e);
-        const now = Date.now();
-        if (now - lastGTime < 500) {
-            lastGTime = 0;
-            try { ipcRenderer.sendToHost('normal-mode-action', 'trigger-glance-hints'); } catch (err) {}
+
+    const now = Date.now();
+    if (pendingVimPrefix && (now - pendingVimPrefixTime) < activeVimKeymap.sequenceTimeoutMs) {
+        const seq = pendingVimPrefix + key;
+        const seqAction = Object.hasOwn(activeVimKeymap.sequences, seq) ? activeVimKeymap.sequences[seq] : null;
+        clearPendingVimPrefix();
+        if (seqAction) {
+            consumeEvent(e);
+            executeVimAction(seqAction);
             return;
         }
-        scrollPageBy(-80, 0);
-        return;
+    } else if (pendingVimPrefix) {
+        clearPendingVimPrefix();
     }
-    if (key === 'l') {
+
+    if (key.length === 1 && activeVimKeymap.sequencePrefixes.has(key)) {
         consumeEvent(e);
-        scrollPageBy(80, 0);
-        return;
-    }
-    if (key === 'g') {
-        consumeEvent(e);
-        const now = Date.now();
-        if (now - lastGTime < 500) {
-            scrollPageTo(0, 0);
-            lastGTime = 0;
-        } else {
-            lastGTime = now;
-        }
-        return;
-    }
-    if (key === 'G') {
-        consumeEvent(e);
-        const target = getScrollTarget();
-        const maxY = Math.max(
-            document.body ? document.body.scrollHeight : 0,
-            document.documentElement ? document.documentElement.scrollHeight : 0,
-            target ? (target.scrollHeight || 0) : 0
-        );
-        scrollPageTo(0, maxY);
+        pendingVimPrefix = key;
+        pendingVimPrefixTime = now;
+        pendingVimPrefixTimer = setTimeout(() => {
+            clearPendingVimPrefix();
+        }, activeVimKeymap.sequenceTimeoutMs);
+        if (typeof pendingVimPrefixTimer.unref === 'function') pendingVimPrefixTimer.unref();
         return;
     }
 
-    // Explicit insert mode entry
-    if (key === 'i') {
+    if (key.length === 1 && Object.hasOwn(activeVimKeymap.singleKeys, key)) {
         consumeEvent(e);
-        isExplicitInsert = true;
-        setInputFocusState(true);
+        executeVimAction(activeVimKeymap.singleKeys[key]);
         return;
-    }
-
-    // Browser navigation and actions dispatched to host
-    switch (key) {
-        case 't':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'spawn-tab'); } catch (err) {}
-            break;
-        case 'x':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'remove-tab'); } catch (err) {}
-            break;
-        case 'o':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-address'); } catch (err) {}
-            break;
-        case 'r':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'reload-tab'); } catch (err) {}
-            break;
-        case 'R':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'force-reload-tab'); } catch (err) {}
-            break;
-        case 'H':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'history-back'); } catch (err) {}
-            break;
-        case 'L':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'history-forward'); } catch (err) {}
-            break;
-        case '/':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-find'); } catch (err) {}
-            break;
-        case 'n':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'find-next'); } catch (err) {}
-            break;
-        case 'N':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'find-previous'); } catch (err) {}
-            break;
-        case 'f':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'trigger-hints'); } catch (err) {}
-            break;
-        case 'w':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-dashboard'); } catch (err) {}
-            break;
-        case 's':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'focus-sidebar'); } catch (err) {}
-            break;
-        case 'z':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-zen-mode'); } catch (err) {}
-            break;
-        case 'm':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-tab-audio-mute'); } catch (err) {}
-            break;
-        case 'M':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-global-audio-mute'); } catch (err) {}
-            break;
-        case 'p':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-pin-tab'); } catch (err) {}
-            break;
-        case '?':
-            consumeEvent(e);
-            try { ipcRenderer.sendToHost('normal-mode-action', 'toggle-help'); } catch (err) {}
-            break;
-        case 'y':
-            consumeEvent(e);
-            try {
-                let currentUrl = window.location.href;
-                if (isCanonicalAssetPage('get-pdf-viewer-path')) {
-                    try {
-                        const parsed = new URL(currentUrl);
-                        const fileParam = parsed.searchParams.get('file');
-                        if (fileParam) currentUrl = fileParam;
-                    } catch (urlErr) {}
-                }
-                navigator.clipboard.writeText(currentUrl).catch(() => {});
-                ipcRenderer.sendToHost('normal-mode-action', 'yank-url', currentUrl);
-            } catch (err) {}
-            break;
     }
 }, true);
 

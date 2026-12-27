@@ -145,12 +145,9 @@ console.log('Running Mise Find-in-Page match counter & Vim navigation tests...')
     const preloadPath = path.join(__dirname, '../webview-preload.js');
     const preloadSource = fs.readFileSync(preloadPath, 'utf8');
 
-    assert(preloadSource.includes("case 'n':"), "webview-preload.js must handle 'n' in normal mode");
-    assert(preloadSource.includes("'find-next'"), "webview-preload.js must dispatch 'find-next' on 'n'");
-    assert(preloadSource.includes("case 'N':"), "webview-preload.js must handle 'N' in normal mode");
-    assert(preloadSource.includes("'find-previous'"), "webview-preload.js must dispatch 'find-previous' on 'N'");
-    assert(preloadSource.includes("case '/':"), "webview-preload.js must handle '/' in normal mode");
-    assert(preloadSource.includes("'toggle-find'"), "webview-preload.js must dispatch 'toggle-find' on '/'");
+    assert(preloadSource.includes("n: 'find-next'"), "webview-preload.js must map 'n' to 'find-next' in normal mode");
+    assert(preloadSource.includes("N: 'find-previous'"), "webview-preload.js must map 'N' to 'find-previous' in normal mode");
+    assert(preloadSource.includes("'/': 'toggle-find'"), "webview-preload.js must map '/' to 'toggle-find' in normal mode");
 
     console.log('✓ webview-preload.js normal mode key mappings (n, N, /) verified');
 }

@@ -1,4 +1,4 @@
-const { app, ipcMain, session, nativeTheme, Notification, shell } = require('electron');
+const { app, ipcMain, session, nativeTheme, Notification, shell, webContents } = require('electron');
 
 // Single instance lock to prevent duplicate windows when opening external links
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -443,7 +443,12 @@ const preferencesLock = require('./main/preferencesLock');
     ipcMain.handle('get-default-keybinds', async () => keybinds.getDefaultKeybinds());
     ipcMain.handle('save-keybinds', async (event, binds) => keybinds.saveKeybinds(CONFIG_DIR, binds));
     ipcMain.handle('get-action-metadata', async () => keybinds.getActionMetadata());
-    ipcMain.handle('reload-keybinds', async () => keybinds.initializeKeybinds(CONFIG_DIR));
+    ipcMain.handle('reload-keybinds', async () => {
+        const reloaded = keybinds.initializeKeybinds(CONFIG_DIR);
+        keybinds.broadcastVimKeybindsToGuests(webContents);
+        return reloaded;
+    });
+    keybinds.registerVimKeybindIpc(ipcMain, CONFIG_DIR, webContents);
 
     ipcMain.handle('get-system-diagnostics', async (event, sessionStats) => {
         return diagnostics.gatherSystemDiagnostics(sessionStats);

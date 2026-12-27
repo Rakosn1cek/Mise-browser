@@ -100,8 +100,10 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
 
     // Normal mode gh chord verification
     assert(
-        preloadSource.includes("now - lastGTime < 500") &&
-        preloadSource.includes("'trigger-glance-hints'"),
+        preloadSource.includes("gh: 'trigger-glance-hints'") &&
+        preloadSource.includes("now - pendingVimPrefixTime") &&
+        preloadSource.includes("sequenceTimeoutMs: 500") &&
+        preloadSource.includes("executeVimAction(seqAction)"),
         'webview-preload.js must detect gh chord within 500ms and dispatch trigger-glance-hints'
     );
 

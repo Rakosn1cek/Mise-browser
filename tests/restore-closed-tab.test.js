@@ -318,7 +318,8 @@ async function runTests() {
 
         const preloadSource = fs.readFileSync(path.join(__dirname, '../webview-preload.js'), 'utf8');
         assert(
-            /if\s*\(key === 'u'\)\s*\{[\s\S]*?ipcRenderer\.sendToHost\('normal-mode-action',\s*'restore-closed-tab'\)/.test(preloadSource),
+            preloadSource.includes("u: 'restore-closed-tab'") &&
+            preloadSource.includes("ipcRenderer.sendToHost('normal-mode-action', actionId)"),
             'webview-preload.js must bind u in NORMAL mode to restore-closed-tab'
         );
 

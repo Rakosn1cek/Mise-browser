@@ -2,6 +2,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { session, nativeImage } = require('electron');
 const security = require('../../security');
+const keybinds = require('../../keybinds');
 const config = require('../config');
 const { isPrivateSession } = require('../sessionUtils');
 const { fsPathToFileUrl } = require('../urlUtils');
@@ -273,7 +274,8 @@ function registerGuestAssetsIpc(ipcMain) {
                 sentinelSocialGuard: false,
                 pdfViewerPath: PDF_VIEWER_URL,
                 errorPagePath: ERROR_PAGE_URL,
-                newTabUrl: NEW_TAB_URL
+                newTabUrl: NEW_TAB_URL,
+                vimKeybinds: keybinds.getCompiledVimKeybinds()
             };
             return;
         }
@@ -295,9 +297,12 @@ function registerGuestAssetsIpc(ipcMain) {
             sentinelSocialGuard,
             pdfViewerPath: '',
             errorPagePath: '',
-            newTabUrl: ''
+            newTabUrl: '',
+            vimKeybinds: keybinds.getCompiledVimKeybinds()
         };
     });
+
+    ipcMain.handle('get-compiled-vim-keybinds', () => keybinds.getCompiledVimKeybinds());
 
     ipcMain.handle('read-hinter-code', async () => {
         if (cachedHinterCode) return cachedHinterCode;

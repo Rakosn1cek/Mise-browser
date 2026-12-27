@@ -121,9 +121,81 @@ const ACTION_METADATA = {
 
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
 const FUNCTION_KEY_RE = /^f\d{1,2}$/i;
+const VIM_SEQUENCE_TIMEOUT_MS = 500;
+const VIM_BINDING_RE = /^[\x21-\x7e]{1,2}$/;
+
+const DEFAULT_VIM_KEYBINDS = {
+    'scroll-down': 'j',
+    'scroll-up': 'k',
+    'scroll-left': 'h',
+    'scroll-right': 'l',
+    'scroll-top': 'gg',
+    'scroll-bottom': 'G',
+    'enter-insert': 'i',
+    'spawn-tab': 't',
+    'remove-tab': 'x',
+    'restore-closed-tab': 'u',
+    'toggle-address': 'o',
+    'reload-tab': 'r',
+    'force-reload-tab': 'R',
+    'history-back': 'H',
+    'history-forward': 'L',
+    'toggle-pin-tab': 'p',
+    'yank-url': 'y',
+    'toggle-find': '/',
+    'find-next': 'n',
+    'find-previous': 'N',
+    'trigger-hints': 'f',
+    'trigger-glance-hints': 'gh',
+    'toggle-dark-reader': 'd',
+    'toggle-reader-view': 'e',
+    'toggle-tui-mode': 'q',
+    'toggle-dashboard': 'w',
+    'focus-sidebar': 's',
+    'toggle-zen-mode': 'z',
+    'toggle-tab-audio-mute': 'm',
+    'toggle-global-audio-mute': 'M',
+    'toggle-help': '?'
+};
+
+const VIM_ACTION_METADATA = {
+    'scroll-down': { label: 'Scroll Down', category: 'Scrolling' },
+    'scroll-up': { label: 'Scroll Up', category: 'Scrolling' },
+    'scroll-left': { label: 'Scroll Left', category: 'Scrolling' },
+    'scroll-right': { label: 'Scroll Right', category: 'Scrolling' },
+    'scroll-top': { label: 'Scroll to Top', category: 'Scrolling' },
+    'scroll-bottom': { label: 'Scroll to Bottom', category: 'Scrolling' },
+    'enter-insert': { label: 'Enter Insert Mode', category: 'Modes' },
+    'spawn-tab': { label: 'New Blank Tab', category: 'Navigation & Tabs' },
+    'remove-tab': { label: 'Close Current Tab', category: 'Navigation & Tabs' },
+    'restore-closed-tab': { label: 'Restore Last Closed Tab', category: 'Navigation & Tabs' },
+    'toggle-address': { label: 'Focus Address Bar', category: 'Navigation & Tabs' },
+    'reload-tab': { label: 'Reload Tab', category: 'Navigation & Tabs' },
+    'force-reload-tab': { label: 'Force Reload Tab (Bypass Cache)', category: 'Navigation & Tabs' },
+    'history-back': { label: 'History Back', category: 'Navigation & Tabs' },
+    'history-forward': { label: 'History Forward', category: 'Navigation & Tabs' },
+    'toggle-pin-tab': { label: 'Pin / Unpin Tab', category: 'Navigation & Tabs' },
+    'yank-url': { label: 'Yank (Copy) Current URL', category: 'Navigation & Tabs' },
+    'toggle-find': { label: 'Find In Page', category: 'Page Interaction' },
+    'find-next': { label: 'Find Next Match', category: 'Page Interaction' },
+    'find-previous': { label: 'Find Previous Match', category: 'Page Interaction' },
+    'trigger-hints': { label: 'Trigger Link Hints', category: 'Page Interaction' },
+    'trigger-glance-hints': { label: 'Trigger Glance Link Hints', category: 'Page Interaction' },
+    'toggle-dark-reader': { label: 'Toggle Dark Reader', category: 'Page Interaction' },
+    'toggle-reader-view': { label: 'Toggle Reader View', category: 'Page Interaction' },
+    'toggle-tui-mode': { label: 'Toggle Interactive TUI Mode', category: 'Page Interaction' },
+    'toggle-dashboard': { label: 'Toggle Workspace Dashboard', category: 'UI & Audio' },
+    'focus-sidebar': { label: 'Focus Sidebar Tab List', category: 'UI & Audio' },
+    'toggle-zen-mode': { label: 'Toggle Zen Mode', category: 'UI & Audio' },
+    'toggle-tab-audio-mute': { label: 'Toggle Tab Audio Mute', category: 'UI & Audio' },
+    'toggle-global-audio-mute': { label: 'Toggle Global Audio Mute', category: 'UI & Audio' },
+    'toggle-help': { label: 'Toggle Preferences / Help', category: 'UI & Audio' }
+};
 
 let activeKeybinds = { ...DEFAULT_KEYBINDS };
 let compiledState = compileKeymapState(activeKeybinds);
+let activeVimKeybinds = { ...DEFAULT_VIM_KEYBINDS };
+let compiledVimState = compileVimKeybinds(activeVimKeybinds);
 
 function normalizeKeyCombination(str) {
     if (!str || typeof str !== 'string') return '';
@@ -274,6 +346,7 @@ function mergeKeybinds(defaults, userBinds) {
         }
     }
     for (const [action, userVal] of Object.entries(userBinds)) {
+        if (action === 'vim') continue;
         if (!Object.hasOwn(result, action) && userVal !== undefined) {
             if (Array.isArray(userVal)) {
                 if (userVal.length > 0) result[action] = [...userVal];
@@ -292,7 +365,7 @@ function sanitiseKeybindsPayload(rawBinds) {
 
     const sanitised = {};
     for (const [action, val] of Object.entries(rawBinds)) {
-        if (action === '__proto__' || action === 'constructor' || action === 'prototype') continue;
+        if (action === '__proto__' || action === 'constructor' || action === 'prototype' || action === 'vim') continue;
         if (!Object.hasOwn(ACTION_METADATA, action) && !Object.hasOwn(DEFAULT_KEYBINDS, action)) {
             continue;
         }
@@ -333,23 +406,166 @@ function sanitiseKeybindsPayload(rawBinds) {
     return sanitised;
 }
 
+function cloneVimKeybinds(map) {
+    const cloned = {};
+    if (!map || typeof map !== 'object') return cloned;
+    for (const action of Object.keys(DEFAULT_VIM_KEYBINDS)) {
+        cloned[action] = typeof map[action] === 'string' ? map[action] : DEFAULT_VIM_KEYBINDS[action];
+    }
+    return cloned;
+}
+
+function isValidVimBinding(binding) {
+    if (typeof binding !== 'string') return false;
+    if (binding === '') return true;
+    return VIM_BINDING_RE.test(binding);
+}
+
+function validateVimKeybindsMap(vimMap) {
+    if (!vimMap || typeof vimMap !== 'object' || Array.isArray(vimMap)) {
+        return { valid: false, reason: 'Invalid Vim keybinds map.' };
+    }
+
+    const singleOwners = new Map();
+    const sequenceOwners = new Map();
+    const prefixOwners = new Map();
+
+    for (const [action, rawVal] of Object.entries(vimMap)) {
+        if (!Object.hasOwn(DEFAULT_VIM_KEYBINDS, action)) continue;
+        if (!isValidVimBinding(rawVal)) {
+            return {
+                valid: false,
+                reason: `Invalid Vim binding for ${action}. Use 1 or 2 printable characters or leave unbound.`,
+                action
+            };
+        }
+        if (!rawVal) continue;
+
+        if (rawVal.length === 1) {
+            if (singleOwners.has(rawVal)) {
+                return {
+                    valid: false,
+                    reason: `"${rawVal}" is already assigned to ${singleOwners.get(rawVal)}.`,
+                    action,
+                    conflictAction: singleOwners.get(rawVal)
+                };
+            }
+            if (prefixOwners.has(rawVal)) {
+                const seqAction = prefixOwners.get(rawVal);
+                return {
+                    valid: false,
+                    reason: `Prefix collision: "${rawVal}" conflicts with sequence "${vimMap[seqAction]}" (${seqAction}).`,
+                    action,
+                    conflictAction: seqAction
+                };
+            }
+            singleOwners.set(rawVal, action);
+        } else {
+            if (sequenceOwners.has(rawVal)) {
+                return {
+                    valid: false,
+                    reason: `"${rawVal}" is already assigned to ${sequenceOwners.get(rawVal)}.`,
+                    action,
+                    conflictAction: sequenceOwners.get(rawVal)
+                };
+            }
+            const prefix = rawVal[0];
+            if (singleOwners.has(prefix)) {
+                const singleAction = singleOwners.get(prefix);
+                return {
+                    valid: false,
+                    reason: `Prefix collision: "${rawVal}" conflicts with single key "${prefix}" (${singleAction}).`,
+                    action,
+                    conflictAction: singleAction
+                };
+            }
+            sequenceOwners.set(rawVal, action);
+            if (!prefixOwners.has(prefix)) {
+                prefixOwners.set(prefix, action);
+            }
+        }
+    }
+
+    return { valid: true };
+}
+
+function compileVimKeybinds(vimMap) {
+    const singleKeys = Object.create(null);
+    const sequences = Object.create(null);
+    const prefixSet = new Set();
+
+    for (const action of Object.keys(DEFAULT_VIM_KEYBINDS)) {
+        const binding = vimMap && typeof vimMap[action] === 'string' ? vimMap[action] : '';
+        if (!binding) continue;
+        if (binding.length === 1) {
+            singleKeys[binding] = action;
+        } else if (binding.length === 2) {
+            sequences[binding] = action;
+            prefixSet.add(binding[0]);
+        }
+    }
+
+    return {
+        singleKeys: { ...singleKeys },
+        sequences: { ...sequences },
+        sequencePrefixes: Array.from(prefixSet),
+        sequenceTimeoutMs: VIM_SEQUENCE_TIMEOUT_MS
+    };
+}
+
+function hasCustomVimKeybinds() {
+    for (const [action, defBinding] of Object.entries(DEFAULT_VIM_KEYBINDS)) {
+        if (activeVimKeybinds[action] !== defBinding) return true;
+    }
+    return false;
+}
+
+function mergeVimKeybinds(rawVim) {
+    const merged = cloneVimKeybinds(DEFAULT_VIM_KEYBINDS);
+    if (!rawVim || typeof rawVim !== 'object' || Array.isArray(rawVim)) {
+        return merged;
+    }
+    for (const action of Object.keys(DEFAULT_VIM_KEYBINDS)) {
+        if (Object.hasOwn(rawVim, action) && typeof rawVim[action] === 'string') {
+            merged[action] = rawVim[action];
+        }
+    }
+    return merged;
+}
+
+function writeKeybindsFile(configDir) {
+    const keybindsPath = path.join(configDir, 'keybinds.json');
+    if (!fs.existsSync(configDir)) fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+    const payload = cloneKeybindsMap(activeKeybinds);
+    if (hasCustomVimKeybinds()) {
+        payload.vim = cloneVimKeybinds(activeVimKeybinds);
+    }
+    atomicWriteFileSync(keybindsPath, JSON.stringify(payload, null, 4), { mode: 0o600 });
+}
+
 function initializeKeybinds(configDir) {
     const keybindsPath = path.join(configDir, 'keybinds.json');
     try {
         if (!fs.existsSync(configDir)) fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
         if (!fs.existsSync(keybindsPath)) {
-            atomicWriteFileSync(keybindsPath, JSON.stringify(DEFAULT_KEYBINDS, null, 4), { mode: 0o600 });
             activeKeybinds = cloneKeybindsMap(DEFAULT_KEYBINDS);
+            activeVimKeybinds = cloneVimKeybinds(DEFAULT_VIM_KEYBINDS);
+            atomicWriteFileSync(keybindsPath, JSON.stringify(DEFAULT_KEYBINDS, null, 4), { mode: 0o600 });
         } else {
             const raw = fs.readFileSync(keybindsPath, 'utf8');
             const parsed = JSON.parse(raw);
             activeKeybinds = mergeKeybinds(DEFAULT_KEYBINDS, parsed);
+            const mergedVim = mergeVimKeybinds(parsed && parsed.vim);
+            const validation = validateVimKeybindsMap(mergedVim);
+            activeVimKeybinds = validation.valid ? mergedVim : cloneVimKeybinds(DEFAULT_VIM_KEYBINDS);
         }
     } catch (err) {
         console.error('Failed to initialise keybinds configuration, using defaults:', err);
         activeKeybinds = cloneKeybindsMap(DEFAULT_KEYBINDS);
+        activeVimKeybinds = cloneVimKeybinds(DEFAULT_VIM_KEYBINDS);
     }
     compiledState = compileKeymapState(activeKeybinds);
+    compiledVimState = compileVimKeybinds(activeVimKeybinds);
     return cloneKeybindsMap(activeKeybinds);
 }
 
@@ -357,16 +573,65 @@ function saveKeybinds(configDir, newBinds) {
     const sanitised = sanitiseKeybindsPayload(newBinds);
     if (!sanitised) return false;
 
-    const keybindsPath = path.join(configDir, 'keybinds.json');
     try {
-        if (!fs.existsSync(configDir)) fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
         activeKeybinds = mergeKeybinds(DEFAULT_KEYBINDS, sanitised);
-        atomicWriteFileSync(keybindsPath, JSON.stringify(activeKeybinds, null, 4), { mode: 0o600 });
+        writeKeybindsFile(configDir);
         compiledState = compileKeymapState(activeKeybinds);
         return true;
     } catch (err) {
         console.error('Failed to save keybinds configuration:', err);
         return false;
+    }
+}
+
+function saveVimKeybinds(configDir, rawVimBinds) {
+    if (!rawVimBinds || typeof rawVimBinds !== 'object' || Array.isArray(rawVimBinds)) {
+        return { ok: false, error: 'Invalid Vim keybinds payload.' };
+    }
+
+    const candidate = cloneVimKeybinds(DEFAULT_VIM_KEYBINDS);
+    for (const [action, val] of Object.entries(rawVimBinds)) {
+        if (action === '__proto__' || action === 'constructor' || action === 'prototype') continue;
+        if (!Object.hasOwn(DEFAULT_VIM_KEYBINDS, action)) continue;
+        if (typeof val !== 'string') {
+            return { ok: false, error: `Invalid Vim binding value for ${action}.`, action };
+        }
+        candidate[action] = val;
+    }
+
+    const validation = validateVimKeybindsMap(candidate);
+    if (!validation.valid) {
+        return { ok: false, error: validation.reason, action: validation.action, conflictAction: validation.conflictAction };
+    }
+
+    try {
+        activeVimKeybinds = candidate;
+        compiledVimState = compileVimKeybinds(activeVimKeybinds);
+        writeKeybindsFile(configDir);
+        return {
+            ok: true,
+            vimKeybinds: getVimKeybinds(),
+            compiled: getCompiledVimKeybinds()
+        };
+    } catch (err) {
+        console.error('Failed to save Vim keybinds configuration:', err);
+        return { ok: false, error: 'Failed to save Vim keybinds to disk.' };
+    }
+}
+
+function resetVimKeybinds(configDir) {
+    try {
+        activeVimKeybinds = cloneVimKeybinds(DEFAULT_VIM_KEYBINDS);
+        compiledVimState = compileVimKeybinds(activeVimKeybinds);
+        writeKeybindsFile(configDir);
+        return {
+            ok: true,
+            vimKeybinds: getVimKeybinds(),
+            compiled: getCompiledVimKeybinds()
+        };
+    } catch (err) {
+        console.error('Failed to reset Vim keybinds configuration:', err);
+        return { ok: false, error: 'Failed to reset Vim keybinds.' };
     }
 }
 
@@ -407,9 +672,65 @@ function getActionMetadata() {
     return { ...ACTION_METADATA };
 }
 
+function getVimKeybinds() {
+    return cloneVimKeybinds(activeVimKeybinds);
+}
+
+function getDefaultVimKeybinds() {
+    return cloneVimKeybinds(DEFAULT_VIM_KEYBINDS);
+}
+
+function getVimActionMetadata() {
+    return { ...VIM_ACTION_METADATA };
+}
+
+function getCompiledVimKeybinds() {
+    return {
+        singleKeys: { ...compiledVimState.singleKeys },
+        sequences: { ...compiledVimState.sequences },
+        sequencePrefixes: [...compiledVimState.sequencePrefixes],
+        sequenceTimeoutMs: compiledVimState.sequenceTimeoutMs
+    };
+}
+
+function broadcastVimKeybindsToGuests(webContentsModule) {
+    if (!webContentsModule || typeof webContentsModule.getAllWebContents !== 'function') return;
+    const compiled = getCompiledVimKeybinds();
+    for (const wc of webContentsModule.getAllWebContents()) {
+        if (!wc || (typeof wc.isDestroyed === 'function' && wc.isDestroyed())) continue;
+        if (typeof wc.getType === 'function' && wc.getType() !== 'webview') continue;
+        try {
+            wc.send('vim-keybinds-updated', compiled);
+        } catch (_) {}
+    }
+}
+
+function registerVimKeybindIpc(ipcMain, configDir, webContentsModule) {
+    ipcMain.handle('get-vim-keybinds', async () => getVimKeybinds());
+    ipcMain.handle('get-default-vim-keybinds', async () => getDefaultVimKeybinds());
+    ipcMain.handle('get-vim-action-metadata', async () => getVimActionMetadata());
+    ipcMain.handle('save-vim-keybinds', async (_event, binds) => {
+        const result = saveVimKeybinds(configDir, binds);
+        if (result.ok) {
+            broadcastVimKeybindsToGuests(webContentsModule);
+        }
+        return result;
+    });
+    ipcMain.handle('reset-vim-keybinds', async () => {
+        const result = resetVimKeybinds(configDir);
+        if (result.ok) {
+            broadcastVimKeybindsToGuests(webContentsModule);
+        }
+        return result;
+    });
+}
+
 module.exports = {
     DEFAULT_KEYBINDS,
     ACTION_METADATA,
+    DEFAULT_VIM_KEYBINDS,
+    VIM_ACTION_METADATA,
+    VIM_SEQUENCE_TIMEOUT_MS,
     initializeKeybinds,
     saveKeybinds,
     sanitiseKeybindsPayload,
@@ -418,5 +739,16 @@ module.exports = {
     getDefaultKeybinds,
     getActionMetadata,
     normalizeKeyCombination,
-    inputEventToKeyCombination
+    inputEventToKeyCombination,
+    isValidVimBinding,
+    validateVimKeybindsMap,
+    compileVimKeybinds,
+    saveVimKeybinds,
+    resetVimKeybinds,
+    getVimKeybinds,
+    getDefaultVimKeybinds,
+    getVimActionMetadata,
+    getCompiledVimKeybinds,
+    broadcastVimKeybindsToGuests,
+    registerVimKeybindIpc
 };

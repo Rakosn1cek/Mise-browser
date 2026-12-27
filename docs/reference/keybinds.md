@@ -71,7 +71,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 
 ## Modal Navigation (NORMAL Mode)
 
-When viewing web content without an active text field or prompt, Mise operates in **NORMAL Mode**, allowing Vim-style single-key navigation without modifier chords (all listed directly within the in-app Preferences overlay under **Help & Shortcut Reference**):
+When viewing web content without an active text field or prompt, Mise operates in **NORMAL Mode**, allowing Vim-style single-key and two-key sequence navigation without modifier chords. All NORMAL mode bindings (except `Escape`, which always exits Insert mode and clears pending sequences) can be remapped or unbound in **Preferences -> Keybinds -> Vim NORMAL Mode** or under the `vim` object in `~/.config/mise-browser/keybinds.json`, and updates apply live to open tabs without reloading:
 
 | Key | Description |
 | :--- | :--- |

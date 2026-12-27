@@ -119,6 +119,11 @@ contextBridge.exposeInMainWorld('miseAPI', {
     saveKeybinds: (binds) => ipcRenderer.invoke('save-keybinds', binds),
     getActionMetadata: () => ipcRenderer.invoke('get-action-metadata'),
     reloadKeybinds: () => ipcRenderer.invoke('reload-keybinds'),
+    getVimKeybinds: () => ipcRenderer.invoke('get-vim-keybinds'),
+    getDefaultVimKeybinds: () => ipcRenderer.invoke('get-default-vim-keybinds'),
+    getVimActionMetadata: () => ipcRenderer.invoke('get-vim-action-metadata'),
+    saveVimKeybinds: (binds) => ipcRenderer.invoke('save-vim-keybinds', binds),
+    resetVimKeybinds: () => ipcRenderer.invoke('reset-vim-keybinds'),
     setKeybindCaptureActive: (active) => ipcRenderer.send('set-keybind-capture-active', Boolean(active)),
     getWorkspacePartition: (name) => ipcRenderer.invoke('get-workspace-partition', name),
     flushSessionStore: async (context) => {

@@ -63,7 +63,8 @@ async function runTests() {
     {
         const preloadSource = fs.readFileSync(path.join(__dirname, '../webview-preload.js'), 'utf8');
         assert(
-            /case\s*'z':[\s\S]*?ipcRenderer\.sendToHost\('normal-mode-action',\s*'toggle-zen-mode'\)/.test(preloadSource),
+            preloadSource.includes("z: 'toggle-zen-mode'") &&
+            preloadSource.includes("ipcRenderer.sendToHost('normal-mode-action', actionId)"),
             'webview-preload.js must bind z in NORMAL mode to toggle-zen-mode'
         );
         console.log('✓ webview-preload.js NORMAL mode z binding verified');
