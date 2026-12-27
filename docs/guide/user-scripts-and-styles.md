@@ -68,10 +68,7 @@ User content files are placed inside their respective configuration folders:
 ~/.config/mise-browser/script-storage/  # Persistent JSON stores for GM_setValue
 ```
 
-Mise automatically creates these directories and populates template examples on startup. You can also open any folder directly from the Command Palette (**Ctrl + P**):
-* `Open User Scripts Directory (~/.config/mise-browser/scripts)`
-* `Open User Styles Directory (~/.config/mise-browser/styles)`
-* `Open User Script Storage Directory (~/.config/mise-browser/script-storage)`
+Mise automatically creates these directories and populates template examples on startup. Scripts and styles can be managed, imported, created, or opened in an editor directly from **Preferences -> User Scripts & Styles** (or via **Manage User Scripts and Styles** in the Command Palette `Ctrl + P`).
 
 ---
 

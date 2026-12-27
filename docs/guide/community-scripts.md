@@ -35,11 +35,10 @@ curl -fsSL https://raw.githubusercontent.com/Rakosn1cek/Mise-community-scripts/m
   -o ~/.config/mise-browser/scripts/copy-markdown-link.user.js
 ```
 
-### Option 2: Via Command Palette
+### Option 2: Via Preferences or Command Palette
 
-1. In Mise Browser, press **Ctrl + P** to open the Command Palette.
-2. Search for **Open User Styles Directory** or **Open User Scripts Directory**.
-3. Save or drop your downloaded `.user.css` or `.user.js` files into the opened folder.
+1. Open **Preferences** (`Ctrl + H`) -> **User Scripts & Styles** (or run **Manage User Scripts and Styles** from the Command Palette `Ctrl + P`).
+2. Click **Import File** to select a downloaded `.user.css` or `.user.js` file, or use **+ New** to paste it directly.
 
 ---
 

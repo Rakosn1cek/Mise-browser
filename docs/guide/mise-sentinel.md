@@ -70,7 +70,7 @@ Bind one of four security postures to each container workspace (`persist:workspa
 * **`Research / Triage` (`TRIAGE`)**: Forces `sentinel_social_guard` and `sentinel_preclick_preview` whilst keeping downloads unmoved for manual triage.
 * **`Engineering / Supply-Chain` (`ENG`)**: Prioritises package manifest auditing, `SHA256SUMS` verification, and code-host Pre-Click Risk Previews.
 
-In **Private Mode** (`MisePrivateProfile`), outbound network lookups (`preclickPreview`, `hashReputation`, `pkgIntel`, `signedFeeds`) and disk quarantine writes remain unconditionally disabled regardless of posture. You can also open the 3-tier selector (`Minimal / Off`, `Balanced Guard`, `Full Sentinel`) anytime via `Configure Mise Sentinel Protection Level` in the Command Palette.
+In **Private Mode** (`MisePrivateProfile`), outbound network lookups (`preclickPreview`, `hashReputation`, `pkgIntel`, `signedFeeds`) and disk quarantine writes remain unconditionally disabled regardless of posture. The 3-tier protection level (`Minimal / Off`, `Balanced Guard`, `Full Sentinel`) can be changed anytime in **Preferences > Mise Sentinel**.
 
 ***
 

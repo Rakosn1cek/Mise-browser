@@ -137,7 +137,7 @@ function createMockElement(id, initialClasses = []) {
         'styles/sidebar.css #TabList li.tab-pinned must use compact 3px 8px padding'
     );
 
-    assert(navCommandsJs.includes("id: 'reset-sidebar-width'"), 'navigationCommands.js must register reset-sidebar-width');
+    assert(!navCommandsJs.includes("id: 'reset-sidebar-width'"), 'reset-sidebar-width is consolidated out of Command Palette');
     assert(!navCommandsJs.includes('220px') && !navCommandsJs.includes('48px'), 'navigationCommands.js must not contain stale 220px/48px copy');
     console.log('✓ Static contracts, CSS rules, and line budgets verified');
 }

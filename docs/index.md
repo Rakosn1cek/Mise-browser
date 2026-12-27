@@ -75,6 +75,7 @@ Most modern browsers consume gigabytes of RAM, phone home with continuous teleme
 * **Crash Resilience:** Atomic file writes, rolling backup journals, and safe startup hibernation prevent data loss and crash loops.
 * **Transparent Storage:** Configuration, notes, history, and keybinds live in human-readable files under `~/.config/mise-browser/`.
 * **Zero Cloud Dependence:** No remote telemetry, no forced account sync, and zero phone-home profiling.
+* **Intentional Scope:** The core browser feature set is complete; ongoing releases focus on upstream security patches, privacy hardening, performance optimisation, and Mise Sentinel.
 :::
 
 ***

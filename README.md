@@ -44,6 +44,7 @@ Named after the Czech word for *"mission"* (pronounced *mee-seh*), Mise pairs mo
 
 Security, isolation, and upstream dependency freshness are foundational principles for Mise:
 
+* **Feature-Complete Browser Core**: The core browser feature set is intentionally complete. Ongoing releases prioritise upstream Chromium and Electron security updates, privacy hardening, memory and performance optimisation, bug fixes, and **Mise Sentinel**, rather than adding UI bloat.
 * **Scheduled Release Cadence & Zero-Day Hotfixes**: Mise tracks upstream Electron and Chromium updates and security patches daily. Routine engine bumps and validated features are batched into scheduled Sunday releases (transitioning to a bi-weekly cadence in the Discovery Phase), while critical zero-day vulnerabilities bypass the schedule and deploy immediately.
 * **Seamless Background Delta Updates**: Packaged builds stream differential updates in the background via `electron-updater` (AppImage `zsync`, Windows NSIS blockmaps, and macOS ZIP/Sparkle) and surface a non-intrusive `⟳ Restart to update` pill in the status bar when ready to install.
 * **Engine Version Verification**: Active Mise, Electron, and Chromium runtime versions are visible directly within the Preferences overlay (`Ctrl + H`) and the Welcome view.

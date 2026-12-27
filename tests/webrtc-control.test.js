@@ -226,13 +226,13 @@ const security = require('../security');
             const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commands', 'systemCommands.js'), 'utf8');
             assert.strictEqual(
                 catalogJs.includes("id: 'cycle-webrtc-policy'"),
-                true,
-                'commandCatalog.js must define cycle-webrtc-policy command'
+                false,
+                'systemCommands.js must omit consolidated cycle-webrtc-policy command'
             );
             assert.strictEqual(
                 catalogJs.includes("id: 'toggle-webrtc-protection'"),
-                true,
-                'commandCatalog.js must define toggle-webrtc-protection command'
+                false,
+                'systemCommands.js must omit consolidated toggle-webrtc-protection command'
             );
 
             const rendererJs = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8');
@@ -284,28 +284,28 @@ const security = require('../security');
             const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'overlays', 'commands', 'systemCommands.js'), 'utf8');
             assert.strictEqual(
                 catalogJs.includes("id: 'webrtc-policy-balanced'"),
-                true,
-                'commandCatalog.js must include direct balanced command'
+                false,
+                'systemCommands.js must omit consolidated webrtc-policy-balanced command'
             );
             assert.strictEqual(
                 catalogJs.includes("id: 'webrtc-policy-strict'"),
-                true,
-                'commandCatalog.js must include direct strict command'
+                false,
+                'systemCommands.js must omit consolidated webrtc-policy-strict command'
             );
             assert.strictEqual(
                 catalogJs.includes("id: 'webrtc-policy-disabled'"),
-                true,
-                'commandCatalog.js must include direct disabled command'
+                false,
+                'systemCommands.js must omit consolidated webrtc-policy-disabled command'
             );
             assert.strictEqual(
                 catalogJs.includes("id: 'webrtc-policy-permissive'"),
-                true,
-                'commandCatalog.js must include direct permissive command'
+                false,
+                'systemCommands.js must omit consolidated webrtc-policy-permissive command'
             );
             assert.strictEqual(
                 catalogJs.includes("id: 'inspect-webrtc-status'"),
-                true,
-                'commandCatalog.js must include inspect-webrtc-status command'
+                false,
+                'systemCommands.js must omit consolidated inspect-webrtc-status command'
             );
 
             const utilsJs = fs.readFileSync(path.join(__dirname, '..', 'modules', 'utils.js'), 'utf8');

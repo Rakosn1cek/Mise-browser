@@ -189,8 +189,8 @@ console.log('Running Mise Find-in-Page match counter & Vim navigation tests...')
     const cpPath = path.join(__dirname, '../modules/overlays/commands/navigationCommands.js');
     const cpSource = fs.readFileSync(cpPath, 'utf8');
 
-    assert(cpSource.includes("id: 'find-next'"), 'Command Palette must list find-next action');
-    assert(cpSource.includes("id: 'find-previous'"), 'Command Palette must list find-previous action');
+    assert(cpSource.includes("id: 'toggle-find'"), 'Command Palette must list toggle-find action');
+    assert(!cpSource.includes("id: 'find-next'") && !cpSource.includes("id: 'find-previous'"), 'find-next and find-previous are keybind-only and omitted from Command Palette');
 
     const prefPath = path.join(__dirname, '../templates/preferences.html');
     const prefSource = fs.readFileSync(prefPath, 'utf8');
