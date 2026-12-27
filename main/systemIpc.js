@@ -80,6 +80,12 @@ function registerSystemIpc(ipcMain, options = {}) {
     });
     registerTranslationIpc(ipcMain);
     registerMobileSyncIpc(ipcMain, { resolveWindow, sendNotification, areNotificationsEnabled });
+    if (typeof options.getProxyManager === 'function') {
+        options.getProxyManager().registerProxyIpc(ipcMain, {
+            getSessionForContext: options.getSessionForContext,
+            loadBrowserConfig: config.loadBrowserConfig
+        });
+    }
 }
 
 module.exports = {

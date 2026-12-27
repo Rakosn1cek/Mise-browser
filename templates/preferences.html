@@ -603,6 +603,51 @@
                                         <strong>Operational Security Advisory:</strong> When enabled, queries travel directly to the selected third party resolver under their independent privacy terms. DoH encrypts domain lookups but does not guarantee anonymity, disguise your origin IP address, or bypass destination IP blocking. Use is at your sole discretion and risk.
                                     </div>
                                 </div>
+
+                                <div class="setting-item setting-item-stacked" id="setting-proxy-routing-card">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px;">
+                                        <div class="setting-info">
+                                            <span class="setting-label">Network & Proxy Routing (Per-Partition & PAC)</span>
+                                            <span class="setting-desc">Route all workspaces, a specific workspace partition, or Private Profile through SOCKS5, HTTP/HTTPS proxies, or a PAC script. Active proxied sessions automatically tighten WebRTC to block non-proxied UDP, and <code>socks5://</code> resolves DNS remotely.</span>
+                                        </div>
+                                        <select id="setting-proxy-scope" class="settings-select" aria-label="Proxy Configuration Scope">
+                                            <option value="default">Default (All Workspaces)</option>
+                                        </select>
+                                    </div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; margin-top: 6px;">
+                                        <span class="setting-desc" style="margin: 0;">Routing Mode</span>
+                                        <select id="setting-proxy-mode" class="settings-select" aria-label="Proxy Mode">
+                                            <option value="inherit">Inherit Default</option>
+                                            <option value="system">System Proxy (Default)</option>
+                                            <option value="direct">Direct (No Proxy)</option>
+                                            <option value="fixed_servers">Manual Proxy Servers</option>
+                                            <option value="pac_script">PAC Script / Domain Rules</option>
+                                        </select>
+                                    </div>
+                                    <div id="setting-proxy-fixed-container" style="display: none; flex-direction: column; gap: 6px; width: 100%; margin-top: 6px;">
+                                        <input type="text" id="setting-proxy-rules" class="settings-input" placeholder="socks5://127.0.0.1:9050 or http=127.0.0.1:8080;https=127.0.0.1:8080" style="width: 100%; box-sizing: border-box; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                        <input type="text" id="setting-proxy-bypass" class="settings-input" placeholder="Bypass rules (e.g. &lt;local&gt;,127.0.0.1)" style="width: 100%; box-sizing: border-box; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                    </div>
+                                    <div id="setting-proxy-pac-container" style="display: none; flex-direction: column; gap: 8px; width: 100%; margin-top: 6px;">
+                                        <input type="text" id="setting-proxy-pac-url" class="settings-input" placeholder="Optional https://... or file:///.../.config/mise-browser/pac/custom.pac" style="width: 100%; box-sizing: border-box; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                        <div id="setting-proxy-pac-rules-list" style="display: flex; flex-direction: column; gap: 4px; width: 100%;"></div>
+                                        <div style="display: flex; gap: 8px; width: 100%; align-items: center;">
+                                            <input type="text" id="setting-proxy-pac-rule-host" class="settings-input" placeholder="*.imgur.com" style="flex: 1; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                            <input type="text" id="setting-proxy-pac-rule-proxy" class="settings-input" placeholder="SOCKS5 127.0.0.1:9050" style="flex: 1; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                            <button type="button" id="setting-proxy-pac-rule-add-btn" class="settings-action-btn" style="white-space: nowrap;">Add Rule</button>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin-top: 6px;">
+                                        <span id="setting-proxy-status-note" class="settings-save-note"></span>
+                                        <button type="button" id="setting-proxy-save-btn" class="settings-action-btn">Apply Proxy Routing</button>
+                                    </div>
+                                    <div style="display: flex; gap: 8px; width: 100%; align-items: center; margin-top: 4px;">
+                                        <input type="text" id="setting-proxy-test-url" class="settings-input" placeholder="https://check.torproject.org" value="https://example.com" style="flex: 1; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                        <button type="button" id="setting-proxy-test-btn" class="settings-action-btn" style="white-space: nowrap;">Test URL Resolution</button>
+                                    </div>
+                                    <div id="setting-proxy-test-result" class="setting-desc" style="font-size: 12px; color: var(--text); opacity: 0.9;"></div>
+                                    <div class="setting-desc" style="font-size: 12px;">Embedded proxy credentials (<code>user:pass@</code>) are rejected and never stored in configuration files.</div>
+                                </div>
                 
                                 <div class="setting-item">
                                     <div class="setting-info">

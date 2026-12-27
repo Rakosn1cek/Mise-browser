@@ -788,6 +788,36 @@ export function renderPermissionsPopoverContent(domain, perms = {}, isPrivate = 
     }
 }
 
+function applyPartitionProxyIndicator(expectedKey, partitionStr, baseTitle) {
+    if (typeof window === 'undefined' || !window.miseAPI || typeof window.miseAPI.getActiveProxyStatus !== 'function') {
+        return;
+    }
+    window.miseAPI.getActiveProxyStatus(partitionStr).then(status => {
+        if (!partitionBadgeEl || lastPartitionKey !== expectedKey || !status) return;
+        const existingTag = partitionBadgeEl.querySelector('.status-proxy-tag');
+        if (existingTag) existingTag.remove();
+        if (status.proxied) {
+            const label = status.effectiveMode === 'pac_script' ? 'PAC' : 'Proxy';
+            const tag = document.createElement('span');
+            tag.className = 'status-proxy-tag';
+            tag.style.marginLeft = '5px';
+            tag.style.opacity = '0.85';
+            tag.style.fontSize = '10px';
+            tag.textContent = `· ${label}`;
+            partitionBadgeEl.appendChild(tag);
+            partitionBadgeEl.title = `${baseTitle} | Proxy: ${status.proxyRulesSummary}`;
+        } else {
+            partitionBadgeEl.title = `${baseTitle} | Proxy: ${status.proxyRulesSummary}`;
+        }
+    }).catch(() => {});
+}
+
+export function refreshPartitionProxyIndicator() {
+    lastPartitionKey = '';
+    const isPriv = state.globalPrivateModeActive || state.sessionState?.current_workspace === 'Private';
+    updatePartitionBadge(state.sessionState?.current_workspace, isPriv);
+}
+
 export function updatePartitionBadge(workspaceName, isPrivate) {
     if (!partitionBadgeEl) partitionBadgeEl = document.getElementById('StatusBarPartition');
     if (!partitionBadgeEl) return;
@@ -807,7 +837,9 @@ export function updatePartitionBadge(workspaceName, isPrivate) {
         partitionBadgeEl.innerHTML = '<i class="fa-solid fa-user-secret"></i><span class="status-badge-text">Private Profile</span>';
         partitionBadgeEl.className = 'status-badge status-badge-partition partition-private';
         partitionBadgeEl.style.borderColor = '';
-        partitionBadgeEl.title = 'Partition: MisePrivateProfile (Click to manage workspaces)';
+        const baseTitle = 'Partition: MisePrivateProfile (Click to manage workspaces)';
+        partitionBadgeEl.title = baseTitle;
+        applyPartitionProxyIndicator(key, 'MisePrivateProfile', baseTitle);
         return;
     }
 
@@ -822,7 +854,9 @@ export function updatePartitionBadge(workspaceName, isPrivate) {
         partitionBadgeEl.style.borderColor = '';
     }
     partitionBadgeEl.className = 'status-badge status-badge-partition partition-container';
-    partitionBadgeEl.title = `Container partition: ${partitionStr} (Click to manage workspaces)`;
+    const baseTitle = `Container partition: ${partitionStr} (Click to manage workspaces)`;
+    partitionBadgeEl.title = baseTitle;
+    applyPartitionProxyIndicator(key, partitionStr, baseTitle);
 }
 
 export function setMode(modeName) {

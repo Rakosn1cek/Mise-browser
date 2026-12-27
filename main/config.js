@@ -8,6 +8,7 @@ const { isValidDoHUrl } = require('./dohResolver');
 const policy = require('./policy');
 const preferencesLock = require('./preferencesLock');
 const { validateWorkspacePosturesMap } = require('./sentinel/postures');
+const { createDefaultProxySettings, normaliseProxySettings, validateProxySettings } = require('./proxyManager');
 
 const DEFAULT_THEME_COLORS = {
     dark: {
@@ -142,7 +143,8 @@ const DEFAULT_CONFIG = {
     mobile_sync_bind_address: '0.0.0.0',
     mobile_sync_device_name: '',
     mobile_sync_history: false,
-    mobile_sync_inbox_mode: 'open'
+    mobile_sync_inbox_mode: 'open',
+    proxy_settings: createDefaultProxySettings()
 };
 
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
@@ -339,7 +341,8 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             theme_colors: {
                 dark: { ...DEFAULT_THEME_COLORS.dark, ...(parsed.theme_colors?.dark || {}) },
                 light: { ...DEFAULT_THEME_COLORS.light, ...(parsed.theme_colors?.light || {}) }
-            }
+            },
+            proxy_settings: normaliseProxySettings(parsed.proxy_settings)
         };
         if (targetPath === CONFIG_PATH) {
             cachedConfig = loaded;
@@ -1003,6 +1006,16 @@ function validateConfigPatch(patch, options = {}) {
                 break;
             }
 
+            case 'proxy_settings': {
+                const res = validateProxySettings(val);
+                if (res.valid) {
+                    clean[key] = res.value;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
             default:
                 rejected.push(key);
                 break;
@@ -1177,6 +1190,11 @@ function registerConfigIpc(ipcMain, hooks = {}) {
                 before.global_notifications_enabled !== merged.global_notifications_enabled &&
                 typeof hooks.onGlobalNotificationsChange === 'function') {
                 hooks.onGlobalNotificationsChange(merged.global_notifications_enabled);
+            }
+            const proxyChanged = Object.hasOwn(payload, 'proxy_settings') &&
+                JSON.stringify(before.proxy_settings) !== JSON.stringify(merged.proxy_settings);
+            if (proxyChanged && typeof hooks.onProxySettingsChange === 'function') {
+                hooks.onProxySettingsChange(merged.proxy_settings);
             }
             return true;
         } catch (e) {

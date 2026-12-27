@@ -260,6 +260,8 @@ contextBridge.exposeInMainWorld('miseAPI', {
     mobileSyncListPeers: () => ipcRenderer.invoke('mobile-sync:list-peers'),
     mobileSyncRenamePeer: (deviceId, name) => ipcRenderer.invoke('mobile-sync:rename-peer', { deviceId, name }),
     mobileSyncRevokePeer: (deviceId) => ipcRenderer.invoke('mobile-sync:revoke-peer', { deviceId }),
+    resolveProxyUrl: (payload) => ipcRenderer.invoke('resolve-proxy-url', payload),
+    getActiveProxyStatus: (partition) => ipcRenderer.invoke('get-active-proxy-status', partition),
     onMobileSyncInbox: (callback) => {
         const handler = (_event, data) => callback(data);
         ipcRenderer.on('mobile-sync-inbox', handler);

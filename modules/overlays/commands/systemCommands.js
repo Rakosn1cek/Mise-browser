@@ -358,5 +358,45 @@ export const SYSTEM_COMMANDS = [
             } catch (_) {}
             showBlockedDomainModal({ host: res.domain, url: rawUrl });
         }
+    },
+    {
+        id: 'open-proxy-settings',
+        title: 'Open Proxy & PAC Routing Settings',
+        desc: 'Configure per-partition SOCKS5, HTTP proxies, and PAC domain rules',
+        details: 'Opens the Network & Proxy Routing panel inside Privacy & Protection Preferences.',
+        tip: 'Route individual workspaces or Private Profile through Tor, SSH tunnels, or selective PAC rules.',
+        category: 'Preferences & System',
+        icon: 'fa-solid fa-route',
+        keywords: ['proxy', 'pac', 'socks5', 'tor', 'tunnel', 'vpn', 'routing', 'partition'],
+        action: async () => {
+            await togglePreferencesView({ tab: 'tab-privacy', focusSelector: '#setting-proxy-scope' });
+            document.getElementById('setting-proxy-routing-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    },
+    {
+        id: 'test-active-tab-proxy',
+        title: 'Test Active Tab Proxy Resolution',
+        desc: 'Resolve which proxy or PAC route applies to the active tab URL',
+        details: 'Queries Electron session.resolveProxy() for the active webview URL and its container partition.',
+        tip: 'Use this to verify that selective PAC rules match or bypass the intended domains.',
+        category: 'Preferences & System',
+        icon: 'fa-solid fa-network-wired',
+        keywords: ['proxy', 'pac', 'test', 'resolve', 'route', 'socks5', 'debug'],
+        action: async () => {
+            const wv = getActiveWebview();
+            const rawUrl = wv && typeof wv.getURL === 'function' ? wv.getURL() : '';
+            const partition = wv && typeof wv.getAttribute === 'function' ? (wv.getAttribute('partition') || 'persist:default') : 'persist:default';
+            if (!rawUrl || (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://'))) {
+                showNotificationToast('No active HTTP/HTTPS URL to resolve.');
+                return;
+            }
+            if (!window.miseAPI || typeof window.miseAPI.resolveProxyUrl !== 'function') return;
+            const res = await window.miseAPI.resolveProxyUrl({ partition, url: rawUrl });
+            if (res && res.ok) {
+                showNotificationToast(`Proxy (${partition}): ${res.result}`);
+            } else {
+                showNotificationToast((res && res.error) || 'Could not resolve proxy for active tab.');
+            }
+        }
     }
 ];

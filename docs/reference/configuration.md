@@ -72,6 +72,16 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "webrtc_policy": "default_public_interface_only",
     "doh_provider": "off",
     "doh_custom_url": "",
+    "proxy_settings": {
+        "default": {
+            "mode": "system",
+            "proxy_rules": "",
+            "proxy_bypass_rules": "<local>",
+            "pac_url": "",
+            "pac_rules": []
+        },
+        "partitions": {}
+    },
     "allow_local_certificates": true,
     "allow_local_documents": false,
     "threat_protection": true,
@@ -198,6 +208,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`webrtc_policy`**: WebRTC IP leak protection policy (`default_public_interface_only`, `disable_non_proxied_udp`, `disable`, or `default_public_and_private_interfaces`). Defaults to `default_public_interface_only` to eliminate local network IP leakage while maintaining VoIP functionality. Use `disable_non_proxied_udp` when routing through VPNs or proxies.
 - **`doh_provider`**: Active DNS-over-HTTPS provider (`off`, `quad9`, `mullvad`, `cloudflare`, or `custom`). Disabled by default (`off`), relying on the host operating system's standard resolver.
 - **`doh_custom_url`**: Custom HTTPS endpoint URL for DNS resolution when `doh_provider` is set to `custom` (e.g. `https://dns.example.com/dns-query`). Must use the `https://` scheme and remain within 512 characters.
+- **`proxy_settings`**: Per-partition proxy and PAC routing configuration (`default` profile plus up to 50 `partitions` overrides keyed by validated partition name such as `persist:workspace-1` or `MisePrivateProfile`). Supported modes are `system`, `direct`, `fixed_servers`, `pac_script`, and `inherit` (partition overrides only). Rejects embedded `user:pass@` credentials and control characters, confines `file://` PAC scripts to `~/.config/mise-browser/pac/`, and compiles up to 100 structured `pac_rules` entries deterministically.
 - **`trusted_domains`**: Array of domains exempted from tracker blocking and fingerprint spoofing.
 - **`blocked_domains`**: Array of normalised domains and subdomains blocked unconditionally across every workspace, including `MisePrivateProfile`. Takes precedence over `trusted_domains` and automatically removes any conflicting entry from `trusted_domains` when added.
 - **`external_notes_command`**: Optional command or executable used to open notes and clippings (e.g. `obsidian`, `logseq`, `code`, `nvim`). When empty, uses system default Markdown handler. Path resolution is strictly confined to the application configuration directory, safeguarding against directory traversal. Modifying this setting via the interface or IPC triggers an interactive native confirmation prompt before persisting to disk.

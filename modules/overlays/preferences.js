@@ -18,6 +18,7 @@ import { syncBlockedDomainsPreferencesUI, setupBlockedDomainsPreferencesListener
 import { syncSentinelPreferencesUI, setupSentinelPreferenceControls } from './securityConsole.js';
 import { syncPolicyAndLockUI, setupPreferencesLockListeners } from './preferencesLockUi.js';
 import { syncMobileSyncPreferencesUI, setupMobileSyncPreferencesListeners } from './mobileSync.js';
+import { syncProxyPreferencesUI, initProxyPreferencesListeners } from './proxyPrefs.js';
 export { syncVisualSettingsInputs };
 
 let preferencesActive = false;
@@ -192,6 +193,7 @@ export async function syncPreferencesUI(customConfig = null) {
             syncTranslationPreferencesUI(cfg);
             syncSentinelPreferencesUI(cfg);
             await syncMobileSyncPreferencesUI(cfg);
+            syncProxyPreferencesUI(cfg);
 
             setFieldValue('setting-trusted-certificates', Array.isArray(cfg.trusted_certificates) ? cfg.trusted_certificates.join('\n') : '');
             setFieldValue('setting-notes-command', cfg.external_notes_command || '');
@@ -755,6 +757,7 @@ export function setupPreferencesListeners() {
 
     setupThreatShieldPreferencesListeners();
     setupBlockedDomainsPreferencesListeners();
+    initProxyPreferencesListeners();
 
     const keepHistoryToggle = document.getElementById('setting-keep-history-toggle');
     if (keepHistoryToggle) {

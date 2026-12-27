@@ -24,7 +24,8 @@ const PRIVACY_LOCKED_KEYS = new Set([
     'mobile_sync_enabled',
     'mobile_sync_bind_address',
     'mobile_sync_history',
-    'mobile_sync_inbox_mode'
+    'mobile_sync_inbox_mode',
+    'proxy_settings'
 ]);
 
 const PERMISSIONS_LOCKED_KEYS = new Set([

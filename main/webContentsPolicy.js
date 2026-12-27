@@ -115,7 +115,7 @@ function attachWebviewSecurityGuards(windowWebContents, options = {}) {
             if (partitionStr === PRIVATE_PARTITION) registerPrivateSession(targetSess);
             sessionPartitionMap.set(targetSess, partitionStr);
             if (options && typeof options.configureAndHardenSession === 'function') {
-                options.configureAndHardenSession(targetSess);
+                options.configureAndHardenSession(targetSess, partitionStr);
             }
         }
     });
