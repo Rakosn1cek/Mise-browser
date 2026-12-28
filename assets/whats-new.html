@@ -260,63 +260,59 @@
                 <img src="icons/Mise-logo48.png" alt="Mise Logo">
                 <h1>What's New in Mise v1.16.1</h1>
             </div>
-            <p class="subtitle">Mise v1.16.0 delivers Mise Sentinel v4 across four pillars: Workspace Security Postures and default-on local protection, cross-platform macOS and Windows dissectors, DevShield supply-chain and live form-skimmer protection, and local CDR download sanitisation with PII-scrubbed Audit Receipts, alongside optional seasonal visuals and a Zen Mode shortcut fix.</p>
+            <p class="subtitle">Mise v1.17.0 completes the core browser feature set with a native User Scripts &amp; Styles Manager, per-partition Proxy and PAC routing with WebRTC hardening, customisable Vim NORMAL mode keybinds, an opt-in local E2EE Mobile Sync hub, and a streamlined 61-command Command Palette.</p>
         </header>
 
         <section class="feature-card">
-            <h2 class="feature-title">Mise Sentinel v4: Workspace Security Postures &amp; Default-On Protection</h2>
+            <h2 class="feature-title">Native User Scripts &amp; Styles Manager</h2>
             <p class="feature-desc">
-                Bind tailored security postures to each container workspace with zero idle overhead.
+                Manage, audit, and toggle local <code>.user.js</code> scripts and <code>.user.css</code> styles without extension overhead.
             </p>
             <ul class="feature-points">
-                <li><strong>Default-On Local Protection:</strong> <code>sentinel_enabled</code> now defaults to <code>true</code> with a lazy worker pool (zero RAM/CPU cost when idle) and a clean Preferences opt-out, paired with a 3-tier first-run protection selector (<code>Minimal / Off</code>, <code>Balanced Guard</code>, <code>Full Sentinel</code>).</li>
-                <li><strong>Four Workspace Postures:</strong> Assign <code>Standard</code>, <code>Hardened / Banking</code>, <code>Research / Triage</code>, or <code>Engineering / Supply-Chain</code> per workspace via Preferences, the Workspace Dashboard, or the Command Palette.</li>
-                <li><strong>Status Bar Shield Pill (<code>#StatusBarSentinel</code>):</strong> Displays the active workspace posture and session threat count; left-click to open the Security Console or Shift+Click to cycle postures.</li>
+                <li><strong>Preferences Tab &amp; Status Badge:</strong> Inspect, create, import, edit, and delete scripts and styles in <strong>Preferences &rarr; User Scripts &amp; Styles</strong>, or click <code>#StatusBarUserContent</code> to see active injections on the current tab.</li>
+                <li><strong>Security &amp; Compatibility:</strong> Intercepts remote <code>.user.js</code> / <code>.user.css</code> installs into an in-memory review panel with <strong>Mise Sentinel</strong> AST auditing, SHA-256 hash-pinned <code>@require</code>/<code>@resource</code> caching, <code>@run-at document-start</code>, <code>GM_registerMenuCommand</code> in the Command Palette, per-workspace overrides (<code>Private</code> styles-only), and manual <code>@updateURL</code> diff checks.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Cross-Platform macOS &amp; Windows Dissectors</h2>
+            <h2 class="feature-title">Per-Partition Proxy &amp; PAC Routing</h2>
             <p class="feature-desc">
-                100% local, byte-bounded static inspection for macOS and Windows infection vectors.
+                Route individual workspace containers or Private Profile through custom proxies or deterministic PAC rules.
             </p>
             <ul class="feature-points">
-                <li><strong>macOS Containers &amp; Lures:</strong> Inspects <code>.dmg</code> and <code>.pkg</code> payloads, flags Gatekeeper quarantine removal (<code>xattr</code>, <code>spctl</code>), extracts <code>osascript</code> shell payloads, and catches AMOS-style Keychain infostealer prompts.</li>
-                <li><strong>Windows MotW-Bypass &amp; Script Deobfuscation:</strong> Parses ISO 9660 and VHD/VHDX containers, audits <code>.lnk</code> shortcuts for UNC/WebDAV targets and hidden flags, deobfuscates <code>.bat</code>/<code>.cmd</code> caret and substring tricks, and analyses VBScript/WSF and LOLBin cradles.</li>
+                <li><strong>Zero-Dependency Session Routing:</strong> Configure <code>system</code>, <code>direct</code>, <code>fixed_servers</code>, <code>pac_script</code>, or <code>inherit</code> per partition in <strong>Preferences &rarr; Privacy &amp; Protection</strong>, with live URL resolution testing.</li>
+                <li><strong>Security Hardening:</strong> Rejects embedded credentials, confines local <code>.pac</code> files to <code>~/.config/mise-browser/pac/</code>, and automatically tightens WebRTC to <code>disable_non_proxied_udp</code> on proxied sessions.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">DevShield &amp; Live Form-Skimmer Guard</h2>
+            <h2 class="feature-title">Customisable Vim NORMAL Mode Keybinds</h2>
             <p class="feature-desc">
-                Supply-chain integrity checks for developers and real-time local protection against Magecart skimmers.
+                Remap or unbind every Vim NORMAL mode single-key and two-key sequence to match your muscle memory.
             </p>
             <ul class="feature-points">
-                <li><strong>Arch AUR &amp; Release Checksum Verification:</strong> Audits <code>PKGBUILD</code> and <code>.install</code> files locally and verifies GitHub/GitLab release assets automatically against sibling <code>SHA256SUMS</code> files when <code>sentinel_pkg_intel</code> or the <code>Engineering</code> posture is active.</li>
-                <li><strong>UserScript Pre-Flight AST Audit:</strong> Statically inspects local <code>.user.js</code> files for cookie/storage exfiltration and unsafe <code>@connect *</code> / <code>@match</code> patterns before execution.</li>
-                <li><strong>Live Form-Skimmer Heuristic (<code>SE-013</code>):</strong> Flags cross-origin dispatches within <code>2,500 ms</code> of password or payment-card input with zero guest DOM mutation and zero telemetry.</li>
+                <li><strong>Live Keybind Editor:</strong> Edit all 31 NORMAL mode actions in <strong>Preferences &rarr; Keybinds &rarr; Vim NORMAL Mode</strong> (or under <code>vim</code> in <code>keybinds.json</code>) with prefix-collision detection and instant IPC updates without reloading open tabs.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Local CDR Download Sanitiser &amp; Audit Receipts</h2>
+            <h2 class="feature-title">Opt-In Local E2EE Mobile Sync Hub (LAN / VPN)</h2>
             <p class="feature-desc">
-                Disarm downloaded files locally and export clean incident summaries for bug trackers.
+                Pair the upcoming Mise Mobile Android browser strictly over your local network or personal VPN with zero cloud relays.
             </p>
             <ul class="feature-points">
-                <li><strong>Zero-Dependency Local CDR:</strong> Click <strong>Sanitise Copy</strong> on download chips or <strong>Sanitise Clean Copy</strong> in the Quarantine Vault to strip EXIF/XMP/comment chunks from JPEG/PNG/WebP, scripts/handlers from SVG, and active actions from PDF into an atomic <code>0o600</code> <code>.clean.&lt;ext&gt;</code> copy.</li>
-                <li><strong>PII-Scrubbed Audit Receipts &amp; Automated Feeds:</strong> Export Markdown or JSON Audit Receipts from the Security Console Report view with home paths, emails, tokens, and Private context redacted, backed by automated Ed25519 signed feed and CVE watch workflows.</li>
+                <li><strong>Default-Off &amp; Encrypted:</strong> Binds zero ports until enabled (<code>mobile_sync_enabled</code>), exchanges end-to-end encrypted payloads (<code>X25519 + HKDF-SHA256 + AES-256-GCM</code>) with QR-paired devices, excludes the <code>Private</code> workspace, and respects Preferences Lock and System Policy.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Seasonal Visuals, Zen Mode Fix &amp; Sentinel Modularisation</h2>
+            <h2 class="feature-title">Command Palette Consolidation &amp; Feature-Complete Core</h2>
             <p class="feature-desc">
-                Optional festive sidebar styling, smoother Zen Mode toggling, and cleaner internal Sentinel modules.
+                Streamlined daily command search alongside updater and tab-wake polish.
             </p>
             <ul class="feature-points">
-                <li><strong>Seasonal Sidebar Visuals (<code>seasonal_theme</code>):</strong> Configurable in Preferences (<code>Auto (by date)</code>, <code>Christmas</code>, or <code>Off</code>), rendering a festive sidebar watermark logo and frosted snowflakes when sidebar opacity is below 100%.</li>
-                <li><strong>Zen Mode &amp; Modularity:</strong> Routed <kbd>Ctrl + Shift + Z</kbd> cleanly to Zen Mode without webview resize glitches, modularised Sentinel archive/shortcut dissectors and Security Console views, and hardened script-tag boundary scanning.</li>
+                <li><strong>Focused Command Palette:</strong> Pruned 39 low-frequency Preferences toggles and static links (reducing 100 static commands to 61) whilst keeping all keyboard shortcuts and Preferences controls intact.</li>
+                <li><strong>Feature-Complete Core &amp; Polish:</strong> Aligned Windows NSIS updater filenames and blockmap uploads, added instant tab-wake loading bar feedback, and shifted Mise's roadmap focus onto security, privacy, performance, stability, and Mise Sentinel.</li>
             </ul>
         </section>
 
@@ -326,7 +322,7 @@
                 Mise collects zero telemetry and never tracks your browsing. Because I do not monitor you, your direct feedback is the only way I know how the browser performs across different Linux distributions and desktop environments. Connect with the developer and users through the direct community channels:
             </p>
             <ul class="feature-points" style="margin-bottom: 8px;">
-                <li><strong>Direct Community Channels:</strong> Connect with the developer and users via the official Discord community (<a href="https://discord.gg/zR4H7PNWJu" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Discord</a>) or direct email (<a href="mailto:rakosn1cek@zohomail.eu" style="color: var(--accent);">rakosn1cek@zohomail.eu</a>), accessible from Preferences (<kbd>Ctrl + H</kbd>) and the Command Palette (<kbd>Ctrl + P</kbd>).</li>
+                <li><strong>Direct Community Channels:</strong> Connect with the developer and users via the official Discord community (<a href="https://discord.gg/zR4H7PNWJu" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Discord</a>) or direct email (<a href="mailto:rakosn1cek@zohomail.eu" style="color: var(--accent);">rakosn1cek@zohomail.eu</a>), accessible from Preferences (<kbd>Ctrl + H</kbd>).</li>
             </ul>
             <div style="display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap;">
                 <a href="mailto:rakosn1cek@zohomail.eu?subject=%5BMise%20Browser%20Feedback%5D" class="github-button">

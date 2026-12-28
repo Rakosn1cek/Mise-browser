@@ -6,6 +6,17 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 
 ***
 
+## v1.17.0 (2026-12-28)
+
+* **Native User Scripts & Styles Manager**: Added a dedicated **Preferences -> User Scripts & Styles** tab (`#tab-user-content`), `#StatusBarUserContent` active badge, `.user.js`/`.user.css` download and navigation interception with **Mise Sentinel** AST pre-flight auditing, local SHA-256 hash-pinned `@require` and `@resource` caching, `@run-at document-start` injection, `GM_registerMenuCommand` Command Palette integration, per-workspace overrides (`Private` mode styles-only), and manual `@updateURL` diff checks.
+* **Per-Partition Proxy & PAC Routing**: Added zero-dependency per-partition `session.setProxy()` and `session.resolveProxy()` support (`system`, `direct`, `fixed_servers`, `pac_script`, and `inherit`) with deterministic `pac_rules` compilation, credential and path-traversal guards, automatic `disable_non_proxied_udp` WebRTC hardening on proxied sessions, and live URL resolution testing.
+* **Customisable Vim NORMAL Mode Keybinds & Opt-In Local Mobile Sync**: Added an interactive **Preferences -> Keybinds -> Vim NORMAL Mode** editor for all 31 actions with prefix-collision detection and live IPC broadcast, alongside an opt-in local LAN/VPN end-to-end encrypted Mobile Sync hub (`X25519 + HKDF-SHA256 + AES-256-GCM`) with QR pairing, unconditional `Private` exclusion, Preferences Lock, and System Policy support.
+* **Command Palette Consolidation & Feature-Complete Core**: Pruned 39 low-frequency Preferences toggles, static links, and redundant sub-actions from the Command Palette (100 to 61 static commands), aligned Windows NSIS updater filenames and blockmap uploads with download status feedback, added instant tab-wake loading bar polish, and marked the core browser feature set complete (focusing ongoing releases on security, privacy, performance, stability, and Mise Sentinel).
+
+[Full release notes for v1.17.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.17.0)
+
+***
+
 ## v1.16.0 (2026-12-25)
 
 * **Mise Sentinel v4.0 to v4.3**: Enabled `sentinel_enabled` by default with zero idle overhead and a clean Preferences opt-out, and introduced Workspace Security Postures (`Standard`, `Hardened / Banking`, `Research / Triage`, `Engineering / Supply-Chain`), the `#StatusBarSentinel` shield pill, and a 3-tier first-run protection selector. Added cross-platform macOS (`.dmg`, `.pkg`, `osascript`, Gatekeeper bypass, AMOS lures) and Windows (`.iso`, `.vhd`/`.vhdx`, deep `.lnk`, `.bat`/`.cmd` deobfuscation, VBScript/WSF, LOLBins) dissectors, **DevShield** (Arch AUR `PKGBUILD`/`.install`, GitHub/GitLab `SHA256SUMS` verification, UserScript pre-flight AST audit), **Live Form-Skimmer Guard** (`SE-013`), **Local CDR Download Sanitiser** (JPEG/PNG/WebP/SVG/PDF), **PII-Scrubbed Audit Receipts** (Markdown/JSON), modular Sentinel VitePress docs, and automated Ed25519 signed feed/triage/CVE workflows.
@@ -43,16 +54,6 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 * Improved **Link Hints** (`f`) with ancestor-aware occlusion filtering, ARIA `treeitem` / roving-`tabindex` / slotted Web Component support, and `keyup` leak suppression; updated to **Electron v45.8.2**, switched in-app community links to Discord, and published the *"Why Mise Will Not Add Horizontal Tabs"* engineering post.
 
 [Full release notes for v1.13.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.13.0)
-
-***
-
-## v1.12.0 (2026-12-15)
-
-* Modularised `main/systemIpc.js` across eight isolated subsystems with PDF payload bounds, guest error redaction, SSRF/SVG favicon hardening, shell-free terminal spawning, and parallel workspace cache sizing.
-* Improved **Mise Sentinel** script deobfuscation plausibility, Shannon entropy checks, **Matched Evidence** kill-chain details, per-line **Decoded Layers** reporting, and JavaScript AST CodeQL hardening.
-* Updated **Reader View** (`Ctrl + Shift + E`) to export distilled articles as standalone titled Markdown files under `notes/`, scoped tab jump badges strictly to `#TabList`, aligned overlays flush to the top edge, and launched the redesigned `misebrowser.com` documentation portal.
-
-[Full release notes for v1.12.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.12.0)
 
 ***
 

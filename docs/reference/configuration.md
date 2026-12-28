@@ -94,6 +94,8 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "media_offload_pause_tab": true,
     "global_notifications_enabled": true,
     "clear_cache_on_close": false,
+    "mobile_sync_enabled": false,
+    "mobile_sync_history": false,
     "translation_enabled": false,
     "translation_provider": "libretranslate",
     "translation_endpoint": "http://localhost:5000",
@@ -209,6 +211,8 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`doh_provider`**: Active DNS-over-HTTPS provider (`off`, `quad9`, `mullvad`, `cloudflare`, or `custom`). Disabled by default (`off`), relying on the host operating system's standard resolver.
 - **`doh_custom_url`**: Custom HTTPS endpoint URL for DNS resolution when `doh_provider` is set to `custom` (e.g. `https://dns.example.com/dns-query`). Must use the `https://` scheme and remain within 512 characters.
 - **`proxy_settings`**: Per-partition proxy and PAC routing configuration (`default` profile plus up to 50 `partitions` overrides keyed by validated partition name such as `persist:workspace-1` or `MisePrivateProfile`). Supported modes are `system`, `direct`, `fixed_servers`, `pac_script`, and `inherit` (partition overrides only). Rejects embedded `user:pass@` credentials and control characters, confines `file://` PAC scripts to `~/.config/mise-browser/pac/`, and compiles up to 100 structured `pac_rules` entries deterministically.
+- **`mobile_sync_enabled`**: Opt-in toggle for the local LAN/VPN end-to-end encrypted Mobile Sync server (`false` by default, binding zero ports until enabled). Unconditionally excludes the `Private` workspace and respects Preferences Lock and System Policy.
+- **`mobile_sync_history`**: Optional history inclusion when Mobile Sync is enabled (`false` by default, capped at 500 entries).
 - **`trusted_domains`**: Array of domains exempted from tracker blocking and fingerprint spoofing.
 - **`blocked_domains`**: Array of normalised domains and subdomains blocked unconditionally across every workspace, including `MisePrivateProfile`. Takes precedence over `trusted_domains` and automatically removes any conflicting entry from `trusted_domains` when added.
 - **`external_notes_command`**: Optional command or executable used to open notes and clippings (e.g. `obsidian`, `logseq`, `code`, `nvim`). When empty, uses system default Markdown handler. Path resolution is strictly confined to the application configuration directory, safeguarding against directory traversal. Modifying this setting via the interface or IPC triggers an interactive native confirmation prompt before persisting to disk.
@@ -218,7 +222,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 
 ## 2. Keybindings Map (`keybinds.json`)
 
-Maps internal browser actions to custom keystroke combinations. See the [Keyboard Shortcuts Reference](/reference/keybinds) for the complete list of action names.
+Maps internal browser actions to custom keystroke combinations, plus an optional `vim` map for customising all 31 Vim NORMAL mode bindings. See the [Keyboard Shortcuts Reference](/reference/keybinds) for the complete list of action names.
 
 ---
 
