@@ -40,6 +40,7 @@ const DEFAULT_FILTER_LISTS = {
     easyprivacy: true,
     annoyances: false,
     social: false,
+    quick_fixes: false,
     custom_urls: []
 };
 
@@ -114,6 +115,7 @@ const DEFAULT_CONFIG = {
     threat_shield_tier: 'standard',
     threat_shield_realtime_lookup: false,
     url_tracking_protection: false,
+    youtube_ad_mitigation: false,
     keep_history: true,
     media_offload_enabled: true,
     media_offload_quality: '1080p',
@@ -209,7 +211,7 @@ const THEME_COLOR_KEYS = new Set(['accent', 'bg_main', 'bg_sidebar', 'bg_overlay
 const THEME_OPACITY_KEYS = new Set(['sidebar_opacity', 'overlay_opacity']);
 const THEME_BOOL_KEYS = new Set(['sidebar_blur', 'overlay_blur']);
 const SEARCH_ALIAS_KEY_REGEX = /^[A-Za-z0-9_-]{1,16}$/;
-const FILTER_LIST_BOOL_KEYS = ['easylist', 'easyprivacy', 'annoyances', 'social'];
+const FILTER_LIST_BOOL_KEYS = ['easylist', 'easyprivacy', 'annoyances', 'social', 'quick_fixes'];
 
 function resolveConfigDir() {
     try {
@@ -296,6 +298,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             threat_shield_tier: VALID_THREAT_TIERS.has(parsed.threat_shield_tier) ? parsed.threat_shield_tier : 'standard',
             threat_shield_realtime_lookup: typeof parsed.threat_shield_realtime_lookup === 'boolean' ? parsed.threat_shield_realtime_lookup : false,
             url_tracking_protection: typeof parsed.url_tracking_protection === 'boolean' ? parsed.url_tracking_protection : false,
+            youtube_ad_mitigation: typeof parsed.youtube_ad_mitigation === 'boolean' ? parsed.youtube_ad_mitigation : false,
             keep_history: typeof parsed.keep_history === 'boolean' ? parsed.keep_history : true,
             smooth_scrolling: typeof parsed.smooth_scrolling === 'boolean' ? parsed.smooth_scrolling : false,
             blocked_domains: Array.isArray(parsed.blocked_domains) ? parsed.blocked_domains : [],
@@ -619,6 +622,7 @@ function validateConfigPatch(patch, options = {}) {
             case 'threat_protection':
             case 'threat_shield_realtime_lookup':
             case 'url_tracking_protection':
+            case 'youtube_ad_mitigation':
             case 'keep_history':
             case 'global_notifications_enabled':
             case 'clear_cache_on_close':

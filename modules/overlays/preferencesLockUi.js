@@ -38,6 +38,8 @@ const PRIVACY_LOCK_CONTROL_IDS = [
     'setting-filter-easyprivacy',
     'setting-filter-annoyances',
     'setting-filter-social',
+    'setting-filter-quick-fixes',
+    'setting-youtube-ad-mitigation',
     'setting-filter-custom-urls',
     'setting-apply-filters-btn',
     'setting-translation-enabled'

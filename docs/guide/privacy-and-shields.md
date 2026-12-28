@@ -20,9 +20,18 @@ In Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**, you can 
 * **EasyPrivacy (Tracking & Telemetry Protection)**: Enabled by default. Neutralises analytics beacons, telemetry endpoints, and behavioural scripts.
 * **uBlock & EasyList Annoyances**: Optional toggle. Dismisses cookie consent dialogues, GDPR banners, newsletter overlay popups, and anti-adblock nags.
 * **Fanboy's Social Media Protection**: Optional toggle. Neutralises third-party social share buttons, like widgets, and embedded platform tracking scripts.
+* **uBO Quick Fixes (YouTube & Anti-Adblock)**: Optional toggle (off by default). Subscribes to uBlock Origin's community quick-fixes list for rapidly changing anti-adblock rules.
 * **Custom Filter Subscriptions**: Subscribe to additional community filter lists (such as regional lists like EasyList Germany or specialised blocklists). Custom subscriptions must strictly use the `https://` protocol and are guarded against SSRF and private IP disclosures.
 
 All filter list fetching and compilation execute asynchronously off-thread in worker threads without blocking or freezing the browser interface. Serialised rule sets are cached locally on disk with deterministic SHA-256 keys, and updated rules are dynamically hot-swapped across all active container sessions without requiring a browser restart.
+
+### YouTube In-Browser Ad Mitigation
+
+For users who prefer watching YouTube inside the browser rather than offloading to `mpv`, Preferences (**F1** or **Ctrl + H**) includes an opt-in **YouTube In-Browser Ad Mitigation** toggle (`youtube_ad_mitigation: false` by default):
+
+* **Scoped Main-World Pruning**: Runs only on `youtube.com`, `www.youtube.com`, `m.youtube.com`, and `music.youtube.com`, stripping `adPlacements`, `playerAds`, `adSlots`, `adBreakParams`, and `adBreakHeartbeatParams` from `ytInitialPlayerResponse`, `JSON.parse`, and `/youtubei/v1/player`, `/youtubei/v1/ad_break`, and `/youtubei/v1/get_watch` responses.
+* **Fallback Ad-Slot Skip**: Watches only `#movie_player` class transitions (`ad-showing` / `ad-interrupting`) to mute, fast-forward short ad slots, and click skip buttons whilst restoring audio state afterwards.
+* **Trusted Sites Override**: Automatically bypassed if `youtube.com` is added to **Trusted Sites**. For server-side stitched ads (SSAI), native `mpv` media offload (`Ctrl + Shift + Y` or the `#StatusBarMediaOffload` badge) remains available.
 
 ---
 

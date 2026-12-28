@@ -7,6 +7,7 @@ const config = require('../config');
 const { isPrivateSession } = require('../sessionUtils');
 const { fsPathToFileUrl } = require('../urlUtils');
 const { readResponseBufferWithLimit } = require('./streamUtils');
+const { isYouTubeHost, buildYouTubeAdGuardScript } = require('../security/youtubeAdGuard');
 
 const appDir = path.resolve(__dirname, '..', '..');
 
@@ -272,6 +273,7 @@ function registerGuestAssetsIpc(ipcMain) {
                 webrtcPolicy: 'default_public_interface_only',
                 googleSignInUserAgent: '',
                 sentinelSocialGuard: false,
+                youtubeAdGuardScript: '',
                 pdfViewerPath: PDF_VIEWER_URL,
                 errorPagePath: ERROR_PAGE_URL,
                 newTabUrl: NEW_TAB_URL,
@@ -280,12 +282,21 @@ function registerGuestAssetsIpc(ipcMain) {
             return;
         }
         const isTrusted = security.isTrustedDomain(cleanHost);
+        const isYouTube = isYouTubeHost(cleanHost);
         let webrtcPolicy = 'default_public_interface_only';
         let sentinelSocialGuard = false;
+        let youtubeAdGuardScript = '';
+        let cfg = null;
         if (!isTrusted) {
-            const cfg = config.loadBrowserConfig();
+            cfg = config.loadBrowserConfig();
             webrtcPolicy = cfg.webrtc_policy || 'default_public_interface_only';
             sentinelSocialGuard = Boolean(cfg && cfg.sentinel_enabled === true && cfg.sentinel_social_guard === true);
+        }
+        if (isYouTube && !security.isUserTrustedDomain(cleanHost)) {
+            if (!cfg) cfg = config.loadBrowserConfig();
+            if (cfg && cfg.youtube_ad_mitigation === true) {
+                youtubeAdGuardScript = buildYouTubeAdGuardScript();
+            }
         }
         const googleSignInUserAgent = cleanHost === 'accounts.google.com'
             ? security.getGoogleSignInUserAgent(cleanHost)
@@ -295,6 +306,7 @@ function registerGuestAssetsIpc(ipcMain) {
             webrtcPolicy,
             googleSignInUserAgent,
             sentinelSocialGuard,
+            youtubeAdGuardScript,
             pdfViewerPath: '',
             errorPagePath: '',
             newTabUrl: '',

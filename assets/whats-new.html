@@ -306,6 +306,17 @@
         </section>
 
         <section class="feature-card">
+            <h2 class="feature-title">Opt-In YouTube In-Browser Ad Mitigation &amp; MPV Badge Fix</h2>
+            <p class="feature-desc">
+                Block YouTube mid-roll ads inside the browser without offloading to <code>mpv</code>, alongside an optional uBO Quick Fixes filter list.
+            </p>
+            <ul class="feature-points">
+                <li><strong>YouTube In-Browser Ad Mitigation:</strong> Opt-in toggle (off by default) in <strong>Preferences &rarr; Privacy &amp; Protection</strong> that prunes ad-break metadata from <code>ytInitialPlayerResponse</code> and <code>/youtubei/v1/player</code>, <code>ad_break</code>, and <code>get_watch</code> responses with a scoped <code>#movie_player</code> fallback and automatic <strong>Trusted Sites</strong> exemption.</li>
+                <li><strong>uBO Quick Fixes &amp; SPA MPV Refresh:</strong> Added an opt-in <code>uBO Quick Fixes</code> filter subscription and fixed the <code>#StatusBarMediaOffload</code> (<strong>MPV</strong>) status bar badge so it appears immediately on SPA video navigations.</li>
+            </ul>
+        </section>
+
+        <section class="feature-card">
             <h2 class="feature-title">Command Palette Consolidation &amp; Feature-Complete Core</h2>
             <p class="feature-desc">
                 Streamlined daily command search alongside updater and tab-wake polish.

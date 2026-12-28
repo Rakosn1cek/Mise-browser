@@ -354,9 +354,13 @@ const currentHostname = String(window.location.hostname || '').toLowerCase().tri
 const isFileProtocol = currentProtocol === 'file:';
 const isBuiltinTrusted = isBuiltinTrustedHost(currentHostname);
 const needsSignInUa = currentHostname === 'accounts.google.com';
+const isYouTubeHost = currentHostname === 'youtube.com' ||
+    currentHostname === 'www.youtube.com' ||
+    currentHostname === 'm.youtube.com' ||
+    currentHostname === 'music.youtube.com';
 
 let guestBootstrap = null;
-if (isFileProtocol || !isBuiltinTrusted || needsSignInUa) {
+if (isFileProtocol || !isBuiltinTrusted || needsSignInUa || isYouTubeHost) {
     try {
         guestBootstrap = ipcRenderer.sendSync('get-guest-bootstrap-config', {
             protocol: currentProtocol,
@@ -365,6 +369,12 @@ if (isFileProtocol || !isBuiltinTrusted || needsSignInUa) {
     } catch (_) {
         guestBootstrap = null;
     }
+}
+
+if (isYouTubeHost && guestBootstrap && typeof guestBootstrap.youtubeAdGuardScript === 'string' && guestBootstrap.youtubeAdGuardScript) {
+    try {
+        webFrame.executeJavaScript(guestBootstrap.youtubeAdGuardScript);
+    } catch (_) {}
 }
 
 if (isFileProtocol && guestBootstrap && typeof guestBootstrap === 'object') {

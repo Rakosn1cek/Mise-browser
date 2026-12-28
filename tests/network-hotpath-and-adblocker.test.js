@@ -429,9 +429,14 @@ function loadSecurityInVm(customRequire) {
         };
 
         assert.deepEqual(
-            runPreloadForUrl('https://www.youtube.com/watch?v=1'),
+            runPreloadForUrl('https://www.google.com/'),
             [],
             'Built-in Google infra host must make 0 sendSync calls'
+        );
+        assert.deepEqual(
+            runPreloadForUrl('https://www.youtube.com/watch?v=1'),
+            ['get-guest-bootstrap-config'],
+            'YouTube host must make 1 batched sendSync call for opt-in ad guard bootstrap'
         );
         assert.deepEqual(
             runPreloadForUrl('https://example.org/'),

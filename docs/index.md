@@ -31,7 +31,7 @@ features:
   - title: Dual-Split View & Built-in Tools
     details: Side-by-side or stacked split panes, native Reader View, local-first Markdown Notes & Reminders (Ctrl + N), actionable History, and a live Task Manager with zero extension bloat.
   - title: Native Privacy Shields & Zero Telemetry
-    details: Built-in Ghostery request filtering, local Threat Shield, URL Tracking Protection, DNS-over-HTTPS, WebRTC leak controls, X.509 Site Certificate Inspector (Ctrl + Shift + K), and zero cloud sync.
+    details: Built-in Ghostery request filtering, local Threat Shield, URL Tracking Protection, opt-in YouTube ad mitigation, DNS-over-HTTPS, WebRTC leak controls, X.509 Site Certificate Inspector (Ctrl + Shift + K), and zero cloud sync.
 ---
 
 <div class="sentinel-spotlight">

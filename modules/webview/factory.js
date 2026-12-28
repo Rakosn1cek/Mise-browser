@@ -23,6 +23,7 @@ import {
     updateSecurityStatus,
     clearSubresourceThreatBlocks,
     updatePermissionsStatus,
+    updateMediaOffloadStatus,
     updateQrStatus,
     updateStatusBarFromActiveView,
     updateReaderViewButtonUI,
@@ -371,6 +372,7 @@ export function createWebView(url, currentWS, idx) {
             if (liveIdx === currentSelectedIdx) {
                 updateSecurityStatus(cleanUrl);
                 updateQrStatus(cleanUrl);
+                updateMediaOffloadStatus(cleanUrl);
                 const isPrivate = currentWS === 'Private' || getWorkspacePartition(currentWS) === 'MisePrivateProfile' || !!state.globalPrivateModeActive;
                 updatePermissionsStatus(cleanUrl, isPrivate);
             }
@@ -404,6 +406,7 @@ export function createWebView(url, currentWS, idx) {
             if (liveIdx === currentSelectedIdx) {
                 updateSecurityStatus(cleanUrl);
                 updateQrStatus(cleanUrl);
+                updateMediaOffloadStatus(cleanUrl);
                 const isPrivate = currentWS === 'Private' || getWorkspacePartition(currentWS) === 'MisePrivateProfile' || !!state.globalPrivateModeActive;
                 updatePermissionsStatus(cleanUrl, isPrivate);
             }

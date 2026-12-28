@@ -26,13 +26,17 @@ console.log('Running Mise filter list subscriptions regression tests...');
     // Reject non-boolean values in presets
     assert.equal(validateFilterLists({ easylist: 'yes' }), null);
     assert.equal(validateFilterLists({ annoyances: 1 }), null);
+    assert.equal(validateFilterLists({ quick_fixes: 'yes' }), null);
 
     // Accept valid booleans and default missing ones
+    assert.equal(DEFAULT_FILTER_LISTS.quick_fixes, false, 'quick_fixes must default to false (opt-in)');
     const validPresets = validateFilterLists({ annoyances: true, social: true });
     assert.equal(validPresets.easylist, true);
     assert.equal(validPresets.easyprivacy, true);
     assert.equal(validPresets.annoyances, true);
     assert.equal(validPresets.social, true);
+    assert.equal(validPresets.quick_fixes, false);
+    assert.equal(validateFilterLists({ quick_fixes: true }).quick_fixes, true);
     assert.deepEqual(validPresets.custom_urls, []);
 
     // Reject insecure HTTP protocols
@@ -74,7 +78,14 @@ console.log('Running Mise filter list subscriptions regression tests...');
 // 2. Recipe Resolution Logic
 {
     const buildAdblocker = require('../adblocker-build');
-    const { resolveListUrls, TRACKING_LIST_URLS, ANNOYANCE_LIST_URLS, SOCIAL_LIST_URLS } = buildAdblocker;
+    const {
+        resolveListUrls,
+        partitionListUrls,
+        TRACKING_LIST_URLS,
+        ANNOYANCE_LIST_URLS,
+        SOCIAL_LIST_URLS,
+        QUICK_FIXES_LIST_URLS
+    } = buildAdblocker;
 
     // Default configuration must resolve identically to adsAndTrackingLists
     assert.equal(resolveListUrls(null), adsAndTrackingLists);
@@ -91,6 +102,16 @@ console.log('Running Mise filter list subscriptions regression tests...');
     const withSocial = resolveListUrls({ easylist: true, easyprivacy: true, social: true });
     SOCIAL_LIST_URLS.forEach(url => {
         assert(withSocial.includes(url), `Social list must include ${url}`);
+    });
+
+    // Quick Fixes toggle appends uBO quick-fixes list as optional
+    const withQuickFixes = resolveListUrls({ easylist: true, easyprivacy: true, quick_fixes: true });
+    QUICK_FIXES_LIST_URLS.forEach(url => {
+        assert(withQuickFixes.includes(url), `Quick Fixes list must include ${url}`);
+    });
+    const partitionedQuickFixes = partitionListUrls({ easylist: true, easyprivacy: true, quick_fixes: true });
+    QUICK_FIXES_LIST_URLS.forEach(url => {
+        assert(partitionedQuickFixes.optionalUrls.includes(url), `Quick Fixes list must be partitioned into optionalUrls: ${url}`);
     });
 
     // Custom URLs are included

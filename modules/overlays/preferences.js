@@ -187,6 +187,7 @@ export async function syncPreferencesUI(customConfig = null) {
             await syncThreatShieldPreferencesUI(cfg);
             syncBlockedDomainsPreferencesUI(cfg);
             setCheckboxState('setting-url-tracking-protection', cfg.url_tracking_protection === true);
+            setCheckboxState('setting-youtube-ad-mitigation', cfg.youtube_ad_mitigation === true);
             setCheckboxState('setting-keep-history-toggle', cfg.keep_history !== false);
             state.keepHistory = cfg.keep_history !== false;
             setCheckboxState('setting-clear-cache-on-close', cfg.clear_cache_on_close === true);
@@ -221,6 +222,7 @@ export async function syncPreferencesUI(customConfig = null) {
             setCheckboxState('setting-filter-easyprivacy', filterLists.easyprivacy !== false);
             setCheckboxState('setting-filter-annoyances', !!filterLists.annoyances);
             setCheckboxState('setting-filter-social', !!filterLists.social);
+            setCheckboxState('setting-filter-quick-fixes', !!filterLists.quick_fixes);
             setFieldValue('setting-filter-custom-urls', Array.isArray(filterLists.custom_urls) ? filterLists.custom_urls.join('\n') : '');
 
             if (window.miseAPI && typeof window.miseAPI.getFilterListsStatus === 'function') {
@@ -744,6 +746,7 @@ export function setupPreferencesListeners() {
 
     bindPartialSetting('setting-allow-local-certificates', 'allow_local_certificates', el => el.checked);
     bindPartialSetting('setting-url-tracking-protection', 'url_tracking_protection', el => el.checked);
+    bindPartialSetting('setting-youtube-ad-mitigation', 'youtube_ad_mitigation', el => el.checked);
     bindPartialSetting('setting-clear-cache-on-close', 'clear_cache_on_close', el => el.checked);
 
     const allowLocalDocsToggle = document.getElementById('setting-allow-local-documents');
@@ -810,6 +813,7 @@ export function setupPreferencesListeners() {
             const easyprivacy = document.getElementById('setting-filter-easyprivacy')?.checked !== false;
             const annoyances = !!document.getElementById('setting-filter-annoyances')?.checked;
             const social = !!document.getElementById('setting-filter-social')?.checked;
+            const quick_fixes = !!document.getElementById('setting-filter-quick-fixes')?.checked;
             const customUrlsVal = document.getElementById('setting-filter-custom-urls')?.value || '';
 
             const customUrls = customUrlsVal
@@ -817,13 +821,7 @@ export function setupPreferencesListeners() {
                 .map(u => u.trim())
                 .filter(u => u.length > 0 && u.startsWith('https://'));
 
-            const filterLists = {
-                easylist,
-                easyprivacy,
-                annoyances,
-                social,
-                custom_urls: customUrls
-            };
+            const filterLists = { easylist, easyprivacy, annoyances, social, quick_fixes, custom_urls: customUrls };
 
             if (note) {
                 note.textContent = 'Compiling and hot-swapping filters in worker thread...';
@@ -859,7 +857,7 @@ export function setupPreferencesListeners() {
             }
         };
 
-        ['setting-filter-easylist', 'setting-filter-easyprivacy', 'setting-filter-annoyances', 'setting-filter-social'].forEach(id => {
+        ['setting-filter-easylist', 'setting-filter-easyprivacy', 'setting-filter-annoyances', 'setting-filter-social', 'setting-filter-quick-fixes'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.onchange = () => applyFiltersBtn.click();
         });
