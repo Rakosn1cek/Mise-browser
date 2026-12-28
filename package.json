@@ -107,6 +107,7 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
+      "artifactName": "Mise-Browser-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,

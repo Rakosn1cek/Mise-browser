@@ -20,7 +20,7 @@ Pre-built standalone binaries are published for **Linux**, **Windows**, and **ma
     <h3>Windows</h3>
     <p>NSIS Desktop Installer (<code>x64</code>) or extract-and-run Portable ZIP archive.</p>
     <div class="dl-actions">
-      <a class="dl-btn dl-btn-primary" href="https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/Mise.Browser.Setup.1.16.1.exe">Download Setup (.exe)</a>
+      <a class="dl-btn dl-btn-primary" href="https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/Mise-Browser-Setup-1.16.1.exe">Download Setup (.exe)</a>
       <a class="dl-btn" href="https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/Mise.Browser-1.16.1-win.zip">Download Portable (.zip)</a>
     </div>
   </div>
@@ -45,7 +45,7 @@ Mise Browser is an independent open-source project and does not currently carry 
 
 To install and run Mise Browser anyway:
 
-1. Download **Mise.Browser.Setup.1.16.1.exe** (or **Mise.Browser-1.16.1-win.zip**) and verify its hash against `SHA256SUMS.txt` below if desired.
+1. Download **Mise-Browser-Setup-1.16.1.exe** (or **Mise.Browser-1.16.1-win.zip**) and verify its hash against `SHA256SUMS.txt` below if desired.
 2. When the SmartScreen banner appears, click **More info**.
 3. Click **Run anyway** to launch the installer or browser.
 

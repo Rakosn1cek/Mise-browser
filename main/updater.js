@@ -93,6 +93,13 @@ function resolveMainWindow(options = {}) {
     return null;
 }
 
+function sendUpdaterEvent(channel, payload) {
+    const win = resolveMainWindow();
+    if (win && (typeof win.isDestroyed !== 'function' || !win.isDestroyed()) && win.webContents && typeof win.webContents.send === 'function') {
+        win.webContents.send(channel, payload);
+    }
+}
+
 function logUpdaterEvent(diag, level, message, details = null) {
     if (diag && typeof diag.logEvent === 'function') {
         try {
@@ -163,10 +170,12 @@ function initAutoUpdater(options = {}) {
                 Promise.resolve(updaterInstance.downloadUpdate()).catch((err) => {
                     const msg = err && err.message ? err.message : String(err || 'Download failed');
                     logUpdaterEvent(diag, 'error', `Delta update download failed: ${msg}`, { error: msg });
+                    sendUpdaterEvent('update-error', { message: msg });
                 });
             } catch (err) {
                 const msg = err && err.message ? err.message : String(err || 'Download failed');
                 logUpdaterEvent(diag, 'error', `Delta update download failed: ${msg}`, { error: msg });
+                sendUpdaterEvent('update-error', { message: msg });
             }
         }
     });
@@ -174,12 +183,14 @@ function initAutoUpdater(options = {}) {
     updaterInstance.on('download-progress', (progressObj) => {
         const diag = resolveDiagnostics();
         const percent = Math.round((Number(progressObj && progressObj.percent) || 0) * 10) / 10;
-        logUpdaterEvent(diag, 'info', `Update download progress: ${percent}%`, {
+        const progressPayload = {
             percent,
             transferred: (progressObj && progressObj.transferred) || 0,
             total: (progressObj && progressObj.total) || 0,
             bytesPerSecond: (progressObj && progressObj.bytesPerSecond) || 0
-        });
+        };
+        logUpdaterEvent(diag, 'info', `Update download progress: ${percent}%`, progressPayload);
+        sendUpdaterEvent('update-download-progress', progressPayload);
     });
 
     updaterInstance.on('update-downloaded', (info) => {
@@ -188,23 +199,21 @@ function initAutoUpdater(options = {}) {
 
         logUpdaterEvent(diag, 'info', `Update downloaded and ready to install: ${version || 'unknown'}`, { version });
 
-        const win = resolveMainWindow();
-        if (win && (typeof win.isDestroyed !== 'function' || !win.isDestroyed()) && win.webContents && typeof win.webContents.send === 'function') {
-            win.webContents.send('update-downloaded', {
-                ...(info && typeof info === 'object' ? info : {}),
-                version,
-                latestVersion: version,
-                releaseName: (info && info.releaseName) || version,
-                releaseNotes: (info && info.releaseNotes) || '',
-                downloadedAt: Date.now()
-            });
-        }
+        sendUpdaterEvent('update-downloaded', {
+            ...(info && typeof info === 'object' ? info : {}),
+            version,
+            latestVersion: version,
+            releaseName: (info && info.releaseName) || version,
+            releaseNotes: (info && info.releaseNotes) || '',
+            downloadedAt: Date.now()
+        });
     });
 
     updaterInstance.on('error', (err) => {
         const diag = resolveDiagnostics();
         const message = err && err.message ? err.message : String(err || 'Unknown updater error');
         logUpdaterEvent(diag, 'error', `Updater error: ${message}`, { error: message });
+        sendUpdaterEvent('update-error', { message });
     });
 
     return updaterInstance;

@@ -70,7 +70,7 @@ Pre-built standalone binaries and packages are compiled and published for Linux,
 | **Linux** | tar.gz | x64 | [mise-browser-1.16.1.tar.gz](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/mise-browser-1.16.1.tar.gz) | Standalone tarball archive |
 | **macOS** | DMG | Apple Silicon (arm64) | [Mise.Browser-1.16.1-arm64.dmg](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/Mise.Browser-1.16.1-arm64.dmg) | Drag and drop installer |
 | **macOS** | ZIP | Apple Silicon (arm64) | [Mise.Browser-1.16.1-arm64-mac.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/Mise.Browser-1.16.1-arm64-mac.zip) | Standalone application bundle |
-| **Windows** | Setup EXE | x64 | [Mise.Browser.Setup.1.16.1.exe](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/Mise.Browser.Setup.1.16.1.exe) | NSIS desktop installer |
+| **Windows** | Setup EXE | x64 | [Mise-Browser-Setup-1.16.1.exe](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/Mise-Browser-Setup-1.16.1.exe) | NSIS desktop installer |
 | **Windows** | Portable ZIP | x64 | [Mise.Browser-1.16.1-win.zip](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/Mise.Browser-1.16.1-win.zip) | Extract and run without installation |
 | **Integrity** | Checksums | All | [SHA256SUMS.txt](https://github.com/Rakosn1cek/Mise-browser/releases/download/v1.16.1/SHA256SUMS.txt) | Cryptographic SHA-256 hash list |
 

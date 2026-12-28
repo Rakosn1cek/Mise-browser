@@ -60,8 +60,8 @@ if (fs.existsSync(readmePath)) {
         `/download/v${version}/Mise.Browser-${version}-arm64-mac.zip`
     );
     readme = readme.replace(
-        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser\.Setup\.[0-9a-zA-Z.-]+\.exe/g,
-        `/download/v${version}/Mise.Browser.Setup.${version}.exe`
+        /\/download\/v[0-9a-zA-Z.-]+\/(?:Mise\.Browser\.Setup\.|Mise-Browser-Setup-)[0-9a-zA-Z.-]+\.exe/g,
+        `/download/v${version}/Mise-Browser-Setup-${version}.exe`
     );
     readme = readme.replace(
         /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+-win\.zip/g,
@@ -90,8 +90,8 @@ if (fs.existsSync(readmePath)) {
         `[Mise.Browser-${version}-arm64-mac.zip]`
     );
     readme = readme.replace(
-        /\[Mise\.Browser\.Setup\.[0-9a-zA-Z.-]+\.exe\]/g,
-        `[Mise.Browser.Setup.${version}.exe]`
+        /\[(?:Mise\.Browser\.Setup\.|Mise-Browser-Setup-)[0-9a-zA-Z.-]+\.exe\]/g,
+        `[Mise-Browser-Setup-${version}.exe]`
     );
     readme = readme.replace(
         /\[Mise\.Browser-[0-9a-zA-Z.-]+-win\.zip\]/g,
@@ -165,8 +165,8 @@ if (fs.existsSync(docsDownloadsPath)) {
         `/download/v${version}/mise-browser-${version}.tar.gz`
     );
     downloadsMd = downloadsMd.replace(
-        /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser\.Setup\.[0-9a-zA-Z.-]+\.exe/g,
-        `/download/v${version}/Mise.Browser.Setup.${version}.exe`
+        /\/download\/v[0-9a-zA-Z.-]+\/(?:Mise\.Browser\.Setup\.|Mise-Browser-Setup-)[0-9a-zA-Z.-]+\.exe/g,
+        `/download/v${version}/Mise-Browser-Setup-${version}.exe`
     );
     downloadsMd = downloadsMd.replace(
         /\/download\/v[0-9a-zA-Z.-]+\/Mise\.Browser-[0-9a-zA-Z.-]+-win\.zip/g,
@@ -193,8 +193,8 @@ if (fs.existsSync(docsDownloadsPath)) {
         `/download/v${version}/SHA256SUMS.txt`
     );
     downloadsMd = downloadsMd.replace(
-        /Mise\.Browser\.Setup\.[0-9a-zA-Z.-]+\.exe/g,
-        `Mise.Browser.Setup.${version}.exe`
+        /(?:Mise\.Browser\.Setup\.|Mise-Browser-Setup-)[0-9a-zA-Z.-]+\.exe/g,
+        `Mise-Browser-Setup-${version}.exe`
     );
     downloadsMd = downloadsMd.replace(
         /Mise\.Browser-[0-9a-zA-Z.-]+-win\.zip/g,

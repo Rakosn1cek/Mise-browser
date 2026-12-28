@@ -451,6 +451,62 @@ export async function initializeBrowser() {
         });
     }
 
+    if (window.miseAPI && typeof window.miseAPI.onUpdateDownloadProgress === 'function') {
+        window.miseAPI.onUpdateDownloadProgress((progress) => {
+            const banner = document.getElementById('UpdateNotificationBanner');
+            const textEl = document.getElementById('UpdateNotificationText');
+            if (banner && textEl) {
+                const pct = Math.round(Number(progress?.percent) || 0);
+                textEl.textContent = `Downloading Mise update in background (${pct}%)...`;
+                banner.style.display = 'flex';
+            }
+        });
+    }
+
+    if (window.miseAPI && typeof window.miseAPI.onUpdateDownloaded === 'function') {
+        window.miseAPI.onUpdateDownloaded((info) => {
+            const versionLabel = info?.version ? `v${info.version} ` : '';
+            const banner = document.getElementById('UpdateNotificationBanner');
+            const textEl = document.getElementById('UpdateNotificationText');
+            const actionBtn = document.getElementById('UpdateActionBtn');
+            if (banner && textEl) {
+                textEl.textContent = `Mise ${versionLabel}is downloaded and ready to install.`;
+                banner.style.display = 'flex';
+                if (actionBtn) {
+                    actionBtn.style.display = 'inline-block';
+                    actionBtn.textContent = 'Restart to Update';
+                    actionBtn.onclick = () => {
+                        if (window.miseAPI?.quitAndInstall) window.miseAPI.quitAndInstall();
+                    };
+                }
+            }
+            const sidebarIndicator = document.getElementById('update-indicator-btn');
+            if (sidebarIndicator) {
+                sidebarIndicator.style.display = 'inline-flex';
+                sidebarIndicator.title = `Mise ${info?.version || ''} ready to install. Click to restart.`;
+                sidebarIndicator.onclick = () => {
+                    if (window.miseAPI?.quitAndInstall) window.miseAPI.quitAndInstall();
+                };
+            }
+        });
+    }
+
+    if (window.miseAPI && typeof window.miseAPI.onUpdateError === 'function') {
+        window.miseAPI.onUpdateError((err) => {
+            const banner = document.getElementById('UpdateNotificationBanner');
+            const textEl = document.getElementById('UpdateNotificationText');
+            const actionBtn = document.getElementById('UpdateActionBtn');
+            if (banner && textEl) {
+                textEl.textContent = `Background update failed: ${err?.message || 'Download error'}. Use Download Release to update manually.`;
+                banner.style.display = 'flex';
+                if (actionBtn) {
+                    actionBtn.style.display = 'inline-block';
+                    actionBtn.textContent = 'Download Release';
+                }
+            }
+        });
+    }
+
     if (window.miseAPI && typeof window.miseAPI.onSentinelClipboardWarning === 'function') {
         window.miseAPI.onSentinelClipboardWarning((payload) => {
             if (!payload || !payload.report) return;

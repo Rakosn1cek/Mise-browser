@@ -86,7 +86,7 @@ For desktop launcher integration, move the AppImage into `~/Applications/` or re
 
 ### Windows (Setup Installer & Portable ZIP)
 
-1. Download either release artefact (`Mise.Browser.Setup.<version>.exe` for the NSIS Setup installer or `Mise.Browser-<version>-win.zip` for the standalone extract-and-run archive from GitHub Releases).
+1. Download either release artefact (`Mise-Browser-Setup-<version>.exe` for the NSIS Setup installer or `Mise.Browser-<version>-win.zip` for the standalone extract-and-run archive from GitHub Releases).
 2. **First-Launch Note**: Windows SmartScreen may present a *"Windows protected your PC"* banner on freshly released binaries. Click **More info** followed by **Run anyway**.
 
 ---
@@ -115,7 +115,7 @@ Mise includes an integrated background delta update subsystem powered by `electr
 - **Package Manager & Source Installs**:
   - **Arch Linux (AUR)**: Update alongside system packages (`yay -Syu` or `paru`).
   - **NixOS / Nix Flakes**: Run `nix flake update mise-browser` and rebuild your system or profile.
-  - **Linux AppImage / macOS / Windows**: Automatic in-app background delta updates handle upgrades automatically once installed; standalone installers remain available on GitHub Releases.
+  - **Linux AppImage / macOS / Windows**: Automatic in-app background delta updates handle upgrades automatically once installed (on Windows, auto-updates apply to NSIS Setup installations; portable `.zip` builds update manually); standalone installers remain available on GitHub Releases.
   - **Source Installs**: Unpackaged source builds bypass live downloads cleanly and update via `git pull && npm install` in your repository folder.
 
 ---
