@@ -1,0 +1,40 @@
+{
+  "v": 1,
+  "description": "Cross-platform Mise Mobile sync crypto test vector (X25519 + HKDF-SHA256 + AES-256-GCM)",
+  "hkdfInfo": "mise-mobile-sync-v1",
+  "alicePrivateKeyBase64": "dwdtCnMYpX08FsFyUbJmRd9ML4frwJkqsXf7pR25LCo=",
+  "alicePublicKeyBase64": "hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=",
+  "bobPrivateKeyBase64": "XasIfmJKikt54X+Lg4AO5m87sSkmGLb9HC+LJ/+I4Os=",
+  "bobPublicKeyBase64": "3p7bfXt9wbTTW2HC7OQ1Nz+DQ8hbeGdNrfx+FG+IK08=",
+  "saltBase64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "sharedKeyBase64": "/lKJfqr3CjcFST+EPpCb9O3Lswbc9XFTvag7Ar3c+WI=",
+  "deviceId": "pixel-9-pro",
+  "timestamp": 1766700000000,
+  "nonceBase64": "AQIDBAUGBwgJCgsM",
+  "aadUtf8": "mise-sync-v1:pixel-9-pro:1766700000000",
+  "payload": {
+    "type": "sync",
+    "bookmarks": [
+      {
+        "url": "https://mise.example.org/",
+        "title": "Mise Browser",
+        "updatedAt": 1766700000000
+      }
+    ],
+    "notes": [
+      {
+        "filename": "Quick Notes.md",
+        "content": "# Hello Mise\n",
+        "mtimeMs": 1766700000000
+      }
+    ]
+  },
+  "envelope": {
+    "v": 1,
+    "deviceId": "pixel-9-pro",
+    "timestamp": 1766700000000,
+    "nonce": "AQIDBAUGBwgJCgsM",
+    "ciphertext": "gFhed9GgZvYr4ArYrLdUiS6DJrSZxOFlWGtxhqPPDWuCH8rN4c9b1qatTxUvbYGB015lfEXS7z47Qv4ViILYW7ysS28yBdfb50mftERQoTFt9nT4rMJgEkK/dh50XNNe0vCfUfJjD7FsYZuNop/KDpHsAILPUptcH4hAibGBMaUGZoTEA66iz1W5j2bkPY2EYta1X2fGv/BEXu9eBP+Akp83oHnL4IUpeaOakSOCh+EFC8LFysP4lXj0/cxFfHZD8z1SW87n3iaCTFTxAQ==",
+    "tag": "R4l9tq254O1IvKxoxhJqfg=="
+  }
+}

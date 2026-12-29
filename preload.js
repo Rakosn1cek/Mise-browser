@@ -119,6 +119,11 @@ contextBridge.exposeInMainWorld('miseAPI', {
     saveKeybinds: (binds) => ipcRenderer.invoke('save-keybinds', binds),
     getActionMetadata: () => ipcRenderer.invoke('get-action-metadata'),
     reloadKeybinds: () => ipcRenderer.invoke('reload-keybinds'),
+    getVimKeybinds: () => ipcRenderer.invoke('get-vim-keybinds'),
+    getDefaultVimKeybinds: () => ipcRenderer.invoke('get-default-vim-keybinds'),
+    getVimActionMetadata: () => ipcRenderer.invoke('get-vim-action-metadata'),
+    saveVimKeybinds: (binds) => ipcRenderer.invoke('save-vim-keybinds', binds),
+    resetVimKeybinds: () => ipcRenderer.invoke('reset-vim-keybinds'),
     setKeybindCaptureActive: (active) => ipcRenderer.send('set-keybind-capture-active', Boolean(active)),
     getWorkspacePartition: (name) => ipcRenderer.invoke('get-workspace-partition', name),
     flushSessionStore: async (context) => {
@@ -145,13 +150,22 @@ contextBridge.exposeInMainWorld('miseAPI', {
     revealDownload: (filePath) => ipcRenderer.invoke('reveal-download', filePath),
     getActiveDownloads: () => ipcRenderer.invoke('get-active-downloads'),
     getAppVersion: () => ipcRenderer.invoke('get-app-version'),
-    getUserContentForUrl: (url) => ipcRenderer.invoke('get-user-content-for-url', url),
-    getUserStylesForUrl: (url) => ipcRenderer.invoke('get-user-styles-for-url', url),
+    getUserContentForUrl: (url, workspace) => ipcRenderer.invoke('get-user-content-for-url', url, workspace),
+    getUserStylesForUrl: (url, workspace) => ipcRenderer.invoke('get-user-styles-for-url', url, workspace),
     reloadUserContent: () => ipcRenderer.invoke('reload-user-content'),
     openUserScriptsDir: () => ipcRenderer.invoke('open-user-scripts-dir'),
     openUserStylesDir: () => ipcRenderer.invoke('open-user-styles-dir'),
     openUserScriptStorageDir: () => ipcRenderer.invoke('open-user-script-storage-dir'),
-    getUserContentSummary: () => ipcRenderer.invoke('get-user-content-summary'),
+    getUserContentSummary: (url, workspace) => ipcRenderer.invoke('get-user-content-summary', url, workspace),
+    setUserContentEnabled: (kind, filename, enabled) => ipcRenderer.invoke('set-user-content-enabled', { kind, filename, enabled }),
+    setUserContentWorkspaceOverride: (workspace, kind, filename, enabled) => ipcRenderer.invoke('set-user-content-workspace-override', { workspace, kind, filename, enabled }),
+    checkUserScriptUpdate: (filename) => ipcRenderer.invoke('check-user-script-update', filename),
+    deleteUserContentItem: (kind, filename) => ipcRenderer.invoke('delete-user-content-item', { kind, filename }),
+    openUserContentFile: (kind, filename) => ipcRenderer.invoke('open-user-content-file', { kind, filename }),
+    getUserContentStarter: (kind) => ipcRenderer.invoke('get-user-content-starter', kind),
+    prepareUserContentReview: (payload) => ipcRenderer.invoke('prepare-user-content-review', payload),
+    installUserContent: (payload) => ipcRenderer.invoke('install-user-content', payload),
+    importUserContentFile: (kind) => ipcRenderer.invoke('import-user-content-file', { kind }),
     compactMemory: () => ipcRenderer.invoke('compact-memory'),
     checkForUpdates: (manual) => ipcRenderer.invoke('check-for-updates', manual),
     quitAndInstall: () => ipcRenderer.invoke('quit-and-install'),
@@ -161,15 +175,30 @@ contextBridge.exposeInMainWorld('miseAPI', {
         ipcRenderer.on('update-available', handler);
         return () => ipcRenderer.removeListener('update-available', handler);
     },
+    onUpdateDownloadProgress: (callback) => {
+        const handler = (event, progress) => callback(progress);
+        ipcRenderer.on('update-download-progress', handler);
+        return () => ipcRenderer.removeListener('update-download-progress', handler);
+    },
     onUpdateDownloaded: (callback) => {
         const handler = (event, info) => callback(info);
         ipcRenderer.on('update-downloaded', handler);
         return () => ipcRenderer.removeListener('update-downloaded', handler);
     },
+    onUpdateError: (callback) => {
+        const handler = (event, err) => callback(err);
+        ipcRenderer.on('update-error', handler);
+        return () => ipcRenderer.removeListener('update-error', handler);
+    },
     onUserContentUpdated: (callback) => {
         const handler = (event, kind) => callback(kind);
         ipcRenderer.on('user-content-updated', handler);
         return () => ipcRenderer.removeListener('user-content-updated', handler);
+    },
+    onUserContentInstallPrompt: (callback) => {
+        const handler = (event, review) => callback(review);
+        ipcRenderer.on('user-content-install-prompt', handler);
+        return () => ipcRenderer.removeListener('user-content-install-prompt', handler);
     },
     getSystemDiagnostics: (sessionStats) => ipcRenderer.invoke('get-system-diagnostics', sessionStats),
     clearDiagnosticsLogs: () => ipcRenderer.invoke('clear-diagnostics-logs'),
@@ -247,6 +276,20 @@ contextBridge.exposeInMainWorld('miseAPI', {
     onSentinelDownloadScan: (callback) => ipcRenderer.on('sentinel-download-scan', (_event, data) => callback(data)),
     onSentinelClipboardWarning: (callback) => ipcRenderer.on('sentinel-clipboard-warning', (_event, data) => callback(data)),
     onSentinelOpenBlocked: (callback) => ipcRenderer.on('sentinel-open-blocked', (_event, data) => callback(data)),
-    onSentinelStatusUpdated: (callback) => ipcRenderer.on('sentinel-status-updated', (_event, data) => callback(data))
+    onSentinelStatusUpdated: (callback) => ipcRenderer.on('sentinel-status-updated', (_event, data) => callback(data)),
+    mobileSyncGetStatus: () => ipcRenderer.invoke('mobile-sync:get-status'),
+    mobileSyncSetEnabled: (enabled) => ipcRenderer.invoke('mobile-sync:set-enabled', enabled),
+    mobileSyncStartPairing: () => ipcRenderer.invoke('mobile-sync:start-pairing'),
+    mobileSyncCancelPairing: () => ipcRenderer.invoke('mobile-sync:cancel-pairing'),
+    mobileSyncListPeers: () => ipcRenderer.invoke('mobile-sync:list-peers'),
+    mobileSyncRenamePeer: (deviceId, name) => ipcRenderer.invoke('mobile-sync:rename-peer', { deviceId, name }),
+    mobileSyncRevokePeer: (deviceId) => ipcRenderer.invoke('mobile-sync:revoke-peer', { deviceId }),
+    resolveProxyUrl: (payload) => ipcRenderer.invoke('resolve-proxy-url', payload),
+    getActiveProxyStatus: (partition) => ipcRenderer.invoke('get-active-proxy-status', partition),
+    onMobileSyncInbox: (callback) => {
+        const handler = (_event, data) => callback(data);
+        ipcRenderer.on('mobile-sync-inbox', handler);
+        return () => ipcRenderer.removeListener('mobile-sync-inbox', handler);
+    }
 });
 

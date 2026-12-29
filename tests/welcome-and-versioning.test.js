@@ -70,12 +70,11 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
     const commandCatalogPath = path.join(rootDir, 'modules', 'overlays', 'commands', 'systemCommands.js');
     const cpContent = fs.readFileSync(commandCatalogPath, 'utf8');
 
-    assert(cpContent.includes("id: 'show-welcome'"), 'Command Palette must register show-welcome command');
-    assert(cpContent.includes("title: 'Show Welcome & Quick Start Guide'"), 'show-welcome must have human readable title');
-    assert(cpContent.includes("id: 'submit-feedback-or-report-bug'"), 'Command Palette must register submit-feedback-or-report-bug command');
-    assert(cpContent.includes("id: 'contact-developer-email'"), 'Command Palette must register contact-developer-email command');
-    assert(cpContent.includes("id: 'open-matrix-community'"), 'Command Palette must register open-matrix-community command');
-    assert(cpContent.includes("id: 'open-github-discussions'"), 'Command Palette must register open-github-discussions command');
+    assert(!cpContent.includes("id: 'show-welcome'"), 'Command Palette must omit consolidated show-welcome command');
+    assert(!cpContent.includes("id: 'submit-feedback-or-report-bug'"), 'Command Palette must omit consolidated submit-feedback-or-report-bug command');
+    assert(!cpContent.includes("id: 'contact-developer-email'"), 'Command Palette must omit consolidated contact-developer-email command');
+    assert(!cpContent.includes("id: 'open-matrix-community'"), 'Command Palette must omit consolidated open-matrix-community command');
+    assert(!cpContent.includes("id: 'open-github-discussions'"), 'Command Palette must omit consolidated open-github-discussions command');
 
     const whatsNewPath = path.join(rootDir, 'assets', 'whats-new.html');
     const whatsNewContent = fs.readFileSync(whatsNewPath, 'utf8');

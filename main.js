@@ -1,4 +1,4 @@
-const { app, ipcMain, session, nativeTheme, Notification, shell } = require('electron');
+const { app, ipcMain, session, nativeTheme, Notification, shell, webContents } = require('electron');
 
 // Single instance lock to prevent duplicate windows when opening external links
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -34,16 +34,13 @@ const preferencesLock = require('./main/preferencesLock');
     const { installIpcGuard, GUEST_CHANNELS } = require('./main/ipcGuard');
     const { PRIVATE_PARTITION, isPrivateSession, registerPrivateSession } = require('./main/sessionUtils');
 
-    let dohResolverModule = null;
+    let dohResolverModule, threatShieldModule, threatReputationModule, certInspectorModule, sentinelModule, proxyManagerModule;
     const getDohResolver = () => (dohResolverModule ??= require('./main/dohResolver'));
-    let threatShieldModule = null;
     const getThreatShield = () => (threatShieldModule ??= require('./main/threatShield')).threatShield;
-    let threatReputationModule = null;
     const getThreatReputation = () => (threatReputationModule ??= require('./main/threatReputation')).threatReputation;
-    let certInspectorModule = null;
     const getCertificateInspector = () => (certInspectorModule ??= require('./main/certificateInspector'));
-    let sentinelModule = null;
     const getSentinel = () => (sentinelModule ??= require('./main/sentinel/index'));
+    const getProxyManager = () => (proxyManagerModule ??= require('./main/proxyManager'));
 
     installIpcGuard(ipcMain, {
         getMainWindow,
@@ -181,34 +178,25 @@ const preferencesLock = require('./main/preferencesLock');
         return `persist:${clean || 'default'}`;
     }
 
+    function resolvePartitionSession(part) {
+        if (!security.isValidPartitionName(part)) throw new Error('Invalid partition');
+        const sess = session.fromPartition(part);
+        getProxyManager().trackSessionPartition(sess, part);
+        return part === PRIVATE_PARTITION ? registerPrivateSession(sess) : sess;
+    }
+
     function getSessionForContext(context) {
-        if (typeof context === 'string') {
-            if (!security.isValidPartitionName(context)) {
-                throw new Error('Invalid partition');
-            }
-            const sess = session.fromPartition(context);
-            return context === PRIVATE_PARTITION ? registerPrivateSession(sess) : sess;
-        }
+        if (typeof context === 'string') return resolvePartitionSession(context);
         if (context && typeof context === 'object' && !Array.isArray(context)) {
-            if (context.isPrivate) return registerPrivateSession(session.fromPartition(PRIVATE_PARTITION));
-            if (context.partition !== undefined && context.partition !== null) {
-                if (!security.isValidPartitionName(context.partition)) {
-                    throw new Error('Invalid partition');
-                }
-                const sess = session.fromPartition(context.partition);
-                return context.partition === PRIVATE_PARTITION ? registerPrivateSession(sess) : sess;
-            }
-            if (context.workspace !== undefined && context.workspace !== null) {
-                const part = getWorkspacePartition(context.workspace);
-                if (!security.isValidPartitionName(part)) {
-                    throw new Error('Invalid partition');
-                }
-                const sess = session.fromPartition(part);
-                return part === PRIVATE_PARTITION ? registerPrivateSession(sess) : sess;
-            }
+            if (context.isPrivate) return resolvePartitionSession(PRIVATE_PARTITION);
+            if (context.partition !== undefined && context.partition !== null) return resolvePartitionSession(context.partition);
+            if (context.workspace !== undefined && context.workspace !== null) return resolvePartitionSession(getWorkspacePartition(context.workspace));
         }
-        if (context === true) return registerPrivateSession(session.fromPartition(PRIVATE_PARTITION));
-        if (context === undefined || context === null) return session.defaultSession;
+        if (context === true) return resolvePartitionSession(PRIVATE_PARTITION);
+        if (context === undefined || context === null) {
+            getProxyManager().trackSessionPartition(session.defaultSession, 'default');
+            return session.defaultSession;
+        }
         throw new Error('Invalid partition');
     }
 
@@ -222,13 +210,15 @@ const preferencesLock = require('./main/preferencesLock');
 
     function applyWebRTCPolicyToAllSessions(policy) {
         for (const sess of activeSessions) {
-            security.applyWebRTCPolicy(sess, policy);
+            const proxied = Boolean(proxyManagerModule && proxyManagerModule.isSessionProxied(sess));
+            security.applyWebRTCPolicy(sess, policy, { forceProxySafe: proxied });
         }
     }
 
-    function configureAndHardenSession(targetSession) {
+    function configureAndHardenSession(targetSession, partitionName = null) {
         if (!targetSession) return;
         activeSessions.add(targetSession);
+        if (partitionName) getProxyManager().trackSessionPartition(targetSession, partitionName);
         if (configuredSessions.has(targetSession)) return;
         configuredSessions.add(targetSession);
 
@@ -239,6 +229,12 @@ const preferencesLock = require('./main/preferencesLock');
             cfg.webrtc_policy || 'default_public_interface_only',
             cfg.filter_lists
         );
+        getProxyManager().applyProxyToSession(
+            targetSession,
+            cfg.proxy_settings,
+            cfg.webrtc_policy || 'default_public_interface_only',
+            { partitionName }
+        ).catch(() => {});
         permissions.configureSessionPermissions(targetSession, {
             getMainWindow,
             areNotificationsEnabled: () => globalNotificationsEnabled
@@ -312,7 +308,6 @@ const preferencesLock = require('./main/preferencesLock');
         } catch (err) {
             return false;
         }
-        return false;
     });
 
     ipcMain.handle('clear-active-cache', async (event, context) => {
@@ -411,7 +406,12 @@ const preferencesLock = require('./main/preferencesLock');
         onWebRTCPolicyChange: applyWebRTCPolicyToAllSessions,
         onDoHChange: (provider, customUrl) => getDohResolver().applyDoHConfiguration(app, provider, customUrl),
         onFilterListsChange: (lists) => security.reloadAdblocker(lists, Array.from(activeSessions)),
-        onGlobalNotificationsChange: (enabled) => { globalNotificationsEnabled = Boolean(enabled); }
+        onGlobalNotificationsChange: (enabled) => { globalNotificationsEnabled = Boolean(enabled); },
+        onProxySettingsChange: (proxySettings) => getProxyManager().applyProxyToAllSessions(
+            activeSessions,
+            proxySettings,
+            loadBrowserConfig().webrtc_policy || 'default_public_interface_only'
+        ).catch(() => {})
     });
 
     ipcMain.handle('get-filter-lists-status', async () => security.getFilterStatus());
@@ -430,7 +430,8 @@ const preferencesLock = require('./main/preferencesLock');
         areNotificationsEnabled: () => globalNotificationsEnabled,
         getSessionForContext,
         readCurrentSession,
-        getSentinel
+        getSentinel,
+        getProxyManager
     });
 
     // Register session persistence and crash recovery IPC channels
@@ -443,7 +444,12 @@ const preferencesLock = require('./main/preferencesLock');
     ipcMain.handle('get-default-keybinds', async () => keybinds.getDefaultKeybinds());
     ipcMain.handle('save-keybinds', async (event, binds) => keybinds.saveKeybinds(CONFIG_DIR, binds));
     ipcMain.handle('get-action-metadata', async () => keybinds.getActionMetadata());
-    ipcMain.handle('reload-keybinds', async () => keybinds.initializeKeybinds(CONFIG_DIR));
+    ipcMain.handle('reload-keybinds', async () => {
+        const reloaded = keybinds.initializeKeybinds(CONFIG_DIR);
+        keybinds.broadcastVimKeybindsToGuests(webContents);
+        return reloaded;
+    });
+    keybinds.registerVimKeybindIpc(ipcMain, CONFIG_DIR, webContents);
 
     ipcMain.handle('get-system-diagnostics', async (event, sessionStats) => {
         return diagnostics.gatherSystemDiagnostics(sessionStats);

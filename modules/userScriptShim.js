@@ -13,10 +13,16 @@ export function buildUserScriptWrapper(item, appVersion = '') {
         initialStorage && typeof initialStorage === 'object' ? Object.entries(initialStorage) : []
     );
     const metaJson = JSON.stringify(meta);
+    const resourcesJson = JSON.stringify(
+        item.pinnedResources && typeof item.pinnedResources === 'object' ? item.pinnedResources : {}
+    );
     const appVersionJson = JSON.stringify(appVersion || '1.0.0');
     const sourceUrlName = encodeURIComponent((item.name || scriptId).replace(/\s+/g, '_'));
+    const pinnedRequiresCode = Array.isArray(item.pinnedRequires) && item.pinnedRequires.length > 0
+        ? item.pinnedRequires.join('\n;\n') + '\n'
+        : '';
 
-    return `(function(__gm_token__, __gm_script_id__, __gm_initial_entries__, __gm_meta__, __gm_version__) {
+    return `(function(__gm_token__, __gm_script_id__, __gm_initial_entries__, __gm_meta__, __gm_resources__, __gm_version__) {
     'use strict';
 
     var __gm_bridge = window.__miseGMBridge;
@@ -288,17 +294,55 @@ export function buildUserScriptWrapper(item, appVersion = '') {
         return style;
     };
 
+    var __gm_menu_key = Symbol.for('__miseMenuCommands__');
+    var __gm_menu_registry = null;
+    try { __gm_menu_registry = window[__gm_menu_key]; } catch (_) {}
+    if (!__gm_menu_registry || !(__gm_menu_registry instanceof Map)) {
+        __gm_menu_registry = new Map();
+        try {
+            Object.defineProperty(window, __gm_menu_key, {
+                value: __gm_menu_registry,
+                writable: false,
+                configurable: true,
+                enumerable: false
+            });
+        } catch (_) {}
+    }
+
     var __gm_menu_commands = new Map();
     var __gm_menu_id = 1;
 
     var GM_registerMenuCommand = function(caption, onClick, accessKey) {
         var id = __gm_menu_id++;
+        var key = __gm_script_id__ + ':' + id;
         __gm_menu_commands.set(id, { caption: caption, onClick: onClick, accessKey: accessKey });
+        if (typeof onClick === 'function') {
+            __gm_menu_registry.set(key, onClick);
+        }
+        if (__gm_bridge && typeof __gm_bridge.registerMenuCommand === 'function') {
+            try { __gm_bridge.registerMenuCommand(__gm_token__, __gm_script_id__, id, String(caption || ''), String(accessKey || '')); } catch (_) {}
+        }
         return id;
     };
 
     var GM_unregisterMenuCommand = function(id) {
         __gm_menu_commands.delete(id);
+        __gm_menu_registry.delete(__gm_script_id__ + ':' + id);
+        if (__gm_bridge && typeof __gm_bridge.unregisterMenuCommand === 'function') {
+            try { __gm_bridge.unregisterMenuCommand(__gm_token__, __gm_script_id__, id); } catch (_) {}
+        }
+    };
+
+    var GM_getResourceText = function(name) {
+        var key = String(name || '');
+        var entry = __gm_resources__ && Object.prototype.hasOwnProperty.call(__gm_resources__, key) ? __gm_resources__[key] : null;
+        return entry && typeof entry.text === 'string' ? entry.text : '';
+    };
+
+    var GM_getResourceURL = function(name) {
+        var key = String(name || '');
+        var entry = __gm_resources__ && Object.prototype.hasOwnProperty.call(__gm_resources__, key) ? __gm_resources__[key] : null;
+        return entry && typeof entry.dataUrl === 'string' ? entry.dataUrl : '';
     };
 
     var GM_setClipboard = function(data) {
@@ -386,6 +430,9 @@ export function buildUserScriptWrapper(item, appVersion = '') {
         },
         addStyle: function(css) { return Promise.resolve(GM_addStyle(css)); },
         registerMenuCommand: function(caption, onClick, accessKey) { return Promise.resolve(GM_registerMenuCommand(caption, onClick, accessKey)); },
+        unregisterMenuCommand: function(id) { GM_unregisterMenuCommand(id); return Promise.resolve(); },
+        getResourceText: function(name) { return Promise.resolve(GM_getResourceText(name)); },
+        getResourceUrl: function(name) { return Promise.resolve(GM_getResourceURL(name)); },
         setClipboard: function(data, info) { return Promise.resolve(GM_setClipboard(data, info)); },
         openInTab: function(url, options) { return Promise.resolve(GM_openInTab(url, options)); },
         notification: function(options) { return Promise.resolve(GM_notification(options)); }
@@ -393,11 +440,11 @@ export function buildUserScriptWrapper(item, appVersion = '') {
 
     try {
         (function() {
-${item.code}
+${pinnedRequiresCode}${item.code}
         }).call(window);
     } catch (err) {
         console.error('[Mise UserScript: ' + (__gm_meta__.name || __gm_script_id__) + ']', err);
     }
-})(${tokenJson}, ${scriptIdJson}, ${storageEntriesJson}, ${metaJson}, ${appVersionJson});
+})(${tokenJson}, ${scriptIdJson}, ${storageEntriesJson}, ${metaJson}, ${resourcesJson}, ${appVersionJson});
 //# sourceURL=mise-userscript://${sourceUrlName}.user.js`;
 }

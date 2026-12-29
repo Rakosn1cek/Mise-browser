@@ -9,6 +9,7 @@ import {
     getCommandShortcut, formatShortcutBadges, recordRecentCommand, getRecentCommands
 } from './commandCatalog.js';
 import { togglePreferencesView, returnFocusToWebview, isVisibleControl } from './preferences.js';
+import { getActiveTabUserScriptCommands } from './userContentManager.js';
 
 export { normalizeEmailHandler, buildEmailComposeUrl, launchEmailComposer } from '../emailHandler.js';
 export {
@@ -110,7 +111,7 @@ export function filterPaletteCommands(filterText) {
 
     listContainer.innerHTML = '';
 
-    const visibleCommands = COMMAND_DEFINITIONS.filter(cmd => typeof cmd.isVisible !== 'function' || cmd.isVisible());
+    const visibleCommands = [...COMMAND_DEFINITIONS, ...getActiveTabUserScriptCommands()].filter(cmd => typeof cmd.isVisible !== 'function' || cmd.isVisible());
     const candidateCommands = activeCategoryFilter === 'all'
         ? visibleCommands
         : visibleCommands.filter(cmd => cmd.category === activeCategoryFilter);

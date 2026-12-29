@@ -4,7 +4,6 @@
 import { state } from '../../state.js';
 import { getActiveWebview } from '../../utils.js';
 import { spawnNewBlankTab, handleTabRemoval, restoreLastClosedTab, hibernateInactiveTabs, wakeAllTabsInWorkspace } from '../../webview.js';
-import { returnFocusToWebview } from '../preferences.js';
 
 export const NAVIGATION_COMMANDS = [
     // Tabs & Navigation
@@ -59,17 +58,6 @@ export const NAVIGATION_COMMANDS = [
         shortcut: 'Ctrl+/',
         keywords: ['status', 'mode', 'bar', 'footer', 'url preview', 'toggle', 'bottom'],
         action: () => window.toggleStatusBar && window.toggleStatusBar()
-    },
-    {
-        id: 'cycle-address-bar-placement',
-        title: 'Cycle Address Bar Placement',
-        desc: 'Move the URL / address bar between Bottom (Status Bar), Top, and Sidebar',
-        details: 'Rotates the address bar placement across the bottom status bar, the top of the viewport, and the vertical sidebar without affecting status bar visibility.',
-        tip: 'You can also choose your preferred placement under Preferences -> Appearance & Visual Theme.',
-        category: 'Tabs & Navigation',
-        icon: 'fa-solid fa-arrows-up-down-left-right',
-        keywords: ['address', 'url', 'omnibar', 'bar', 'position', 'placement', 'top', 'bottom', 'sidebar', 'move'],
-        action: () => window.cycleAddressBarPosition && window.cycleAddressBarPosition()
     },
     {
         id: 'zoom-in',
@@ -150,32 +138,6 @@ export const NAVIGATION_COMMANDS = [
         action: () => window.toggleInPageSearch && window.toggleInPageSearch()
     },
     {
-        id: 'find-next',
-        title: 'Find Next Match',
-        desc: 'Jump forward to the next in-page search match',
-        details: 'Navigates to the next occurrence of the active search query on the current page.',
-        tip: 'Press n in normal mode or Enter in the find bar to jump to the next match.',
-        category: 'Tabs & Navigation',
-        icon: 'fa-solid fa-chevron-down',
-        actionId: 'find-next',
-        shortcut: ['n'],
-        keywords: ['find', 'next', 'search', 'match', 'forward'],
-        action: () => window.findInPageNext && window.findInPageNext()
-    },
-    {
-        id: 'find-previous',
-        title: 'Find Previous Match',
-        desc: 'Jump backward to the previous in-page search match',
-        details: 'Navigates to the previous occurrence of the active search query on the current page.',
-        tip: 'Press N in normal mode or Shift+Enter in the find bar to jump to the previous match.',
-        category: 'Tabs & Navigation',
-        icon: 'fa-solid fa-chevron-up',
-        actionId: 'find-previous',
-        shortcut: ['N'],
-        keywords: ['find', 'previous', 'search', 'match', 'backward', 'prev'],
-        action: () => window.findInPagePrevious && window.findInPagePrevious()
-    },
-    {
         id: 'reload-active-tab',
         title: 'Reload Active Tab',
         desc: 'Refresh the current webpage document and user assets',
@@ -241,56 +203,6 @@ export const NAVIGATION_COMMANDS = [
         action: () => window.renameActiveTab && window.renameActiveTab()
     },
     {
-        id: 'reset-tab-name',
-        title: 'Reset Active Tab Name',
-        desc: 'Clear the custom name on the active tab and restore the webpage title',
-        details: 'Removes any custom sidebar label on the active tab so the live webpage title is shown again.',
-        tip: 'You can also clear the inline rename input to blank and press Enter.',
-        category: 'Tabs & Navigation',
-        icon: 'fa-solid fa-rotate-left',
-        keywords: ['reset', 'clear', 'restore', 'tab', 'title', 'name'],
-        action: () => window.resetActiveTabName && window.resetActiveTabName()
-    },
-    {
-        id: 'focus-sidebar',
-        title: 'Focus Sidebar Tab List',
-        desc: 'Move keyboard focus directly into vertical tabs list',
-        details: 'Shifts keyboard focus to the vertical tab sidebar, enabling arrow-key navigation, tab selection, and workspace switching.',
-        tip: 'Press s in NORMAL mode or Ctrl+Tab then Down arrow to browse tabs hands-free.',
-        category: 'Tabs & Navigation',
-        icon: 'fa-solid fa-bars',
-        actionId: 'focus-sidebar',
-        shortcut: 's',
-        keywords: ['sidebar', 'tabs', 'focus', 'list'],
-        action: () => (document.querySelector('#TabList li.selected') || document.querySelector('#TabList li'))?.focus()
-    },
-    {
-        id: 'focus-nav-buttons',
-        title: 'Focus Navigation Buttons',
-        desc: 'Cycle focus across Back, Forward, Sidebar, Split, and Menu buttons',
-        details: 'Places keyboard focus onto the primary toolbar buttons, allowing navigation using left and right arrow keys.',
-        tip: 'Press Ctrl+Tab to jump straight to the Back and Forward navigation cluster.',
-        category: 'Tabs & Navigation',
-        icon: 'fa-solid fa-arrow-right-arrow-left',
-        actionId: 'focus-nav-buttons',
-        shortcut: 'Ctrl+Tab',
-        keywords: ['buttons', 'back', 'forward', 'top', 'controls'],
-        action: () => (document.getElementById('back-btn') || document.getElementById('toggle-nav-btn'))?.focus()
-    },
-    {
-        id: 'focus-webview',
-        title: 'Focus Active Webview',
-        desc: 'Return keyboard and input focus to the active webpage',
-        details: 'Transfers OS input focus directly back into the guest webpage document, allowing uninterrupted typing and interaction.',
-        tip: 'Press Ctrl+W at any time to return focus from chrome overlays into the page.',
-        category: 'Tabs & Navigation',
-        icon: 'fa-solid fa-window-restore',
-        actionId: 'focus-webview',
-        shortcut: 'Ctrl+W',
-        keywords: ['focus', 'webview', 'page', 'content'],
-        action: () => returnFocusToWebview()
-    },
-    {
         id: 'toggle-sidebar-expansion',
         title: 'Toggle Sidebar (Expand / Collapse)',
         desc: 'Expand sidebar to show titles or collapse to thin icon strip',
@@ -300,28 +212,6 @@ export const NAVIGATION_COMMANDS = [
         icon: 'fa-solid fa-arrows-left-right',
         keywords: ['sidebar', 'collapse', 'expand', 'width'],
         action: () => window.toggleSidebarExpansion && window.toggleSidebarExpansion()
-    },
-    {
-        id: 'toggle-sidebar-pin',
-        title: 'Toggle Auto-Collapse Sidebar (Pin / Unpin)',
-        desc: 'Pin sidebar open or auto-shrink to 36px strip expanding on hover',
-        details: 'Configures auto-collapse behaviour: when unpinned, the sidebar shrinks to 36px and slides out smoothly when your cursor hovers nearby.',
-        tip: 'Unpin for an immersive browsing canvas that leaves controls within easy reach.',
-        category: 'Tabs & Navigation',
-        icon: 'fa-solid fa-thumbtack',
-        keywords: ['pin', 'lock', 'unpin', 'autohide', 'strip'],
-        action: () => window.toggleSidebarPin && window.toggleSidebarPin()
-    },
-    {
-        id: 'reset-sidebar-width',
-        title: 'Reset Sidebar Width (Default 260px)',
-        desc: 'Restore the sidebar width to its default 260px',
-        details: 'Resets the vertical sidebar width back to 260px after dragging the resize handle, and saves the default width.',
-        tip: 'You can also double-click the right edge of the sidebar to reset its width.',
-        category: 'Tabs & Navigation',
-        icon: 'fa-solid fa-arrows-left-right-to-line',
-        keywords: ['sidebar', 'width', 'reset', 'resize', 'default'],
-        action: () => window.resetSidebarWidth && window.resetSidebarWidth()
     },
     {
         id: 'toggle-zen-mode',

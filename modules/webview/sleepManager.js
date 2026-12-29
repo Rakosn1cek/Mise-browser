@@ -15,6 +15,7 @@ export function updateTabSleepUI(tabIdx, isSleeping) {
 
     if (isSleeping) {
         targetLi.classList.add('tab-sleeping');
+        targetLi.classList.remove('tab-loading');
         let sleepBadge = targetLi.querySelector('.tab-sleep-badge');
         if (!sleepBadge) {
             sleepBadge = document.createElement('span');
@@ -109,6 +110,7 @@ export function wakeTab(currentWS, idx) {
         if (targetLi) {
             attachShieldToggleListener(targetLi, webview);
             updateTabSleepUI(idx, false);
+            targetLi.classList.add('tab-loading');
         }
     }
 

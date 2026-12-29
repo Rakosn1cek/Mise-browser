@@ -394,6 +394,31 @@ function configureDownloads(targetSession, options = {}) {
     const isPrivate = !isPersistent;
 
     targetSession.on('will-download', (event, item) => {
+        try {
+            const dlUrl = typeof item.getURL === 'function' ? item.getURL() : '';
+            const dlFilename = typeof item.getFilename === 'function' ? item.getFilename() : '';
+            const {
+                detectUserContentKindFromFilename,
+                detectUserContentKindFromUrl,
+                fetchUserContentForInstall
+            } = require('./userContent/installer');
+            const detectedKind = detectUserContentKindFromUrl(dlUrl) || detectUserContentKindFromFilename(dlFilename);
+            if (detectedKind && dlUrl && (dlUrl.startsWith('http://') || dlUrl.startsWith('https://'))) {
+                if (typeof item.cancel === 'function') item.cancel();
+                fetchUserContentForInstall(dlUrl)
+                    .then((review) => {
+                        const win = typeof getMainWindow === 'function' ? getMainWindow() : null;
+                        if (win && !win.isDestroyed() && win.webContents) {
+                            win.webContents.send('user-content-install-prompt', review);
+                        }
+                    })
+                    .catch((err) => {
+                        console.error('[UserContent] Failed to intercept download for install review:', err);
+                    });
+                return;
+            }
+        } catch (_) {}
+
         const downloadId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         let startedNotified = false;
         let lastProgressBytes = 0;

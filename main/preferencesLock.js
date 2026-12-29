@@ -20,7 +20,12 @@ const PRIVACY_LOCKED_KEYS = new Set([
     'allow_local_documents',
     'trusted_certificates',
     'filter_lists',
-    'translation_enabled'
+    'translation_enabled',
+    'mobile_sync_enabled',
+    'mobile_sync_bind_address',
+    'mobile_sync_history',
+    'mobile_sync_inbox_mode',
+    'proxy_settings'
 ]);
 
 const PERMISSIONS_LOCKED_KEYS = new Set([

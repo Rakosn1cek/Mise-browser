@@ -200,7 +200,7 @@ function createMainWindow(options = {}) {
 
     // Initialise default and active workspace sessions (private profile configures on first use)
     if (options && typeof options.configureAndHardenSession === 'function') {
-        options.configureAndHardenSession(session.defaultSession);
+        options.configureAndHardenSession(session.defaultSession, 'default');
 
         // Initialise active workspace partition
         try {
@@ -211,7 +211,7 @@ function createMainWindow(options = {}) {
             const partName = (typeof options.getWorkspacePartition === 'function')
                 ? options.getWorkspacePartition(activeWs)
                 : 'persist:default';
-            options.configureAndHardenSession(session.fromPartition(partName));
+            options.configureAndHardenSession(session.fromPartition(partName), partName);
         } catch (err) {
             console.error('Failed to initialise active workspace session:', err);
         }

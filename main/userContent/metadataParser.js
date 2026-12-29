@@ -65,6 +65,11 @@ function parseUserScriptMetadata(content, filename) {
         excludes: [],
         connects: [],
         grants: [],
+        requires: [],
+        resources: [],
+        noframes: false,
+        updateUrl: '',
+        downloadUrl: '',
         runAt: 'document-end',
         matchRegexes: [],
         includeRegexes: [],
@@ -79,6 +84,10 @@ function parseUserScriptMetadata(content, filename) {
             if (matchDirective) {
                 const directive = matchDirective[1].toLowerCase();
                 const value = (matchDirective[2] || '').trim();
+                if (directive === 'noframes') {
+                    meta.noframes = true;
+                    continue;
+                }
                 if (!value) continue;
 
                 if (directive === 'name') {
@@ -103,6 +112,23 @@ function parseUserScriptMetadata(content, filename) {
                     meta.connects.push(value);
                 } else if (directive === 'grant') {
                     meta.grants.push(value);
+                } else if (directive === 'require') {
+                    if (/^https?:\/\//i.test(value)) {
+                        meta.requires.push(value);
+                    }
+                } else if (directive === 'resource') {
+                    const resMatch = value.match(/^(\S+)\s+(https?:\/\/\S+)$/i);
+                    if (resMatch) {
+                        meta.resources.push({ name: resMatch[1], url: resMatch[2] });
+                    }
+                } else if (directive === 'updateurl') {
+                    if (/^https?:\/\//i.test(value)) {
+                        meta.updateUrl = value;
+                    }
+                } else if (directive === 'downloadurl') {
+                    if (/^https?:\/\//i.test(value)) {
+                        meta.downloadUrl = value;
+                    }
                 } else if (directive === 'run-at' || directive === 'runat') {
                     meta.runAt = value.toLowerCase();
                 }

@@ -496,7 +496,7 @@ benchmark_run() {
     fi
 
     cat <<EOF > "${cfg_dir}/config.json"
-{"last_seen_version": "${pkg_ver}"}
+{"last_seen_version": "${pkg_ver}", "sentinel_onboarding_seen": true}
 EOF
     cat <<EOF > "${cfg_dir}/session.json"
 {"current_workspace": "Workspace 1", "workspaces": {"Workspace 1": []}}

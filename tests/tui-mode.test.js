@@ -161,7 +161,7 @@ function readRepoFile(relPath) {
     assert.equal(keybinds.getActionForInput({ type: 'keyDown', key: 'F8', code: 'F8', control: false, alt: false, shift: false, meta: false }), 'toggle-tui-mode');
 
     const preloadSrc = readRepoFile('webview-preload.js');
-    assert.ok(preloadSrc.includes("e.key === 'F8'") && preloadSrc.includes("key === 'q'"), 'webview-preload.js should bind F8 and Normal Mode q');
+    assert.ok(preloadSrc.includes("e.key === 'F8'") && preloadSrc.includes("q: 'toggle-tui-mode'"), 'webview-preload.js should bind F8 and Normal Mode q');
 
     const sessionStoreSrc = readRepoFile('main/sessionStore.js');
     assert.ok(sessionStoreSrc.includes("'tab_tui_mode'"), 'sessionStore.js must persist tab_tui_mode');

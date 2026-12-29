@@ -39,6 +39,10 @@
                                 <i class="fa-solid fa-stethoscope"></i>
                                 <span>Diagnostics & System Health</span>
                             </button>
+                            <button type="button" class="settings-tab-btn" role="tab" id="tab-btn-user-content" data-tab="tab-user-content" aria-selected="false" aria-controls="tab-user-content">
+                                <i class="fa-solid fa-code"></i>
+                                <span>User Scripts &amp; Styles</span>
+                            </button>
                             <button type="button" class="settings-tab-btn" role="tab" id="tab-btn-keybinds" data-tab="tab-keybinds" aria-selected="false" aria-controls="tab-keybinds">
                                 <i class="fa-solid fa-keyboard"></i>
                                 <span>Keybinds</span>
@@ -603,6 +607,51 @@
                                         <strong>Operational Security Advisory:</strong> When enabled, queries travel directly to the selected third party resolver under their independent privacy terms. DoH encrypts domain lookups but does not guarantee anonymity, disguise your origin IP address, or bypass destination IP blocking. Use is at your sole discretion and risk.
                                     </div>
                                 </div>
+
+                                <div class="setting-item setting-item-stacked" id="setting-proxy-routing-card">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px;">
+                                        <div class="setting-info">
+                                            <span class="setting-label">Network & Proxy Routing (Per-Partition & PAC)</span>
+                                            <span class="setting-desc">Route all workspaces, a specific workspace partition, or Private Profile through SOCKS5, HTTP/HTTPS proxies, or a PAC script. Active proxied sessions automatically tighten WebRTC to block non-proxied UDP, and <code>socks5://</code> resolves DNS remotely.</span>
+                                        </div>
+                                        <select id="setting-proxy-scope" class="settings-select" aria-label="Proxy Configuration Scope">
+                                            <option value="default">Default (All Workspaces)</option>
+                                        </select>
+                                    </div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; margin-top: 6px;">
+                                        <span class="setting-desc" style="margin: 0;">Routing Mode</span>
+                                        <select id="setting-proxy-mode" class="settings-select" aria-label="Proxy Mode">
+                                            <option value="inherit">Inherit Default</option>
+                                            <option value="system">System Proxy (Default)</option>
+                                            <option value="direct">Direct (No Proxy)</option>
+                                            <option value="fixed_servers">Manual Proxy Servers</option>
+                                            <option value="pac_script">PAC Script / Domain Rules</option>
+                                        </select>
+                                    </div>
+                                    <div id="setting-proxy-fixed-container" style="display: none; flex-direction: column; gap: 6px; width: 100%; margin-top: 6px;">
+                                        <input type="text" id="setting-proxy-rules" class="settings-input" placeholder="socks5://127.0.0.1:9050 or http=127.0.0.1:8080;https=127.0.0.1:8080" style="width: 100%; box-sizing: border-box; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                        <input type="text" id="setting-proxy-bypass" class="settings-input" placeholder="Bypass rules (e.g. &lt;local&gt;,127.0.0.1)" style="width: 100%; box-sizing: border-box; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                    </div>
+                                    <div id="setting-proxy-pac-container" style="display: none; flex-direction: column; gap: 8px; width: 100%; margin-top: 6px;">
+                                        <input type="text" id="setting-proxy-pac-url" class="settings-input" placeholder="Optional https://... or file:///.../.config/mise-browser/pac/custom.pac" style="width: 100%; box-sizing: border-box; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                        <div id="setting-proxy-pac-rules-list" style="display: flex; flex-direction: column; gap: 4px; width: 100%;"></div>
+                                        <div style="display: flex; gap: 8px; width: 100%; align-items: center;">
+                                            <input type="text" id="setting-proxy-pac-rule-host" class="settings-input" placeholder="*.imgur.com" style="flex: 1; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                            <input type="text" id="setting-proxy-pac-rule-proxy" class="settings-input" placeholder="SOCKS5 127.0.0.1:9050" style="flex: 1; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                            <button type="button" id="setting-proxy-pac-rule-add-btn" class="settings-action-btn" style="white-space: nowrap;">Add Rule</button>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin-top: 6px;">
+                                        <span id="setting-proxy-status-note" class="settings-save-note"></span>
+                                        <button type="button" id="setting-proxy-save-btn" class="settings-action-btn">Apply Proxy Routing</button>
+                                    </div>
+                                    <div style="display: flex; gap: 8px; width: 100%; align-items: center; margin-top: 4px;">
+                                        <input type="text" id="setting-proxy-test-url" class="settings-input" placeholder="https://check.torproject.org" value="https://example.com" style="flex: 1; background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px;" spellcheck="false" autocomplete="off">
+                                        <button type="button" id="setting-proxy-test-btn" class="settings-action-btn" style="white-space: nowrap;">Test URL Resolution</button>
+                                    </div>
+                                    <div id="setting-proxy-test-result" class="setting-desc" style="font-size: 12px; color: var(--text); opacity: 0.9;"></div>
+                                    <div class="setting-desc" style="font-size: 12px;">Embedded proxy credentials (<code>user:pass@</code>) are rejected and never stored in configuration files.</div>
+                                </div>
                 
                                 <div class="setting-item">
                                     <div class="setting-info">
@@ -833,6 +882,28 @@
                                     </label>
                                 </div>
 
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">uBO Quick Fixes (YouTube & Anti-Adblock)</span>
+                                        <span class="setting-desc">Opt-in community scriptlet fixes targeting YouTube mid-roll ads and rapidly changing anti-adblock checks.</span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-filter-quick-fixes">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">YouTube In-Browser Ad Mitigation</span>
+                                        <span class="setting-desc">Opt-in player JSON pruning and ad-slot fast-forward on YouTube without offloading to MPV. Reload open YouTube tabs after toggling.</span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-youtube-ad-mitigation">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
                                 <div class="setting-item setting-item-stacked">
                                     <div class="setting-info">
                                         <span class="setting-label">Custom Filter Subscriptions</span>
@@ -843,6 +914,73 @@
                                         <span id="setting-filters-note" class="settings-save-note"></span>
                                         <button id="setting-apply-filters-btn" class="settings-action-btn">Apply & Update Filters</button>
                                     </div>
+                                </div>
+
+                                <!-- Mise Mobile Zero-Cloud Sync -->
+                                <div style="margin-top: 20px; padding-top: 15px; border-top: 1px dashed var(--border);">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                        <h3 style="margin: 0; font-size: 15px; color: var(--accent); display: flex; align-items: center; gap: 8px;">
+                                            <i class="fa-solid fa-mobile-screen-button"></i>
+                                            <span>Mise Mobile (Zero-Cloud Sync)</span>
+                                        </h3>
+                                        <span id="mobile-sync-status-badge" class="slider-val-badge" style="font-size: 11px;">Stopped (Opt-In Off)</span>
+                                    </div>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Enable Local Mobile Sync Server</span>
+                                        <span class="setting-desc">Opt-in end-to-end encrypted LAN/VPN sync hub for Mise Mobile (Android). Binds zero ports when disabled.</span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-mobile-sync-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Bind Interface</span>
+                                        <span class="setting-desc">Network interface used when Mobile Sync is active.</span>
+                                    </div>
+                                    <select id="setting-mobile-sync-bind-address" class="settings-select">
+                                        <option value="0.0.0.0">All Interfaces (LAN + VPN)</option>
+                                        <option value="tailscale">Tailscale / VPN Only</option>
+                                    </select>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Sync Read-Only Desktop History</span>
+                                        <span class="setting-desc">Opt-in: share up to the latest 500 non-private history entries with paired mobile devices.</span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-mobile-sync-history">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Send to Mise Desktop Behaviour</span>
+                                        <span class="setting-desc">Choose whether links shared from Android open immediately or queue in Notifications.</span>
+                                    </div>
+                                    <select id="setting-mobile-sync-inbox-mode" class="settings-select">
+                                        <option value="open">Open in Active Workspace</option>
+                                        <option value="queue">Queue Only (Toast/Notifications)</option>
+                                    </select>
+                                </div>
+
+                                <div class="setting-item setting-item-stacked">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 8px;">
+                                        <span class="setting-label">Paired Android Devices</span>
+                                        <div style="display: flex; gap: 8px;">
+                                            <button type="button" id="mobile-sync-pair-btn" class="settings-action-btn" disabled>Pair New Device (QR)</button>
+                                            <button type="button" id="mobile-sync-cancel-pair-btn" class="settings-action-btn" style="display: none;">Cancel QR</button>
+                                        </div>
+                                    </div>
+                                    <div id="mobile-sync-qr-container" style="display: none; margin-bottom: 10px;"></div>
+                                    <div id="mobile-sync-peers-list" style="width: 100%;"></div>
                                 </div>
                             </section>
 
@@ -1070,6 +1208,89 @@
                                 </div>
                             </section>
 
+                            <!-- User Scripts & Styles Section -->
+                            <section class="settings-section" id="tab-user-content" role="tabpanel" aria-labelledby="tab-btn-user-content" style="display: none;">
+                                <div class="user-content-tab-heading">
+                                    <h2>User Scripts &amp; Styles <span id="UserContentActiveSummary" class="user-content-active-pill" style="display: none;">0 active</span></h2>
+                                    <div class="user-content-tab-actions">
+                                        <button type="button" id="UserContentCreateBtn" class="settings-action-btn primary" title="Create or paste new script or style"><i class="fa-solid fa-plus"></i> New</button>
+                                        <button type="button" id="UserContentImportBtn" class="settings-action-btn" title="Import .user.js or .user.css file"><i class="fa-solid fa-file-import"></i> Import File</button>
+                                        <button type="button" id="UserContentReloadBtn" class="settings-action-btn" title="Reload all scripts and styles"><i class="fa-solid fa-rotate"></i> Reload</button>
+                                        <button type="button" id="UserContentOpenScriptsBtn" class="settings-action-btn" title="Open scripts folder"><i class="fa-solid fa-file-code"></i> Scripts</button>
+                                        <button type="button" id="UserContentOpenStylesBtn" class="settings-action-btn" title="Open styles folder"><i class="fa-solid fa-paintbrush"></i> Styles</button>
+                                        <button type="button" id="UserContentOpenStorageBtn" class="settings-action-btn" title="Open script storage folder"><i class="fa-solid fa-database"></i> Storage</button>
+                                    </div>
+                                </div>
+                                <p class="setting-desc" style="margin-bottom: 14px;">Manage local <code>.user.js</code> scripts and <code>.user.css</code> styles in <code>~/.config/mise-browser/</code>. Scripts remain disabled in the Private workspace.</p>
+
+                                <div class="user-content-toolbar">
+                                    <div class="user-content-filter-strip" role="tablist" aria-label="User content filters">
+                                        <button type="button" class="user-content-filter-chip active" role="tab" aria-selected="true" data-filter="all">All <span class="user-content-chip-count" data-count-for="all">0</span></button>
+                                        <button type="button" class="user-content-filter-chip" role="tab" aria-selected="false" data-filter="active">Active on Tab <span class="user-content-chip-count" data-count-for="active">0</span></button>
+                                        <button type="button" class="user-content-filter-chip" role="tab" aria-selected="false" data-filter="scripts">Scripts <span class="user-content-chip-count" data-count-for="scripts">0</span></button>
+                                        <button type="button" class="user-content-filter-chip" role="tab" aria-selected="false" data-filter="styles">Styles <span class="user-content-chip-count" data-count-for="styles">0</span></button>
+                                    </div>
+                                    <div class="user-content-search-wrap">
+                                        <i class="fa-solid fa-magnifying-glass"></i>
+                                        <input id="UserContentSearchInput" type="text" class="user-content-search-input" placeholder="Filter by name, filename, or @match..." autocomplete="off" />
+                                    </div>
+                                </div>
+
+                                <div id="UserContentPrivateBanner" class="user-content-private-banner" style="display: none;">
+                                    <i class="fa-solid fa-user-secret"></i>
+                                    <span>Private workspace active: user scripts are disabled; user styles remain active.</span>
+                                </div>
+
+                                <div id="UserContentList" class="user-content-list" tabindex="0"></div>
+                                <div id="UserContentEmptyState" class="user-content-empty-state" style="display: none;">
+                                    <i class="fa-solid fa-code user-content-empty-icon"></i>
+                                    <div class="user-content-empty-title">No matching user scripts or styles</div>
+                                    <div class="user-content-empty-desc">Click New or Import File, or drop .user.js / .user.css files into your scripts or styles folder.</div>
+                                </div>
+
+                                <div id="UserContentCreatePanel" class="user-content-subpanel" style="display: none;">
+                                    <div class="user-content-create-controls">
+                                        <div class="user-content-kind-toggle" role="group" aria-label="Content type">
+                                            <button type="button" class="user-content-filter-chip active" data-create-kind="script">User Script (.user.js)</button>
+                                            <button type="button" class="user-content-filter-chip" data-create-kind="style">User Style (.user.css)</button>
+                                        </div>
+                                        <input id="UserContentCreateFilename" type="text" class="user-content-field-input" placeholder="my-script.user.js" autocomplete="off" />
+                                    </div>
+                                    <textarea id="UserContentCreateCode" class="user-content-editor-textarea" spellcheck="false" placeholder="Paste or write your user script or user style here..."></textarea>
+                                    <div id="UserContentCreateError" class="user-content-inline-error" style="display: none;"></div>
+                                    <div class="user-content-subpanel-actions">
+                                        <button id="UserContentCreateCancelBtn" type="button" class="settings-action-btn">Cancel</button>
+                                        <button id="UserContentCreateReviewBtn" type="button" class="settings-action-btn primary"><i class="fa-solid fa-magnifying-glass"></i> Review &amp; Install</button>
+                                    </div>
+                                </div>
+
+                                <div id="UserContentReviewPanel" class="user-content-subpanel" style="display: none;">
+                                    <div class="user-content-review-header">
+                                        <div class="user-content-review-title-row">
+                                            <span id="UserContentReviewKindBadge" class="user-content-type-badge script">JS</span>
+                                            <strong id="UserContentReviewTitle">Review Before Install</strong>
+                                        </div>
+                                        <div id="UserContentReviewSource" class="user-content-review-source" style="display: none;"></div>
+                                    </div>
+                                    <div class="user-content-review-filename-row">
+                                        <label for="UserContentReviewFilename">Save as:</label>
+                                        <input id="UserContentReviewFilename" type="text" class="user-content-field-input" autocomplete="off" />
+                                    </div>
+                                    <div id="UserContentReviewOverwrite" class="user-content-overwrite-warn" style="display: none;">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        <span>A file with this name already exists and will be overwritten on install.</span>
+                                    </div>
+                                    <div id="UserContentReviewMeta" class="user-content-review-meta"></div>
+                                    <div id="UserContentReviewSentinel" class="user-content-review-sentinel" style="display: none;"></div>
+                                    <pre id="UserContentReviewPreview" class="user-content-review-preview"></pre>
+                                    <div id="UserContentReviewError" class="user-content-inline-error" style="display: none;"></div>
+                                    <div class="user-content-subpanel-actions">
+                                        <button id="UserContentReviewCancelBtn" type="button" class="settings-action-btn">Cancel</button>
+                                        <button id="UserContentReviewConfirmBtn" type="button" class="settings-action-btn primary"><i class="fa-solid fa-check"></i> Confirm Install</button>
+                                    </div>
+                                </div>
+                            </section>
+
                             <!-- Keybinds Editor Section -->
                             <section class="settings-section" id="tab-keybinds" role="tabpanel" aria-labelledby="tab-btn-keybinds" style="display: none;">
                                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--border); padding-bottom: 8px; flex-wrap: wrap; gap: 8px;">
@@ -1080,9 +1301,14 @@
                                     </div>
                                 </div>
 
+                                <div id="keybinds-mode-tabs" class="keybinds-mode-tabs" role="tablist" aria-label="Keybind editor mode">
+                                    <button type="button" class="palette-filter-chip active" role="tab" aria-selected="true" data-kb-mode="global">Global Shortcuts</button>
+                                    <button type="button" class="palette-filter-chip" role="tab" aria-selected="false" data-kb-mode="vim">Vim NORMAL Mode</button>
+                                </div>
+
                                 <div class="keybinds-advisory">
                                     <i class="fa-solid fa-keyboard" style="color: var(--accent); margin-right: 8px; font-size: 14px;"></i>
-                                    <span><strong>Live Remapping:</strong> Click any shortcut badge to replace it, use <strong>+</strong> to bind an additional chord, or press <strong>Escape</strong> to cancel recording. Changes save immediately without restarting. Avoid <strong>Alt</strong> chords on Linux tiling window managers.</span>
+                                    <span id="keybinds-advisory-text"><strong>Live Remapping:</strong> Click any shortcut badge to replace it, use <strong>+</strong> to bind an additional chord, or press <strong>Escape</strong> to cancel recording. Changes save immediately without restarting. Avoid <strong>Alt</strong> chords on Linux tiling window managers.</span>
                                 </div>
 
                                 <div class="keybinds-toolbar">
@@ -1104,6 +1330,9 @@
                                         </button>
                                         <button type="button" id="keybinds-reset-all-btn" class="settings-action-btn keybinds-danger-btn" title="Restore all shortcuts to factory defaults">
                                             <i class="fa-solid fa-rotate-left"></i> Reset All to Defaults
+                                        </button>
+                                        <button type="button" id="keybinds-vim-reset-all-btn" class="settings-action-btn keybinds-danger-btn" title="Restore all Vim NORMAL mode bindings to factory defaults" style="display: none;">
+                                            <i class="fa-solid fa-rotate-left"></i> Reset Vim Defaults
                                         </button>
                                     </div>
                                 </div>

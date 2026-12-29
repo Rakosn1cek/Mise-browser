@@ -37,6 +37,7 @@ export default defineConfig({
         text: 'Perspectives & Essays',
         items: [
           { text: 'Blog Overview', link: '/blog/' },
+          { text: 'Local-First Browser Security', link: '/blog/local-first-browser-security' },
           { text: 'Why Mise Has No Password Manager', link: '/blog/why-mise-has-no-password-manager' },
           { text: 'The Illusion of Corporate Safety', link: '/blog/the-illusion-of-corporate-safety' },
           { text: 'The False Panacea of Encrypted DNS', link: '/blog/the-false-panacea-of-encrypted-dns' }
@@ -45,6 +46,7 @@ export default defineConfig({
       {
         text: 'Engineering Chronicles',
         items: [
+          { text: 'Zero-Execution JS Sandbox', link: '/blog/zero-execution-js-sandbox' },
           { text: 'Why No Horizontal Tabs', link: '/blog/why-mise-will-not-add-horizontal-tabs' },
           { text: 'Webview Focus Limbo', link: '/blog/the-webview-focus-limbo' },
           { text: 'Find-in-Page Focus Trap', link: '/blog/the-find-in-page-focus-trap' },

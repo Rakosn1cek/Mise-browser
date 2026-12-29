@@ -20,28 +20,6 @@ export const TOOLS_COMMANDS = [
         action: () => window.toggleNotesOverlay && window.toggleNotesOverlay()
     },
     {
-        id: 'create-new-note',
-        title: 'Create New Note',
-        desc: 'Open an empty Markdown note in Notes and Reminders',
-        details: 'Opens the integrated Markdown editor with a blank document and prompts for a file name on save.',
-        tip: 'Ideal for starting a standalone .md note inside ~/.config/mise-browser/notes/.',
-        category: 'Tools & Notes',
-        icon: 'fa-solid fa-file-circle-plus',
-        keywords: ['note', 'create', 'new', 'markdown', 'write'],
-        action: () => window.openCreateNoteFromOutside && window.openCreateNoteFromOutside()
-    },
-    {
-        id: 'create-new-reminder',
-        title: 'Create New Reminder',
-        desc: 'Schedule a local-first reminder with desktop notification',
-        details: 'Opens the Create Reminder modal to set a reminder name, message, and local date and time.',
-        tip: 'Reminders stay 100% local and fire native notifications plus Notifications Overlay entries.',
-        category: 'Tools & Notes',
-        icon: 'fa-regular fa-bell',
-        keywords: ['reminder', 'create', 'new', 'schedule', 'notification', 'alarm'],
-        action: () => window.openCreateReminderFromOutside && window.openCreateReminderFromOutside()
-    },
-    {
         id: 'save-selection-to-notes',
         title: 'Save Selected Text to New Note',
         desc: 'Open Notes and Reminders with selected page text in a new note',
@@ -78,18 +56,6 @@ export const TOOLS_COMMANDS = [
         actionId: 'export-reader-to-external',
         keywords: ['export', 'external', 'obsidian', 'logseq', 'nvim', 'notes', 'clipping'],
         action: () => window.exportActiveTabToExternal && window.exportActiveTabToExternal()
-    },
-    {
-        id: 'open-notes-external',
-        title: 'Open Quick Notes in External Application',
-        desc: 'Open notes/Quick Notes.md in your preferred notes app or system editor',
-        details: 'Launches your configured external note command or system default Markdown editor with notes/Quick Notes.md.',
-        tip: 'Allows editing your notes in Obsidian, Neovim, VS Code, or your desktop Markdown editor.',
-        category: 'Tools & Notes',
-        icon: 'fa-solid fa-arrow-up-right-from-square',
-        actionId: 'open-notes-external',
-        keywords: ['notes', 'external', 'obsidian', 'open', 'editor', 'markdown'],
-        action: () => window.openNotesInExternalApp && window.openNotesInExternalApp()
     },
     {
         id: 'toggle-bookmarks',
@@ -344,50 +310,18 @@ export const TOOLS_COMMANDS = [
         isVisible: () => Boolean(state.sentinelEnabled),
         action: () => window.cycleActiveWorkspaceSentinelPosture && window.cycleActiveWorkspaceSentinelPosture()
     },
-    {
-        id: 'configure-sentinel-protection-tier',
-        title: 'Configure Mise Sentinel Protection Level',
-        desc: 'Choose Minimal / Off, Balanced Guard, or Full Sentinel protection',
-        details: 'Opens the 3-tier Mise Sentinel protection selector to enable, tune, or disable Sentinel.',
-        category: 'Tools & Notes',
-        icon: 'fa-solid fa-shield-halved',
-        keywords: ['sentinel', 'onboarding', 'protection', 'minimal', 'balanced', 'full', 'enable', 'disable'],
-        action: () => window.openSentinelOnboarding && window.openSentinelOnboarding()
-    },
 
     // User Scripts & Styles
     {
-        id: 'open-scripts-dir',
-        title: 'Open User Scripts Directory',
-        desc: 'Browse local ~/.config/mise-browser/scripts in file manager',
-        details: 'Launches your system file manager in the local user scripts directory where Tampermonkey-compatible scripts reside.',
-        tip: 'Drop .user.js files here to automate page behaviours and customise web applications.',
+        id: 'open-user-content-manager',
+        title: 'Manage User Scripts and Styles',
+        desc: 'Inspect, toggle, edit, and delete installed .user.js scripts and .user.css styles',
+        details: 'Opens the User Scripts and Styles Manager overlay showing active injections on the current tab, Sentinel audit results, and quick enable/disable toggles.',
+        tip: 'Click the code badge in the status bar to jump directly to active scripts and styles.',
         category: 'User Scripts & Styles',
-        icon: 'fa-solid fa-file-code',
-        keywords: ['scripts', 'userscript', 'tampermonkey', 'js', 'javascript', 'folder', 'directory'],
-        action: () => window.miseAPI && window.miseAPI.openUserScriptsDir && window.miseAPI.openUserScriptsDir()
-    },
-    {
-        id: 'open-styles-dir',
-        title: 'Open User Styles Directory',
-        desc: 'Browse local ~/.config/mise-browser/styles in file manager',
-        details: 'Opens the user styles directory in your file manager for injecting custom CSS stylesheets into matched domains.',
-        tip: 'Drop .user.css files here to create dark themes or tweak styling for any website.',
-        category: 'User Scripts & Styles',
-        icon: 'fa-solid fa-paintbrush',
-        keywords: ['styles', 'userstyle', 'stylish', 'css', 'folder', 'directory', 'theme'],
-        action: () => window.miseAPI && window.miseAPI.openUserStylesDir && window.miseAPI.openUserStylesDir()
-    },
-    {
-        id: 'open-script-storage-dir',
-        title: 'Open User Script Storage Directory',
-        desc: 'Browse local ~/.config/mise-browser/script-storage in file manager',
-        details: 'Opens the directory containing persistent JSON key-value stores used by GM_setValue and GM_getValue in user scripts.',
-        tip: 'Each script stores its isolated state as an individual JSON file here.',
-        category: 'User Scripts & Styles',
-        icon: 'fa-solid fa-database',
-        keywords: ['storage', 'gm', 'userscript', 'values', 'database', 'json', 'folder', 'directory'],
-        action: () => window.miseAPI && window.miseAPI.openUserScriptStorageDir && window.miseAPI.openUserScriptStorageDir()
+        icon: 'fa-solid fa-code',
+        keywords: ['userscript', 'userstyle', 'manager', 'scripts', 'styles', 'toggle', 'violentmonkey', 'stylus'],
+        action: () => window.openUserContentManager && window.openUserContentManager()
     },
     {
         id: 'reload-user-content',

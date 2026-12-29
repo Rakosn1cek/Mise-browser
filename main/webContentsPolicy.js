@@ -115,7 +115,7 @@ function attachWebviewSecurityGuards(windowWebContents, options = {}) {
             if (partitionStr === PRIVATE_PARTITION) registerPrivateSession(targetSess);
             sessionPartitionMap.set(targetSess, partitionStr);
             if (options && typeof options.configureAndHardenSession === 'function') {
-                options.configureAndHardenSession(targetSess);
+                options.configureAndHardenSession(targetSess, partitionStr);
             }
         }
     });
@@ -159,6 +159,25 @@ function setupWebContentsPolicy(app, options = {}) {
                     notifyBlockedDomain(resolveMainWindow(), blockedNav.host, navigationUrl);
                     return;
                 }
+
+                try {
+                    const { detectUserContentKindFromUrl, fetchUserContentForInstall } = require('./userContent/installer');
+                    const userContentKind = detectUserContentKindFromUrl(navigationUrl);
+                    if (userContentKind) {
+                        navEvent.preventDefault();
+                        fetchUserContentForInstall(navigationUrl)
+                            .then((review) => {
+                                const win = resolveMainWindow();
+                                if (win && !win.isDestroyed() && win.webContents) {
+                                    win.webContents.send('user-content-install-prompt', review);
+                                }
+                            })
+                            .catch((err) => {
+                                diagnostics.logEvent('warn', 'user-content', 'Failed to fetch user content for install review', isPrivate ? undefined : { error: err && err.message ? err.message : 'fetch failed' });
+                            });
+                        return;
+                    }
+                } catch (_) {}
 
                 if (security.isSafeTabUrl(navigationUrl)) return;
 

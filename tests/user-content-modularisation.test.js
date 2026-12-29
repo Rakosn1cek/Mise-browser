@@ -44,6 +44,12 @@ const expectedFunctionExports = [
     'isHostAllowed',
     'validateRequestDestination',
     'createPinnedDispatcher',
+    'loadUserContentState',
+    'isItemDisabled',
+    'setItemEnabled',
+    'deleteUserContentItem',
+    'resolveUserContentFilePath',
+    'getUserContentSummary',
     '__test_setStorageDir',
     '__test_getStorageDir',
     '__test_setLoadedContent'
@@ -167,7 +173,7 @@ const expectedFunctionExports = [
     );
 
     const actualKeys = Object.keys(userContentApi);
-    assert.equal(actualKeys.length, 30, `Expected 30 public exports from userContent.js, found ${actualKeys.length}`);
+    assert.equal(actualKeys.length, 36, `Expected 36 public exports from userContent.js, found ${actualKeys.length}`);
 
     for (const name of expectedFunctionExports) {
         assert.equal(typeof userContentApi[name], 'function', `userContent.js must export function ${name}`);
@@ -179,7 +185,7 @@ const expectedFunctionExports = [
     assert.equal(typeof userContentApi.__test_TOKEN_IDLE_MS, 'number', '__test_TOKEN_IDLE_MS must be a number');
     assert.equal(typeof userContentApi.__test_MAX_TOKENS, 'number', '__test_MAX_TOKENS must be a number');
 
-    console.log('✓ Runtime CommonJS export parity and lazy undici loading verified for all 30 exports');
+    console.log('✓ Runtime CommonJS export parity and lazy undici loading verified for all 36 exports');
 }
 
 console.log('All Mise userContent subsystem modularisation tests passed successfully!');

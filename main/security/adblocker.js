@@ -108,6 +108,7 @@ onTrustedDomainsChange(() => {
 function applyDefaultExceptions(blocker) {
     if (!blocker || typeof blocker.updateFromDiff !== 'function') return;
     try {
+        // Keep Ghostery scriptlets disabled on YouTube (they break SPA thumbnail-click video loading)
         blocker.updateFromDiff({
             added: [
                 'youtube.com#@#+js()',

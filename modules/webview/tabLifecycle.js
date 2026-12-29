@@ -3,7 +3,7 @@
 
 import { state } from '../state.js';
 import { getActiveWebview } from '../utils.js';
-import { setTargetUrl, updateReaderViewButtonUI } from '../statusBar.js';
+import { setTargetUrl, updateReaderViewButtonUI, updateUserContentBadge } from '../statusBar.js';
 import { exportArticleToNotes, exportArticleToExternalApp, openNotesInExternalApp } from '../overlays/notes.js';
 import { buildUserScriptWrapper } from '../userScriptShim.js';
 import { setWebviewTuiMode } from '../tuiMode.js';
@@ -312,12 +312,16 @@ export function updateTabShieldStatus(tabLi, url, trustedDomains = []) {
     }
 }
 
-export async function injectMatchingUserContent(webview) {
+export async function injectMatchingUserContent(webview, options = {}) {
     if (!webview || typeof webview.getURL !== 'function') return;
     const currentUrl = webview.getURL();
     if (!currentUrl || currentUrl.startsWith('about:') || currentUrl.startsWith('devtools:')) return;
 
-    const isPrivate = typeof webview.getAttribute === 'function' && webview.getAttribute('partition') === 'MisePrivateProfile';
+    const phase = options.phase || 'all';
+    const currentWS = (state.sessionState && state.sessionState.current_workspace) || '';
+    const isPrivate = (typeof webview.getAttribute === 'function' && webview.getAttribute('partition') === 'MisePrivateProfile')
+        || currentWS === 'Private';
+    const workspaceArg = isPrivate ? 'Private' : currentWS;
     const fetchContent = isPrivate
         ? (window.miseAPI && typeof window.miseAPI.getUserStylesForUrl === 'function' ? window.miseAPI.getUserStylesForUrl : null)
         : (window.miseAPI && typeof window.miseAPI.getUserContentForUrl === 'function' ? window.miseAPI.getUserContentForUrl : null);
@@ -326,28 +330,30 @@ export async function injectMatchingUserContent(webview) {
     const navEpoch = webview.__miseNavigationEpoch || 0;
 
     try {
-        const content = await fetchContent(currentUrl);
+        const content = await fetchContent(currentUrl, workspaceArg);
         if (!content) return;
 
         // Abort if page navigated or started loading a new destination while awaiting IPC lookup
         if (webview.__miseNavigationEpoch !== navEpoch) return;
         if (typeof webview.getURL === 'function' && webview.getURL() !== currentUrl) return;
 
-        if (!webview.__miseInjectedCSSKeys) webview.__miseInjectedCSSKeys = [];
-        if (typeof webview.removeInsertedCSS === 'function' && webview.__miseInjectedCSSKeys.length > 0) {
-            for (const key of webview.__miseInjectedCSSKeys) {
-                try { await webview.removeInsertedCSS(key); } catch (e) {}
+        if (phase !== 'document-start') {
+            if (!webview.__miseInjectedCSSKeys) webview.__miseInjectedCSSKeys = [];
+            if (typeof webview.removeInsertedCSS === 'function' && webview.__miseInjectedCSSKeys.length > 0) {
+                for (const key of webview.__miseInjectedCSSKeys) {
+                    try { await webview.removeInsertedCSS(key); } catch (e) {}
+                }
+                webview.__miseInjectedCSSKeys = [];
             }
-            webview.__miseInjectedCSSKeys = [];
-        }
 
-        if (Array.isArray(content.styles)) {
-            for (const item of content.styles) {
-                if (item.css && typeof webview.insertCSS === 'function') {
-                    try {
-                        const key = await webview.insertCSS(item.css);
-                        if (key) webview.__miseInjectedCSSKeys.push(key);
-                    } catch (e) {}
+            if (Array.isArray(content.styles)) {
+                for (const item of content.styles) {
+                    if (item.css && typeof webview.insertCSS === 'function') {
+                        try {
+                            const key = await webview.insertCSS(item.css);
+                            if (key) webview.__miseInjectedCSSKeys.push(key);
+                        } catch (e) {}
+                    }
                 }
             }
         }
@@ -358,6 +364,10 @@ export async function injectMatchingUserContent(webview) {
 
         if (!isPrivate && Array.isArray(content.scripts)) {
             for (const item of content.scripts) {
+                const runAt = item.runAt || 'document-end';
+                if (phase === 'document-start' && runAt !== 'document-start') {
+                    continue;
+                }
                 const scriptId = item.scriptId || item.filename || item.name;
                 if (webview.__miseInjectedScriptIds.has(scriptId)) {
                     continue;
@@ -365,9 +375,22 @@ export async function injectMatchingUserContent(webview) {
                 if (item.code && typeof webview.executeJavaScript === 'function') {
                     webview.__miseInjectedScriptIds.add(scriptId);
                     const scriptWrapper = buildUserScriptWrapper(item, state.appVersion);
-                    webview.executeJavaScript(scriptWrapper, false).catch(() => {});
+                    if (phase === 'dom-ready' && runAt === 'document-idle') {
+                        setTimeout(() => {
+                            if (webview.__miseNavigationEpoch === navEpoch) {
+                                webview.executeJavaScript(scriptWrapper, false).catch(() => {});
+                            }
+                        }, 0);
+                    } else {
+                        webview.executeJavaScript(scriptWrapper, false).catch(() => {});
+                    }
                 }
             }
+        }
+
+        const activeWv = getActiveWebview();
+        if (activeWv === webview && phase !== 'document-start') {
+            updateUserContentBadge(currentUrl, isPrivate);
         }
     } catch (err) {}
 }
@@ -385,7 +408,7 @@ export async function reapplyActiveUserStyles() {
         if (!fetchStyles) continue;
 
         try {
-            const content = await fetchStyles(currentUrl);
+            const content = await fetchStyles(currentUrl, currentWS);
             if (!content) continue;
 
             if (!wv.__miseInjectedCSSKeys) wv.__miseInjectedCSSKeys = [];

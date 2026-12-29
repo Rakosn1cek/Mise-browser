@@ -47,13 +47,19 @@ function applySpellcheckerLanguage(targetSession, languageCode) {
     }
 }
 
-function applyWebRTCPolicy(targetSession, policy = 'default_public_interface_only') {
+function applyWebRTCPolicy(targetSession, policy = 'default_public_interface_only', options = {}) {
     if (!targetSession || typeof targetSession.setWebRTCIPHandlingPolicy !== 'function') return;
-    const sessionPolicy = policy === 'disable_non_proxied_udp'
+    let effectivePolicy = policy;
+    if (options && options.forceProxySafe === true) {
+        if (effectivePolicy !== 'disable_non_proxied_udp' && effectivePolicy !== 'disabled') {
+            effectivePolicy = 'disable_non_proxied_udp';
+        }
+    }
+    const sessionPolicy = effectivePolicy === 'disable_non_proxied_udp'
         ? 'disable_non_proxied_udp'
-        : (policy === 'default' || policy === 'default_public_and_private_interfaces')
-            ? policy
-            : (policy === 'disabled' ? 'disable_non_proxied_udp' : 'default_public_interface_only');
+        : (effectivePolicy === 'default' || effectivePolicy === 'default_public_and_private_interfaces')
+            ? effectivePolicy
+            : (effectivePolicy === 'disabled' ? 'disable_non_proxied_udp' : 'default_public_interface_only');
 
     try {
         targetSession.setWebRTCIPHandlingPolicy(sessionPolicy);
@@ -62,12 +68,12 @@ function applyWebRTCPolicy(targetSession, policy = 'default_public_interface_onl
     }
 }
 
-function hardenSession(targetSession, spellLang = 'en-GB', webrtcPolicy = 'default_public_interface_only', filterLists = null) {
+function hardenSession(targetSession, spellLang = 'en-GB', webrtcPolicy = 'default_public_interface_only', filterLists = null, options = {}) {
     applySpellcheckerLanguage(targetSession, spellLang);
     initialiseAdblocker(targetSession, filterLists);
 
     // Apply WebRTC IP handling policy
-    applyWebRTCPolicy(targetSession, webrtcPolicy);
+    applyWebRTCPolicy(targetSession, webrtcPolicy, options);
 
     attachSessionCertificateObserver(targetSession);
     attachNetworkHandlers(targetSession);

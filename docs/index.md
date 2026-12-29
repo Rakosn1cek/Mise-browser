@@ -31,7 +31,7 @@ features:
   - title: Dual-Split View & Built-in Tools
     details: Side-by-side or stacked split panes, native Reader View, local-first Markdown Notes & Reminders (Ctrl + N), actionable History, and a live Task Manager with zero extension bloat.
   - title: Native Privacy Shields & Zero Telemetry
-    details: Built-in Ghostery request filtering, local Threat Shield, URL Tracking Protection, DNS-over-HTTPS, WebRTC leak controls, X.509 Site Certificate Inspector (Ctrl + Shift + K), and zero cloud sync.
+    details: Built-in Ghostery request filtering, local Threat Shield, URL Tracking Protection, opt-in YouTube ad mitigation, DNS-over-HTTPS, WebRTC leak controls, X.509 Site Certificate Inspector (Ctrl + Shift + K), and zero cloud sync.
 ---
 
 <div class="sentinel-spotlight">
@@ -46,7 +46,7 @@ features:
     </ul>
     <div class="dl-actions">
       <a class="dl-btn dl-btn-primary" href="/guide/mise-sentinel">Read the Sentinel Guide</a>
-      <a class="dl-btn" href="/releases">See v1.16.0 Release Notes</a>
+      <a class="dl-btn" href="/releases">See v1.17.0 Release Notes</a>
     </div>
   </div>
   <div class="sentinel-spotlight-media">
@@ -75,6 +75,7 @@ Most modern browsers consume gigabytes of RAM, phone home with continuous teleme
 * **Crash Resilience:** Atomic file writes, rolling backup journals, and safe startup hibernation prevent data loss and crash loops.
 * **Transparent Storage:** Configuration, notes, history, and keybinds live in human-readable files under `~/.config/mise-browser/`.
 * **Zero Cloud Dependence:** No remote telemetry, no forced account sync, and zero phone-home profiling.
+* **Intentional Scope:** The core browser feature set is complete; ongoing releases focus on upstream security patches, privacy hardening, performance optimisation, and Mise Sentinel.
 :::
 
 ***

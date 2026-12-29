@@ -49,7 +49,8 @@ import { openSentinelOnboarding, maybePromptSentinelOnboarding } from '../overla
 import { initBlockedDomainModalListener } from '../overlays/blockedDomainModal.js';
 import { initSearchEnginePreference } from '../overlays/searchEngine.js';
 import { initDownloadShelf } from '../downloads.js';
-import { initStatusBar, toggleStatusBar, setTargetUrl, syncSentinelStatusBadge } from '../statusBar.js';
+import { initStatusBar, toggleStatusBar, setTargetUrl, syncSentinelStatusBadge, updateUserContentBadge } from '../statusBar.js';
+import { openUserContentManager, toggleUserContentManager, refreshUserContentManager, openUserContentInstallReview, renderUserContentTabView } from '../overlays/userContentManager.js';
 import { initPermissionsOverlay } from '../overlays/permissions.js';
 import { initClock } from '../clock.js';
 import { initWindowControls } from '../windowControls.js';
@@ -96,8 +97,26 @@ export function setupCoreUIListeners() {
             if (kind === 'styles' || kind === 'all') {
                 reapplyActiveUserStyles();
             }
+            refreshUserContentManager();
+            const currentWS = state.sessionState && state.sessionState.current_workspace;
+            const isPrivate = currentWS === 'Private' || !!state.globalPrivateModeActive;
+            const activeLi = document.querySelector('#TabList li.selected');
+            const allTabs = Array.from(document.querySelectorAll('#TabList li'));
+            const idx = activeLi ? allTabs.indexOf(activeLi) : 0;
+            const urls = (state.sessionState && state.sessionState.workspaces && currentWS && state.sessionState.workspaces[currentWS]) || [];
+            updateUserContentBadge(urls[idx] || '', isPrivate);
         });
     }
+
+    if (window.miseAPI && typeof window.miseAPI.onUserContentInstallPrompt === 'function') {
+        window.miseAPI.onUserContentInstallPrompt((review) => {
+            openUserContentInstallReview(review);
+        });
+    }
+
+    window.openUserContentManager = openUserContentManager;
+    window.toggleUserContentManager = toggleUserContentManager;
+    window.renderUserContentTabView = renderUserContentTabView;
 
     loadBookmarksAndQuickmarks();
 }
@@ -428,6 +447,62 @@ export async function initializeBrowser() {
                         }
                     }
                 });
+            }
+        });
+    }
+
+    if (window.miseAPI && typeof window.miseAPI.onUpdateDownloadProgress === 'function') {
+        window.miseAPI.onUpdateDownloadProgress((progress) => {
+            const banner = document.getElementById('UpdateNotificationBanner');
+            const textEl = document.getElementById('UpdateNotificationText');
+            if (banner && textEl) {
+                const pct = Math.round(Number(progress?.percent) || 0);
+                textEl.textContent = `Downloading Mise update in background (${pct}%)...`;
+                banner.style.display = 'flex';
+            }
+        });
+    }
+
+    if (window.miseAPI && typeof window.miseAPI.onUpdateDownloaded === 'function') {
+        window.miseAPI.onUpdateDownloaded((info) => {
+            const versionLabel = info?.version ? `v${info.version} ` : '';
+            const banner = document.getElementById('UpdateNotificationBanner');
+            const textEl = document.getElementById('UpdateNotificationText');
+            const actionBtn = document.getElementById('UpdateActionBtn');
+            if (banner && textEl) {
+                textEl.textContent = `Mise ${versionLabel}is downloaded and ready to install.`;
+                banner.style.display = 'flex';
+                if (actionBtn) {
+                    actionBtn.style.display = 'inline-block';
+                    actionBtn.textContent = 'Restart to Update';
+                    actionBtn.onclick = () => {
+                        if (window.miseAPI?.quitAndInstall) window.miseAPI.quitAndInstall();
+                    };
+                }
+            }
+            const sidebarIndicator = document.getElementById('update-indicator-btn');
+            if (sidebarIndicator) {
+                sidebarIndicator.style.display = 'inline-flex';
+                sidebarIndicator.title = `Mise ${info?.version || ''} ready to install. Click to restart.`;
+                sidebarIndicator.onclick = () => {
+                    if (window.miseAPI?.quitAndInstall) window.miseAPI.quitAndInstall();
+                };
+            }
+        });
+    }
+
+    if (window.miseAPI && typeof window.miseAPI.onUpdateError === 'function') {
+        window.miseAPI.onUpdateError((err) => {
+            const banner = document.getElementById('UpdateNotificationBanner');
+            const textEl = document.getElementById('UpdateNotificationText');
+            const actionBtn = document.getElementById('UpdateActionBtn');
+            if (banner && textEl) {
+                textEl.textContent = `Background update failed: ${err?.message || 'Download error'}. Use Download Release to update manually.`;
+                banner.style.display = 'flex';
+                if (actionBtn) {
+                    actionBtn.style.display = 'inline-block';
+                    actionBtn.textContent = 'Download Release';
+                }
             }
         });
     }

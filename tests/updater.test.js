@@ -20,7 +20,17 @@ console.log('Running Mise cross-platform delta updater regression tests...');
         },
         'package.json build.publish must target GitHub releases for Rakosn1cek/Mise-browser'
     );
-    console.log('✓ package.json electron-updater dependency and publish target verified');
+    const nsisArtifactName = pkg.build && pkg.build.nsis && pkg.build.nsis.artifactName;
+    assert.equal(
+        nsisArtifactName,
+        'Mise-Browser-Setup-${version}.${ext}',
+        'package.json build.nsis.artifactName must use hyphens so GitHub Releases and electron-updater resolve the exact filename'
+    );
+    assert(!nsisArtifactName.includes(' '), 'NSIS artifactName must not contain spaces');
+
+    const releaseYml = fs.readFileSync(path.join(__dirname, '../.github/workflows/release.yml'), 'utf8');
+    assert(releaseYml.includes('dist/*.blockmap'), 'release.yml must upload dist/*.blockmap for Windows delta updates');
+    console.log('✓ package.json electron-updater dependency, NSIS artifactName, and release blockmap upload verified');
 }
 
 // 2. Semantic version comparison tests
@@ -225,25 +235,31 @@ function createMockAutoUpdater(checkImpl) {
         mockUpdater.emit('update-available', { version: '1.8.0' });
         assert.equal(mockUpdater.downloadCalls, 1, 'update-available must initiate background delta streaming');
 
-        // Emit download-progress -> logs percentage to diagnostics
+        // Emit download-progress -> logs percentage to diagnostics and forwards IPC progress
         mockUpdater.emit('download-progress', { percent: 42.67, transferred: 4267, total: 10000, bytesPerSecond: 1024 });
         assert(
             logs.some(l => l.category === 'updater' && l.message.includes('42.7%')),
             'download-progress must log rounded transfer percentage to diagnostics'
         );
+        const progressMsg = sentMessages.find(m => m.channel === 'update-download-progress');
+        assert(progressMsg, 'download-progress must notify main window via IPC');
+        assert.equal(progressMsg.payload.percent, 42.7);
 
         // Emit update-downloaded -> sends IPC event to main window
         mockUpdater.emit('update-downloaded', { version: '1.8.0', releaseName: 'Mise Browser v1.8.0' });
-        assert.equal(sentMessages.length, 1, 'update-downloaded must notify main window via IPC');
-        assert.equal(sentMessages[0].channel, 'update-downloaded');
-        assert.equal(sentMessages[0].payload.version, '1.8.0');
+        const downloadedMsg = sentMessages.find(m => m.channel === 'update-downloaded');
+        assert(downloadedMsg, 'update-downloaded must notify main window via IPC');
+        assert.equal(downloadedMsg.payload.version, '1.8.0');
 
-        // Emit error -> caught cleanly without throwing and logged to diagnostics
+        // Emit error -> caught cleanly without throwing, logged to diagnostics, and forwarded to renderer
         mockUpdater.emit('error', new Error('Checksum verification failed'));
         assert(
             logs.some(l => l.level === 'error' && l.category === 'updater' && l.message.includes('Checksum verification failed')),
             'error event must log cleanly to diagnostics without crashing'
         );
+        const errorMsg = sentMessages.find(m => m.channel === 'update-error');
+        assert(errorMsg, 'error event must notify main window via update-error IPC');
+        assert.equal(errorMsg.payload.message, 'Checksum verification failed');
 
         // Trigger quit-and-install IPC handler
         const quitResult = handlers.get('quit-and-install')({});
@@ -282,8 +298,12 @@ function createMockAutoUpdater(checkImpl) {
     {
         const preloadSource = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
         assert(preloadSource.includes("quitAndInstall: () => ipcRenderer.invoke('quit-and-install')"), 'preload.js must expose quitAndInstall');
+        assert(preloadSource.includes("onUpdateDownloadProgress:"), 'preload.js must expose onUpdateDownloadProgress');
+        assert(preloadSource.includes("ipcRenderer.on('update-download-progress'"), 'preload.js must listen for update-download-progress');
         assert(preloadSource.includes("onUpdateDownloaded:"), 'preload.js must expose onUpdateDownloaded');
         assert(preloadSource.includes("ipcRenderer.on('update-downloaded'"), 'preload.js must listen for update-downloaded');
+        assert(preloadSource.includes("onUpdateError:"), 'preload.js must expose onUpdateError');
+        assert(preloadSource.includes("ipcRenderer.on('update-error'"), 'preload.js must listen for update-error');
 
         const indexHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
         assert(indexHtml.includes('id="StatusBarUpdate"'), 'index.html must include #StatusBarUpdate badge');

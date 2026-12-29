@@ -20,9 +20,18 @@ In Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**, you can 
 * **EasyPrivacy (Tracking & Telemetry Protection)**: Enabled by default. Neutralises analytics beacons, telemetry endpoints, and behavioural scripts.
 * **uBlock & EasyList Annoyances**: Optional toggle. Dismisses cookie consent dialogues, GDPR banners, newsletter overlay popups, and anti-adblock nags.
 * **Fanboy's Social Media Protection**: Optional toggle. Neutralises third-party social share buttons, like widgets, and embedded platform tracking scripts.
+* **uBO Quick Fixes (YouTube & Anti-Adblock)**: Optional toggle (off by default). Subscribes to uBlock Origin's community quick-fixes list for rapidly changing anti-adblock rules.
 * **Custom Filter Subscriptions**: Subscribe to additional community filter lists (such as regional lists like EasyList Germany or specialised blocklists). Custom subscriptions must strictly use the `https://` protocol and are guarded against SSRF and private IP disclosures.
 
 All filter list fetching and compilation execute asynchronously off-thread in worker threads without blocking or freezing the browser interface. Serialised rule sets are cached locally on disk with deterministic SHA-256 keys, and updated rules are dynamically hot-swapped across all active container sessions without requiring a browser restart.
+
+### YouTube In-Browser Ad Mitigation
+
+For users who prefer watching YouTube inside the browser rather than offloading to `mpv`, Preferences (**F1** or **Ctrl + H**) includes an opt-in **YouTube In-Browser Ad Mitigation** toggle (`youtube_ad_mitigation: false` by default):
+
+* **Scoped Main-World Pruning**: Runs only on `youtube.com`, `www.youtube.com`, `m.youtube.com`, and `music.youtube.com`, stripping `adPlacements`, `playerAds`, `adSlots`, `adBreakParams`, and `adBreakHeartbeatParams` from `ytInitialPlayerResponse`, `JSON.parse`, and `/youtubei/v1/player`, `/youtubei/v1/ad_break`, and `/youtubei/v1/get_watch` responses.
+* **Fallback Ad-Slot Skip**: Watches only `#movie_player` class transitions (`ad-showing` / `ad-interrupting`) to mute, fast-forward short ad slots, and click skip buttons whilst restoring audio state afterwards.
+* **Trusted Sites Override**: Automatically bypassed if `youtube.com` is added to **Trusted Sites**. For server-side stitched ads (SSAI), native `mpv` media offload (`Ctrl + Shift + Y` or the `#StatusBarMediaOffload` badge) remains available.
 
 ---
 
@@ -216,6 +225,49 @@ The DoH selector is located exclusively within the Preferences overlay under **P
 
 > [!WARNING] Operational Security Advisory
 > When DoH is enabled, domain lookups travel directly to the chosen provider and are subject to their independent terms and privacy policy. While DoH protects lookups against local ISP monitoring, it does not guarantee anonymity, cloak your origin IP address, or prevent Server Name Indication (SNI) inspection unless the destination host supports Encrypted Client Hello (ECH). Use is at your sole discretion and risk.
+
+***
+
+## Per-Partition Proxy & PAC Routing
+
+Mise Browser lets you route either the entire browser, a single workspace, or Private Profile through a proxy (such as Tor, an SSH tunnel, a corporate HTTP proxy, or a selective Proxy Auto-Config rule set).
+
+To open these settings, go to **Preferences** (**F1** or **Ctrl + H**) -> **Privacy & Protection** -> **Network & Proxy Routing**, or run **Open Proxy & PAC Routing Settings** from the Command Palette (**Ctrl + P**).
+
+### What Each Setting Means
+
+* **Scope (top-right dropdown)**: Chooses which part of the browser you are configuring:
+  * **Default (All Workspaces)**: The baseline rule used by every workspace unless overridden.
+  * **A specific workspace (e.g. `Workspace 1`)**: Applies only to tabs inside that workspace container.
+  * **Private Profile (`MisePrivateProfile`)**: Applies only to Private Mode tabs.
+* **Routing Mode**:
+  * **Inherit Default** *(workspaces and Private Profile only)*: Uses whatever is configured under **Default (All Workspaces)**.
+  * **System Proxy (Default)**: Follows your operating system's proxy settings.
+  * **Direct (No Proxy)**: Connects straight to the internet, ignoring any system-wide proxy.
+  * **Manual Proxy Servers**: Sends all traffic in that scope through the proxy server you enter.
+  * **PAC Script / Domain Rules**: Uses a Proxy Auto-Config (PAC) script or your own per-domain list so only specific websites go through a proxy whilst everything else stays direct.
+* **Proxy Server Rules** *(shown in Manual Proxy Servers mode)*: The proxy address to connect through:
+  * `socks5://127.0.0.1:9050` for a local Tor or SOCKS5 tunnel.
+  * `http=127.0.0.1:8080;https=127.0.0.1:8080` for an HTTP/HTTPS proxy.
+* **Bypass Rules** *(shown in Manual Proxy Servers mode)*: Comma-separated addresses that should skip the proxy. The default `<local>` keeps local addresses (such as `localhost`, `127.0.0.1`, or your router) direct.
+* **PAC URL** *(shown in PAC Script / Domain Rules mode)*: Optional address of an existing PAC file, either an `https://` URL or a local `.pac` file stored inside `~/.config/mise-browser/pac/`.
+* **Domain Rules (`Host Pattern` + `Proxy Directive`)** *(shown in PAC Script / Domain Rules mode)*: An easy rule builder so you do not need to write JavaScript by hand. Enter a domain pattern (such as `*.imgur.com` or `check.torproject.org`) and a PAC proxy directive (such as `SOCKS5 127.0.0.1:9050`, `PROXY 127.0.0.1:8118`, or `DIRECT`), then click **Add Rule**. Any website not matching a rule connects via `DIRECT`.
+* **Apply Proxy Routing**: Saves your changes and applies them immediately to open tabs without restarting Mise.
+* **Test URL Resolution**: Checks how Mise will route a given `http://` or `https://` URL for the selected scope. A result like `DIRECT` means no proxy will be used; `SOCKS5 127.0.0.1:9050` or `PROXY 127.0.0.1:8080` confirms traffic will use that proxy. You can also check the currently open tab at any time from the Command Palette via **Test Active Tab Proxy Resolution**.
+
+### Common Setups
+
+* **Route Private Profile through local Tor**: Select **Private Profile (`MisePrivateProfile`)** as the Scope, choose **Manual Proxy Servers**, enter `socks5://127.0.0.1:9050`, and click **Apply Proxy Routing**. Your normal workspaces stay direct while Private Mode uses Tor.
+* **Send only specific websites through a proxy (for example when a VPN IP is blocked)**: Select your Scope, choose **PAC Script / Domain Rules**, add a rule with host pattern `*.imgur.com` and directive `SOCKS5 127.0.0.1:9050`, and click **Apply Proxy Routing**. Only matching domains use the proxy; all other sites stay direct.
+* **Use an SSH SOCKS5 tunnel**: Start `ssh -D 1080 user@your-server` in a terminal, select **Manual Proxy Servers**, enter `socks5://127.0.0.1:1080`, and click **Apply Proxy Routing**.
+
+### Built-in Privacy & Safety Guarantees
+
+* **Automatic WebRTC Leak Protection**: Whenever a workspace or Private Profile uses an active proxy, Mise automatically tightens WebRTC to `disable_non_proxied_udp` so media traffic cannot bypass the proxy. Switching back to `Direct` or `System` restores your configured WebRTC baseline.
+* **Remote DNS Resolution on SOCKS5**: Using `socks5://` instructs Chromium to resolve domain names through the proxy rather than your local ISP.
+* **No Stored Passwords**: Embedded credentials (`user:pass@`) in proxy rules or PAC URLs are rejected and never saved to `config.json`.
+* **Status Bar Visibility**: When the active workspace or Private Profile is routed through a proxy or PAC rule, the partition badge in the bottom status bar displays `· Proxy` or `· PAC`, and hovering over it shows the active route summary.
+* **Process Isolation**: Per-partition proxy rules apply only to that container's webviews; other workspaces and background application updates remain unaffected.
 
 ***
 

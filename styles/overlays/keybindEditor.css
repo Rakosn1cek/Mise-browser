@@ -1,5 +1,12 @@
 /* Preferences: In-App Keybinds Editor Subsystem */
 
+.keybinds-mode-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
 .keybinds-advisory {
     display: flex;
     align-items: center;

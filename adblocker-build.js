@@ -21,6 +21,10 @@ const SOCIAL_LIST_URLS = [
     'https://easylist-downloads.adblockplus.org/fanboy-social.txt'
 ];
 
+const QUICK_FIXES_LIST_URLS = [
+    'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt'
+];
+
 function resolveListUrls(filterLists) {
     if (!filterLists) {
         return adsAndTrackingLists;
@@ -29,6 +33,7 @@ function resolveListUrls(filterLists) {
         filterLists.easyprivacy !== false &&
         !filterLists.annoyances &&
         !filterLists.social &&
+        !filterLists.quick_fixes &&
         (!filterLists.custom_urls || filterLists.custom_urls.length === 0);
 
     if (isDefaultPreset) {
@@ -48,6 +53,9 @@ function resolveListUrls(filterLists) {
     if (filterLists.social === true) {
         SOCIAL_LIST_URLS.forEach(u => urls.add(u));
     }
+    if (filterLists.quick_fixes === true) {
+        QUICK_FIXES_LIST_URLS.forEach(u => urls.add(u));
+    }
     if (Array.isArray(filterLists.custom_urls)) {
         filterLists.custom_urls.forEach(u => {
             if (typeof u === 'string' && u.startsWith('https://')) {
@@ -66,6 +74,7 @@ function partitionListUrls(filterLists) {
         filterLists.easyprivacy !== false &&
         !filterLists.annoyances &&
         !filterLists.social &&
+        !filterLists.quick_fixes &&
         (!filterLists.custom_urls || filterLists.custom_urls.length === 0);
 
     if (isDefaultPreset) {
@@ -88,6 +97,11 @@ function partitionListUrls(filterLists) {
     }
     if (filterLists.social === true) {
         SOCIAL_LIST_URLS.forEach(u => {
+            if (!coreSet.has(u)) optionalSet.add(u);
+        });
+    }
+    if (filterLists.quick_fixes === true) {
+        QUICK_FIXES_LIST_URLS.forEach(u => {
             if (!coreSet.has(u)) optionalSet.add(u);
         });
     }
@@ -164,5 +178,6 @@ buildAdblocker.partitionListUrls = partitionListUrls;
 buildAdblocker.TRACKING_LIST_URLS = TRACKING_LIST_URLS;
 buildAdblocker.ANNOYANCE_LIST_URLS = ANNOYANCE_LIST_URLS;
 buildAdblocker.SOCIAL_LIST_URLS = SOCIAL_LIST_URLS;
+buildAdblocker.QUICK_FIXES_LIST_URLS = QUICK_FIXES_LIST_URLS;
 
 module.exports = buildAdblocker;

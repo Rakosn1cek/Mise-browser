@@ -336,6 +336,13 @@ const keybinds = require('../keybinds');
     assert.ok(prefHtml.includes('id="media-offload-binary-status"'), 'Media offload binary status element must exist in preferences.html');
     assert.ok(prefHtml.includes('data-action="play-in-mpv"'), 'Shortcut row for play-in-mpv must exist in preferences.html');
 
+    const factoryJs = fs.readFileSync(path.join(__dirname, '../modules/webview/factory.js'), 'utf8');
+    assert.ok(factoryJs.includes('updateMediaOffloadStatus'), 'factory.js must import updateMediaOffloadStatus');
+    const navMatch = factoryJs.match(/webview\.addEventListener\('did-navigate'[\s\S]*?\n\s*\}, listenerOptions\);/);
+    const inPageMatch = factoryJs.match(/webview\.addEventListener\('did-navigate-in-page'[\s\S]*?\n\s*\}, listenerOptions\);/);
+    assert.ok(navMatch && navMatch[0].includes('updateMediaOffloadStatus(cleanUrl)'), 'did-navigate must refresh StatusBarMediaOffload');
+    assert.ok(inPageMatch && inPageMatch[0].includes('updateMediaOffloadStatus(cleanUrl)'), 'did-navigate-in-page must refresh StatusBarMediaOffload');
+
     console.log('✓ Keybinds metadata and DOM scaffolding contracts verified');
 }
 

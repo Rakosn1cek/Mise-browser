@@ -72,18 +72,31 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "webrtc_policy": "default_public_interface_only",
     "doh_provider": "off",
     "doh_custom_url": "",
+    "proxy_settings": {
+        "default": {
+            "mode": "system",
+            "proxy_rules": "",
+            "proxy_bypass_rules": "<local>",
+            "pac_url": "",
+            "pac_rules": []
+        },
+        "partitions": {}
+    },
     "allow_local_certificates": true,
     "allow_local_documents": false,
     "threat_protection": true,
     "threat_shield_tier": "standard",
     "threat_shield_realtime_lookup": false,
     "url_tracking_protection": false,
+    "youtube_ad_mitigation": false,
     "keep_history": true,
     "media_offload_enabled": true,
     "media_offload_quality": "1080p",
     "media_offload_pause_tab": true,
     "global_notifications_enabled": true,
     "clear_cache_on_close": false,
+    "mobile_sync_enabled": false,
+    "mobile_sync_history": false,
     "translation_enabled": false,
     "translation_provider": "libretranslate",
     "translation_endpoint": "http://localhost:5000",
@@ -108,6 +121,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
         "easyprivacy": true,
         "annoyances": false,
         "social": false,
+        "quick_fixes": false,
         "custom_urls": []
     },
     "trusted_domains": [
@@ -151,6 +165,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`threat_shield_tier`**: Threat Shield feed tier (`"standard"` or `"strict"`, `"standard"` by default). `"standard"` uses HaGeZi TIF Medium for low memory overhead; `"strict"` combines HaGeZi TIF Full, Abuse.ch URLhaus, and OpenPhish Community with per-feed fault isolation.
 - **`threat_shield_realtime_lookup`**: Opt-in k-anonymity URL reputation check (`false` by default). When enabled with a configured HTTPS prefix endpoint, sends only 4-byte SHA-256 URL prefixes with local TTL caching, fails open when offline, and stays disabled in `MisePrivateProfile`.
 - **`url_tracking_protection`**: Opt-in URL Tracking Protection toggle (`false` by default). When `true`, strips known marketing and click-tracking query parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`, `mc_eid`, `igshid`, and domain-scoped parameters such as YouTube `si`/`pp`/`feature`) locally from `GET` main-frame navigations, copied links, and shared links. Exempts `trusted_domains`, Google authentication hosts, `POST`/subresource requests, and OAuth/signed URLs. Applies immediately without restarting.
+- **`youtube_ad_mitigation`**: Opt-in YouTube in-browser ad mitigation toggle (`false` by default). When `true`, injects a scoped main-world player JSON pruner and `#movie_player` ad-slot fast-forward guard on YouTube hosts whilst respecting `trusted_domains`. Reload open YouTube tabs after toggling.
 - **`keep_history`**: When `true` (default), records visited `http:` and `https:` page titles and URLs in `history.json` across standard workspaces (never in the `Private` workspace or ephemeral Glance/Share preview windows). When `false`, stops recording future visits whilst preserving existing records for search and address bar autocomplete until deleted or purged manually.
 - **`media_offload_enabled`**: When `true` (default), enables hardware-accelerated video offloading to native `mpv` via `yt-dlp` stream extraction, saving memory and CPU cycles on Linux.
 - **`media_offload_quality`**: Target streaming resolution when offloading video to `mpv` (`best`, `1080p`, `720p`, or `480p`). Defaults to `1080p`.
@@ -181,6 +196,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
   - **`easyprivacy`**: Enables EasyPrivacy tracker and analytics blocking rules (default: `true`).
   - **`annoyances`**: Enables uBlock and EasyList annoyances rules for cookie notices and popups (default: `false`).
   - **`social`**: Enables Fanboy social media widget blocking rules (default: `false`).
+  - **`quick_fixes`**: Enables uBlock Origin's opt-in `quick-fixes.txt` community list (default: `false`).
   - **`custom_urls`**: Array of custom HTTPS community filter list URLs.
 - **`theme_colors`**: Custom visual colour palette and opacity settings per theme mode:
 
@@ -198,6 +214,9 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`webrtc_policy`**: WebRTC IP leak protection policy (`default_public_interface_only`, `disable_non_proxied_udp`, `disable`, or `default_public_and_private_interfaces`). Defaults to `default_public_interface_only` to eliminate local network IP leakage while maintaining VoIP functionality. Use `disable_non_proxied_udp` when routing through VPNs or proxies.
 - **`doh_provider`**: Active DNS-over-HTTPS provider (`off`, `quad9`, `mullvad`, `cloudflare`, or `custom`). Disabled by default (`off`), relying on the host operating system's standard resolver.
 - **`doh_custom_url`**: Custom HTTPS endpoint URL for DNS resolution when `doh_provider` is set to `custom` (e.g. `https://dns.example.com/dns-query`). Must use the `https://` scheme and remain within 512 characters.
+- **`proxy_settings`**: Per-partition proxy and PAC routing configuration (`default` profile plus up to 50 `partitions` overrides keyed by validated partition name such as `persist:workspace-1` or `MisePrivateProfile`). Supported modes are `system`, `direct`, `fixed_servers`, `pac_script`, and `inherit` (partition overrides only). Rejects embedded `user:pass@` credentials and control characters, confines `file://` PAC scripts to `~/.config/mise-browser/pac/`, and compiles up to 100 structured `pac_rules` entries deterministically.
+- **`mobile_sync_enabled`**: Opt-in toggle for the local LAN/VPN end-to-end encrypted Mobile Sync server (`false` by default, binding zero ports until enabled). Unconditionally excludes the `Private` workspace and respects Preferences Lock and System Policy.
+- **`mobile_sync_history`**: Optional history inclusion when Mobile Sync is enabled (`false` by default, capped at 500 entries).
 - **`trusted_domains`**: Array of domains exempted from tracker blocking and fingerprint spoofing.
 - **`blocked_domains`**: Array of normalised domains and subdomains blocked unconditionally across every workspace, including `MisePrivateProfile`. Takes precedence over `trusted_domains` and automatically removes any conflicting entry from `trusted_domains` when added.
 - **`external_notes_command`**: Optional command or executable used to open notes and clippings (e.g. `obsidian`, `logseq`, `code`, `nvim`). When empty, uses system default Markdown handler. Path resolution is strictly confined to the application configuration directory, safeguarding against directory traversal. Modifying this setting via the interface or IPC triggers an interactive native confirmation prompt before persisting to disk.
@@ -207,7 +226,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 
 ## 2. Keybindings Map (`keybinds.json`)
 
-Maps internal browser actions to custom keystroke combinations. See the [Keyboard Shortcuts Reference](/reference/keybinds) for the complete list of action names.
+Maps internal browser actions to custom keystroke combinations, plus an optional `vim` map for customising all 31 Vim NORMAL mode bindings. See the [Keyboard Shortcuts Reference](/reference/keybinds) for the complete list of action names.
 
 ---
 

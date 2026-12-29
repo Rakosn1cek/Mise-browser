@@ -285,7 +285,7 @@ async function runRuntimeTests() {
     assert.ok(sidebarCss.includes('.sidebar-address-bar-slot'));
     assert.ok(prefsHtml.includes('id="setting-address-bar-position"'));
     assert.ok(prefsJs.includes('setting-address-bar-position'));
-    assert.ok(navCommandsJs.includes('cycle-address-bar-placement'));
+    assert.ok(!navCommandsJs.includes('cycle-address-bar-placement'));
 
     console.log(`✓ UI wiring, CSS rules, and line budgets verified (index.html: ${indexLines}/260, renderer.js: ${rendererLines}/280)`);
 }

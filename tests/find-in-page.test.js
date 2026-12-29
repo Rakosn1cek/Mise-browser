@@ -145,12 +145,9 @@ console.log('Running Mise Find-in-Page match counter & Vim navigation tests...')
     const preloadPath = path.join(__dirname, '../webview-preload.js');
     const preloadSource = fs.readFileSync(preloadPath, 'utf8');
 
-    assert(preloadSource.includes("case 'n':"), "webview-preload.js must handle 'n' in normal mode");
-    assert(preloadSource.includes("'find-next'"), "webview-preload.js must dispatch 'find-next' on 'n'");
-    assert(preloadSource.includes("case 'N':"), "webview-preload.js must handle 'N' in normal mode");
-    assert(preloadSource.includes("'find-previous'"), "webview-preload.js must dispatch 'find-previous' on 'N'");
-    assert(preloadSource.includes("case '/':"), "webview-preload.js must handle '/' in normal mode");
-    assert(preloadSource.includes("'toggle-find'"), "webview-preload.js must dispatch 'toggle-find' on '/'");
+    assert(preloadSource.includes("n: 'find-next'"), "webview-preload.js must map 'n' to 'find-next' in normal mode");
+    assert(preloadSource.includes("N: 'find-previous'"), "webview-preload.js must map 'N' to 'find-previous' in normal mode");
+    assert(preloadSource.includes("'/': 'toggle-find'"), "webview-preload.js must map '/' to 'toggle-find' in normal mode");
 
     console.log('✓ webview-preload.js normal mode key mappings (n, N, /) verified');
 }
@@ -192,8 +189,8 @@ console.log('Running Mise Find-in-Page match counter & Vim navigation tests...')
     const cpPath = path.join(__dirname, '../modules/overlays/commands/navigationCommands.js');
     const cpSource = fs.readFileSync(cpPath, 'utf8');
 
-    assert(cpSource.includes("id: 'find-next'"), 'Command Palette must list find-next action');
-    assert(cpSource.includes("id: 'find-previous'"), 'Command Palette must list find-previous action');
+    assert(cpSource.includes("id: 'toggle-find'"), 'Command Palette must list toggle-find action');
+    assert(!cpSource.includes("id: 'find-next'") && !cpSource.includes("id: 'find-previous'"), 'find-next and find-previous are keybind-only and omitted from Command Palette');
 
     const prefPath = path.join(__dirname, '../templates/preferences.html');
     const prefSource = fs.readFileSync(prefPath, 'utf8');

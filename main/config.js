@@ -8,6 +8,7 @@ const { isValidDoHUrl } = require('./dohResolver');
 const policy = require('./policy');
 const preferencesLock = require('./preferencesLock');
 const { validateWorkspacePosturesMap } = require('./sentinel/postures');
+const { createDefaultProxySettings, normaliseProxySettings, validateProxySettings } = require('./proxyManager');
 
 const DEFAULT_THEME_COLORS = {
     dark: {
@@ -39,6 +40,7 @@ const DEFAULT_FILTER_LISTS = {
     easyprivacy: true,
     annoyances: false,
     social: false,
+    quick_fixes: false,
     custom_urls: []
 };
 
@@ -113,6 +115,7 @@ const DEFAULT_CONFIG = {
     threat_shield_tier: 'standard',
     threat_shield_realtime_lookup: false,
     url_tracking_protection: false,
+    youtube_ad_mitigation: false,
     keep_history: true,
     media_offload_enabled: true,
     media_offload_quality: '1080p',
@@ -136,7 +139,14 @@ const DEFAULT_CONFIG = {
     sentinel_muted_rules: [],
     sentinel_workspace_postures: {},
     sentinel_status_badge: true,
-    sentinel_onboarding_seen: false
+    sentinel_onboarding_seen: false,
+    mobile_sync_enabled: false,
+    mobile_sync_port: 47890,
+    mobile_sync_bind_address: '0.0.0.0',
+    mobile_sync_device_name: '',
+    mobile_sync_history: false,
+    mobile_sync_inbox_mode: 'open',
+    proxy_settings: createDefaultProxySettings()
 };
 
 const DEFAULT_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
@@ -201,7 +211,7 @@ const THEME_COLOR_KEYS = new Set(['accent', 'bg_main', 'bg_sidebar', 'bg_overlay
 const THEME_OPACITY_KEYS = new Set(['sidebar_opacity', 'overlay_opacity']);
 const THEME_BOOL_KEYS = new Set(['sidebar_blur', 'overlay_blur']);
 const SEARCH_ALIAS_KEY_REGEX = /^[A-Za-z0-9_-]{1,16}$/;
-const FILTER_LIST_BOOL_KEYS = ['easylist', 'easyprivacy', 'annoyances', 'social'];
+const FILTER_LIST_BOOL_KEYS = ['easylist', 'easyprivacy', 'annoyances', 'social', 'quick_fixes'];
 
 function resolveConfigDir() {
     try {
@@ -288,6 +298,7 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             threat_shield_tier: VALID_THREAT_TIERS.has(parsed.threat_shield_tier) ? parsed.threat_shield_tier : 'standard',
             threat_shield_realtime_lookup: typeof parsed.threat_shield_realtime_lookup === 'boolean' ? parsed.threat_shield_realtime_lookup : false,
             url_tracking_protection: typeof parsed.url_tracking_protection === 'boolean' ? parsed.url_tracking_protection : false,
+            youtube_ad_mitigation: typeof parsed.youtube_ad_mitigation === 'boolean' ? parsed.youtube_ad_mitigation : false,
             keep_history: typeof parsed.keep_history === 'boolean' ? parsed.keep_history : true,
             smooth_scrolling: typeof parsed.smooth_scrolling === 'boolean' ? parsed.smooth_scrolling : false,
             blocked_domains: Array.isArray(parsed.blocked_domains) ? parsed.blocked_domains : [],
@@ -333,7 +344,8 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             theme_colors: {
                 dark: { ...DEFAULT_THEME_COLORS.dark, ...(parsed.theme_colors?.dark || {}) },
                 light: { ...DEFAULT_THEME_COLORS.light, ...(parsed.theme_colors?.light || {}) }
-            }
+            },
+            proxy_settings: normaliseProxySettings(parsed.proxy_settings)
         };
         if (targetPath === CONFIG_PATH) {
             cachedConfig = loaded;
@@ -610,11 +622,14 @@ function validateConfigPatch(patch, options = {}) {
             case 'threat_protection':
             case 'threat_shield_realtime_lookup':
             case 'url_tracking_protection':
+            case 'youtube_ad_mitigation':
             case 'keep_history':
             case 'global_notifications_enabled':
             case 'clear_cache_on_close':
             case 'translation_enabled':
-            case 'translation_warning_acknowledged': {
+            case 'translation_warning_acknowledged':
+            case 'mobile_sync_enabled':
+            case 'mobile_sync_history': {
                 if (typeof val === 'boolean') {
                     clean[key] = val;
                 } else {
@@ -750,6 +765,52 @@ function validateConfigPatch(patch, options = {}) {
 
             case 'last_seen_version': {
                 if (val === null || (typeof val === 'string' && val.length <= 32)) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'mobile_sync_port': {
+                if (Number.isInteger(val) && (val === 0 || (val >= 1024 && val <= 65535))) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'mobile_sync_bind_address': {
+                if (typeof val === 'string') {
+                    const trimmed = val.trim();
+                    if (trimmed === '0.0.0.0' || trimmed === 'tailscale' || /^\d{1,3}(\.\d{1,3}){3}$/.test(trimmed)) {
+                        clean[key] = trimmed;
+                    } else {
+                        rejected.push(key);
+                    }
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'mobile_sync_device_name': {
+                if (typeof val === 'string') {
+                    clean[key] = val
+                        .replace(/[\x00-\x1f\x7f]/g, ' ')
+                        .replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                        .slice(0, 64);
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'mobile_sync_inbox_mode': {
+                if (val === 'open' || val === 'queue') {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
@@ -949,6 +1010,16 @@ function validateConfigPatch(patch, options = {}) {
                 break;
             }
 
+            case 'proxy_settings': {
+                const res = validateProxySettings(val);
+                if (res.valid) {
+                    clean[key] = res.value;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
             default:
                 rejected.push(key);
                 break;
@@ -1123,6 +1194,11 @@ function registerConfigIpc(ipcMain, hooks = {}) {
                 before.global_notifications_enabled !== merged.global_notifications_enabled &&
                 typeof hooks.onGlobalNotificationsChange === 'function') {
                 hooks.onGlobalNotificationsChange(merged.global_notifications_enabled);
+            }
+            const proxyChanged = Object.hasOwn(payload, 'proxy_settings') &&
+                JSON.stringify(before.proxy_settings) !== JSON.stringify(merged.proxy_settings);
+            if (proxyChanged && typeof hooks.onProxySettingsChange === 'function') {
+                hooks.onProxySettingsChange(merged.proxy_settings);
             }
             return true;
         } catch (e) {

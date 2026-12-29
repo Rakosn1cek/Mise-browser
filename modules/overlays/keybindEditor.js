@@ -11,6 +11,35 @@ const CATEGORY_ORDER = [
     'System'
 ];
 
+const VIM_CATEGORY_ORDER = [
+    'Scrolling',
+    'Modes',
+    'Navigation & Tabs',
+    'Page Interaction',
+    'UI & Audio'
+];
+
+const GLOBAL_FILTER_CHIPS = [
+    { value: 'all', label: 'All' },
+    { value: 'Navigation & Workspaces', label: 'Navigation' },
+    { value: 'Workspaces & Dashboard', label: 'Workspaces' },
+    { value: 'Web Interaction', label: 'Web' },
+    { value: 'System', label: 'System' },
+    { value: 'customised', label: 'Customised' }
+];
+
+const VIM_FILTER_CHIPS = [
+    { value: 'all', label: 'All' },
+    { value: 'Scrolling', label: 'Scrolling' },
+    { value: 'Modes', label: 'Modes' },
+    { value: 'Navigation & Tabs', label: 'Navigation' },
+    { value: 'Page Interaction', label: 'Page' },
+    { value: 'UI & Audio', label: 'UI & Audio' },
+    { value: 'customised', label: 'Customised' }
+];
+
+const VIM_BINDING_RE = /^[\x21-\x7e]{1,2}$/;
+
 const IGNORED_CAPTURE_KEYS = new Set([
     'Control', 'Shift', 'Alt', 'Meta', 'OS', 'AltGraph',
     'CapsLock', 'NumLock', 'ScrollLock', 'Dead', 'Process', 'Unidentified'
@@ -18,14 +47,20 @@ const IGNORED_CAPTURE_KEYS = new Set([
 
 const EDITING_CHORD_WARNINGS = new Set(['ctrl+c', 'ctrl+v', 'ctrl+a', 'ctrl+z']);
 
+let activeEditorMode = 'global';
 let activeKeybinds = {};
 let defaultKeybinds = {};
 let actionMetadata = {};
+let activeVimKeybinds = {};
+let defaultVimKeybinds = {};
+let vimActionMetadata = {};
 let searchQuery = '';
 let activeCategory = 'all';
 let captureSession = null;
+let vimCaptureSession = null;
 let pendingConflict = null;
 let pendingResetAll = false;
+let pendingVimResetAll = false;
 let bannerState = null;
 let bannerTimer = null;
 
@@ -198,6 +233,48 @@ function getActionLabel(action) {
     return actionMetadata[action]?.label || action;
 }
 
+function getVimActionLabel(action) {
+    return vimActionMetadata[action]?.label || action;
+}
+
+/** Validate a Vim NORMAL mode binding (1 or 2 printable non-whitespace ASCII chars, or empty). */
+export function validateVimBindingInput(binding) {
+    if (typeof binding !== 'string') {
+        return { valid: false, reason: 'Press 1 or 2 printable characters.' };
+    }
+    if (binding === '') {
+        return { valid: true };
+    }
+    if (!VIM_BINDING_RE.test(binding)) {
+        return {
+            valid: false,
+            reason: 'Vim bindings must be 1 or 2 printable non-whitespace characters (Escape, Tab, Enter, and Space are reserved).'
+        };
+    }
+    return { valid: true };
+}
+
+/** Detect exact duplicates or 1-key / 2-key prefix collisions in a Vim keybind map. */
+export function findVimCollision(vimMap, candidate, excludeAction = '') {
+    if (!candidate || typeof candidate !== 'string' || !vimMap || typeof vimMap !== 'object') {
+        return null;
+    }
+
+    for (const [action, rawVal] of Object.entries(vimMap)) {
+        if (action === excludeAction || typeof rawVal !== 'string' || !rawVal) continue;
+        if (rawVal === candidate) {
+            return { type: 'duplicate', conflictAction: action, conflictBinding: rawVal };
+        }
+        if (candidate.length === 1 && rawVal.length === 2 && rawVal[0] === candidate) {
+            return { type: 'prefix', conflictAction: action, conflictBinding: rawVal };
+        }
+        if (candidate.length === 2 && rawVal.length === 1 && candidate[0] === rawVal) {
+            return { type: 'prefix', conflictAction: action, conflictBinding: rawVal };
+        }
+    }
+    return null;
+}
+
 function clearBannerTimer() {
     if (bannerTimer) {
         clearTimeout(bannerTimer);
@@ -275,6 +352,27 @@ function renderBanner() {
         return;
     }
 
+    if (kind === 'vim-reset-confirm' && pendingVimResetAll) {
+        bannerEl.innerHTML = `
+            <span class="keybinds-banner-msg">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span>Restore all Vim NORMAL mode bindings to factory defaults?</span>
+            </span>
+            <div class="keybinds-banner-actions">
+                <button type="button" id="keybinds-vim-reset-confirm-btn" class="keybinds-banner-btn is-danger">Confirm Reset</button>
+                <button type="button" id="keybinds-vim-reset-cancel-btn" class="keybinds-banner-btn">Cancel</button>
+            </div>
+        `;
+        const confirmBtn = document.getElementById('keybinds-vim-reset-confirm-btn');
+        const cancelBtn = document.getElementById('keybinds-vim-reset-cancel-btn');
+        if (confirmBtn) confirmBtn.onclick = () => executeVimResetAll();
+        if (cancelBtn) cancelBtn.onclick = () => {
+            pendingVimResetAll = false;
+            setBanner(null);
+        };
+        return;
+    }
+
     const iconClass = kind === 'error'
         ? 'fa-circle-exclamation'
         : kind === 'warning'
@@ -290,7 +388,7 @@ function renderBanner() {
 }
 
 function handleWindowBlur() {
-    if (captureSession) {
+    if (captureSession || vimCaptureSession) {
         cancelKeybindCapture();
     }
 }
@@ -298,18 +396,20 @@ function handleWindowBlur() {
 function detachCaptureListeners() {
     if (typeof window === 'undefined' || typeof window.removeEventListener !== 'function') return;
     window.removeEventListener('keydown', handleCaptureKeyDown, true);
+    window.removeEventListener('keydown', handleVimCaptureKeyDown, true);
     window.removeEventListener('blur', handleWindowBlur);
 }
 
 /** Return true while a shortcut capture prompt is actively listening. */
 export function isKeybindCapturing() {
-    return Boolean(captureSession);
+    return Boolean(captureSession || vimCaptureSession);
 }
 
 /** Cancel active shortcut capture and re-enable main-process global keybinds. */
 export function cancelKeybindCapture(options = {}) {
-    if (!captureSession) return;
+    if (!captureSession && !vimCaptureSession) return;
     captureSession = null;
+    vimCaptureSession = null;
     detachCaptureListeners();
     if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.setKeybindCaptureActive === 'function') {
         window.miseAPI.setKeybindCaptureActive(false);
@@ -526,10 +626,186 @@ async function executeResetAll() {
     await persistKeybinds(cloneBinds(defaultKeybinds), 'Restored all shortcuts to factory defaults.');
 }
 
+async function persistVimKeybinds(nextVimBinds, successMessage) {
+    if (!window.miseAPI || typeof window.miseAPI.saveVimKeybinds !== 'function') {
+        setBanner({ kind: 'error', message: 'Vim keybind persistence API is unavailable.' });
+        return false;
+    }
+
+    try {
+        const result = await window.miseAPI.saveVimKeybinds(nextVimBinds);
+        if (!result || !result.ok) {
+            setBanner({ kind: 'error', message: result?.error || 'Failed to save Vim keybinds.' });
+            return false;
+        }
+        activeVimKeybinds = { ...(result.vimKeybinds || nextVimBinds) };
+        renderKeybindRows();
+        setBanner({ kind: 'info', message: successMessage }, 3200);
+        return true;
+    } catch (_) {
+        setBanner({ kind: 'error', message: 'Failed to save Vim keybinds to disk.' });
+        return false;
+    }
+}
+
+function updateVimCapturePill() {
+    const pill = document.querySelector('#keybinds-editor-list .keybinds-capture-pill');
+    if (!pill || !vimCaptureSession) return;
+    if (vimCaptureSession.buffer) {
+        pill.textContent = `${vimCaptureSession.buffer} + ... (2nd key, Enter=save, Backspace=clear, Esc=cancel)`;
+    } else {
+        pill.textContent = 'Press 1 or 2 keys... (Esc to cancel)';
+    }
+}
+
+function commitVimBinding(action, binding) {
+    const validation = validateVimBindingInput(binding);
+    if (!validation.valid) {
+        cancelKeybindCapture();
+        setBanner({ kind: 'error', message: validation.reason });
+        return;
+    }
+
+    const collision = findVimCollision(activeVimKeybinds, binding, action);
+    if (collision) {
+        const conflictLabel = getVimActionLabel(collision.conflictAction);
+        const msg = collision.type === 'duplicate'
+            ? `"${binding}" is already assigned to ${conflictLabel} (${collision.conflictAction}).`
+            : `Prefix collision: "${binding}" conflicts with "${collision.conflictBinding}" (${conflictLabel}).`;
+        cancelKeybindCapture();
+        setBanner({ kind: 'error', message: msg });
+        return;
+    }
+
+    cancelKeybindCapture();
+    const nextVim = { ...activeVimKeybinds, [action]: binding };
+    const label = getVimActionLabel(action);
+    persistVimKeybinds(nextVim, binding ? `Saved "${binding}" for ${label}.` : `Unbound ${label}.`);
+}
+
+function handleVimCaptureKeyDown(e) {
+    if (!vimCaptureSession) return;
+    e.preventDefault();
+    if (typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+
+    if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        cancelKeybindCapture();
+        setBanner(null);
+        return;
+    }
+
+    if (IGNORED_CAPTURE_KEYS.has(e.key)) {
+        return;
+    }
+
+    if (e.ctrlKey || e.altKey || e.metaKey) {
+        setBanner({ kind: 'error', message: 'Vim NORMAL mode bindings cannot use Ctrl, Alt, or Meta modifiers.' });
+        return;
+    }
+
+    if (e.key === 'Backspace') {
+        if (vimCaptureSession.buffer) {
+            vimCaptureSession.buffer = '';
+            updateVimCapturePill();
+        }
+        return;
+    }
+
+    if (e.key === 'Enter') {
+        if (vimCaptureSession.buffer.length === 1) {
+            commitVimBinding(vimCaptureSession.action, vimCaptureSession.buffer);
+        } else {
+            setBanner({ kind: 'error', message: 'Press a printable key before pressing Enter.' });
+        }
+        return;
+    }
+
+    if (typeof e.key !== 'string' || e.key.length !== 1 || !VIM_BINDING_RE.test(e.key)) {
+        setBanner({ kind: 'error', message: 'Use 1 or 2 printable non-whitespace characters (Tab and Space are reserved).' });
+        return;
+    }
+
+    if (!vimCaptureSession.buffer) {
+        vimCaptureSession.buffer = e.key;
+        updateVimCapturePill();
+        return;
+    }
+
+    commitVimBinding(vimCaptureSession.action, vimCaptureSession.buffer + e.key);
+}
+
+function startVimKeybindCapture(action) {
+    if (!action) return;
+    pendingConflict = null;
+    pendingResetAll = false;
+    pendingVimResetAll = false;
+    setBanner(null);
+
+    if (captureSession || vimCaptureSession) {
+        cancelKeybindCapture({ silent: true });
+    }
+
+    vimCaptureSession = { action, buffer: '' };
+    if (typeof window !== 'undefined' && window.miseAPI && typeof window.miseAPI.setKeybindCaptureActive === 'function') {
+        window.miseAPI.setKeybindCaptureActive(true);
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('keydown', handleVimCaptureKeyDown, true);
+        window.addEventListener('blur', handleWindowBlur);
+    }
+    renderKeybindRows();
+}
+
+async function unbindVimAction(action) {
+    cancelKeybindCapture({ silent: true });
+    pendingVimResetAll = false;
+    const nextVim = { ...activeVimKeybinds, [action]: '' };
+    await persistVimKeybinds(nextVim, `Unbound ${getVimActionLabel(action)}.`);
+}
+
+async function resetSingleVimAction(action) {
+    cancelKeybindCapture({ silent: true });
+    pendingVimResetAll = false;
+    const defVal = Object.hasOwn(defaultVimKeybinds, action) ? defaultVimKeybinds[action] : '';
+    const collision = findVimCollision(activeVimKeybinds, defVal, action);
+    if (collision) {
+        setBanner({
+            kind: 'error',
+            message: `Cannot reset to "${defVal}": conflicts with "${collision.conflictBinding}" (${getVimActionLabel(collision.conflictAction)}).`
+        });
+        return;
+    }
+    const nextVim = { ...activeVimKeybinds, [action]: defVal };
+    await persistVimKeybinds(nextVim, `Reset ${getVimActionLabel(action)} to "${defVal}".`);
+}
+
+async function executeVimResetAll() {
+    pendingVimResetAll = false;
+    cancelKeybindCapture({ silent: true });
+    if (!window.miseAPI || typeof window.miseAPI.resetVimKeybinds !== 'function') {
+        setBanner({ kind: 'error', message: 'Vim keybind reset API is unavailable.' });
+        return;
+    }
+    try {
+        const result = await window.miseAPI.resetVimKeybinds();
+        if (!result || !result.ok) {
+            setBanner({ kind: 'error', message: result?.error || 'Failed to reset Vim keybinds.' });
+            return;
+        }
+        activeVimKeybinds = { ...(result.vimKeybinds || defaultVimKeybinds) };
+        renderKeybindRows();
+        setBanner({ kind: 'info', message: 'Restored all Vim NORMAL mode bindings to factory defaults.' }, 3200);
+    } catch (_) {
+        setBanner({ kind: 'error', message: 'Failed to reset Vim keybinds.' });
+    }
+}
+
 async function reloadFromDisk() {
     cancelKeybindCapture({ silent: true });
     pendingConflict = null;
     pendingResetAll = false;
+    pendingVimResetAll = false;
 
     if (!window.miseAPI || typeof window.miseAPI.reloadKeybinds !== 'function') {
         setBanner({ kind: 'error', message: 'Reload API is unavailable.' });
@@ -540,6 +816,12 @@ async function reloadFromDisk() {
         const reloaded = await window.miseAPI.reloadKeybinds();
         if (reloaded && typeof reloaded === 'object') {
             activeKeybinds = cloneBinds(reloaded);
+        }
+        if (typeof window.miseAPI.getVimKeybinds === 'function') {
+            const reloadedVim = await window.miseAPI.getVimKeybinds();
+            if (reloadedVim && typeof reloadedVim === 'object') {
+                activeVimKeybinds = { ...reloadedVim };
+            }
         }
         await loadDynamicKeybinds();
         if (typeof window.syncShortcutReferenceBadges === 'function') {
@@ -567,9 +849,168 @@ function isActionCustomised(action) {
     return !bindingsEqual(current, defVal);
 }
 
+function syncModeChrome() {
+    const modeTabs = document.getElementById('keybinds-mode-tabs');
+    if (modeTabs) {
+        modeTabs.querySelectorAll('[data-kb-mode]').forEach((btn) => {
+            const mode = btn.dataset?.kbMode ?? btn.getAttribute?.('data-kb-mode');
+            const isActive = mode === activeEditorMode;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute?.('aria-selected', isActive ? 'true' : 'false');
+        });
+    }
+
+    const advisoryEl = document.getElementById('keybinds-advisory-text');
+    if (advisoryEl) {
+        advisoryEl.innerHTML = activeEditorMode === 'vim'
+            ? '<strong>Vim NORMAL Mode:</strong> Click a key badge to record a case-sensitive 1-key or 2-key sequence (such as <code>gg</code> or <code>gh</code>). Changes propagate live to open tabs without reloading.'
+            : '<strong>Live Remapping:</strong> Click any shortcut badge to replace it, use <strong>+</strong> to bind an additional chord, or press <strong>Escape</strong> to cancel recording. Changes save immediately without restarting. Avoid <strong>Alt</strong> chords on Linux tiling window managers.';
+    }
+
+    const globalResetBtn = document.getElementById('keybinds-reset-all-btn');
+    const vimResetBtn = document.getElementById('keybinds-vim-reset-all-btn');
+    if (globalResetBtn) globalResetBtn.style.display = activeEditorMode === 'global' ? '' : 'none';
+    if (vimResetBtn) vimResetBtn.style.display = activeEditorMode === 'vim' ? '' : 'none';
+
+    const filterChips = document.getElementById('keybinds-filter-chips');
+    if (filterChips) {
+        const chips = activeEditorMode === 'vim' ? VIM_FILTER_CHIPS : GLOBAL_FILTER_CHIPS;
+        filterChips.innerHTML = chips.map((chip) => (
+            `<button type="button" class="palette-filter-chip${chip.value === activeCategory ? ' active' : ''}" data-kb-category="${escapeHtml(chip.value)}">${escapeHtml(chip.label)}</button>`
+        )).join('');
+    }
+}
+
+function renderVimKeybindRows(listEl) {
+    const allActions = Array.from(new Set([
+        ...Object.keys(vimActionMetadata || {}),
+        ...Object.keys(defaultVimKeybinds || {}),
+        ...Object.keys(activeVimKeybinds || {})
+    ]));
+
+    let customCount = 0;
+    for (const act of allActions) {
+        if ((activeVimKeybinds[act] || '') !== (defaultVimKeybinds[act] || '')) customCount += 1;
+    }
+
+    const statsBadge = document.getElementById('keybinds-stats-badge');
+    if (statsBadge) {
+        statsBadge.textContent = `${allActions.length} Vim actions | ${customCount} customised`;
+    }
+
+    const query = searchQuery.trim().toLowerCase();
+    const grouped = new Map();
+
+    for (const action of allActions) {
+        const meta = vimActionMetadata[action] || {};
+        const label = meta.label || action;
+        const category = meta.category || 'UI & Audio';
+        const binding = typeof activeVimKeybinds[action] === 'string' ? activeVimKeybinds[action] : '';
+        const defBinding = typeof defaultVimKeybinds[action] === 'string' ? defaultVimKeybinds[action] : '';
+        const modified = binding !== defBinding;
+
+        if (activeCategory === 'customised' && !modified) continue;
+        if (activeCategory !== 'all' && activeCategory !== 'customised' && category !== activeCategory) continue;
+
+        if (query) {
+            const matchesText = label.toLowerCase().includes(query)
+                || action.toLowerCase().includes(query)
+                || category.toLowerCase().includes(query)
+                || binding.toLowerCase().includes(query);
+            if (!matchesText) continue;
+        }
+
+        if (!grouped.has(category)) grouped.set(category, []);
+        grouped.get(category).push({ action, label, category, binding, modified });
+    }
+
+    if (grouped.size === 0) {
+        listEl.innerHTML = `
+            <div class="keybinds-empty-state">
+                <i class="fa-solid fa-keyboard" style="font-size: 26px; opacity: 0.35; margin-bottom: 8px;"></i>
+                <p>No Vim NORMAL mode actions match the current filter.</p>
+            </div>
+        `;
+        return;
+    }
+
+    const categories = [
+        ...VIM_CATEGORY_ORDER.filter((cat) => grouped.has(cat)),
+        ...Array.from(grouped.keys()).filter((cat) => !VIM_CATEGORY_ORDER.includes(cat))
+    ];
+
+    let html = '';
+    for (const category of categories) {
+        const rows = grouped.get(category) || [];
+        let rowsHtml = '';
+        for (const item of rows) {
+            const safeAction = escapeHtml(item.action);
+            const isRowCapturing = Boolean(vimCaptureSession && vimCaptureSession.action === item.action);
+            const pillText = (isRowCapturing && vimCaptureSession.buffer)
+                ? `${escapeHtml(vimCaptureSession.buffer)} + ... (2nd key, Enter=save, Backspace=clear, Esc=cancel)`
+                : 'Press 1 or 2 keys... (Esc to cancel)';
+
+            let bindingHtml = '';
+            if (isRowCapturing) {
+                bindingHtml = `<span class="keybinds-capture-pill">${pillText}</span>`;
+            } else if (item.binding) {
+                const safeBind = escapeHtml(item.binding);
+                bindingHtml = `
+                    <span class="keybinds-chip">
+                        <button type="button" class="keybinds-chip-key" data-kb-op="vim-capture" data-action="${safeAction}" title="Click to remap key or 2-key sequence">${safeBind}</button>
+                        <button type="button" class="keybinds-chip-remove" data-kb-op="vim-unbind" data-action="${safeAction}" title="Unbind key" aria-label="Unbind ${safeBind}"><i class="fa-solid fa-xmark"></i></button>
+                    </span>
+                `;
+            } else {
+                bindingHtml = `<span class="keybinds-unbound-badge">Unbound</span>`;
+            }
+
+            const editLabel = item.binding ? 'Edit' : 'Bind';
+            const resetDisabled = (!item.modified || isRowCapturing) ? ' disabled' : '';
+
+            rowsHtml += `
+                <div class="keybinds-row${item.modified ? ' is-modified' : ''}${isRowCapturing ? ' is-capturing' : ''}" data-action="${safeAction}">
+                    <div class="keybinds-action-meta">
+                        <div class="keybinds-action-title-row">
+                            <span class="keybinds-action-label">${escapeHtml(item.label)}</span>
+                            ${item.modified ? '<span class="keybinds-modified-pill">Modified</span>' : ''}
+                        </div>
+                        <span class="keybinds-action-id">${safeAction}</span>
+                    </div>
+                    <div class="keybinds-row-controls">
+                        <div class="keybinds-bindings-group">${bindingHtml}</div>
+                        <div class="keybinds-row-actions">
+                            <button type="button" class="keybinds-icon-btn" data-kb-op="vim-capture" data-action="${safeAction}" title="Record 1-key or 2-key sequence"${isRowCapturing ? ' disabled' : ''}>
+                                <i class="fa-solid fa-keyboard"></i><span>${editLabel}</span>
+                            </button>
+                            <button type="button" class="keybinds-icon-btn" data-kb-op="vim-reset" data-action="${safeAction}" title="Reset to default"${resetDisabled}>
+                                <i class="fa-solid fa-rotate-left"></i><span>Reset</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        html += `
+            <div class="keybinds-category-group">
+                <h3 class="keybinds-category-heading">${escapeHtml(category)}</h3>
+                ${rowsHtml}
+            </div>
+        `;
+    }
+
+    listEl.innerHTML = html;
+}
+
 function renderKeybindRows() {
     const listEl = document.getElementById('keybinds-editor-list');
     if (!listEl) return;
+
+    if (activeEditorMode === 'vim') {
+        renderVimKeybindRows(listEl);
+        return;
+    }
 
     const allActions = getAllKnownActions();
     let customCount = 0;
@@ -695,23 +1136,50 @@ function renderKeybindRows() {
 export async function renderKeybindEditorView() {
     if (!window.miseAPI) return;
     try {
-        const [binds, defaults, metadata] = await Promise.all([
+        const [binds, defaults, metadata, vimBinds, vimDefaults, vimMetadata] = await Promise.all([
             typeof window.miseAPI.getKeybinds === 'function' ? window.miseAPI.getKeybinds() : Promise.resolve({}),
             typeof window.miseAPI.getDefaultKeybinds === 'function' ? window.miseAPI.getDefaultKeybinds() : Promise.resolve({}),
-            typeof window.miseAPI.getActionMetadata === 'function' ? window.miseAPI.getActionMetadata() : Promise.resolve({})
+            typeof window.miseAPI.getActionMetadata === 'function' ? window.miseAPI.getActionMetadata() : Promise.resolve({}),
+            typeof window.miseAPI.getVimKeybinds === 'function' ? window.miseAPI.getVimKeybinds() : Promise.resolve({}),
+            typeof window.miseAPI.getDefaultVimKeybinds === 'function' ? window.miseAPI.getDefaultVimKeybinds() : Promise.resolve({}),
+            typeof window.miseAPI.getVimActionMetadata === 'function' ? window.miseAPI.getVimActionMetadata() : Promise.resolve({})
         ]);
         activeKeybinds = cloneBinds(binds);
         defaultKeybinds = cloneBinds(defaults);
         actionMetadata = metadata && typeof metadata === 'object' ? { ...metadata } : {};
+        activeVimKeybinds = vimBinds && typeof vimBinds === 'object' ? { ...vimBinds } : {};
+        defaultVimKeybinds = vimDefaults && typeof vimDefaults === 'object' ? { ...vimDefaults } : {};
+        vimActionMetadata = vimMetadata && typeof vimMetadata === 'object' ? { ...vimMetadata } : {};
     } catch (_) {
         setBanner({ kind: 'error', message: 'Failed to load keybinds from main process.' });
     }
+    syncModeChrome();
     renderKeybindRows();
     renderBanner();
 }
 
 /** Initialise DOM listeners and global hooks for the Keybinds Editor tab. */
 export function initKeybindEditor() {
+    const modeTabs = document.getElementById('keybinds-mode-tabs');
+    if (modeTabs && !modeTabs._kbBound) {
+        modeTabs._kbBound = true;
+        modeTabs.addEventListener('click', (e) => {
+            const btn = e.target.closest ? e.target.closest('[data-kb-mode]') : null;
+            if (!btn) return;
+            const nextMode = btn.dataset?.kbMode ?? btn.getAttribute?.('data-kb-mode');
+            if (!nextMode || nextMode === activeEditorMode) return;
+            cancelKeybindCapture({ silent: true });
+            pendingConflict = null;
+            pendingResetAll = false;
+            pendingVimResetAll = false;
+            setBanner(null);
+            activeEditorMode = nextMode === 'vim' ? 'vim' : 'global';
+            activeCategory = 'all';
+            syncModeChrome();
+            renderKeybindRows();
+        });
+    }
+
     const searchInput = document.getElementById('keybinds-search-input');
     if (searchInput && !searchInput._kbBound) {
         searchInput._kbBound = true;
@@ -750,9 +1218,23 @@ export function initKeybindEditor() {
         resetAllBtn.addEventListener('click', () => {
             cancelKeybindCapture({ silent: true });
             pendingConflict = null;
+            pendingVimResetAll = false;
             pendingResetAll = true;
             setBanner({ kind: 'reset-confirm' });
             document.getElementById('keybinds-reset-confirm-btn')?.focus();
+        });
+    }
+
+    const vimResetAllBtn = document.getElementById('keybinds-vim-reset-all-btn');
+    if (vimResetAllBtn && !vimResetAllBtn._kbBound) {
+        vimResetAllBtn._kbBound = true;
+        vimResetAllBtn.addEventListener('click', () => {
+            cancelKeybindCapture({ silent: true });
+            pendingConflict = null;
+            pendingResetAll = false;
+            pendingVimResetAll = true;
+            setBanner({ kind: 'vim-reset-confirm' });
+            document.getElementById('keybinds-vim-reset-confirm-btn')?.focus();
         });
     }
 
@@ -786,6 +1268,12 @@ export function initKeybindEditor() {
                 removeChordSlot(action, slotIndex);
             } else if (op === 'reset') {
                 resetSingleAction(action);
+            } else if (op === 'vim-capture') {
+                startVimKeybindCapture(action);
+            } else if (op === 'vim-unbind') {
+                unbindVimAction(action);
+            } else if (op === 'vim-reset') {
+                resetSingleVimAction(action);
             }
         });
     }
