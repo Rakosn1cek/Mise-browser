@@ -53,12 +53,21 @@ button[class*="button-primary"] {
 }
 
 /* Keep desktop 3-column layout intact with clean terminal sidebar framing */
+#left-sidebar-container,
+reddit-sidebar-nav,
 #right-sidebar-container,
 right-sidebar-container,
 [slot="right-sidebar"],
 .side {
     background-color: ${surface} !important;
+    color: ${fg} !important;
     border-left: 1px solid ${oddBorder} !important;
+}
+
+#left-sidebar-container *,
+#right-sidebar-container *,
+right-sidebar-container * {
+    color: ${fg} !important;
 }
 
 /* Hide Reddit's blurred ambient backdrop images behind foreground post media */
@@ -103,6 +112,7 @@ article shreddit-post {
 article:has(shreddit-post):nth-of-type(odd),
 .thing.link:nth-of-type(odd) {
     background-color: ${bg} !important;
+    color: ${fg} !important;
     border: 1px solid ${oddBorder} !important;
     border-left: 2px solid ${oddAccent} !important;
     margin-bottom: 0 !important;
@@ -112,10 +122,15 @@ article:has(shreddit-post):nth-of-type(odd),
 article:has(shreddit-post):nth-of-type(even),
 .thing.link:nth-of-type(even) {
     background-color: ${bg} !important;
+    color: ${fg} !important;
     border: 1px solid ${evenBorder} !important;
     border-left: 2px solid ${evenAccent} !important;
     margin-bottom: 0 !important;
     padding: 10px 12px !important;
+}
+
+article:has(shreddit-post) {
+    color: ${fg} !important;
 }
 `;
     }

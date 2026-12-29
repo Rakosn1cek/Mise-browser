@@ -11,7 +11,11 @@ import { buildTuiMediaGuardScript, buildTuiCleanupScript } from './tui/mediaGuar
 import { getMatchingTuiRecipe } from './tui/recipeRegistry.js';
 
 function isLightInterfaceActive() {
-    return typeof document !== 'undefined' && Boolean(document.body?.classList?.contains('light-mode'));
+    if (typeof document === 'undefined') return false;
+    const container = document.getElementById('webview-container');
+    if (container?.classList?.contains('theme-light')) return true;
+    if (container?.classList?.contains('theme-dark')) return false;
+    return Boolean(document.body?.classList?.contains('light-mode'));
 }
 
 async function removeTuiInsertedCss(wv) {

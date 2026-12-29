@@ -29,12 +29,24 @@ export const xRecipe = {
     display: none !important;
 }
 
-header[role="banner"] {
+header[role="banner"],
+header[role="banner"] > div {
     background-color: ${surface} !important;
+    color: ${fg} !important;
+}
+
+body,
+#react-root,
+#react-root > div,
+main,
+[data-testid="primaryColumn"],
+[data-testid="primaryColumn"] > div,
+[data-testid="cellInnerDiv"] {
+    background-color: ${bg} !important;
+    color: ${fg} !important;
 }
 
 [data-testid="primaryColumn"] {
-    background-color: ${bg} !important;
     max-width: 820px !important;
     width: 100% !important;
     border-left: 1px solid ${oddBorder} !important;
@@ -42,9 +54,19 @@ header[role="banner"] {
 }
 
 /* Keep the third sidebar column visible with unified terminal styling */
-[data-testid="sidebarColumn"] {
+[data-testid="sidebarColumn"],
+[data-testid="sidebarColumn"] > div {
     background-color: ${surface} !important;
+    color: ${fg} !important;
     border-left: 1px solid ${oddBorder} !important;
+}
+
+article[data-testid="tweet"] [data-testid="tweetText"],
+article[data-testid="tweet"] [data-testid="tweetText"] span,
+[data-testid="User-Name"] span,
+header[role="banner"] span,
+[data-testid="sidebarColumn"] span {
+    color: ${fg} !important;
 }
 
 /* Calm TUI styling for Post CTA and Subscribe buttons (no white-on-white) */

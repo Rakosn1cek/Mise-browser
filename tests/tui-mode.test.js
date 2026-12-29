@@ -151,9 +151,15 @@ function readRepoFile(relPath) {
     await mockVideo.play();
     assert.equal(origPlayCalls, 2, 'Original play should be restored after cleanup');
 
-    // 5. Concurrent TUI enable/disable CSS key cleanup (X.com SPA navigation race guard)
+    // 5. Concurrent TUI enable/disable CSS key cleanup & Light Mode theme sync
     const tuiModeSrc = readRepoFile('modules/tuiMode.js');
     assert.ok(tuiModeSrc.includes('__miseTuiCssKeys') && tuiModeSrc.includes('__miseTuiOpEpoch'), 'tuiMode.js must track all CSS keys in an array with opEpoch race guard');
+    assert.ok(tuiModeSrc.includes('theme-light') && tuiModeSrc.includes('webview-container'), 'tuiMode.js must check theme-light on #webview-container');
+
+    const themeCtrlSrc = readRepoFile('modules/renderer/themeController.js');
+    assert.ok(themeCtrlSrc.includes('toggleWebviewTheme') && themeCtrlSrc.includes('reapplyWebviewTuiMode'), 'themeController.js must reapply TUI Mode on toggleWebviewTheme');
+
+    assert.ok(xLight.includes('#react-root') && xLight.includes('[data-testid="tweetText"]') && xLight.includes('#f4f5f7') && xLight.includes('#eaecf0') && xLight.includes('#1f2335'), 'X light mode must theme all 3 columns and tweet text');
 
     // 6. Keybinds (F8 & q, zero Alt), webview-preload, sessionStore, and line budgets
     const keybinds = require('../keybinds.js');
