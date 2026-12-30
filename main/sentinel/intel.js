@@ -8,6 +8,8 @@ const { createRegistryClient } = require('./supplyChain/registryCheck');
 const MAX_PKG_LOOKUPS = 10;
 const PKG_TIMEOUT_MS = 5000;
 const DEFAULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const RECENT_ADOPTION_DAYS = 14;
+const RECENT_ADOPTION_MS = RECENT_ADOPTION_DAYS * 24 * 60 * 60 * 1000;
 
 function extractPackagesFromScript(text, profile = '') {
     const packages = [];
@@ -86,7 +88,8 @@ async function fetchJsonWithTimeout(fetchImpl, url, init, timeoutMs) {
 
 function createIntelClient({
     fetchImpl = globalThis.fetch,
-    cacheTtlMs = DEFAULT_CACHE_TTL_MS
+    cacheTtlMs = DEFAULT_CACHE_TTL_MS,
+    now = () => Date.now()
 } = {}) {
     const hashCache = new Map();
     const registryClient = createRegistryClient({ fetchImpl });
@@ -216,6 +219,7 @@ function createIntelClient({
             return {
                 executed: false,
                 findings: [],
+                aurMeta: null,
                 externalChecks: 'External checks: disabled (Private Mode)'
             };
         }
@@ -223,6 +227,7 @@ function createIntelClient({
             return {
                 executed: false,
                 findings: [],
+                aurMeta: null,
                 externalChecks: 'External checks: none (local-only)'
             };
         }
@@ -232,12 +237,14 @@ function createIntelClient({
             return {
                 executed: false,
                 findings: [],
+                aurMeta: null,
                 externalChecks: 'External checks: none (no packages extracted)'
             };
         }
 
         const findings = [];
         const providersUsed = new Set();
+        let aurMeta = null;
 
         for (let i = 0; i < list.length; i += 1) {
             const pkg = list[i];
@@ -250,17 +257,68 @@ function createIntelClient({
                     PKG_TIMEOUT_MS
                 );
                 const info = res.ok && res.data && Array.isArray(res.data.results) ? res.data.results[0] : null;
-                if (info && !info.Maintainer) {
-                    findings.push({
-                        ruleId: 'SENTINEL-INTEL-AUR-001',
-                        name: `Orphaned AUR Package (${pkg.name})`,
-                        category: 'supply-chain',
-                        severity: 'Medium',
-                        stage: 'staging',
-                        line: 1,
-                        explanation: `AUR package "${pkg.name}" currently has no active maintainer.`,
-                        snippet: pkg.name
-                    });
+                if (info) {
+                    const pkgBase = info.PackageBase || pkg.name;
+                    const commitLogUrl = `https://aur.archlinux.org/cgit/aur.git/log/?h=${encodeURIComponent(pkgBase)}`;
+                    const outOfDateIso = info.OutOfDate
+                        ? new Date(Number(info.OutOfDate) * 1000).toISOString().slice(0, 10)
+                        : null;
+                    const lastModIso = info.LastModified
+                        ? new Date(Number(info.LastModified) * 1000).toISOString().slice(0, 10)
+                        : null;
+                    if (!aurMeta) {
+                        aurMeta = {
+                            name: info.Name || pkg.name,
+                            packageBase: pkgBase,
+                            maintainer: info.Maintainer || null,
+                            submitter: info.Submitter || null,
+                            outOfDate: outOfDateIso,
+                            lastModified: lastModIso,
+                            commitLogUrl
+                        };
+                    }
+                    if (!info.Maintainer) {
+                        findings.push({
+                            ruleId: 'SENTINEL-INTEL-AUR-001',
+                            name: `Orphaned AUR Package (${pkg.name})`,
+                            category: 'supply-chain',
+                            severity: 'Medium',
+                            stage: 'staging',
+                            line: 1,
+                            explanation: `AUR package "${pkg.name}" currently has no active maintainer.`,
+                            snippet: pkg.name
+                        });
+                    }
+                    if (outOfDateIso) {
+                        findings.push({
+                            ruleId: 'SENTINEL-INTEL-AUR-002',
+                            name: `Out-of-Date AUR Package (${pkg.name})`,
+                            category: 'supply-chain',
+                            severity: 'Low',
+                            stage: 'staging',
+                            line: 1,
+                            explanation: `AUR package "${pkg.name}" was flagged out-of-date on ${outOfDateIso}. Review recent AUR comments and upstream releases before building.`,
+                            mitigation: 'Check AUR package comments and upstream release notes before building an out-of-date package.',
+                            snippet: `${pkg.name} (out-of-date since ${outOfDateIso})`
+                        });
+                    }
+                    if (info.Maintainer && info.Submitter && info.Maintainer !== info.Submitter
+                        && typeof info.LastModified === 'number') {
+                        const ageMs = now() - (info.LastModified * 1000);
+                        if (ageMs >= 0 && ageMs <= RECENT_ADOPTION_MS) {
+                            findings.push({
+                                ruleId: 'SENTINEL-INTEL-AUR-003',
+                                name: `Recently Updated Adopted AUR Package (${pkg.name})`,
+                                category: 'supply-chain',
+                                severity: 'Low',
+                                stage: 'staging',
+                                line: 1,
+                                explanation: `AUR package "${pkg.name}" is maintained by "${info.Maintainer}" (different from original submitter "${info.Submitter}") and was updated on ${lastModIso}. Inspect recent commits before building: ${commitLogUrl}`,
+                                mitigation: `Inspect the recent AUR commit history (${commitLogUrl}) to verify maintainer changes before installing.`,
+                                snippet: `${info.Submitter} -> ${info.Maintainer} (${lastModIso})`
+                            });
+                        }
+                    }
                 }
             } else {
                 providersUsed.add('OSV.dev');
@@ -295,6 +353,7 @@ function createIntelClient({
         return {
             executed: providersUsed.size > 0,
             findings,
+            aurMeta,
             externalChecks: `External checks: ${Array.from(providersUsed).join(', ')} (${list.length} package lookup${list.length === 1 ? '' : 's'})`
         };
     }
@@ -313,6 +372,7 @@ function createIntelClient({
 module.exports = {
     MAX_PKG_LOOKUPS,
     PKG_TIMEOUT_MS,
+    RECENT_ADOPTION_DAYS,
     extractPackagesFromScript,
     createIntelClient
 };

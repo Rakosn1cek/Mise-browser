@@ -39,6 +39,10 @@ function buildAuditReceipt(report = {}, options = {}) {
     if (!isPrivate && report && typeof report.remoteUrl === 'string' && report.remoteUrl.trim()) {
         cleanRemoteUrl = scrubField(scrubSensitiveUrl(report.remoteUrl.trim()), 300);
     }
+    let cleanAurCommitLog = '';
+    if (!isPrivate && report && report.aurMeta && typeof report.aurMeta.commitLogUrl === 'string' && report.aurMeta.commitLogUrl.trim()) {
+        cleanAurCommitLog = scrubField(scrubSensitiveUrl(report.aurMeta.commitLogUrl.trim()), 300);
+    }
 
     const rawVerdict = String((report && report.verdict) || 'clean').toLowerCase();
     const rawScore = Number(report && report.score) || 0;
@@ -107,7 +111,8 @@ function buildAuditReceipt(report = {}, options = {}) {
             sizeBytes: report && report.metadata && typeof report.metadata.sizeBytes === 'number'
                 ? report.metadata.sizeBytes
                 : null,
-            remoteUrl: cleanRemoteUrl
+            remoteUrl: cleanRemoteUrl,
+            aurCommitLog: cleanAurCommitLog
         },
         verdict: {
             status: rawVerdict,
@@ -159,6 +164,9 @@ function formatMarkdownReceipt(receipt) {
     }
     if (receipt.target.remoteUrl) {
         lines.push(`| Remote URL | \`${receipt.target.remoteUrl}\` |`);
+    }
+    if (receipt.target.aurCommitLog) {
+        lines.push(`| AUR Commit Log | \`${receipt.target.aurCommitLog}\` |`);
     }
     if (receipt.verdict.message) {
         lines.push('', `> ${receipt.verdict.message}`);

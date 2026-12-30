@@ -26,6 +26,7 @@ Sentinel natively audits `PKGBUILD` and `.install` files locally (and inside dow
 * **`SENTINEL-AUR-003`**: Flags `'SKIP'` checksums on non-VCS remote tarball or binary downloads (whilst allowing `'SKIP'` on legitimate `git+` / `hg+` / `svn+` VCS sources).
 * **`SENTINEL-AUR-004`**: Audits `.install` scriptlet hooks (`pre_install`, `post_install`, `pre_upgrade`, `post_upgrade`) for download cradles or persistence tampering.
 * **`SENTINEL-AUR-005`**: Flags `install=` path traversal (`..`, absolute paths, or command substitution).
+* **Opt-In AUR RPC Health Checks** (requires `sentinel_pkg_intel`, disabled in Private Mode): Flags orphaned packages (`SENTINEL-INTEL-AUR-001`), packages marked out-of-date (`SENTINEL-INTEL-AUR-002`), and packages with a different maintainer from the original submitter updated within the last 14 days (`SENTINEL-INTEL-AUR-003`), surfacing a direct cgit commit log link for one-click diff review.
 
 ***
 

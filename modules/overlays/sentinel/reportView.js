@@ -137,6 +137,26 @@ function renderReportMeta(report) {
     for (let i = 0; i < items.length; i += 1) {
         metaEl.appendChild(makeTextEl('span', '', items[i]));
     }
+
+    if (report.aurMeta) {
+        metaEl.appendChild(makeTextEl('span', '', `AUR Maintainer: ${report.aurMeta.maintainer || 'Orphaned'}`));
+        if (report.aurMeta.outOfDate) {
+            metaEl.appendChild(makeTextEl('span', '', `Out-of-Date: ${report.aurMeta.outOfDate}`));
+        }
+        if (report.aurMeta.commitLogUrl) {
+            const logBtn = makeTextEl('button', 'sentinel-evidence-badge', 'AUR Commit Log');
+            logBtn.type = 'button';
+            logBtn.title = report.aurMeta.commitLogUrl;
+            logBtn.addEventListener('click', () => {
+                if (typeof window.spawnTabWithUrl === 'function') {
+                    window.spawnTabWithUrl(report.aurMeta.commitLogUrl);
+                } else if (window.miseAPI && typeof window.miseAPI.openExternal === 'function') {
+                    window.miseAPI.openExternal(report.aurMeta.commitLogUrl);
+                }
+            });
+            metaEl.appendChild(logBtn);
+        }
+    }
 }
 
 export function jumpToFinding(ruleId, line) {

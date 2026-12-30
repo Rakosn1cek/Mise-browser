@@ -15,6 +15,39 @@ const {
 } = require('./postures');
 const policy = require('../policy');
 const { extractRegistrableDomain } = require('./domainGuard');
+const { extractPackagesFromScript } = require('./intel');
+
+function extractAurPackagesFromInput(text, remoteUrl) {
+    const aurPackages = [];
+    const seen = new Set();
+    const addPkg = (name) => {
+        const clean = String(name || '').trim();
+        if (!clean || seen.has(clean)) return;
+        seen.add(clean);
+        aurPackages.push({ ecosystem: 'AUR', name: clean });
+    };
+
+    if (typeof text === 'string' && text) {
+        const extracted = extractPackagesFromScript(text, 'shell');
+        for (const p of extracted) {
+            if (p && p.ecosystem === 'AUR') addPkg(p.name);
+        }
+    }
+    if (typeof remoteUrl === 'string' && remoteUrl) {
+        try {
+            const parsed = new URL(remoteUrl);
+            if (parsed.hostname.toLowerCase() === 'aur.archlinux.org') {
+                const hParam = parsed.searchParams.get('h');
+                if (hParam) addPkg(hParam);
+                const pkgMatch = /^\/(?:packages|pkgbase)\/([A-Za-z0-9@._+-]+)\/?$/.exec(parsed.pathname);
+                if (pkgMatch) addPkg(pkgMatch[1]);
+            }
+        } catch {
+            // Ignore malformed URLs
+        }
+    }
+    return aurPackages;
+}
 
 function createBrowserCredentialDeps() {
     return {
@@ -229,12 +262,47 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
         };
     });
 
+    async function maybeEnrichWithAurIntel(report, { text = '', remoteUrl = '', payload = {} } = {}) {
+        if (!report || typeof report !== 'object') return report;
+        const { effective } = resolveContextPolicy(payload);
+        if (effective.isPrivate || !effective.pkgIntel) return report;
+        const aurPackages = extractAurPackagesFromInput(text, remoteUrl);
+        if (aurPackages.length === 0) return report;
+        try {
+            const intelRes = await getSentinel().getIntel().checkPackageIntel(aurPackages, {
+                enabled: true,
+                isPrivate: false
+            });
+            if (!intelRes || (!intelRes.aurMeta && (!Array.isArray(intelRes.findings) || intelRes.findings.length === 0))) {
+                return report;
+            }
+            const existing = Array.isArray(report.findings) ? report.findings.slice() : [];
+            const seenKeys = new Set(existing.map((f) => `${f.ruleId || ''}|${f.snippet || ''}`));
+            for (const f of (intelRes.findings || [])) {
+                const key = `${f.ruleId || ''}|${f.snippet || ''}`;
+                if (!seenKeys.has(key)) {
+                    seenKeys.add(key);
+                    existing.push(f);
+                }
+            }
+            return {
+                ...report,
+                findings: existing,
+                aurMeta: intelRes.aurMeta || report.aurMeta || null,
+                externalChecks: intelRes.externalChecks || report.externalChecks
+            };
+        } catch {
+            return report;
+        }
+    }
+
     ipcMain.handle('sentinel:scan-text', async (event, payload = {}) => {
         assertSentinelEnabled(loadBrowserConfig);
         const text = typeof payload.text === 'string' ? payload.text : '';
         const fileName = typeof payload.fileName === 'string' ? payload.fileName : 'snippet.txt';
         const profile = typeof payload.profile === 'string' ? payload.profile : null;
-        return getSentinel().scanText(text, { fileName, profile });
+        const report = await getSentinel().scanText(text, { fileName, profile });
+        return maybeEnrichWithAurIntel(report, { text, payload });
     });
 
     ipcMain.handle('sentinel:detonate-text', async (event, payload = {}) => {
@@ -275,7 +343,8 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
         assertSentinelEnabled(loadBrowserConfig);
         const url = typeof payload.url === 'string' ? payload.url : '';
         if (!url) throw new Error('Remote URL is required.');
-        return getSentinel().scanRemoteUrl(url);
+        const report = await getSentinel().scanRemoteUrl(url);
+        return maybeEnrichWithAurIntel(report, { remoteUrl: report.remoteUrl || url, payload });
     });
 
     ipcMain.handle('sentinel:preview-url', async (event, payload = {}) => {
