@@ -130,20 +130,34 @@ function analyseFunctionHooks(text, headerRe, ruleId, fileName, findings, decode
         }
         if (res.findings.length > 0) {
             let hasCritical = false;
+            let hasElevated = false;
             for (let k = 0; k < res.findings.length; k += 1) {
-                findings.push(res.findings[k]);
-                if (res.findings[k].severity === 'Critical') hasCritical = true;
+                const rawFinding = res.findings[k];
+                const finding = (ruleId === 'SENTINEL-AUR-001' && rawFinding.ruleId === 'SENTINEL-SH-004')
+                    ? {
+                        ...rawFinding,
+                        explanation: `Marks a file as executable via chmod inside ${blk.name}(). Routine when installing packaged binaries; verify it only targets $pkgdir or build outputs rather than downloaded payloads.`,
+                        mitigation: 'Verify that chmod only applies to intended build outputs inside $pkgdir and is not paired with remote payload downloads.'
+                    }
+                    : rawFinding;
+                findings.push(finding);
+                if (finding.severity === 'Critical') hasCritical = true;
+                if (finding.severity === 'Medium' || finding.severity === 'High' || finding.severity === 'Critical') {
+                    hasElevated = true;
+                }
             }
-            findings.push({
-                ruleId,
-                name: `${labelPrefix} (${blk.name})`,
-                category: 'supply-chain',
-                severity: hasCritical ? 'Critical' : 'High',
-                stage: 'execution',
-                line: blk.line,
-                explanation: `AUR ${labelPrefix.toLowerCase()} "${blk.name}()" executes suspicious shell commands.`,
-                snippet: blk.body.trim().slice(0, 140)
-            });
+            if (hasElevated) {
+                findings.push({
+                    ruleId,
+                    name: `${labelPrefix} (${blk.name})`,
+                    category: 'supply-chain',
+                    severity: hasCritical ? 'Critical' : 'High',
+                    stage: 'execution',
+                    line: blk.line,
+                    explanation: `AUR ${labelPrefix.toLowerCase()} "${blk.name}()" executes suspicious shell commands.`,
+                    snippet: blk.body.trim().slice(0, 140)
+                });
+            }
         }
     }
 }

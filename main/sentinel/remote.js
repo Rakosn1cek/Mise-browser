@@ -3,6 +3,7 @@
 
 'use strict';
 
+const path = require('node:path');
 const { isLocalOrPrivateHost } = require('./urlSafety');
 
 const ALLOWED_RAW_HOSTS = new Set([
@@ -12,7 +13,8 @@ const ALLOWED_RAW_HOSTS = new Set([
     'codeberg.org',
     'gist.githubusercontent.com',
     'gist.github.com',
-    'pastebin.com'
+    'pastebin.com',
+    'aur.archlinux.org'
 ]);
 
 const PASTEBIN_RESERVED_PATHS = new Set([
@@ -71,7 +73,19 @@ function rewriteToRawUrl(inputUrl) {
     if (host === 'gitlab.com') {
         if (parsed.pathname.includes('/-/blob/')) {
             parsed.pathname = parsed.pathname.replace('/-/blob/', '/-/raw/');
+            if (host === 'aur.archlinux.org') {
+        const treeMatch = /^\/cgit\/aur\.git\/tree\/(.+)$/.exec(parsed.pathname);
+        if (treeMatch) {
+            parsed.pathname = `/cgit/aur.git/plain/${treeMatch[1]}`;
             return parsed.toString();
+        }
+        const pkgMatch = /^\/(?:packages|pkgbase)\/([A-Za-z0-9@._+-]+)\/?$/.exec(parsed.pathname);
+        if (pkgMatch) {
+            return `https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=${encodeURIComponent(pkgMatch[1])}`;
+        }
+    }
+
+    return parsed.toString();
         }
     }
 
@@ -79,7 +93,19 @@ function rewriteToRawUrl(inputUrl) {
         const cbMatch = /^\/([^/]+\/[^/]+)\/src\/(branch|tag|commit)\/(.+)$/.exec(parsed.pathname);
         if (cbMatch) {
             parsed.pathname = `/${cbMatch[1]}/raw/${cbMatch[2]}/${cbMatch[3]}`;
+            if (host === 'aur.archlinux.org') {
+        const treeMatch = /^\/cgit\/aur\.git\/tree\/(.+)$/.exec(parsed.pathname);
+        if (treeMatch) {
+            parsed.pathname = `/cgit/aur.git/plain/${treeMatch[1]}`;
             return parsed.toString();
+        }
+        const pkgMatch = /^\/(?:packages|pkgbase)\/([A-Za-z0-9@._+-]+)\/?$/.exec(parsed.pathname);
+        if (pkgMatch) {
+            return `https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=${encodeURIComponent(pkgMatch[1])}`;
+        }
+    }
+
+    return parsed.toString();
         }
     }
 
@@ -98,6 +124,18 @@ function rewriteToRawUrl(inputUrl) {
         const pagePaste = /^\/([A-Za-z0-9]{4,32})\/?$/.exec(parsed.pathname);
         if (pagePaste && !PASTEBIN_RESERVED_PATHS.has(pagePaste[1].toLowerCase())) {
             return `https://pastebin.com/raw/${pagePaste[1]}`;
+        }
+    }
+
+    if (host === 'aur.archlinux.org') {
+        const treeMatch = /^\/cgit\/aur\.git\/tree\/(.+)$/.exec(parsed.pathname);
+        if (treeMatch) {
+            parsed.pathname = `/cgit/aur.git/plain/${treeMatch[1]}`;
+            return parsed.toString();
+        }
+        const pkgMatch = /^\/(?:packages|pkgbase)\/([A-Za-z0-9@._+-]+)\/?$/.exec(parsed.pathname);
+        if (pkgMatch) {
+            return `https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=${encodeURIComponent(pkgMatch[1])}`;
         }
     }
 
@@ -139,7 +177,23 @@ function isPreviewableRemoteUrl(rawUrl) {
         return Boolean(pageMatch && !PASTEBIN_RESERVED_PATHS.has(pageMatch[1].toLowerCase()));
     }
 
+    if (host === 'aur.archlinux.org') {
+        if (/^\/cgit\/aur\.git\/(?:tree|plain)\/.+$/.test(pathname)) return true;
+        return /^\/(?:packages|pkgbase)\/[A-Za-z0-9@._+-]+\/?$/.test(pathname);
+    }
+
     return false;
+}
+
+function extractRemoteFileName(rawUrl) {
+    try {
+        const parsed = new URL(rawUrl);
+        const base = decodeURIComponent(path.posix.basename(parsed.pathname || ''));
+        if (base && base !== '/') return base;
+    } catch {
+        // Fall back to rawUrl when URL parsing fails
+    }
+    return rawUrl;
 }
 
 function normalisePreviewUrl(rawUrl) {
@@ -243,6 +297,7 @@ async function fetchRemoteScript(inputUrl, {
             const buffer = await readStreamWithCap(res, maxBytes);
             return {
                 url: currentUrl,
+                fileName: extractRemoteFileName(currentUrl),
                 status: res.status,
                 sizeBytes: buffer.length,
                 text: buffer.toString('utf8'),
@@ -265,5 +320,6 @@ module.exports = {
     validateRemoteUrl,
     isPreviewableRemoteUrl,
     normalisePreviewUrl,
+    extractRemoteFileName,
     fetchRemoteScript
 };

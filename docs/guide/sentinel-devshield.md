@@ -19,7 +19,7 @@ Sentinel inspects manifests whether pasted into the Scanner, previewed on hover,
 
 ## 2. Arch Linux AUR `PKGBUILD` & `.install` Dissector
 
-Sentinel natively audits `PKGBUILD` and `.install` files locally (and inside downloaded archives):
+Sentinel natively audits `PKGBUILD` and `.install` files locally (and inside downloaded archives), and can scan open `aur.archlinux.org` package, `PKGBUILD`, or `.install` pages directly via **Right-Click -> Scan This Page with Mise Sentinel**, **Scan Link with Mise Sentinel**, or **Scan Current Page with Mise Sentinel** in the Command Palette (`Ctrl + P`, blocked in Private Mode):
 
 * **`SENTINEL-AUR-001`**: Audits `prepare()`, `build()`, `check()`, and `package()` function bodies through the Shell AST scanner.
 * **`SENTINEL-AUR-002`**: Flags `source=()` entries pointing to raw IP addresses, cleartext `http://` endpoints, or URL shorteners.

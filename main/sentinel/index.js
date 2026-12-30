@@ -7,7 +7,7 @@ const path = require('node:path');
 const config = require('../config');
 const { createWorkerHarness } = require('./workerPool');
 const { createQuarantineVault } = require('./quarantine');
-const { fetchRemoteScript, ALLOWED_RAW_HOSTS } = require('./remote');
+const { fetchRemoteScript, ALLOWED_RAW_HOSTS, isPreviewableRemoteUrl } = require('./remote');
 const { createPreclickPreviewService } = require('./preview');
 const { createIntelClient } = require('./intel');
 const postures = require('./postures');
@@ -77,7 +77,7 @@ function scanFile(filePath, opts = {}) { return runScan('scanFile', filePath, op
 async function scanRemoteUrl(rawUrl, opts = {}) {
     assertEnabled();
     const fetched = await fetchRemoteScript(rawUrl);
-    const report = await scanText(fetched.text, { ...opts, fileName: fetched.url });
+    const report = await scanText(fetched.text, { ...opts, fileName: fetched.fileName || fetched.url });
     return { ...report, remoteUrl: fetched.url, sizeBytes: fetched.sizeBytes };
 }
 
@@ -124,7 +124,7 @@ async function shutdown() {
 }
 
 module.exports = {
-    ALLOWED_RAW_HOSTS, isEnabled, getStatus,
+    ALLOWED_RAW_HOSTS, isPreviewableRemoteUrl, isEnabled, getStatus,
     setMainWindowGetter: postures.setMainWindowGetter,
     setActiveWorkspace: postures.setActiveWorkspace,
     getActiveWorkspace: postures.getActiveWorkspace,

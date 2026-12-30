@@ -2,6 +2,7 @@
 // Command Palette definitions for Tools & Notes and User Scripts & Styles
 
 import { state } from '../../state.js';
+import { getActiveWebview } from '../../utils.js';
 import { toggleBookmarksOverlay, promptQuickmark, addCurrentPageToBookmarks } from '../bookmarks.js';
 
 export const TOOLS_COMMANDS = [
@@ -296,6 +297,25 @@ export const TOOLS_COMMANDS = [
             if (navigator.clipboard && typeof navigator.clipboard.readText === 'function' && window.openSecurityConsole) {
                 const text = await navigator.clipboard.readText().catch(() => '');
                 window.openSecurityConsole({ text });
+            }
+        }
+    },
+    {
+        id: 'scan-current-page-sentinel',
+        title: 'Scan Current Page with Mise Sentinel',
+        desc: 'Fetch and audit the active AUR PKGBUILD or code-host page in Mise Sentinel',
+        details: 'Rewrites supported AUR, GitHub, GitLab, Codeberg, Gist, and Pastebin URLs to raw text and opens the Mise Sentinel Security Console report.',
+        category: 'Tools & Notes',
+        icon: 'fa-solid fa-file-shield',
+        keywords: ['sentinel', 'scan', 'page', 'aur', 'pkgbuild', 'github', 'gitlab', 'codeberg', 'url'],
+        isVisible: () => Boolean(state.sentinelEnabled),
+        action: () => {
+            const wv = getActiveWebview();
+            const wvUrl = wv && typeof wv.getURL === 'function' ? wv.getURL() : '';
+            const addrUrl = document.getElementById('WideAddressBar')?.value?.trim() || '';
+            const activeUrl = wvUrl || addrUrl;
+            if (window.openSecurityConsole) {
+                window.openSecurityConsole({ remoteUrl: activeUrl });
             }
         }
     },

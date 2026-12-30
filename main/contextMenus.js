@@ -464,6 +464,26 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
         }));
     }
 
+    if (!isPrivate && activePageUrl) {
+        const sentinelPageCfg = (typeof options.loadConfig === 'function' ? options.loadConfig() : loadBrowserConfig()) || {};
+        if (sentinelPageCfg && sentinelPageCfg.sentinel_enabled === true) {
+            try {
+                const { isPreviewableRemoteUrl } = require('./sentinel/index');
+                if (isPreviewableRemoteUrl(activePageUrl)) {
+                    menu.append(new MenuItem({
+                        label: 'Scan This Page with Mise Sentinel',
+                        click: () => {
+                            const win = resolveWindowLocal();
+                            if (win && (typeof win.isDestroyed !== 'function' || !win.isDestroyed()) && win.webContents) {
+                                win.webContents.send('master-shortcut', 'sentinel-scan-url', activePageUrl);
+                            }
+                        }
+                    }));
+                }
+            } catch (_) {}
+        }
+    }
+
     if (menu.items.length > 0) {
         menu.append(new MenuItem({ type: 'separator' }));
     }

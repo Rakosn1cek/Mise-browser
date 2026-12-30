@@ -53,9 +53,9 @@ See [Configuration Files](/reference/configuration) for full JSON schema details
 
 You can open the **Mise Sentinel Security Console** from anywhere in Mise Browser:
 
-* **Command Palette (`Ctrl + P` or `:`)**: Search `Open Mise Sentinel Security Console`, `Open Mise Sentinel Quarantine Vault`, or `Scan Clipboard with Mise Sentinel` (dynamically shown when Sentinel is enabled).
+* **Command Palette (`Ctrl + P` or `:`)**: Search `Open Mise Sentinel Security Console`, `Open Mise Sentinel Quarantine Vault`, `Scan Clipboard with Mise Sentinel`, or `Scan Current Page with Mise Sentinel` (dynamically shown when Sentinel is enabled).
 * **Preferences**: Click **Open Security Console** or **Open Quarantine Vault** under **Sentinel**.
-* **Right-Click Context Menu**: Right-click any HTTPS link on GitHub, GitLab, Codeberg, Gist, or Pastebin and choose **Scan Link with Mise Sentinel**.
+* **Right-Click Context Menu**: Right-click any HTTPS link on `aur.archlinux.org`, GitHub, GitLab, Codeberg, Gist, or Pastebin and choose **Scan Link with Mise Sentinel**, or right-click anywhere on an open AUR `PKGBUILD`/`.install`/package page (or supported code-host file) and choose **Scan This Page with Mise Sentinel**.
 * **Download & Alert Badges**: Click **Open Report** on a download chip, **Inspect** on a clipboard warning notification, or **Inspect in Security Console** on a Pre-Click Risk Preview pill.
 * **Status Bar Shield Pill (`#StatusBarSentinel`)**: Left-click the shield pill in `#StatusBar` to open the Security Console, or Shift+Click / right-click to cycle the active workspace posture.
 
