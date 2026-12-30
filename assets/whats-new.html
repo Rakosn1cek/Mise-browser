@@ -264,6 +264,18 @@
         </header>
 
         <section class="feature-card">
+            <h2 class="feature-title">v1.17.1 Patch Updates</h2>
+            <p class="feature-desc">
+                Engine security bump and UI polish following v1.17.0.
+            </p>
+            <ul class="feature-points">
+                <li><strong>Electron v45.8.3 Security &amp; Engine Update:</strong> Upgraded the bundled Electron runtime from <code>v45.8.2</code> to <code>v45.8.3</code>.</li>
+                <li><strong>User Scripts &amp; Styles Sentinel Review UI:</strong> Fixed dark-mode text contrast in the review-before-install panel, added colour-coded <code>CAUTION</code> and <code>DANGER</code> verdict banners, and displayed all flagged findings in a scrollable list with line numbers, plain-language explanations, and clear install recommendations.</li>
+                <li><strong>Light TUI Mode &amp; Sentinel Boundary:</strong> Fixed Light TUI Mode rendering across Reddit and X.com, and decoupled the Mise Sentinel engine behind a strict adapter boundary enforced by regression tests.</li>
+            </ul>
+        </section>
+
+        <section class="feature-card">
             <h2 class="feature-title">Native User Scripts &amp; Styles Manager</h2>
             <p class="feature-desc">
                 Manage, audit, and toggle local <code>.user.js</code> scripts and <code>.user.css</code> styles without extension overhead.
