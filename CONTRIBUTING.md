@@ -1,12 +1,24 @@
 # Contributing to Mise Browser
 
-Thank you for your interest in contributing to Mise Browser! Mise is an independent, keyboard-first web browser engineered specifically for low-resource and fanless Linux hardware, featuring container isolation, true tab hibernation, and zero background bloat.
+Thank you for your interest in contributing to Mise Browser! Mise is an independent, keyboard-first web browser built for Linux, macOS, and Windows (including low-resource, fanless Linux hardware and tiling window managers), featuring container isolation, true tab hibernation, and zero background bloat.
 
 To preserve the speed, safety, and minimalism of the project, all contributions are expected to adhere to the guidelines set out below.
 
 ***
 
-## 1. Core Principles
+## 1. Where You Can Help
+
+Contributions of all sizes are welcome, from documentation fixes to security rules and platform polish. Good starting points include:
+
+* **Website Compatibility & Filtering:** Reporting or fixing sites broken by adblock shields, privacy headers, or container authentication flows.
+* **Mise Sentinel Rules & Test Fixtures:** Improving local static/dynamic detection heuristics, dissector edge cases, and regression test fixtures.
+* **Keyboard UX & Platform Polish:** Refining Wayland/X11, macOS, and Windows behaviour, accessibility, and keyboard shortcuts.
+* **Tests & Documentation:** Expanding unit tests under `tests/*.test.js` and improving user or reference guides in `docs/`.
+* **Good First Issues:** Browse open tickets labelled [`good first issue`](https://github.com/Rakosn1cek/Mise-browser/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/Rakosn1cek/Mise-browser/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22).
+
+***
+
+## 2. Core Principles
 
 Before proposing features or submitting pull requests, please keep Mise's foundational principles in mind:
 
@@ -18,7 +30,7 @@ Before proposing features or submitting pull requests, please keep Mise's founda
 
 ***
 
-## 2. Reporting Issues
+## 3. Reporting Issues
 
 Please use the structured GitHub issue forms to report problems:
 
@@ -29,7 +41,7 @@ Please use the structured GitHub issue forms to report problems:
 
 ***
 
-## 3. Development Setup
+## 4. Development Setup
 
 ### Prerequisites
 * Linux (recommended), macOS, or Windows
@@ -57,7 +69,7 @@ Please use the structured GitHub issue forms to report problems:
 
 ***
 
-## 4. Coding Standards & Style
+## 5. Coding Standards & Style
 
 Contributions must follow these conventions:
 
@@ -73,16 +85,17 @@ Contributions must follow these conventions:
 
 ***
 
-## 5. Verification & Testing
+## 6. Verification & Testing
 
 Before submitting a Pull Request, verify that your changes meet quality checks:
 
 1. **Syntax Validation & Test Suite:**
-   Ensure all modified JavaScript files parse cleanly and tests pass:
+   Ensure all modified JavaScript files parse cleanly. Run targeted suites first during iteration (`node tests/<suite>.test.js`), then run the full suite once before opening a PR:
    ```bash
    node -c main.js main/*.js
    node -c renderer.js
    node -c preload.js
+   node tests/<suite>.test.js
    npm test
    ```
 
@@ -97,7 +110,7 @@ Before submitting a Pull Request, verify that your changes meet quality checks:
 
 ***
 
-## 6. Submitting Pull Requests
+## 7. Submitting Pull Requests
 
 1. Create a descriptive feature branch from `main`:
    ```bash
@@ -117,7 +130,7 @@ Before submitting a Pull Request, verify that your changes meet quality checks:
 
 ***
 
-## 7. Licensing & Contributor Licence Agreement
+## 8. Licensing & Contributor Licence Agreement
 
 Mise Browser and the Mise Sentinel scanning engine are licensed under the GNU General Public Licence v3.0 or later ([LICENSE](LICENSE)).
 
@@ -129,6 +142,10 @@ To support the engine-versus-signed-feed architecture used by Mise Sentinel (whe
 
 ***
 
-## 8. Community & Questions
+## 9. Community & Questions
 
-For general discussion, questions regarding configuration, or sharing tips, please visit [GitHub Discussions](https://github.com/Rakosn1cek/Mise-browser/discussions).
+For general discussion, configuration questions, or quick feedback before opening a PR:
+
+* [GitHub Discussions](https://github.com/Rakosn1cek/Mise-browser/discussions)
+* [Matrix Community (#mise-browser:matrix.org)](https://matrix.to/#/#mise-browser:matrix.org)
+* [Discord](https://discord.gg/zR4H7PNWJu)

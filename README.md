@@ -1,6 +1,6 @@
 # Mise Browser
 
-> A keyboard-first, container-isolated Chromium browser built for developers, Linux power users, and privacy minimalists. Vim-grade navigation, true tab hibernation, and local-only threat defence, without AI sidebars, cloud accounts, or telemetry.
+> A keyboard-first Chromium browser that cuts idle RAM by 60%+ through true tab hibernation, isolates accounts in discrete containers, and defends downloads locally with zero AI sidebars, cloud accounts, or telemetry.
 
 [![Latest Release](https://img.shields.io/github/v/release/Rakosn1cek/Mise-browser?logo=github&label=release)](https://github.com/Rakosn1cek/Mise-browser/releases/latest)
 [![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://misebrowser.com/)
@@ -10,21 +10,22 @@
 Named after the Czech word for *"mission"* (pronounced *mee-seh*), Mise pairs modern Chromium web compatibility with a lean, inspectable architecture designed for intentional, mouse-free browsing across Linux, macOS, and Windows.
 
 📖 **Official Documentation**: [https://misebrowser.com/](https://misebrowser.com/)  
-📦 **Download Packages (v1.17.1)**: [GitHub Releases](https://github.com/Rakosn1cek/Mise-browser/releases/latest) • [AUR Package](https://aur.archlinux.org/packages/mise-browser-bin) • [Direct Package Links](#downloads)
+📦 **Download Packages (v1.17.1)**: [GitHub Releases](https://github.com/Rakosn1cek/Mise-browser/releases/latest) • [AUR Package](https://aur.archlinux.org/packages/mise-browser-bin) • [Direct Package Links](#downloads) • [Contributing](CONTRIBUTING.md)
 
 ![Mise Browser Dual-Split View](docs/public/screenshots/split-view.webp)
 
 ***
 
-## Who Mise Is Built For
+## Why Mise?
 
-* **Primary audience**: Developers, Linux and tiling window manager users (Hyprland, Sway, i3), and privacy-minded power users who want Vim-style control, strict multi-account isolation, and verifiable local security without giving up modern web compatibility.
-* **What Mise deliberately excludes**: No AI sidebars, no telemetry, no forced cloud sync, no built-in password vault, and no extension-store bloat.
-* **Welcome to everyone else**: Anyone who simply wants a faster, calmer, distraction-free browser on Linux, macOS, or Windows without the clutter of modern mainstream browsers.
+* **True Tab Hibernation**: Detaches idle tabs completely from the DOM across all workspaces, terminating idle renderer processes and cutting RAM usage by 60% or more whilst restoring URLs, titles, and scroll positions on demand.
+* **Mouse-Free Vim Workflow**: Modal Vim navigation, Link Hints (`f`), ephemeral Glance tab peeks (`gh` / `Shift + Click`), Vim-style in-page search (`/`), split view, and Zen Mode (`z`).
+* **Multi-Account Containers**: Isolates every workspace in its own persistent partition (`persist:work`, `persist:personal`) with live cookie auditing and one-click purging.
+* **Local-Only Threat Defence (Mise Sentinel)**: Built-in static and dynamic threat analysis for downloads, pastes, `PKGBUILD`s, and user scripts running inside an isolated local worker with zero cloud calls or telemetry.
+* **Lean & Uncluttered by Design**: No AI sidebars, no telemetry, no forced cloud sync, no built-in password vault, and no extension-store bloat. Built for developers, Linux/tiling WM users (Hyprland, Sway, i3), and anyone who wants a calmer, faster browser on Linux, macOS, or Windows.
 
-***
-
-## Key Highlights
+<details>
+<summary><strong>Full Feature Breakdown</strong></summary>
 
 * **True Tab Hibernation**: Detaches idle `<webview>` tags completely from the DOM across all workspaces, terminating idle renderer processes and cutting RAM usage by 60% or more while restoring URLs, titles, and scroll positions on demand.
 * **Auto-Collapsing Vertical Strip & Zen Mode**: Collapses into a 36px icon strip and expands on hover or shortcut without layout shifts, with drag-to-resize width (`180px` to `420px`), compact pinned tabs, customisable Top and Bottom navigation strips (19 controls, floating overflow, auto-hiding notifications bell), inline tab renaming (`F2`), and full Zen Mode (`z`).
@@ -38,13 +39,15 @@ Named after the Czech word for *"mission"* (pronounced *mee-seh*), Mise pairs mo
 * **Low-Resource Media Offload**: Offloads YouTube and web media to native `mpv` with `yt-dlp` and hardware acceleration (VA-API / VDPAU), eliminating Chromium video decoding overhead.
 * **Built-In Power Tools**: Interactive TUI Mode (`F8` / `q`, experimental), local-first Markdown Notes & Reminders (`Ctrl + N`), Reader View exports (`Ctrl + Shift + E`), quickmarks, actionable history, kernel-accurate Linux Task Manager (`Ctrl + Shift + T`), persisted Notifications (`Ctrl + Shift + N`), Zero-Cloud Send to Mobile QR sharing (`Ctrl + Shift + M`), opt-in local E2EE Mobile Sync hub (LAN/VPN), and a streamlined Command Centre.
 
+</details>
+
 ***
 
 ## Security & Release Cadence
 
 Security, isolation, and upstream dependency freshness are foundational principles for Mise:
 
-* **Feature-Complete Browser Core**: The core browser feature set is intentionally complete. Ongoing releases prioritise upstream Chromium and Electron security updates, privacy hardening, memory and performance optimisation, bug fixes, and **Mise Sentinel**, rather than adding UI bloat.
+* **Focused, Bloat-Free Core**: The core browser architecture is stable and intentionally lean. Ongoing releases prioritise upstream Chromium and Electron security updates, privacy hardening, memory and performance optimisation, bug fixes, UX polish, and **Mise Sentinel**, rather than adding UI bloat.
 * **Scheduled Release Cadence & Zero-Day Hotfixes**: Mise tracks upstream Electron and Chromium updates and security patches daily. Routine engine bumps and validated features are batched into scheduled Sunday releases (transitioning to a bi-weekly cadence in the Discovery Phase), while critical zero-day vulnerabilities bypass the schedule and deploy immediately.
 * **Seamless Background Delta Updates**: Packaged builds stream differential updates in the background via `electron-updater` (AppImage `zsync`, Windows NSIS blockmaps, and macOS ZIP/Sparkle) and surface a non-intrusive `⟳ Restart to update` pill in the status bar when ready to install.
 * **Engine Version Verification**: Active Mise, Electron, and Chromium runtime versions are visible directly within the Preferences overlay (`Ctrl + H`) and the Welcome view.
@@ -187,6 +190,8 @@ Local-first static and dynamic analysis is provided natively by **Mise Sentinel*
 
 ## Community & Discussion
 
+* [Contributing Guide](CONTRIBUTING.md)
+* [Good First Issues](https://github.com/Rakosn1cek/Mise-browser/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 * [Matrix Community (#mise-browser:matrix.org)](https://matrix.to/#/#mise-browser:matrix.org)
 * [Discord](https://discord.gg/zR4H7PNWJu)
 * [Email Developer (rakosn1cek@zohomail.eu)](mailto:rakosn1cek@zohomail.eu?subject=%5BMise%20Browser%20Feedback%5D)
