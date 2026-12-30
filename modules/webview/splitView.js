@@ -287,7 +287,7 @@ export function closeSplitView() {
     switchTabFocus(targetIdx, { forceFocus: true });
 }
 
-export function handleSplitTabSelection(targetIdx) {
+export function handleSplitTabSelection(targetIdx, options = {}) {
     const currentWS = state.sessionState.current_workspace;
     const split = getSplitState(currentWS);
     if (!split.enabled) return false;
@@ -304,7 +304,7 @@ export function handleSplitTabSelection(targetIdx) {
         }
     }
 
-    applySplitLayout({ forceFocus: true });
+    applySplitLayout({ forceFocus: Boolean(options.forceFocus) });
     return true;
 }
 

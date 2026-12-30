@@ -41,7 +41,7 @@ export function switchTabFocus(targetIdx, options = {}) {
     history.push(targetIdx);
 
     if (isSplitActive(currentWS)) {
-        if (handleSplitTabSelection(targetIdx)) {
+        if (handleSplitTabSelection(targetIdx, options)) {
             return;
         }
     }

@@ -378,7 +378,7 @@ export function setupSidebarListeners(overlayIds = defaultOverlayIds) {
                 e.preventDefault();
                 const targetIdx = focusedListItem ? tabItems.indexOf(focusedListItem) : currentIdx;
                 if (targetIdx !== -1) {
-                    switchTabFocus(targetIdx);
+                    switchTabFocus(targetIdx, { forceFocus: true });
                 }
                 focusActiveWebview();
             } else if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {

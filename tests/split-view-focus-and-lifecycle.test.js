@@ -274,6 +274,33 @@ async function runTests() {
         console.log('✓ Closing focused pane in split view removes target tab and updates indices accurately');
     }
 
+    // 2b. Selecting another tab from the sidebar in split view loads it without stealing sidebar focus
+    {
+        resetWorkspace(['https://one.example', 'https://two.example', 'https://three.example']);
+        await splitView.toggleSplitView();
+
+        const views = state.activeViewsCache['Workspace 1'];
+        const split = splitView.getSplitState('Workspace 1');
+        const targetTabLi = dom.tabList.children[2];
+        global.document.activeElement = targetTabLi;
+        dom.focusIpcCalls.length = 0;
+        views.forEach((v) => { v._focusCalls = 0; });
+
+        tabOps.switchTabFocus(2);
+        await new Promise((resolve) => setTimeout(resolve, 40));
+
+        assert.equal(split.primaryIdx, 2, 'Selected tab must load into active split pane');
+        assert.equal(global.document.activeElement, targetTabLi, 'Sidebar must retain focus after selecting tab in split view');
+        assert.equal(views[2]._focusCalls, 0, 'Webview must not steal DOM focus whilst navigating sidebar');
+        assert.equal(dom.focusIpcCalls.length, 0, 'Native focusWebview IPC must not fire whilst navigating sidebar');
+
+        // Explicit return to webview (ArrowRight / l) transfers focus to active split pane
+        tabOps.switchTabFocus(2, { forceFocus: true });
+        assert.equal(views[2]._focusCalls >= 1, true, 'Explicit forceFocus must focus active split pane');
+        assert.equal(dom.focusIpcCalls.includes(202), true, 'Explicit forceFocus must invoke focusWebview IPC');
+        console.log('✓ Sidebar retains focus when picking tabs in split view until explicitly returning to webview');
+    }
+
     // 3. Exiting split view via toggleSplitView or closeSplitView hides inactive webview and restores Vim-ready focus
     {
         resetWorkspace(['https://one.example', 'https://two.example']);
