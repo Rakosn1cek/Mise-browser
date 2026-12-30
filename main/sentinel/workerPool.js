@@ -12,7 +12,8 @@ const WORKER_SCRIPT = path.join(__dirname, 'worker.js');
 function createWorkerHarness({
     timeoutMs = 2000,
     idleTimeoutMs = 60000,
-    maxCacheEntries = 50
+    maxCacheEntries = 50,
+    userFeedDir = ''
 } = {}) {
     let worker = null;
     let nextId = 1;
@@ -66,6 +67,7 @@ function createWorkerHarness({
         }
 
         const w = new Worker(WORKER_SCRIPT, {
+            workerData: userFeedDir ? { userFeedDir } : undefined,
             resourceLimits: {
                 maxOldGenerationSizeMb: 64,
                 maxYoungGenerationSizeMb: 16

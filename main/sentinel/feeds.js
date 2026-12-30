@@ -30,21 +30,22 @@ const OFFICIAL_FEED_PUBLIC_KEY_PEM = [
 ].join('\n');
 
 let cachedDefaultFeedBundle = null;
+let configuredUserFeedDir = '';
 
 function resetFeedBundleCache() {
     cachedDefaultFeedBundle = null;
 }
 
+function setUserFeedDir(dir) {
+    configuredUserFeedDir = (typeof dir === 'string' && dir.trim()) ? dir.trim() : '';
+    resetFeedBundleCache();
+}
+
 function getDefaultFeedSearchDirs() {
-    let userSentinelDir = '';
-    try {
-        const config = require('../config');
-        if (config && typeof config.CONFIG_DIR === 'string' && config.CONFIG_DIR) {
-            userSentinelDir = path.join(config.CONFIG_DIR, 'sentinel');
-        }
-    } catch {
-        // Fallback when loaded outside main Electron config context
-    }
+    const envDir = (typeof process.env.MISE_SENTINEL_DIR === 'string' && process.env.MISE_SENTINEL_DIR.trim())
+        ? process.env.MISE_SENTINEL_DIR.trim()
+        : '';
+    let userSentinelDir = configuredUserFeedDir || envDir;
     if (!userSentinelDir && typeof os.homedir === 'function') {
         userSentinelDir = path.join(os.homedir(), '.config', 'mise-browser', 'sentinel');
     }
@@ -439,6 +440,8 @@ module.exports = {
     loadVerifiedFeedBundle,
     loadMergedBaselineRules,
     resetFeedBundleCache,
+    setUserFeedDir,
+    getDefaultFeedSearchDirs,
     scrubPiiText,
     buildRuleCandidateBundle
 };

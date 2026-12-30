@@ -83,7 +83,7 @@ function sanitiseInstallFilename(rawName, kind) {
 
 function runOptionalSentinelAudit(code, filename, meta) {
     try {
-        const { auditUserScript } = require('../sentinel/supplyChain/userscriptAudit');
+        const { auditUserScript } = require('../sentinel/index');
         const audit = auditUserScript(code, { fileName: filename, meta });
         return {
             sentinelAudit: audit && audit.summary ? audit.summary : null,

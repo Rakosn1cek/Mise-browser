@@ -281,7 +281,7 @@ function reloadScripts() {
                 let sentinelAudit = null;
                 let auditFindings = [];
                 try {
-                    const { auditUserScript } = require('../sentinel/supplyChain/userscriptAudit');
+                    const { auditUserScript } = require('../sentinel/index');
                     const audit = auditUserScript(code, { fileName: entry.name, meta });
                     sentinelAudit = audit.summary;
                     auditFindings = audit.findings;

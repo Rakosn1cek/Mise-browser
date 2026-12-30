@@ -14,6 +14,62 @@ const {
     resolveEffectiveSentinelPolicy
 } = require('./postures');
 const policy = require('../policy');
+const { extractRegistrableDomain } = require('./domainGuard');
+
+function createBrowserCredentialDeps() {
+    return {
+        isTrustedDomain: (host) => {
+            try {
+                return require('../security/trustedDomains').isTrustedDomain(host);
+            } catch {
+                return false;
+            }
+        },
+        getTrustedDomains: () => {
+            try {
+                return require('../security/trustedDomains').getTrustedDomains();
+            } catch {
+                return [];
+            }
+        },
+        getBookmarkHosts: () => {
+            try {
+                const list = require('../storage').readBookmarks();
+                const hosts = [];
+                for (let i = 0; i < list.length; i += 1) {
+                    const rawUrl = list[i] && list[i].url;
+                    if (typeof rawUrl === 'string' && rawUrl) {
+                        try {
+                            const h = new URL(rawUrl).hostname;
+                            if (h) hosts.push(h);
+                        } catch {}
+                    }
+                }
+                return hosts;
+            } catch {
+                return [];
+            }
+        },
+        hasPriorHistoryVisit: (regDomain) => {
+            if (!regDomain) return true;
+            try {
+                const history = require('../storage').getHistoryCache();
+                for (let i = 0; i < history.length; i += 1) {
+                    const entryUrl = history[i] && history[i].url;
+                    if (typeof entryUrl === 'string' && entryUrl) {
+                        try {
+                            const h = new URL(entryUrl).hostname;
+                            if (h && extractRegistrableDomain(h) === regDomain) return true;
+                        } catch {}
+                    }
+                }
+                return false;
+            } catch {
+                return true;
+            }
+        }
+    };
+}
 
 const SENTINEL_CHANNELS = Object.freeze([
     'sentinel:get-status',
@@ -282,15 +338,18 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
         });
     });
 
+    const getBrowserSocialGuard = () => require('./socialGuard').getDefaultSocialGuard({
+        scanText: (text, opts) => getSentinel().scanText(text, opts),
+        credentialDeps: createBrowserCredentialDeps()
+    });
+
     ipcMain.handle('sentinel:inspect-clipboard', async (event, payload = {}) => {
         assertSentinelEnabled(loadBrowserConfig);
         const { effective } = resolveContextPolicy(payload);
         if (!effective.socialGuard) {
             return { status: 'disabled', action: 'allow', findings: [] };
         }
-        const guard = require('./socialGuard').getDefaultSocialGuard({
-            scanText: (text, opts) => getSentinel().scanText(text, opts)
-        });
+        const guard = getBrowserSocialGuard();
         const result = await guard.evaluateClipboardWrite(payload);
         recordSocialOutcome(result);
         return result;
@@ -298,9 +357,7 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
 
     ipcMain.handle('sentinel:allow-clipboard-copy', async (event, payload = {}) => {
         assertSentinelEnabled(loadBrowserConfig);
-        const guard = require('./socialGuard').getDefaultSocialGuard({
-            scanText: (text, opts) => getSentinel().scanText(text, opts)
-        });
+        const guard = getBrowserSocialGuard();
         const token = payload && typeof payload.token === 'string' ? payload.token : '';
         return guard.consumeOverrideAndCopy(token);
     });
@@ -311,9 +368,7 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
         if (!effective.socialGuard) {
             return { status: 'disabled', action: 'allow', findings: [] };
         }
-        const guard = require('./socialGuard').getDefaultSocialGuard({
-            scanText: (text, opts) => getSentinel().scanText(text, opts)
-        });
+        const guard = getBrowserSocialGuard();
         const result = await guard.evaluateCredentialForm(payload);
         recordSocialOutcome(result);
         return result;
@@ -321,9 +376,7 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
 
     ipcMain.handle('sentinel:allow-social-origin', async (event, payload = {}) => {
         assertSentinelEnabled(loadBrowserConfig);
-        const guard = require('./socialGuard').getDefaultSocialGuard({
-            scanText: (text, opts) => getSentinel().scanText(text, opts)
-        });
+        const guard = getBrowserSocialGuard();
         const origin = payload && typeof payload.origin === 'string' ? payload.origin : '';
         return guard.allowOriginForSession(origin);
     });
@@ -334,9 +387,7 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
         if (!effective.socialGuard) {
             return { status: 'disabled', action: 'allow', findings: [] };
         }
-        const guard = require('./socialGuard').getDefaultSocialGuard({
-            scanText: (text, opts) => getSentinel().scanText(text, opts)
-        });
+        const guard = getBrowserSocialGuard();
         const result = await guard.evaluatePageTrap(payload);
         recordSocialOutcome(result);
         return result;
@@ -348,9 +399,7 @@ function registerSentinelIpc(ipcMain, { getSentinel, loadBrowserConfig, updateBr
         if (!effective.socialGuard) {
             return { status: 'disabled', action: 'allow', findings: [] };
         }
-        const guard = require('./socialGuard').getDefaultSocialGuard({
-            scanText: (text, opts) => getSentinel().scanText(text, opts)
-        });
+        const guard = getBrowserSocialGuard();
         const result = guard.evaluateFormSkimmer(payload);
         recordSocialOutcome(result);
         return result;

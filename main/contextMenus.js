@@ -346,7 +346,7 @@ function buildWebviewContextMenu(params, webContents, options = {}) {
         if (sentinelCfg && sentinelCfg.sentinel_enabled === true) {
             try {
                 const parsedLink = new URL(params.linkURL);
-                const { ALLOWED_RAW_HOSTS } = require('./sentinel/remote');
+                const { ALLOWED_RAW_HOSTS } = require('./sentinel/index');
                 if (parsedLink.protocol === 'https:' && ALLOWED_RAW_HOSTS.has(parsedLink.hostname.toLowerCase())) {
                     menu.append(new MenuItem({
                         label: 'Scan Link with Mise Sentinel',

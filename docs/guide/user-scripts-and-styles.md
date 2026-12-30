@@ -247,7 +247,7 @@ Mise parses domain and prefix conditions natively, making userstyles from reposi
 
 * Open **Preferences -> User Scripts & Styles** (via the sidebar gear button or `?`), run **Manage User Scripts and Styles** in the Command Palette (**Ctrl + P**), or click the active script/style count badge in `#StatusBar`.
 * **Toggle, Edit & Delete**: Enable or disable scripts and styles without renaming files on disk, set per-workspace overrides (keeping script execution disabled in the `Private` profile whilst preserving styles), open files in your external editor, or delete items cleanly.
-* **Create, Import & Review-Before-Install**: Create starter `.user.js` or `.user.css` files directly in the overlay, import local files, or click `.user.js`/`.user.css` web links to inspect `@match`, `@exclude`, `@grant`, `@connect`, Mise Sentinel AST audit verdicts, and source previews before writing anything to disk.
+* **Create, Import & Review-Before-Install**: Create starter `.user.js` or `.user.css` files directly in the overlay, import local files, or click `.user.js`/`.user.css` web links to inspect `@match`, `@exclude`, `@grant`, `@connect`, Mise Sentinel AST audit verdicts (with a scrollable breakdown of all flagged findings, severity levels, line numbers, plain-language explanations, and install recommendations), and source previews before writing anything to disk.
 * **Command Palette Integration (`GM_registerMenuCommand`)**: Menu commands registered by active scripts on the current tab appear directly inside the Command Palette (**Ctrl + P**) under **User Script Commands**.
 * **Manual Updates**: Scripts declaring `@updateURL` or `@downloadURL` expose an explicit **Check Update** button showing a line-diff review before overwriting the local file.
 

@@ -221,12 +221,40 @@ function renderReviewSubpanel(review) {
         if (!isStyle && review.sentinelAudit) {
             const verdict = String(review.sentinelAudit.verdict || review.sentinelAudit.severity || 'clean');
             const lowerVerdict = verdict.toLowerCase();
-            const isWarn = lowerVerdict === 'high' || lowerVerdict === 'critical' || lowerVerdict === 'medium' || lowerVerdict === 'malicious' || lowerVerdict === 'suspicious';
-            sentinelEl.className = `user-content-review-sentinel ${isWarn ? 'warn' : ''}`;
+            let verdictClass = '';
+            if (lowerVerdict === 'danger' || lowerVerdict === 'high' || lowerVerdict === 'critical' || lowerVerdict === 'malicious') {
+                verdictClass = 'warn';
+            } else if (lowerVerdict === 'caution' || lowerVerdict === 'medium' || lowerVerdict === 'suspicious') {
+                verdictClass = 'caution';
+            }
+            sentinelEl.className = 'user-content-review-sentinel' + (verdictClass ? ' ' + verdictClass : '');
+            const findings = Array.isArray(review.auditFindings) ? review.auditFindings : [];
             const count = typeof review.sentinelAudit.findingCount === 'number'
                 ? review.sentinelAudit.findingCount
-                : (Array.isArray(review.auditFindings) ? review.auditFindings.length : 0);
-            sentinelEl.textContent = `Mise Sentinel Audit: ${verdict.toUpperCase()} (${count} finding${count === 1 ? '' : 's'})`;
+                : findings.length;
+            const headHtml = `<div class="user-content-review-sentinel-head">Mise Sentinel Audit: ${escapeHtml(verdict.toUpperCase())} (${count} finding${count === 1 ? '' : 's'})</div>`;
+            const itemsHtml = findings.map((f) => {
+                const sev = f && f.severity ? `[${escapeHtml(String(f.severity))}] ` : '';
+                const label = escapeHtml(String((f && (f.name || f.ruleId)) || 'Suspicious pattern'));
+                const lineTag = f && Number.isInteger(f.line) && f.line > 0 ? ` (Line ${f.line})` : '';
+                const explain = f && f.explanation
+                    ? `<span class="user-content-review-sentinel-explain">${escapeHtml(String(f.explanation))}</span>`
+                    : '';
+                return `<li class="user-content-review-sentinel-item">${sev}<strong>${label}</strong>${lineTag}${explain}</li>`;
+            });
+            const listHtml = itemsHtml.length > 0
+                ? `<ul class="user-content-review-sentinel-list">${itemsHtml.join('')}</ul>`
+                : '';
+            let guidanceText = '';
+            if (verdictClass === 'warn') {
+                guidanceText = 'Recommendation: Do not install this script unless you wrote or thoroughly audited every flagged line.';
+            } else if (verdictClass === 'caution') {
+                guidanceText = 'Recommendation: Inspect the flagged line(s) in the preview below and only install if you trust the source.';
+            }
+            const guidanceHtml = guidanceText
+                ? `<div class="user-content-review-sentinel-guidance">${escapeHtml(guidanceText)}</div>`
+                : '';
+            sentinelEl.innerHTML = `${headHtml}${listHtml}${guidanceHtml}`;
             sentinelEl.style.display = 'block';
         } else {
             sentinelEl.style.display = 'none';

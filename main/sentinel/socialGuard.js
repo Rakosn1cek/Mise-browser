@@ -4,7 +4,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { evaluateCredentialContext, extractRegistrableDomain } = require('./domainGuard');
+const { evaluateCredentialContext } = require('./domainGuard');
 const { evaluateTrapSignals } = require('./trapGuard');
 const { evaluateFormSkimmerSignal } = require('./skimmerGuard');
 const { buildAttackNarrative } = require('./narrative');
@@ -103,71 +103,35 @@ function getDefaultClipboard() {
 
 function getDefaultCredentialDeps() {
     return {
-        isTrustedDomain: (host) => {
-            try {
-                return require('../security/trustedDomains').isTrustedDomain(host);
-            } catch {
-                return false;
-            }
-        },
-        getTrustedDomains: () => {
-            try {
-                return require('../security/trustedDomains').getTrustedDomains();
-            } catch {
-                return [];
-            }
-        },
-        getBookmarkHosts: () => {
-            try {
-                const list = require('../storage').readBookmarks();
-                const hosts = [];
-                for (let i = 0; i < list.length; i += 1) {
-                    const rawUrl = list[i] && list[i].url;
-                    if (typeof rawUrl === 'string' && rawUrl) {
-                        try {
-                            const h = new URL(rawUrl).hostname;
-                            if (h) hosts.push(h);
-                        } catch {}
-                    }
-                }
-                return hosts;
-            } catch {
-                return [];
-            }
-        },
-        hasPriorHistoryVisit: (regDomain) => {
-            if (!regDomain) return true;
-            try {
-                const history = require('../storage').getHistoryCache();
-                for (let i = 0; i < history.length; i += 1) {
-                    const entryUrl = history[i] && history[i].url;
-                    if (typeof entryUrl === 'string' && entryUrl) {
-                        try {
-                            const h = new URL(entryUrl).hostname;
-                            if (h && extractRegistrableDomain(h) === regDomain) return true;
-                        } catch {}
-                    }
-                }
-                return false;
-            } catch {
-                return true;
-            }
-        }
+        isTrustedDomain: () => false,
+        getTrustedDomains: () => [],
+        getBookmarkHosts: () => [],
+        hasPriorHistoryVisit: () => true
     };
 }
 
 function createSocialGuard({
-    scanText,
+    scanText = null,
     clipboardImpl = null,
     credentialDeps = null,
     now = Date.now,
     randomHex = defaultRandomHex
 } = {}) {
+    let activeScanText = scanText;
+    let activeClipboardImpl = clipboardImpl;
+    let activeCredentialDeps = credentialDeps;
     const rateLimitsByOrigin = new Map();
     const pendingOverrides = new Map();
     const allowedOrigins = new Set();
     const activeFlagsByOrigin = new Map();
     const ACTIVE_FLAG_TTL_MS = 10 * 60 * 1000;
+
+    function configure(nextOpts = {}) {
+        if (!nextOpts || typeof nextOpts !== 'object') return;
+        if (nextOpts.scanText !== undefined) activeScanText = nextOpts.scanText;
+        if (nextOpts.clipboardImpl !== undefined) activeClipboardImpl = nextOpts.clipboardImpl;
+        if (nextOpts.credentialDeps !== undefined) activeCredentialDeps = nextOpts.credentialDeps;
+    }
 
     function recordActiveFlags(origin, findings) {
         if (!origin || origin === 'unknown' || !Array.isArray(findings) || findings.length === 0) return;
@@ -203,7 +167,7 @@ function createSocialGuard({
     }
 
     function resolveClipboard() {
-        return clipboardImpl || getDefaultClipboard();
+        return activeClipboardImpl || getDefaultClipboard();
     }
 
     function checkRateLimit(origin) {
@@ -255,8 +219,8 @@ function createSocialGuard({
             return { status: 'clean', action: 'allow', findings: [] };
         }
 
-        const report = typeof scanText === 'function'
-            ? await scanText(text, { fileName: 'clipboard-clickfix.sh', profile: 'shell' })
+        const report = typeof activeScanText === 'function'
+            ? await activeScanText(text, { fileName: 'clipboard-clickfix.sh', profile: 'shell' })
             : { verdict: 'clean', score: 0, findings: [] };
 
         const shellFindings = Array.isArray(report && report.findings) ? report.findings : [];
@@ -417,7 +381,7 @@ function createSocialGuard({
         if (!checkRateLimit(origin)) {
             return { status: 'rate_limited', action: 'allow', findings: [] };
         }
-        const deps = credentialDeps || getDefaultCredentialDeps();
+        const deps = activeCredentialDeps || getDefaultCredentialDeps();
         const res = evaluateCredentialContext(payload, deps);
         if (res && res.action === 'warn') {
             recordActiveFlags(origin, res.findings);
@@ -433,7 +397,7 @@ function createSocialGuard({
         if (!checkRateLimit(origin)) {
             return { status: 'rate_limited', action: 'allow', findings: [] };
         }
-        const deps = credentialDeps || getDefaultCredentialDeps();
+        const deps = activeCredentialDeps || getDefaultCredentialDeps();
         const res = evaluateTrapSignals(payload, deps);
         if (res && res.action === 'escape') {
             recordActiveFlags(origin, res.findings);
@@ -464,6 +428,7 @@ function createSocialGuard({
     }
 
     return {
+        configure,
         evaluateClipboardWrite,
         consumeOverrideAndCopy,
         evaluateCredentialForm,
@@ -480,6 +445,8 @@ let defaultSocialGuard = null;
 function getDefaultSocialGuard(opts = {}) {
     if (!defaultSocialGuard) {
         defaultSocialGuard = createSocialGuard(opts);
+    } else if (opts && (opts.scanText !== undefined || opts.clipboardImpl !== undefined || opts.credentialDeps !== undefined)) {
+        defaultSocialGuard.configure(opts);
     }
     return defaultSocialGuard;
 }

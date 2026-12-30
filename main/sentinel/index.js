@@ -7,7 +7,7 @@ const path = require('node:path');
 const config = require('../config');
 const { createWorkerHarness } = require('./workerPool');
 const { createQuarantineVault } = require('./quarantine');
-const { fetchRemoteScript } = require('./remote');
+const { fetchRemoteScript, ALLOWED_RAW_HOSTS } = require('./remote');
 const { createPreclickPreviewService } = require('./preview');
 const { createIntelClient } = require('./intel');
 const postures = require('./postures');
@@ -35,7 +35,7 @@ function assertEnabled() {
 
 function getHarness() {
     if (!harness) {
-        harness = createWorkerHarness({ timeoutMs: 2000, idleTimeoutMs: 60000, maxCacheEntries: 50 });
+        harness = createWorkerHarness({ timeoutMs: 2000, idleTimeoutMs: 60000, maxCacheEntries: 50, userFeedDir: path.join(config.CONFIG_DIR, 'sentinel') });
     }
     return harness;
 }
@@ -106,6 +106,7 @@ function getFeedAudit() {
 }
 
 function buildRuleCandidate(payload = {}) { assertEnabled(); return require('./feeds').buildRuleCandidateBundle(payload); }
+function auditUserScript(code, opts = {}) { return require('./supplyChain/userscriptAudit').auditUserScript(code, opts); }
 async function quarantineFile(srcPath, opts = {}) { assertEnabled(); return getVault().quarantineFile(srcPath, opts); }
 async function listQuarantined() { assertEnabled(); return getVault().listQuarantined(); }
 async function restoreQuarantined(id, opts = {}) { assertEnabled(); return getVault().restoreQuarantined(id, opts); }
@@ -122,27 +123,14 @@ async function shutdown() {
 }
 
 module.exports = {
-    isEnabled,
-    getStatus,
+    ALLOWED_RAW_HOSTS, isEnabled, getStatus,
     setMainWindowGetter: postures.setMainWindowGetter,
     setActiveWorkspace: postures.setActiveWorkspace,
     getActiveWorkspace: postures.getActiveWorkspace,
     getSessionStats: postures.getSessionStats,
     resetSessionStatsForTesting: postures.resetSessionStatsForTesting,
-    recordScanOutcome,
-    emitStatusUpdate,
-    getIntel,
-    scanText,
-    scanFile,
-    scanRemoteUrl,
-    previewRemoteUrl,
-    detonateText,
-    getFeedAudit,
-    buildRuleCandidate,
-    getVault,
-    quarantineFile,
-    listQuarantined,
-    restoreQuarantined,
-    deleteQuarantined,
-    shutdown
+    recordScanOutcome, emitStatusUpdate, getIntel,
+    scanText, scanFile, scanRemoteUrl, previewRemoteUrl, detonateText,
+    auditUserScript, getFeedAudit, buildRuleCandidate,
+    getVault, quarantineFile, listQuarantined, restoreQuarantined, deleteQuarantined, shutdown
 };

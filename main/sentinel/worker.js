@@ -4,7 +4,7 @@
 'use strict';
 
 const fs = require('node:fs');
-const { isMainThread, parentPort } = require('node:worker_threads');
+const { isMainThread, parentPort, workerData } = require('node:worker_threads');
 const { createSignatureScanner, loadBaselineRules } = require('./engineCore');
 const { hashBuffer, hashFile } = require('./signatures/hashIndex');
 const { dissectBuffer } = require('./dissectors/index');
@@ -316,6 +316,9 @@ async function runFullScanFile(filePath, opts = {}) {
 }
 
 if (!isMainThread && parentPort) {
+    if (workerData && typeof workerData.userFeedDir === 'string' && workerData.userFeedDir) {
+        require('./feeds').setUserFeedDir(workerData.userFeedDir);
+    }
     parentPort.on('message', async (msg) => {
         const { id, type, payload } = msg || {};
         try {
