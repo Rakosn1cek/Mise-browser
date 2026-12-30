@@ -246,3 +246,18 @@
 .support-btn svg {
   flex-shrink: 0;
 }
+
+.mise-demo-video {
+  width: 100%;
+  display: block;
+  border-radius: 10px;
+  border: 1px solid var(--vp-c-divider);
+  background: #16161e;
+  margin: 16px 0 8px;
+}
+
+.mise-demo-caption {
+  font-size: 0.88rem;
+  color: var(--vp-c-text-2);
+  margin-bottom: 16px;
+}

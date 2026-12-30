@@ -251,6 +251,16 @@ Mise parses domain and prefix conditions natively, making userstyles from reposi
 * **Command Palette Integration (`GM_registerMenuCommand`)**: Menu commands registered by active scripts on the current tab appear directly inside the Command Palette (**Ctrl + P**) under **User Script Commands**.
 * **Manual Updates**: Scripts declaring `@updateURL` or `@downloadURL` expose an explicit **Check Update** button showing a line-diff review before overwriting the local file.
 
+<figure>
+  <video class="mise-demo-video" controls muted playsinline preload="metadata" poster="/videos/sentinel-userscript-audit-poster.jpg">
+    <source src="/videos/sentinel-userscript-audit.mp4" type="video/mp4">
+    Your browser does not support embedded MP4 video playback.
+  </video>
+  <figcaption class="mise-demo-caption">
+    Pasting a test <code>.user.js</code> script into the Native User Scripts &amp; Styles Manager and inspecting Mise Sentinel's local AST audit findings before installation.
+  </figcaption>
+</figure>
+
 ---
 
 ## Live Reloading
