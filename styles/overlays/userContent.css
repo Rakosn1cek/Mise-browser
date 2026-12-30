@@ -212,10 +212,19 @@
 .user-content-badge-audit {
     font-size: 10px;
     font-weight: 600;
+    font-family: inherit;
     padding: 1px 6px;
     border-radius: 999px;
+    border: none;
     background: rgba(224, 175, 104, 0.15);
     color: #e0af68;
+    cursor: pointer;
+}
+
+.user-content-badge-audit:hover,
+.user-content-badge-audit:focus-visible {
+    filter: brightness(1.15);
+    outline: none;
 }
 
 .user-content-badge-audit.high {

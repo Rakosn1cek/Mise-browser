@@ -165,6 +165,19 @@ function initializeUserContent(configDir, mainWindow, options = {}) {
         return shell.openPath(filePath);
     });
 
+    ipcMain.handle('user-content:inspect-item', (event, payload) => {
+        ensureUserContentHydrated();
+        const { kind, filename } = payload || {};
+        const filePath = resolveUserContentFilePath(kind, filename);
+        const code = fs.readFileSync(filePath, 'utf8');
+        const review = buildInstallReviewPayload(kind, code, { filename });
+        return {
+            ...review,
+            willOverwrite: false,
+            readOnly: true
+        };
+    });
+
     ipcMain.handle('get-user-content-starter', (event, kind) => {
         return getStarterTemplate(kind);
     });

@@ -107,6 +107,7 @@ function getFeedAudit() {
 
 function buildRuleCandidate(payload = {}) { assertEnabled(); return require('./feeds').buildRuleCandidateBundle(payload); }
 function auditUserScript(code, opts = {}) { return require('./supplyChain/userscriptAudit').auditUserScript(code, opts); }
+function auditUserStyle(css, opts = {}) { return require('./supplyChain/userstyleAudit').auditUserStyle(css, opts); }
 async function quarantineFile(srcPath, opts = {}) { assertEnabled(); return getVault().quarantineFile(srcPath, opts); }
 async function listQuarantined() { assertEnabled(); return getVault().listQuarantined(); }
 async function restoreQuarantined(id, opts = {}) { assertEnabled(); return getVault().restoreQuarantined(id, opts); }
@@ -131,6 +132,6 @@ module.exports = {
     resetSessionStatsForTesting: postures.resetSessionStatsForTesting,
     recordScanOutcome, emitStatusUpdate, getIntel,
     scanText, scanFile, scanRemoteUrl, previewRemoteUrl, detonateText,
-    auditUserScript, getFeedAudit, buildRuleCandidate,
+    auditUserScript, auditUserStyle, getFeedAudit, buildRuleCandidate,
     getVault, quarantineFile, listQuarantined, restoreQuarantined, deleteQuarantined, shutdown
 };

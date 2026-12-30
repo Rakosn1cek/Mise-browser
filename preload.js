@@ -162,6 +162,7 @@ contextBridge.exposeInMainWorld('miseAPI', {
     checkUserScriptUpdate: (filename) => ipcRenderer.invoke('check-user-script-update', filename),
     deleteUserContentItem: (kind, filename) => ipcRenderer.invoke('delete-user-content-item', { kind, filename }),
     openUserContentFile: (kind, filename) => ipcRenderer.invoke('open-user-content-file', { kind, filename }),
+    inspectUserContentItem: (kind, filename) => ipcRenderer.invoke('user-content:inspect-item', { kind, filename }),
     getUserContentStarter: (kind) => ipcRenderer.invoke('get-user-content-starter', kind),
     prepareUserContentReview: (payload) => ipcRenderer.invoke('prepare-user-content-review', payload),
     installUserContent: (payload) => ipcRenderer.invoke('install-user-content', payload),

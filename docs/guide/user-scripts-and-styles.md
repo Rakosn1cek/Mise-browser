@@ -135,8 +135,8 @@ If no `@match` or `@include` is supplied, the script fails closed and does not e
    * **Dedicated Style Queries**: CSS style queries use a separate `get-user-styles-for-url` channel to prevent unnecessary token generation for style matches.
    * **Main-World Registry Protection**: GM bridge helper functions are captured in a closed scope at wrapper initialisation to guard against prototype manipulation or registry tampering by page scripts.
 
-5. **UserScript Pre-Flight AST Audit (Mise Sentinel)**:
-   Before third-party `.user.js` files execute, Mise Sentinel runs a local JavaScript AST and Kill-Chain audit (`SENTINEL-US-001` to `US-003`) to flag suspicious cookie/storage exfiltration, wildcard `@connect *` paired with `eval`/`Function`, or wildcard `@match` rules injecting remote `<script>` elements. See [DevShield & Supply-Chain Defence](/guide/sentinel-devshield) for details.
+5. **UserScript & UserStyle Pre-Flight Auditing (Mise Sentinel)**:
+   Before third-party `.user.js` or `.user.css` files execute, Mise Sentinel runs a local static audit: `auditUserScript` (`SENTINEL-US-001` to `US-003`) inspects scripts for cookie/storage exfiltration, wildcard `@connect *` paired with `eval`/`Function`, or wildcard `@match` rules injecting remote `<script>` elements; `auditUserStyle` (`SENTINEL-CSS-001` to `CSS-005`) inspects stylesheets for attribute-selector or `@font-face` `unicode-range` exfiltration, remote `@import` loads, legacy script/HTML injection (`javascript:`, `expression()`, `-moz-binding`, `behavior:`, `data:text/html`), external `url(...)` beacons (active even in `Private` workspaces), and high-`z-index` full-viewport fixed overlays with injected `content:` text. See [DevShield & Supply-Chain Defence](/guide/sentinel-devshield) for details.
 
 ---
 
@@ -247,7 +247,8 @@ Mise parses domain and prefix conditions natively, making userstyles from reposi
 
 * Open **Preferences -> User Scripts & Styles** (via the sidebar gear button or `?`), run **Manage User Scripts and Styles** in the Command Palette (**Ctrl + P**), or click the active script/style count badge in `#StatusBar`.
 * **Toggle, Edit & Delete**: Enable or disable scripts and styles without renaming files on disk, set per-workspace overrides (keeping script execution disabled in the `Private` profile whilst preserving styles), open files in your external editor, or delete items cleanly.
-* **Create, Import & Review-Before-Install**: Create starter `.user.js` or `.user.css` files directly in the overlay, import local files, or click `.user.js`/`.user.css` web links to inspect `@match`, `@exclude`, `@grant`, `@connect`, Mise Sentinel AST audit verdicts (with a scrollable breakdown of all flagged findings, severity levels, line numbers, plain-language explanations, and install recommendations), and source previews before writing anything to disk.
+* **Create, Import & Review-Before-Install**: Create starter `.user.js` or `.user.css` files directly in the overlay, import local files, or click `.user.js`/`.user.css` web links to inspect `@match`, `@exclude`, `@grant`, `@connect`, Mise Sentinel audit verdicts for both scripts and styles (with a scrollable breakdown of all flagged findings, severity levels, line numbers, plain-language explanations, and install recommendations), and source previews before writing anything to disk.
+* **One-Click Inspect Audit for Installed Items**: Click the shield button, click any Sentinel verdict badge, or press `i` on any already-installed script or style to open a read-only audit and source preview without leaving the manager.
 * **Command Palette Integration (`GM_registerMenuCommand`)**: Menu commands registered by active scripts on the current tab appear directly inside the Command Palette (**Ctrl + P**) under **User Script Commands**.
 * **Manual Updates**: Scripts declaring `@updateURL` or `@downloadURL` expose an explicit **Check Update** button showing a line-diff review before overwriting the local file.
 

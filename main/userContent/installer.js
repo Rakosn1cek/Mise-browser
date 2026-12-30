@@ -81,10 +81,12 @@ function sanitiseInstallFilename(rawName, kind) {
     return `${base}${suffix}`;
 }
 
-function runOptionalSentinelAudit(code, filename, meta) {
+function runOptionalSentinelAudit(kind, code, filename, meta) {
     try {
-        const { auditUserScript } = require('../sentinel/index');
-        const audit = auditUserScript(code, { fileName: filename, meta });
+        const { auditUserScript, auditUserStyle } = require('../sentinel/index');
+        const audit = kind === 'style'
+            ? auditUserStyle(code, { fileName: filename, meta })
+            : auditUserScript(code, { fileName: filename, meta });
         return {
             sentinelAudit: audit && audit.summary ? audit.summary : null,
             auditFindings: audit && Array.isArray(audit.findings) ? audit.findings : []
@@ -115,9 +117,7 @@ function buildInstallReviewPayload(kind, code, options = {}) {
     const targetDir = path.resolve(kind === 'script' ? getScriptsDir() : getStylesDir());
     const willOverwrite = fs.existsSync(path.join(targetDir, filename));
 
-    const auditResult = kind === 'script'
-        ? runOptionalSentinelAudit(code, filename, meta)
-        : { sentinelAudit: null, auditFindings: [] };
+    const auditResult = runOptionalSentinelAudit(kind, code, filename, meta);
 
     return {
         kind,

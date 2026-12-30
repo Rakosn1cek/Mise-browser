@@ -323,12 +323,22 @@ function reloadStyles() {
             try {
                 const css = fs.readFileSync(filePath, 'utf8');
                 const meta = parseUserStyleMetadata(css, entry.name);
+                let sentinelAudit = null;
+                let auditFindings = [];
+                try {
+                    const { auditUserStyle } = require('../sentinel/index');
+                    const audit = auditUserStyle(css, { fileName: entry.name, meta });
+                    sentinelAudit = audit.summary;
+                    auditFindings = audit.findings;
+                } catch {}
                 nextStyles.push({
                     name: meta.name,
                     filename: entry.name,
                     filePath,
                     css,
-                    meta
+                    meta,
+                    sentinelAudit,
+                    auditFindings
                 });
             } catch (fileErr) {
                 console.error(`Failed to read user style ${entry.name}:`, fileErr);
@@ -608,7 +618,8 @@ function getUserContentSummary(targetUrl, options = {}) {
             enabled,
             workspaceEnabled,
             hasWorkspaceOverride,
-            activeOnUrl
+            activeOnUrl,
+            sentinelAudit: s.sentinelAudit || null
         };
     });
 

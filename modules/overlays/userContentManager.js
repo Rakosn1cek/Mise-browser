@@ -166,14 +166,18 @@ async function openCreateSubpanel(kind = 'script') {
 function renderReviewSubpanel(review) {
     pendingReview = review;
     showInlineError('UserContentReviewError', '');
+    const isReadOnly = Boolean(review && review.readOnly);
     const kindBadge = document.getElementById('UserContentReviewKindBadge');
     const titleEl = document.getElementById('UserContentReviewTitle');
     const sourceEl = document.getElementById('UserContentReviewSource');
+    const filenameRow = document.querySelector('.user-content-review-filename-row');
     const filenameInput = document.getElementById('UserContentReviewFilename');
     const overwriteEl = document.getElementById('UserContentReviewOverwrite');
     const metaEl = document.getElementById('UserContentReviewMeta');
     const sentinelEl = document.getElementById('UserContentReviewSentinel');
     const previewEl = document.getElementById('UserContentReviewPreview');
+    const cancelBtn = document.getElementById('UserContentReviewCancelBtn');
+    const confirmBtn = document.getElementById('UserContentReviewConfirmBtn');
 
     const isStyle = review.kind === 'style';
     if (kindBadge) {
@@ -192,8 +196,11 @@ function renderReviewSubpanel(review) {
             sourceEl.style.display = 'none';
         }
     }
+    if (filenameRow) filenameRow.style.display = isReadOnly ? 'none' : 'flex';
     if (filenameInput) filenameInput.value = review.filename || '';
-    if (overwriteEl) overwriteEl.style.display = review.willOverwrite ? 'flex' : 'none';
+    if (overwriteEl) overwriteEl.style.display = (!isReadOnly && review.willOverwrite) ? 'flex' : 'none';
+    if (confirmBtn) confirmBtn.style.display = isReadOnly ? 'none' : '';
+    if (cancelBtn) cancelBtn.textContent = isReadOnly ? 'Close' : 'Cancel';
 
     if (metaEl) {
         const meta = review.meta || {};
@@ -218,7 +225,7 @@ function renderReviewSubpanel(review) {
     }
 
     if (sentinelEl) {
-        if (!isStyle && review.sentinelAudit) {
+        if (review.sentinelAudit) {
             const verdict = String(review.sentinelAudit.verdict || review.sentinelAudit.severity || 'clean');
             const lowerVerdict = verdict.toLowerCase();
             let verdictClass = '';
@@ -246,10 +253,15 @@ function renderReviewSubpanel(review) {
                 ? `<ul class="user-content-review-sentinel-list">${itemsHtml.join('')}</ul>`
                 : '';
             let guidanceText = '';
+            const itemLabel = isStyle ? 'style' : 'script';
             if (verdictClass === 'warn') {
-                guidanceText = 'Recommendation: Do not install this script unless you wrote or thoroughly audited every flagged line.';
+                guidanceText = isReadOnly
+                    ? `Recommendation: Disable or remove this ${itemLabel} unless you wrote or thoroughly audited every flagged line.`
+                    : `Recommendation: Do not install this ${itemLabel} unless you wrote or thoroughly audited every flagged line.`;
             } else if (verdictClass === 'caution') {
-                guidanceText = 'Recommendation: Inspect the flagged line(s) in the preview below and only install if you trust the source.';
+                guidanceText = isReadOnly
+                    ? `Recommendation: Inspect the flagged line(s) in the preview below and disable this ${itemLabel} if you do not trust the source.`
+                    : `Recommendation: Inspect the flagged line(s) in the preview below and only install if you trust the source.`;
             }
             const guidanceHtml = guidanceText
                 ? `<div class="user-content-review-sentinel-guidance">${escapeHtml(guidanceText)}</div>`
@@ -269,7 +281,7 @@ function renderReviewSubpanel(review) {
     }
 
     setSubpanelView('review');
-    document.getElementById('UserContentReviewConfirmBtn')?.focus();
+    (isReadOnly ? cancelBtn : confirmBtn)?.focus();
 }
 
 function renderList() {
@@ -300,9 +312,14 @@ function renderList() {
         const matchesSummary = Array.isArray(item.matches) && item.matches.length > 0
             ? item.matches.slice(0, 2).join(', ') + (item.matches.length > 2 ? ` (+${item.matches.length - 2})` : '')
             : (item.hasMozDoc ? '@-moz-document rules' : 'No @match rules');
-        const auditVerdict = item.kind === 'script' && item.sentinelAudit ? (item.sentinelAudit.verdict || item.sentinelAudit.severity || '') : '';
-        const auditBadge = auditVerdict && auditVerdict !== 'clean' && auditVerdict !== 'benign'
-            ? `<span class="user-content-badge-audit ${auditVerdict === 'high' || auditVerdict === 'critical' || auditVerdict === 'malicious' ? 'high' : ''}">Sentinel: ${escapeHtml(String(auditVerdict))}</span>`
+        const auditVerdict = item.sentinelAudit ? String(item.sentinelAudit.verdict || item.sentinelAudit.severity || '') : '';
+        const lowerAuditVerdict = auditVerdict.toLowerCase();
+        const isHighAudit = lowerAuditVerdict === 'danger'
+            || lowerAuditVerdict === 'high'
+            || lowerAuditVerdict === 'critical'
+            || lowerAuditVerdict === 'malicious';
+        const auditBadge = auditVerdict && lowerAuditVerdict !== 'clean' && lowerAuditVerdict !== 'benign'
+            ? `<button type="button" class="user-content-badge-audit ${isHighAudit ? 'high' : ''}" data-action="inspect" title="Inspect Sentinel audit (i)">Sentinel: ${escapeHtml(auditVerdict)}</button>`
             : '';
 
         const updateBtn = item.kind === 'script' && (item.updateUrl || item.downloadUrl)
@@ -323,6 +340,7 @@ function renderList() {
                 </div>
                 <div class="user-content-row-actions">
                     <button class="user-content-toggle-btn ${item.enabled ? '' : 'off'}" data-action="toggle" title="${item.enabled ? 'Disable' : 'Enable'}">${item.enabled ? 'Enabled' : 'Disabled'}</button>
+                    <button class="user-content-icon-btn" data-action="inspect" title="Inspect Sentinel audit (i)"><i class="fa-solid fa-shield-halved"></i></button>
                     ${updateBtn}
                     <button class="user-content-icon-btn" data-action="open" title="Open in external editor (o)"><i class="fa-solid fa-pen-to-square"></i></button>
                     <button class="user-content-icon-btn danger" data-action="delete" title="Delete file (x)"><i class="fa-solid fa-trash"></i></button>
@@ -358,6 +376,20 @@ async function handleToggleItem(item) {
 async function handleOpenItem(item) {
     if (!item || !window.miseAPI || typeof window.miseAPI.openUserContentFile !== 'function') return;
     await window.miseAPI.openUserContentFile(item.kind, item.filename);
+}
+
+async function handleInspectItem(item) {
+    if (!item || !window.miseAPI || typeof window.miseAPI.inspectUserContentItem !== 'function') return;
+    try {
+        showInlineError('UserContentCreateError', '');
+        const review = await window.miseAPI.inspectUserContentItem(item.kind, item.filename);
+        if (review) {
+            openedForPrompt = false;
+            renderReviewSubpanel(review);
+        }
+    } catch (err) {
+        showInlineError('UserContentCreateError', err && err.message ? err.message : 'Failed to inspect item');
+    }
 }
 
 async function handleDeleteItem(item) {
@@ -521,6 +553,7 @@ function ensureSectionListeners(section) {
             if (!item || !actionBtn) return;
             const action = actionBtn.getAttribute('data-action');
             if (action === 'toggle') await handleToggleItem(item);
+            else if (action === 'inspect') await handleInspectItem(item);
             else if (action === 'update') await handleCheckUpdateItem(item);
             else if (action === 'open') await handleOpenItem(item);
             else if (action === 'delete') await handleDeleteItem(item);
@@ -579,6 +612,10 @@ function ensureSectionListeners(section) {
             e.preventDefault();
             const item = getSelectedVisibleItem();
             if (item) await handleOpenItem(item);
+        } else if (e.key === 'i') {
+            e.preventDefault();
+            const item = getSelectedVisibleItem();
+            if (item) await handleInspectItem(item);
         } else if (e.key === 'x' || e.key === 'Delete') {
             e.preventDefault();
             const item = getSelectedVisibleItem();
