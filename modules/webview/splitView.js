@@ -4,6 +4,11 @@
 import { state, scheduleSessionSave } from '../state.js';
 import { wakeTab } from './sleepManager.js';
 import { renderWorkspaceUI } from './tabStrip.js';
+import { recalculateMode, updateStatusBarFromActiveView } from '../statusBar.js';
+import { switchTabFocus, spawnNewBlankTab } from './tabOperations.js';
+import { focusWebviewElement } from '../utils.js';
+
+let splitFocusTimer = null;
 
 export function getSplitState(wsName) {
     if (!wsName) wsName = state.sessionState.current_workspace;
@@ -24,13 +29,19 @@ export function isSplitActive(wsName) {
     return !!s.enabled;
 }
 
-export function applySplitLayout() {
+export function applySplitLayout(options = {}) {
+    const { forceFocus = false, skipFocus = false } = options;
     const currentWS = state.sessionState.current_workspace;
     const split = getSplitState(currentWS);
     const container = document.getElementById('webview-container');
     const splitBtn = document.getElementById('split-toggle-btn');
     const urls = state.sessionState.workspaces[currentWS] || [];
     const currentWSViews = state.activeViewsCache[currentWS] || [];
+
+    if (splitFocusTimer) {
+        clearTimeout(splitFocusTimer);
+        splitFocusTimer = null;
+    }
 
     if (!split.enabled || urls.length < 2 || state.dashboardActive) {
         if (container) {
@@ -53,9 +64,7 @@ export function applySplitLayout() {
             if (existingBadge) existingBadge.remove();
         });
 
-        if (typeof window.recalculateStatusMode === 'function') {
-            window.recalculateStatusMode();
-        }
+        recalculateMode();
         return false;
     }
 
@@ -162,23 +171,34 @@ export function applySplitLayout() {
 
     // Ensure focus is given to active pane
     const activeIdx = (split.activePane === 'secondary') ? split.secondaryIdx : split.primaryIdx;
-    if (currentWSViews[activeIdx]) {
-        setTimeout(() => {
+    const inactiveIdx = (split.activePane === 'secondary') ? split.primaryIdx : split.secondaryIdx;
+    if (!state.sessionState.active_tabs) state.sessionState.active_tabs = {};
+    state.sessionState.active_tabs[currentWS] = activeIdx;
+
+    if (!skipFocus && currentWSViews[activeIdx]) {
+        const focusActivePane = () => {
             const currentFocused = document.activeElement;
             const sidebarHasFocus = document.getElementById('Sidebar')?.contains(currentFocused);
             const addressBar = document.getElementById('WideAddressBar');
             const addressBarIsActive = addressBar && (addressBar.style.display === 'block' || currentFocused === addressBar);
 
-            if (!sidebarHasFocus && !state.paletteActive && !state.helpActive && !addressBarIsActive) {
-                window.miseAllowWebviewFocus = true;
-                currentWSViews[activeIdx].focus();
+            if (!state.paletteActive && !state.helpActive && !state.preferencesActive && !state.dashboardActive && !addressBarIsActive && (forceFocus || !sidebarHasFocus)) {
+                const blurTargets = currentWSViews[inactiveIdx] ? [currentWSViews[inactiveIdx]] : [];
+                focusWebviewElement(currentWSViews[activeIdx], blurTargets);
             }
-        }, 30);
+        };
+
+        if (forceFocus) {
+            focusActivePane();
+        }
+        splitFocusTimer = setTimeout(() => {
+            splitFocusTimer = null;
+            focusActivePane();
+        }, 25);
     }
 
-    if (typeof window.recalculateStatusMode === 'function') {
-        window.recalculateStatusMode();
-    }
+    updateStatusBarFromActiveView();
+    recalculateMode();
 
     return true;
 }
@@ -189,9 +209,7 @@ export async function toggleSplitView(modeOverride = null) {
     const split = getSplitState(currentWS);
 
     if (urls.length < 2) {
-        if (typeof window.spawnNewBlankTab === 'function') {
-            await window.spawnNewBlankTab();
-        }
+        await spawnNewBlankTab();
         const updatedUrls = state.sessionState.workspaces[currentWS] || [];
         if (updatedUrls.length >= 2) {
             split.enabled = true;
@@ -199,7 +217,7 @@ export async function toggleSplitView(modeOverride = null) {
             split.primaryIdx = 0;
             split.secondaryIdx = 1;
             split.activePane = 'secondary';
-            applySplitLayout();
+            applySplitLayout({ forceFocus: true });
         }
         return;
     }
@@ -212,13 +230,16 @@ export async function toggleSplitView(modeOverride = null) {
         split.primaryIdx = Math.max(0, activeIdx);
         split.secondaryIdx = (split.primaryIdx + 1 < urls.length) ? split.primaryIdx + 1 : (split.primaryIdx > 0 ? split.primaryIdx - 1 : 1);
         split.activePane = 'primary';
+        applySplitLayout({ forceFocus: true });
     } else if (modeOverride && split.mode !== modeOverride) {
         split.mode = modeOverride;
+        applySplitLayout({ forceFocus: true });
     } else {
+        const targetIdx = (split.activePane === 'secondary') ? split.secondaryIdx : split.primaryIdx;
         split.enabled = false;
+        applySplitLayout();
+        switchTabFocus(targetIdx, { forceFocus: true });
     }
-
-    applySplitLayout();
 }
 
 export function cycleSplitOrientation() {
@@ -229,7 +250,7 @@ export function cycleSplitOrientation() {
         toggleSplitView('vertical');
     } else if (split.mode === 'vertical') {
         split.mode = 'horizontal';
-        applySplitLayout();
+        applySplitLayout({ forceFocus: true });
     } else {
         closeSplitView();
     }
@@ -241,7 +262,7 @@ export function switchSplitFocus() {
     if (!split.enabled) return;
 
     split.activePane = (split.activePane === 'primary') ? 'secondary' : 'primary';
-    applySplitLayout();
+    applySplitLayout({ forceFocus: true });
 }
 
 export function swapSplitPanes() {
@@ -252,7 +273,7 @@ export function swapSplitPanes() {
     const temp = split.primaryIdx;
     split.primaryIdx = split.secondaryIdx;
     split.secondaryIdx = temp;
-    applySplitLayout();
+    applySplitLayout({ forceFocus: true });
 }
 
 export function closeSplitView() {
@@ -263,10 +284,7 @@ export function closeSplitView() {
     const targetIdx = (split.activePane === 'secondary') ? split.secondaryIdx : split.primaryIdx;
     split.enabled = false;
     applySplitLayout();
-
-    if (typeof window.switchTabFocus === 'function') {
-        window.switchTabFocus(targetIdx);
-    }
+    switchTabFocus(targetIdx, { forceFocus: true });
 }
 
 export function handleSplitTabSelection(targetIdx) {
@@ -286,41 +304,50 @@ export function handleSplitTabSelection(targetIdx) {
         }
     }
 
-    applySplitLayout();
+    applySplitLayout({ forceFocus: true });
     return true;
 }
 
-export function handleTabRemovalInSplit(removedIdx) {
-    const currentWS = state.sessionState.current_workspace;
-    const split = getSplitState(currentWS);
+export function handleTabRemovalInSplit(removedIdx, options = {}) {
+    const { wsName = null, skipLayout = false } = options;
+    const targetWS = wsName || state.sessionState.current_workspace;
+    const split = getSplitState(targetWS);
     if (!split.enabled) return;
 
-    const urls = state.sessionState.workspaces[currentWS] || [];
+    const urls = state.sessionState.workspaces[targetWS] || [];
     if (urls.length < 2) {
         split.enabled = false;
-        applySplitLayout();
+        if (!skipLayout && targetWS === state.sessionState.current_workspace) {
+            applySplitLayout();
+        }
         return;
     }
 
-    if (split.primaryIdx === removedIdx) {
+    const oldPrimary = split.primaryIdx;
+    const oldSecondary = split.secondaryIdx;
+    const adjPrimary = oldPrimary > removedIdx ? oldPrimary - 1 : oldPrimary;
+    const adjSecondary = oldSecondary > removedIdx ? oldSecondary - 1 : oldSecondary;
+
+    if (oldPrimary === removedIdx) {
+        split.secondaryIdx = Math.max(0, Math.min(adjSecondary, urls.length - 1));
         split.primaryIdx = (split.secondaryIdx === 0) ? 1 : 0;
         split.activePane = 'secondary';
-    } else if (split.primaryIdx > removedIdx) {
-        split.primaryIdx--;
-    }
-
-    if (split.secondaryIdx === removedIdx) {
+    } else if (oldSecondary === removedIdx) {
+        split.primaryIdx = Math.max(0, Math.min(adjPrimary, urls.length - 1));
         split.secondaryIdx = (split.primaryIdx === 0) ? 1 : 0;
         split.activePane = 'primary';
-    } else if (split.secondaryIdx > removedIdx) {
-        split.secondaryIdx--;
+    } else {
+        split.primaryIdx = Math.max(0, Math.min(adjPrimary, urls.length - 1));
+        split.secondaryIdx = Math.max(0, Math.min(adjSecondary, urls.length - 1));
     }
 
     if (split.primaryIdx === split.secondaryIdx) {
         split.secondaryIdx = (split.primaryIdx + 1) % urls.length;
     }
 
-    applySplitLayout();
+    if (!skipLayout && targetWS === state.sessionState.current_workspace) {
+        applySplitLayout({ forceFocus: true });
+    }
 }
 
 export async function openUrlInSplit(url) {
@@ -342,7 +369,7 @@ export async function openUrlInSplit(url) {
         } else {
             wakeTab(currentWS, targetIdx);
         }
-        applySplitLayout();
+        applySplitLayout({ forceFocus: true });
         return;
     }
 

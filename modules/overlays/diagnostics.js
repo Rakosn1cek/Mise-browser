@@ -63,7 +63,7 @@ function gatherCurrentSessionStats() {
         totalTabs,
         activeWebviews,
         hibernatedTabs,
-        splitActive: !!state.splitStates[state.sessionState.current_workspace]?.isSplit,
+        splitActive: !!state.splitStates[state.sessionState.current_workspace]?.enabled,
         privateBrowsingActive: (state.sessionState.current_workspace === 'Private') || !!state.globalPrivateModeActive
     };
 }

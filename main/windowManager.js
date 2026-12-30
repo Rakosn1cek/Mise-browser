@@ -1,6 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs');
-const { BrowserWindow, Menu, nativeTheme, session } = require('electron');
+const { BrowserWindow, Menu, nativeTheme, session, webContents } = require('electron');
 const security = require('../security');
 const keybinds = require('../keybinds');
 const config = require('./config');
@@ -164,6 +164,19 @@ function registerWindowIpc(ipcMain) {
 
     ipcMain.on('set-keybind-capture-active', (_event, active) => {
         setKeybindCaptureActive(Boolean(active));
+    });
+
+    ipcMain.on('focus-webview', (event, webContentsId) => {
+        if (!Number.isInteger(webContentsId) || webContentsId <= 0) return;
+        try {
+            const targetWc = webContents.fromId(webContentsId);
+            if (!targetWc || (typeof targetWc.isDestroyed === 'function' && targetWc.isDestroyed())) return;
+            if (typeof targetWc.getType !== 'function' || targetWc.getType() !== 'webview') return;
+            if (targetWc.hostWebContents !== event.sender) return;
+            if (typeof targetWc.focus === 'function') {
+                targetWc.focus();
+            }
+        } catch (_) {}
     });
 }
 

@@ -125,6 +125,7 @@ contextBridge.exposeInMainWorld('miseAPI', {
     saveVimKeybinds: (binds) => ipcRenderer.invoke('save-vim-keybinds', binds),
     resetVimKeybinds: () => ipcRenderer.invoke('reset-vim-keybinds'),
     setKeybindCaptureActive: (active) => ipcRenderer.send('set-keybind-capture-active', Boolean(active)),
+    focusWebview: (webContentsId) => ipcRenderer.send('focus-webview', webContentsId),
     getWorkspacePartition: (name) => ipcRenderer.invoke('get-workspace-partition', name),
     flushSessionStore: async (context) => {
         await flushPendingPreloadSessionSave().catch(() => {});

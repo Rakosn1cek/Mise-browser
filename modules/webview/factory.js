@@ -87,7 +87,7 @@ function isActiveWebviewContext(webview, currentWS, liveIdx) {
     const selectedIdx = activeListItem ? Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem) : -1;
     if (liveIdx === selectedIdx) return true;
     const split = state.splitStates?.[currentWS];
-    if (split && split.enabled && Array.isArray(split.paneIndices) && split.paneIndices.includes(liveIdx)) {
+    if (split && split.enabled && (liveIdx === split.primaryIdx || liveIdx === split.secondaryIdx)) {
         return true;
     }
     return false;
@@ -935,16 +935,31 @@ export function createWebView(url, currentWS, idx) {
         }
     }, listenerOptions);
 
+    webview.addEventListener('pointerdown', () => {
+        window.miseAllowWebviewFocus = true;
+        if (isSplitActive(currentWS)) {
+            const split = getSplitState(currentWS);
+            const liveIdx = getLiveTabIndex(webview, currentWS, idx);
+            if (liveIdx === split.primaryIdx && split.activePane !== 'primary') {
+                split.activePane = 'primary';
+                applySplitLayout({ skipFocus: true });
+            } else if (liveIdx === split.secondaryIdx && split.activePane !== 'secondary') {
+                split.activePane = 'secondary';
+                applySplitLayout({ skipFocus: true });
+            }
+        }
+    }, listenerOptions);
+
     webview.addEventListener('focus', () => {
         if (isSplitActive(currentWS)) {
             const split = getSplitState(currentWS);
             const liveIdx = getLiveTabIndex(webview, currentWS, idx);
             if (liveIdx === split.primaryIdx && split.activePane !== 'primary') {
                 split.activePane = 'primary';
-                applySplitLayout();
+                applySplitLayout({ skipFocus: true });
             } else if (liveIdx === split.secondaryIdx && split.activePane !== 'secondary') {
                 split.activePane = 'secondary';
-                applySplitLayout();
+                applySplitLayout({ skipFocus: true });
             }
         }
     }, listenerOptions);

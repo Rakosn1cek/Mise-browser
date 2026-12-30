@@ -43,14 +43,38 @@ export function getActiveWebview() {
     return state.activeViewsCache[currentWS]?.[currentIdx] || null;
 }
 
+export function focusWebviewElement(targetWv, blurTargets = []) {
+    if (!targetWv) return false;
+    for (const other of blurTargets) {
+        if (other && other !== targetWv && typeof other.blur === 'function') {
+            try {
+                other.blur();
+            } catch (_) {}
+        }
+    }
+    window.miseAllowWebviewFocus = true;
+    if (typeof targetWv.focus === 'function') {
+        targetWv.focus();
+    }
+    if (typeof targetWv.getWebContentsId === 'function' && window.miseAPI && typeof window.miseAPI.focusWebview === 'function') {
+        try {
+            const wcId = targetWv.getWebContentsId();
+            if (Number.isInteger(wcId) && wcId > 0) {
+                window.miseAPI.focusWebview(wcId);
+            }
+        } catch (_) {}
+    }
+    return true;
+}
+
 export function focusActiveWebview() {
     const currentWS = state.sessionState.current_workspace;
     const activeListItem = document.querySelector('#TabList li.selected');
     if (activeListItem) {
         const currentIdx = Array.from(document.querySelectorAll('#TabList li')).indexOf(activeListItem);
-        if (state.activeViewsCache[currentWS] && state.activeViewsCache[currentWS][currentIdx]) {
-            window.miseAllowWebviewFocus = true;
-            state.activeViewsCache[currentWS][currentIdx].focus();
+        const targetWv = state.activeViewsCache[currentWS]?.[currentIdx];
+        if (targetWv) {
+            focusWebviewElement(targetWv);
         }
     }
 }

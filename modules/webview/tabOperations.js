@@ -2,7 +2,7 @@
 // Tab spawning, removal, focus switching, reordering, and pinning
 
 import { state, MAX_CLOSED_TABS_PER_WORKSPACE, clearClosedTabsForWorkspace, scheduleSessionSave } from '../state.js';
-import { getWorkspacePartition, isNewTabUrl, showNotificationToast, sanitizeCustomTabTitle, buildTabTooltip, isBlankOrPlaceholderTitle } from '../utils.js';
+import { getWorkspacePartition, isNewTabUrl, showNotificationToast, sanitizeCustomTabTitle, buildTabTooltip, isBlankOrPlaceholderTitle, focusWebviewElement } from '../utils.js';
 import { isSplitActive, getSplitState, handleSplitTabSelection, handleTabRemovalInSplit } from './splitView.js';
 import { setTargetUrl, updateStatusBarFromActiveView } from '../statusBar.js';
 import { wakeTab } from './sleepManager.js';
@@ -10,7 +10,8 @@ import { applyWebviewZoom } from './zoomManager.js';
 import { renderWorkspaceUI } from './tabStrip.js';
 import { destroyGuestWebview, syncNewTabTelemetry } from './factory.js';
 
-export function switchTabFocus(targetIdx) {
+export function switchTabFocus(targetIdx, options = {}) {
+    const { forceFocus = false } = options;
     const tabItems = document.querySelectorAll('#TabList li');
     const currentWS = state.sessionState.current_workspace;
 
@@ -78,9 +79,8 @@ export function switchTabFocus(targetIdx) {
             const addressBar = document.getElementById('WideAddressBar');
             const addressBarIsActive = addressBar && (addressBar.style.display === 'block' || currentFocused === addressBar);
 
-            if (!sidebarHasFocus && !state.paletteActive && !state.helpActive && !addressBarIsActive) {
-                window.miseAllowWebviewFocus = true;
-                currentWSViews[targetIdx].focus();
+            if (!state.paletteActive && !state.helpActive && !state.preferencesActive && !addressBarIsActive && (forceFocus || !sidebarHasFocus)) {
+                focusWebviewElement(currentWSViews[targetIdx]);
             }
         }, 50);
     }
@@ -286,6 +286,7 @@ export function handleTabRemoval(explicitIdx) {
                     state.activeViewsCache[wsName].splice(idx, 1);
                 }
                 removeTabMetadata(wsName, idx);
+                handleTabRemovalInSplit(idx, { wsName, skipLayout: true });
                 if (state.tabHistory && Array.isArray(state.tabHistory[wsName])) {
                     state.tabHistory[wsName] = state.tabHistory[wsName]
                         .filter(hIdx => hIdx !== idx)
@@ -369,7 +370,6 @@ export function handleTabRemoval(explicitIdx) {
     });
 
     tabs.splice(currentIdx, 1);
-    handleTabRemovalInSplit(currentIdx);
     if (state.activeViewsCache[currentWS] && state.activeViewsCache[currentWS][currentIdx]) {
         destroyGuestWebview(state.activeViewsCache[currentWS][currentIdx]);
         state.activeViewsCache[currentWS].splice(currentIdx, 1);
@@ -377,6 +377,7 @@ export function handleTabRemoval(explicitIdx) {
         state.activeViewsCache[currentWS].splice(currentIdx, 1);
     }
     removeTabMetadata(currentWS, currentIdx);
+    handleTabRemovalInSplit(currentIdx, { skipLayout: true });
 
     state.sessionState.tab_dark_reader = state.tabDarkReaderStates;
     state.sessionState.tab_tui_mode = state.tabTuiStates;
