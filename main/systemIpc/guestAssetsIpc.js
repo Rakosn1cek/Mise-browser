@@ -8,6 +8,7 @@ const { isPrivateSession } = require('../sessionUtils');
 const { fsPathToFileUrl } = require('../urlUtils');
 const { readResponseBufferWithLimit } = require('./streamUtils');
 const { isYouTubeHost, buildYouTubeAdGuardScript } = require('../security/youtubeAdGuard');
+const { fetchSponsorSegments } = require('../security/sponsorBlock');
 
 const appDir = path.resolve(__dirname, '..', '..');
 
@@ -274,6 +275,7 @@ function registerGuestAssetsIpc(ipcMain) {
                 googleSignInUserAgent: '',
                 sentinelSocialGuard: false,
                 youtubeAdGuardScript: '',
+                sponsorBlockEnabled: false,
                 pdfViewerPath: PDF_VIEWER_URL,
                 errorPagePath: ERROR_PAGE_URL,
                 newTabUrl: NEW_TAB_URL,
@@ -283,9 +285,12 @@ function registerGuestAssetsIpc(ipcMain) {
         }
         const isTrusted = security.isTrustedDomain(cleanHost);
         const isYouTube = isYouTubeHost(cleanHost);
+        const senderSession = event.sender ? event.sender.session : null;
+        const senderIsPrivate = isPrivateSession(senderSession, session);
         let webrtcPolicy = 'default_public_interface_only';
         let sentinelSocialGuard = false;
         let youtubeAdGuardScript = '';
+        let sponsorBlockEnabled = false;
         let cfg = null;
         if (!isTrusted) {
             cfg = config.loadBrowserConfig();
@@ -297,6 +302,9 @@ function registerGuestAssetsIpc(ipcMain) {
             if (cfg && cfg.youtube_ad_mitigation === true) {
                 youtubeAdGuardScript = buildYouTubeAdGuardScript();
             }
+            if (!senderIsPrivate && cfg && cfg.sponsorblock_enabled === true) {
+                sponsorBlockEnabled = true;
+            }
         }
         const googleSignInUserAgent = cleanHost === 'accounts.google.com'
             ? security.getGoogleSignInUserAgent(cleanHost)
@@ -307,11 +315,34 @@ function registerGuestAssetsIpc(ipcMain) {
             googleSignInUserAgent,
             sentinelSocialGuard,
             youtubeAdGuardScript,
+            sponsorBlockEnabled,
             pdfViewerPath: '',
             errorPagePath: '',
             newTabUrl: '',
             vimKeybinds: keybinds.getCompiledVimKeybinds()
         };
+    });
+
+    ipcMain.handle('sponsorblock:get-segments', async (event, payload) => {
+        if (!event || !event.sender) return [];
+        const senderSession = event.sender.session || null;
+        if (isPrivateSession(senderSession, session)) return [];
+        let senderHost = '';
+        try {
+            const rawUrl = (event.senderFrame && event.senderFrame.url) || event.sender.getURL() || '';
+            senderHost = new URL(rawUrl).hostname.toLowerCase().trim().replace(/\.$/, '');
+        } catch (_) {
+            return [];
+        }
+        if (!isYouTubeHost(senderHost) || security.isUserTrustedDomain(senderHost)) {
+            return [];
+        }
+        const cfg = config.loadBrowserConfig();
+        if (!cfg || cfg.sponsorblock_enabled !== true) {
+            return [];
+        }
+        const videoId = payload && typeof payload.videoId === 'string' ? payload.videoId : '';
+        return fetchSponsorSegments(videoId, cfg.sponsorblock_categories);
     });
 
     ipcMain.handle('get-compiled-vim-keybinds', () => keybinds.getCompiledVimKeybinds());

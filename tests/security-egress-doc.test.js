@@ -39,7 +39,8 @@ const sourceFiles = [
     'adblocker-build.js',
     'main/sentinel/intel.js',
     'main/sentinel/supplyChain/registryCheck.js',
-    'main/sentinel/remote.js'
+    'main/sentinel/remote.js',
+    'main/security/sponsorBlock.js'
 ];
 
 const discoveredHosts = new Set(['api.github.com']);

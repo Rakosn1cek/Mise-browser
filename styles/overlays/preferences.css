@@ -1262,3 +1262,40 @@ body.light-mode .settings-tab-btn[aria-selected="true"] i {
     color: #f7768e;
     font-weight: 600;
 }
+
+.sponsorblock-categories-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.sponsorblock-category-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background-color: var(--bg-main);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.sponsorblock-category-chip:hover {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.sponsorblock-category-chip:has(input:checked) {
+    border-color: var(--accent);
+    background-color: color-mix(in srgb, var(--accent) 10%, var(--bg-main));
+}
+
+.sponsorblock-category-cb {
+    accent-color: var(--accent);
+    cursor: pointer;
+    margin: 0;
+}

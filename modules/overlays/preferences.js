@@ -188,6 +188,16 @@ export async function syncPreferencesUI(customConfig = null) {
             syncBlockedDomainsPreferencesUI(cfg);
             setCheckboxState('setting-url-tracking-protection', cfg.url_tracking_protection === true);
             setCheckboxState('setting-youtube-ad-mitigation', cfg.youtube_ad_mitigation === true);
+            const sponsorBlockEnabled = cfg.sponsorblock_enabled === true;
+            setCheckboxState('setting-sponsorblock-enabled', sponsorBlockEnabled);
+            const sbCategoriesWrap = document.getElementById('setting-sponsorblock-categories-wrap');
+            if (sbCategoriesWrap) sbCategoriesWrap.style.display = sponsorBlockEnabled ? '' : 'none';
+            const activeSbCats = new Set(Array.isArray(cfg.sponsorblock_categories)
+                ? cfg.sponsorblock_categories
+                : ['sponsor', 'selfpromo', 'interaction']);
+            document.querySelectorAll('.sponsorblock-category-cb').forEach(cb => {
+                cb.checked = activeSbCats.has(cb.dataset.category);
+            });
             setCheckboxState('setting-keep-history-toggle', cfg.keep_history !== false);
             state.keepHistory = cfg.keep_history !== false;
             setCheckboxState('setting-clear-cache-on-close', cfg.clear_cache_on_close === true);
@@ -748,6 +758,26 @@ export function setupPreferencesListeners() {
     bindPartialSetting('setting-allow-local-certificates', 'allow_local_certificates', el => el.checked);
     bindPartialSetting('setting-url-tracking-protection', 'url_tracking_protection', el => el.checked);
     bindPartialSetting('setting-youtube-ad-mitigation', 'youtube_ad_mitigation', el => el.checked);
+    const sbToggle = document.getElementById('setting-sponsorblock-enabled');
+    if (sbToggle) {
+        sbToggle.onchange = async () => {
+            const sbCategoriesWrap = document.getElementById('setting-sponsorblock-categories-wrap');
+            if (sbCategoriesWrap) sbCategoriesWrap.style.display = sbToggle.checked ? '' : 'none';
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ sponsorblock_enabled: sbToggle.checked });
+            }
+        };
+    }
+    document.querySelectorAll('.sponsorblock-category-cb').forEach(cb => {
+        cb.onchange = async () => {
+            const categories = Array.from(document.querySelectorAll('.sponsorblock-category-cb'))
+                .filter(el => el.checked && el.dataset.category)
+                .map(el => el.dataset.category);
+            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
+                await window.miseAPI.updateBrowserSettings({ sponsorblock_categories: categories });
+            }
+        };
+    });
     bindPartialSetting('setting-clear-cache-on-close', 'clear_cache_on_close', el => el.checked);
 
     const allowLocalDocsToggle = document.getElementById('setting-allow-local-documents');

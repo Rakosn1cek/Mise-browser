@@ -915,6 +915,34 @@
                                     </label>
                                 </div>
 
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">SponsorBlock (YouTube Segment Skipper)</span>
+                                        <span class="setting-desc">Opt-in privacy-preserving YouTube sponsor skipper using 4-character SHA-256 hash prefixes. Reload open YouTube tabs after toggling.</span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-sponsorblock-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="setting-item setting-item-stacked" id="setting-sponsorblock-categories-wrap" style="display: none;">
+                                    <div class="setting-info">
+                                        <span class="setting-label">SponsorBlock Categories</span>
+                                        <span class="setting-desc">Select which community-tagged segment types to skip automatically.</span>
+                                    </div>
+                                    <div class="sponsorblock-categories-grid">
+                                        <label class="sponsorblock-category-chip"><input type="checkbox" class="sponsorblock-category-cb" data-category="sponsor"><span>Sponsor</span></label>
+                                        <label class="sponsorblock-category-chip"><input type="checkbox" class="sponsorblock-category-cb" data-category="selfpromo"><span>Self-Promotion</span></label>
+                                        <label class="sponsorblock-category-chip"><input type="checkbox" class="sponsorblock-category-cb" data-category="interaction"><span>Interaction Reminder</span></label>
+                                        <label class="sponsorblock-category-chip"><input type="checkbox" class="sponsorblock-category-cb" data-category="intro"><span>Intro / Intermission</span></label>
+                                        <label class="sponsorblock-category-chip"><input type="checkbox" class="sponsorblock-category-cb" data-category="outro"><span>Outro</span></label>
+                                        <label class="sponsorblock-category-chip"><input type="checkbox" class="sponsorblock-category-cb" data-category="preview"><span>Preview / Recap</span></label>
+                                        <label class="sponsorblock-category-chip"><input type="checkbox" class="sponsorblock-category-cb" data-category="filler"><span>Filler</span></label>
+                                        <label class="sponsorblock-category-chip"><input type="checkbox" class="sponsorblock-category-cb" data-category="music_offtopic"><span>Non-Music</span></label>
+                                    </div>
+                                </div>
+
                                 <div class="setting-item setting-item-stacked">
                                     <div class="setting-info">
                                         <span class="setting-label">Custom Filter Subscriptions</span>

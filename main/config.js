@@ -9,6 +9,11 @@ const policy = require('./policy');
 const preferencesLock = require('./preferencesLock');
 const { validateWorkspacePosturesMap } = require('./sentinel/postures');
 const { createDefaultProxySettings, normaliseProxySettings, validateProxySettings } = require('./proxyManager');
+const {
+    VALID_SPONSORBLOCK_CATEGORIES,
+    DEFAULT_SPONSORBLOCK_CATEGORIES,
+    normaliseSponsorBlockCategories
+} = require('./security/sponsorBlock');
 
 const DEFAULT_THEME_COLORS = {
     dark: {
@@ -117,6 +122,8 @@ const DEFAULT_CONFIG = {
     threat_shield_realtime_lookup: false,
     url_tracking_protection: false,
     youtube_ad_mitigation: false,
+    sponsorblock_enabled: false,
+    sponsorblock_categories: [...DEFAULT_SPONSORBLOCK_CATEGORIES],
     keep_history: true,
     media_offload_enabled: true,
     media_offload_quality: '1080p',
@@ -300,6 +307,10 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             threat_shield_realtime_lookup: typeof parsed.threat_shield_realtime_lookup === 'boolean' ? parsed.threat_shield_realtime_lookup : false,
             url_tracking_protection: typeof parsed.url_tracking_protection === 'boolean' ? parsed.url_tracking_protection : false,
             youtube_ad_mitigation: typeof parsed.youtube_ad_mitigation === 'boolean' ? parsed.youtube_ad_mitigation : false,
+            sponsorblock_enabled: typeof parsed.sponsorblock_enabled === 'boolean' ? parsed.sponsorblock_enabled : false,
+            sponsorblock_categories: Array.isArray(parsed.sponsorblock_categories)
+                ? normaliseSponsorBlockCategories(parsed.sponsorblock_categories)
+                : [...DEFAULT_SPONSORBLOCK_CATEGORIES],
             keep_history: typeof parsed.keep_history === 'boolean' ? parsed.keep_history : true,
             smooth_scrolling: typeof parsed.smooth_scrolling === 'boolean' ? parsed.smooth_scrolling : false,
             blocked_domains: Array.isArray(parsed.blocked_domains) ? parsed.blocked_domains : [],
@@ -624,6 +635,7 @@ function validateConfigPatch(patch, options = {}) {
             case 'threat_shield_realtime_lookup':
             case 'url_tracking_protection':
             case 'youtube_ad_mitigation':
+            case 'sponsorblock_enabled':
             case 'keep_history':
             case 'global_notifications_enabled':
             case 'clear_cache_on_close':
@@ -644,6 +656,15 @@ function validateConfigPatch(patch, options = {}) {
                     clean[key] = val;
                 } else {
                     rejected.push(key);
+                }
+                break;
+            }
+
+            case 'sponsorblock_categories': {
+                if (!Array.isArray(val) || !val.every(item => typeof item === 'string' && VALID_SPONSORBLOCK_CATEGORIES.includes(item))) {
+                    rejected.push(key);
+                } else {
+                    clean[key] = normaliseSponsorBlockCategories(val);
                 }
                 break;
             }
@@ -1258,6 +1279,8 @@ module.exports = {
     DEFAULT_SIDEBAR_BUTTONS,
     VALID_SIDEBAR_BUTTON_IDS,
     DEFAULT_CONFIG,
+    VALID_SPONSORBLOCK_CATEGORIES,
+    DEFAULT_SPONSORBLOCK_CATEGORIES,
     VALID_SEASONAL_THEMES,
     SIDEBAR_WIDTH_MIN,
     SIDEBAR_WIDTH_MAX,

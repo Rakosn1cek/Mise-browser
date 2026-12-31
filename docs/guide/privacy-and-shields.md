@@ -34,6 +34,13 @@ For users who prefer watching YouTube inside the browser rather than offloading 
 * **Fallback Ad-Slot Skip**: Watches only `#movie_player` class transitions (`ad-showing` / `ad-interrupting`) to mute, fast-forward short ad slots, and click skip buttons whilst restoring audio state afterwards.
 * **Trusted Sites Override**: Automatically bypassed if `youtube.com` is added to **Trusted Sites**. For server-side stitched ads (SSAI), native `mpv` media offload (`Ctrl + Shift + Y` or the `#StatusBarMediaOffload` badge) remains available.
 
+### SponsorBlock (YouTube Segment Skipper)
+
+Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection** also provides an opt-in **SponsorBlock (YouTube Segment Skipper)** toggle (`sponsorblock_enabled: false` by default):
+
+* **K-Anonymity Hash-Prefix Lookups**: Computes the SHA-256 hash of the 11-character YouTube video ID in the main process and queries `sponsor.ajay.app` using only the first 4 hex characters. Full video IDs are never sent in plaintext, and lookups are blocked in `MisePrivateProfile`.
+* **Configurable Categories & Undo Toast**: Choose which segment types to skip (`sponsor`, `selfpromo`, `interaction`, `intro`, `outro`, `preview`, `filler`, `music_offtopic`). Skipped segments display a brief Tokyo Night toast with an **Undo skip** button.
+
 ---
 
 ## Malware & Phishing Protection (Threat Shield)

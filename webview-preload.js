@@ -377,6 +377,153 @@ if (isYouTubeHost && guestBootstrap && typeof guestBootstrap.youtubeAdGuardScrip
     } catch (_) {}
 }
 
+if (isYouTubeHost && guestBootstrap && guestBootstrap.sponsorBlockEnabled === true && typeof ipcRenderer.invoke === 'function') {
+    (function initMiseSponsorBlock() {
+        const CATEGORY_LABELS = {
+            sponsor: 'Sponsor',
+            selfpromo: 'Self-Promotion',
+            interaction: 'Interaction Reminder',
+            intro: 'Intro',
+            outro: 'Outro',
+            preview: 'Preview',
+            filler: 'Filler',
+            music_offtopic: 'Non-Music'
+        };
+        let activeVideoId = '';
+        let activeSegments = [];
+        let skippedOrUndone = new Set();
+        let boundVideo = null;
+        let toastTimer = null;
+
+        function extractYouTubeVideoId(href) {
+            try {
+                const parsed = new URL(href);
+                const v = parsed.searchParams.get('v');
+                if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+                const match = parsed.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/);
+                return match ? match[1] : '';
+            } catch (_) {
+                return '';
+            }
+        }
+
+        function removeToast() {
+            if (toastTimer) {
+                clearTimeout(toastTimer);
+                toastTimer = null;
+            }
+            const existing = document.getElementById('mise-sponsorblock-toast');
+            if (existing) existing.remove();
+        }
+
+        function showSkipToast(category, prevTime, videoEl) {
+            if (!document.body) return;
+            removeToast();
+            const toast = document.createElement('div');
+            toast.id = 'mise-sponsorblock-toast';
+            toast.style.cssText = [
+                'position:fixed',
+                'right:18px',
+                'bottom:46px',
+                'z-index:2147483647',
+                'display:flex',
+                'align-items:center',
+                'gap:10px',
+                'padding:8px 12px',
+                'border-radius:6px',
+                'background:rgba(22,22,30,0.94)',
+                'color:#c0caf5',
+                'border:1px solid rgba(122,162,247,0.45)',
+                'font:12px/1.3 sans-serif',
+                'box-shadow:0 6px 20px rgba(0,0,0,0.45)'
+            ].join(';');
+
+            const label = document.createElement('span');
+            label.textContent = `Skipped ${CATEGORY_LABELS[category] || 'Segment'}`;
+            toast.appendChild(label);
+
+            const undoBtn = document.createElement('button');
+            undoBtn.type = 'button';
+            undoBtn.textContent = 'Undo skip';
+            undoBtn.style.cssText = [
+                'background:#7aa2f7',
+                'color:#16161e',
+                'border:none',
+                'border-radius:4px',
+                'padding:3px 8px',
+                'font-size:11px',
+                'font-weight:600',
+                'cursor:pointer'
+            ].join(';');
+            undoBtn.addEventListener('click', () => {
+                if (videoEl && Number.isFinite(prevTime)) {
+                    videoEl.currentTime = prevTime;
+                }
+                removeToast();
+            });
+            toast.appendChild(undoBtn);
+
+            document.body.appendChild(toast);
+            toastTimer = setTimeout(removeToast, 4500);
+        }
+
+        function onVideoTimeUpdate(event) {
+            const videoEl = event.currentTarget;
+            if (!videoEl || activeSegments.length === 0) return;
+            const now = videoEl.currentTime;
+            if (!Number.isFinite(now)) return;
+            for (const seg of activeSegments) {
+                if (skippedOrUndone.has(seg.uuid)) continue;
+                if (now >= seg.start && now < seg.end - 0.5) {
+                    skippedOrUndone.add(seg.uuid);
+                    const prevTime = now;
+                    videoEl.currentTime = seg.end;
+                    showSkipToast(seg.category, prevTime, videoEl);
+                    break;
+                }
+            }
+        }
+
+        function bindActiveVideo() {
+            const candidate = document.querySelector('video.html5-main-video') || document.querySelector('video');
+            if (!candidate || candidate === boundVideo) return;
+            if (boundVideo) {
+                boundVideo.removeEventListener('timeupdate', onVideoTimeUpdate);
+            }
+            boundVideo = candidate;
+            boundVideo.addEventListener('timeupdate', onVideoTimeUpdate);
+        }
+
+        async function refreshForCurrentVideo() {
+            bindActiveVideo();
+            const nextId = extractYouTubeVideoId(window.location.href);
+            if (!nextId) {
+                activeVideoId = '';
+                activeSegments = [];
+                skippedOrUndone = new Set();
+                return;
+            }
+            if (nextId === activeVideoId) return;
+            activeVideoId = nextId;
+            activeSegments = [];
+            skippedOrUndone = new Set();
+            try {
+                const segs = await ipcRenderer.invoke('sponsorblock:get-segments', { videoId: nextId });
+                if (activeVideoId === nextId && Array.isArray(segs)) {
+                    activeSegments = segs;
+                }
+            } catch (_) {}
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            refreshForCurrentVideo();
+        });
+        window.addEventListener('yt-navigate-finish', refreshForCurrentVideo);
+        window.addEventListener('popstate', refreshForCurrentVideo);
+        setInterval(refreshForCurrentVideo, 1000);
+    })();
+}
+
 if (isFileProtocol && guestBootstrap && typeof guestBootstrap === 'object') {
     const seedAssetCache = (channelName, urlStr) => {
         if (!urlStr || typeof urlStr !== 'string') return;
