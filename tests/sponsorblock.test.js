@@ -121,7 +121,7 @@ async function run() {
     // 3. Preferences & preload wiring
     {
         const prefsHtml = fs.readFileSync(path.join(rootDir, 'templates', 'preferences.html'), 'utf8');
-        const prefsJs = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'preferences.js'), 'utf8');
+        const prefsJs = fs.readFileSync(path.join(rootDir, 'modules', 'overlays', 'passwordBridgePrefs.js'), 'utf8');
         const preloadJs = fs.readFileSync(path.join(rootDir, 'webview-preload.js'), 'utf8');
 
         assert(prefsHtml.includes('id="setting-sponsorblock-enabled"'));

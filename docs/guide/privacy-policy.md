@@ -94,14 +94,16 @@ Mise Browser includes an optional client-side selector for DNS-over-HTTPS (DoH) 
 * **Third-Party Terms & Disclaimers:** When selecting an external resolver (such as Quad9, Mullvad, or Cloudflare), queries are subject to the independent privacy policy, logging practices, and service terms of that specific operator. The developer of Mise Browser does not control, audit, or guarantee third-party resolver availability or practices.
 * **Operational Security Advisory & Limitation of Liability:** While DoH encrypts domain lookups against local ISP inspection, it does not provide complete anonymity, cloak origin IP addresses, bypass destination IP blocks, or prevent Server Name Indication (SNI) inspection unless Encrypted Client Hello (ECH) is supported by the destination host. Users operating in hostile, monitored, or legally restrictive environments must assess their own threat models and assume all risk associated with their network configuration. In accordance with the GNU General Public Licence v3.0, this software is provided "as is", without warranty of any kind, and the developer accepts no liability for any legal, regulatory, or operational consequences resulting from the use or configuration of this feature.
 * **Per-Partition Proxy & PAC Routing:** Users can optionally configure global or per-partition proxies (`socks5://`, HTTP/HTTPS, or PAC scripts) in Preferences. Embedded credentials are never stored, proxied sessions automatically enforce `disable_non_proxied_udp` for WebRTC, and `socks5://` rules resolve DNS remotely through the configured proxy.
+* **Opt-in SponsorBlock (YouTube):** Disabled by default (`sponsorblock_enabled: false`) and blocked in `MisePrivateProfile`. When enabled, Mise computes the SHA-256 hash of the YouTube video ID locally and sends only the first 4 hex characters to `sponsor.ajay.app` with zero cookies or full video IDs.
 
 ---
 
 ## Credential & Password Management
 
-Mise Browser intentionally excludes built-in password saving, autofill prompts, and credential vaults:
+Mise Browser intentionally excludes built-in password saving and internal credential vaults:
 
 * **Elimination of Malware Targets:** Browser-bundled password vaults represent the primary target for infostealers and credential extraction malware. By omitting internal password storage entirely, Mise removes this high-value vulnerability surface.
+* **Opt-in External Password Manager Bridge:** Users who want in-browser autofill can enable the **External Password Manager Bridge** (`Ctrl + Shift + L`) in Preferences to query Bitwarden CLI (`rbw` / `bw`), KeePassXC's local Unix socket, or a custom local command (`shell: false`) on explicit user gesture only, strictly scoped to `https://` and `http://localhost` origins with zero auto-submit and zero disk password storage.
 * **User Autonomy & External Tools:** Users retain full discretion to employ their preferred dedicated password managers (such as Pass, KeePassXC, Bitwarden, or system keychains) outside the browser's execution perimeter.
 
 ---

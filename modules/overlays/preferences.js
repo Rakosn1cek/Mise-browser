@@ -19,6 +19,7 @@ import { syncSentinelPreferencesUI, setupSentinelPreferenceControls } from './se
 import { syncPolicyAndLockUI, setupPreferencesLockListeners } from './preferencesLockUi.js';
 import { syncMobileSyncPreferencesUI, setupMobileSyncPreferencesListeners } from './mobileSync.js';
 import { syncProxyPreferencesUI, initProxyPreferencesListeners } from './proxyPrefs.js';
+import { syncSponsorBlockPreferencesUI, setupSponsorBlockPreferencesListeners, syncPasswordBridgePreferencesUI, setupPasswordBridgePreferencesListeners } from './passwordBridgePrefs.js';
 export { syncVisualSettingsInputs };
 
 let preferencesActive = false;
@@ -187,17 +188,7 @@ export async function syncPreferencesUI(customConfig = null) {
             await syncThreatShieldPreferencesUI(cfg);
             syncBlockedDomainsPreferencesUI(cfg);
             setCheckboxState('setting-url-tracking-protection', cfg.url_tracking_protection === true);
-            setCheckboxState('setting-youtube-ad-mitigation', cfg.youtube_ad_mitigation === true);
-            const sponsorBlockEnabled = cfg.sponsorblock_enabled === true;
-            setCheckboxState('setting-sponsorblock-enabled', sponsorBlockEnabled);
-            const sbCategoriesWrap = document.getElementById('setting-sponsorblock-categories-wrap');
-            if (sbCategoriesWrap) sbCategoriesWrap.style.display = sponsorBlockEnabled ? '' : 'none';
-            const activeSbCats = new Set(Array.isArray(cfg.sponsorblock_categories)
-                ? cfg.sponsorblock_categories
-                : ['sponsor', 'selfpromo', 'interaction']);
-            document.querySelectorAll('.sponsorblock-category-cb').forEach(cb => {
-                cb.checked = activeSbCats.has(cb.dataset.category);
-            });
+            setCheckboxState('setting-youtube-ad-mitigation', cfg.youtube_ad_mitigation === true); syncSponsorBlockPreferencesUI(cfg, setCheckboxState);
             setCheckboxState('setting-keep-history-toggle', cfg.keep_history !== false);
             state.keepHistory = cfg.keep_history !== false;
             setCheckboxState('setting-clear-cache-on-close', cfg.clear_cache_on_close === true);
@@ -210,7 +201,7 @@ export async function syncPreferencesUI(customConfig = null) {
             setFieldValue('setting-notes-command', cfg.external_notes_command || '');
             setCheckboxState('setting-media-offload-enable', cfg.media_offload_enabled !== false);
             setFieldValue('setting-media-offload-quality', cfg.media_offload_quality || '1080p');
-            setCheckboxState('setting-media-offload-pause', cfg.media_offload_pause_tab !== false);
+            setCheckboxState('setting-media-offload-pause', cfg.media_offload_pause_tab !== false); syncPasswordBridgePreferencesUI(cfg, setCheckboxState, setFieldValue);
 
             const mediaBinaryStatusEl = document.getElementById('media-offload-binary-status');
             if (mediaBinaryStatusEl && window.miseAPI && typeof window.miseAPI.getMediaOffloadStatus === 'function') {
@@ -600,6 +591,7 @@ export function setupPreferencesListeners() {
 
     bindMergedSetting('setting-notes-command', 'external_notes_command', el => el.value.trim());
     bindPartialSetting('setting-media-offload-enable', 'media_offload_enabled', el => el.checked);
+    setupPasswordBridgePreferencesListeners(bindPartialSetting);
     bindPartialSetting('setting-media-offload-quality', 'media_offload_quality', el => el.value);
     bindPartialSetting('setting-media-offload-pause', 'media_offload_pause_tab', el => el.checked);
     bindPartialSetting('setting-switch-to-link-tab-toggle', 'switch_to_link_tab', el => el.checked, val => { state.switchToLinkTab = val; });
@@ -758,26 +750,7 @@ export function setupPreferencesListeners() {
     bindPartialSetting('setting-allow-local-certificates', 'allow_local_certificates', el => el.checked);
     bindPartialSetting('setting-url-tracking-protection', 'url_tracking_protection', el => el.checked);
     bindPartialSetting('setting-youtube-ad-mitigation', 'youtube_ad_mitigation', el => el.checked);
-    const sbToggle = document.getElementById('setting-sponsorblock-enabled');
-    if (sbToggle) {
-        sbToggle.onchange = async () => {
-            const sbCategoriesWrap = document.getElementById('setting-sponsorblock-categories-wrap');
-            if (sbCategoriesWrap) sbCategoriesWrap.style.display = sbToggle.checked ? '' : 'none';
-            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
-                await window.miseAPI.updateBrowserSettings({ sponsorblock_enabled: sbToggle.checked });
-            }
-        };
-    }
-    document.querySelectorAll('.sponsorblock-category-cb').forEach(cb => {
-        cb.onchange = async () => {
-            const categories = Array.from(document.querySelectorAll('.sponsorblock-category-cb'))
-                .filter(el => el.checked && el.dataset.category)
-                .map(el => el.dataset.category);
-            if (window.miseAPI && typeof window.miseAPI.updateBrowserSettings === 'function') {
-                await window.miseAPI.updateBrowserSettings({ sponsorblock_categories: categories });
-            }
-        };
-    });
+    setupSponsorBlockPreferencesListeners();
     bindPartialSetting('setting-clear-cache-on-close', 'clear_cache_on_close', el => el.checked);
 
     const allowLocalDocsToggle = document.getElementById('setting-allow-local-documents');

@@ -288,6 +288,9 @@ contextBridge.exposeInMainWorld('miseAPI', {
     mobileSyncRevokePeer: (deviceId) => ipcRenderer.invoke('mobile-sync:revoke-peer', { deviceId }),
     resolveProxyUrl: (payload) => ipcRenderer.invoke('resolve-proxy-url', payload),
     getActiveProxyStatus: (partition) => ipcRenderer.invoke('get-active-proxy-status', partition),
+    passwordBridgeGetStatus: () => ipcRenderer.invoke('password-bridge:status'),
+    passwordBridgeTestConnection: (override) => ipcRenderer.invoke('password-bridge:test-connection', override),
+    passwordBridgeLookup: (url) => ipcRenderer.invoke('password-bridge:lookup', { url }),
     onMobileSyncInbox: (callback) => {
         const handler = (_event, data) => callback(data);
         ipcRenderer.on('mobile-sync-inbox', handler);

@@ -1,8 +1,19 @@
 # External Password Managers
 
-Mise deliberately excludes built-in password vaults, credential saving prompts, and in-browser autofill engines.
+Mise deliberately excludes built-in password vaults and credential saving prompts, storing zero passwords on disk.
 
-This guide explains the security principles behind this architectural decision and demonstrates how to configure external password managers on Linux using auto-type and automatic clipboard-clearing workflows.
+When you want in-browser autofill without installing Chrome extensions, Mise includes an opt-in **External Password Manager Bridge** (`Ctrl + Shift + L` or **Autofill Credentials** in the Command Palette) that queries external vaults on explicit user gesture and never auto-submits forms. You can also pair standalone tools on Linux using auto-type or automatic clipboard-clearing workflows.
+
+***
+
+## Opt-In External Password Manager Bridge
+
+Enable the bridge in **Preferences** (**F1** or **Ctrl + H**) -> **External Tools** -> **External Password Manager Bridge**:
+
+* **Bitwarden CLI (`rbw` / `bw`)**: Auto-detects `rbw` (the lightweight Rust Bitwarden CLI daemon) first for instant unlocked lookups, falling back to the official `bw` CLI. Because Bitwarden Desktop GUI does not expose a third-party autofill socket, `rbw` or `bw` is the supported Bitwarden path.
+* **KeePassXC (Local Socket)**: Connects directly to a running KeePassXC GUI instance over the native `keepassxc-browser` Unix socket using NaCl box encryption.
+* **Custom Local Command**: Executes a user-defined local binary (`shell: false`) with `{origin}` and `{host}` placeholders for tools such as `1Password` (`op`), `pass`, `gopass`, or `Proton Pass CLI`, reading `{ entries: [{ username, password, label? }] }` JSON from stdout.
+* **Strict Boundaries**: Lookups are permitted only on `https://` and `http://localhost` origins, require an explicit user shortcut, and never log credentials.
 
 ***
 

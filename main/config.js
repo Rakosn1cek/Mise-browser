@@ -14,6 +14,7 @@ const {
     DEFAULT_SPONSORBLOCK_CATEGORIES,
     normaliseSponsorBlockCategories
 } = require('./security/sponsorBlock');
+const { VALID_PASSWORD_BRIDGE_PROVIDERS } = require('./passwordBridge');
 
 const DEFAULT_THEME_COLORS = {
     dark: {
@@ -154,6 +155,9 @@ const DEFAULT_CONFIG = {
     mobile_sync_device_name: '',
     mobile_sync_history: false,
     mobile_sync_inbox_mode: 'open',
+    password_bridge_enabled: false,
+    password_bridge_provider: 'bitwarden',
+    password_bridge_custom_command: '',
     proxy_settings: createDefaultProxySettings()
 };
 
@@ -311,6 +315,13 @@ function loadBrowserConfig(targetDir = CONFIG_DIR, targetPath = CONFIG_PATH) {
             sponsorblock_categories: Array.isArray(parsed.sponsorblock_categories)
                 ? normaliseSponsorBlockCategories(parsed.sponsorblock_categories)
                 : [...DEFAULT_SPONSORBLOCK_CATEGORIES],
+            password_bridge_enabled: typeof parsed.password_bridge_enabled === 'boolean' ? parsed.password_bridge_enabled : false,
+            password_bridge_provider: VALID_PASSWORD_BRIDGE_PROVIDERS.includes(parsed.password_bridge_provider)
+                ? parsed.password_bridge_provider
+                : 'bitwarden',
+            password_bridge_custom_command: typeof parsed.password_bridge_custom_command === 'string' && !/[\r\n\0]/.test(parsed.password_bridge_custom_command)
+                ? parsed.password_bridge_custom_command.trim().slice(0, 512)
+                : '',
             keep_history: typeof parsed.keep_history === 'boolean' ? parsed.keep_history : true,
             smooth_scrolling: typeof parsed.smooth_scrolling === 'boolean' ? parsed.smooth_scrolling : false,
             blocked_domains: Array.isArray(parsed.blocked_domains) ? parsed.blocked_domains : [],
@@ -642,7 +653,8 @@ function validateConfigPatch(patch, options = {}) {
             case 'translation_enabled':
             case 'translation_warning_acknowledged':
             case 'mobile_sync_enabled':
-            case 'mobile_sync_history': {
+            case 'mobile_sync_history':
+            case 'password_bridge_enabled': {
                 if (typeof val === 'boolean') {
                     clean[key] = val;
                 } else {
@@ -825,6 +837,24 @@ function validateConfigPatch(patch, options = {}) {
                         .replace(/\s+/g, ' ')
                         .trim()
                         .slice(0, 64);
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'password_bridge_provider': {
+                if (typeof val === 'string' && VALID_PASSWORD_BRIDGE_PROVIDERS.includes(val)) {
+                    clean[key] = val;
+                } else {
+                    rejected.push(key);
+                }
+                break;
+            }
+
+            case 'password_bridge_custom_command': {
+                if (typeof val === 'string' && val.length <= 512 && !/[\r\n\0]/.test(val)) {
+                    clean[key] = val.trim();
                 } else {
                     rejected.push(key);
                 }
@@ -1281,6 +1311,7 @@ module.exports = {
     DEFAULT_CONFIG,
     VALID_SPONSORBLOCK_CATEGORIES,
     DEFAULT_SPONSORBLOCK_CATEGORIES,
+    VALID_PASSWORD_BRIDGE_PROVIDERS,
     VALID_SEASONAL_THEMES,
     SIDEBAR_WIDTH_MIN,
     SIDEBAR_WIDTH_MAX,

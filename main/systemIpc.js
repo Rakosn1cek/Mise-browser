@@ -31,6 +31,7 @@ const {
 } = require('./systemIpc/systemToolsIpc');
 const { registerTranslationIpc } = require('./systemIpc/translationIpc');
 const { registerMobileSyncIpc } = require('./systemIpc/mobileSyncIpc');
+const { registerPasswordBridgeIpc } = require('./passwordBridge/ipc');
 
 let updaterModule = null;
 function getUpdater() {
@@ -80,6 +81,7 @@ function registerSystemIpc(ipcMain, options = {}) {
     });
     registerTranslationIpc(ipcMain);
     registerMobileSyncIpc(ipcMain, { resolveWindow, sendNotification, areNotificationsEnabled });
+    registerPasswordBridgeIpc(ipcMain);
     if (typeof options.getProxyManager === 'function') {
         options.getProxyManager().registerProxyIpc(ipcMain, {
             getSessionForContext: options.getSessionForContext,

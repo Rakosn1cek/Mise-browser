@@ -16,6 +16,7 @@ const GUEST_CHANNELS = Object.freeze([
     'get-google-signin-user-agent',
     'get-guest-bootstrap-config',
     'get-compiled-vim-keybinds',
+    'sponsorblock:get-segments',
     '@ghostery/adblocker/inject-cosmetic-filters',
     '@ghostery/adblocker/is-mutation-observer-enabled',
     '@ghostery/adblocker/cosmetic-filters'

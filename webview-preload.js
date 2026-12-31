@@ -1883,3 +1883,65 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('blur', () => {
     consumedNormalKeys.clear();
 });
+
+ipcRenderer.on('mise:autofill-credentials', (_event, payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    if (typeof payload.expectedOrigin !== 'string' || window.location.origin !== payload.expectedOrigin) {
+        return;
+    }
+
+    const setNativeInputValue = (inputEl, value) => {
+        if (!inputEl || typeof value !== 'string') return;
+        const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        if (descriptor && typeof descriptor.set === 'function') {
+            descriptor.set.call(inputEl, value);
+        } else {
+            inputEl.value = value;
+        }
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    const isVisibleInput = (el) => {
+        if (!el || el.disabled || el.readOnly) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+    };
+
+    const passwordInputs = Array.from(document.querySelectorAll('input[type="password"]')).filter(isVisibleInput);
+    const activeEl = document.activeElement;
+    let targetPassword = passwordInputs.find(el => el === activeEl) || passwordInputs[0] || null;
+
+    let targetUser = null;
+    if (targetPassword && targetPassword.form) {
+        const formInputs = Array.from(targetPassword.form.querySelectorAll('input')).filter(isVisibleInput);
+        const pwIndex = formInputs.indexOf(targetPassword);
+        for (let i = pwIndex - 1; i >= 0; i--) {
+            const t = (formInputs[i].type || 'text').toLowerCase();
+            if (t === 'text' || t === 'email' || t === 'tel' || t === 'username') {
+                targetUser = formInputs[i];
+                break;
+            }
+        }
+    } else if (activeEl && activeEl.tagName === 'INPUT' && isVisibleInput(activeEl)) {
+        const activeType = (activeEl.type || 'text').toLowerCase();
+        if (activeType === 'text' || activeType === 'email' || activeType === 'tel') {
+            targetUser = activeEl;
+        }
+    }
+
+    if (!targetUser && !targetPassword) {
+        const fallbackUsers = Array.from(document.querySelectorAll('input[type="email"], input[autocomplete="username"], input[type="text"]')).filter(isVisibleInput);
+        targetUser = fallbackUsers[0] || null;
+    }
+
+    if (targetUser && typeof payload.username === 'string' && payload.username) {
+        setNativeInputValue(targetUser, payload.username);
+    }
+    if (targetPassword && typeof payload.password === 'string' && payload.password) {
+        setNativeInputValue(targetPassword, payload.password);
+        targetPassword.focus();
+    } else if (targetUser) {
+        targetUser.focus();
+    }
+});

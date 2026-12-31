@@ -22,6 +22,7 @@ import { toggleDarkReaderOnActiveTab } from './modules/darkReader.js';
 import { toggleTuiModeOnActiveTab } from './modules/tuiMode.js';
 import { toggleClock, cycleClockFormat } from './modules/clock.js';
 import { toggleDiagnosticsView, toggleDiagnosticsRecording } from './modules/overlays/diagnostics.js';
+import { openPasswordBridgePicker } from './modules/overlays/passwordPicker.js';
 import { toggleWindowControls } from './modules/windowControls.js';
 import { toggleWebviewTheme, toggleInterfaceTheme } from './modules/renderer/themeController.js';
 import { toggleInPageSearch, findInPageNext, findInPagePrevious } from './modules/renderer/pageSearch.js';
@@ -149,7 +150,7 @@ Object.assign(window, {
     toggleGlobalAudioMute, togglePinActiveTab, toggleSplitView, cycleSplitOrientation,
     switchSplitFocus, swapSplitPanes, closeSplitView, openUrlInSplit, toggleBookmarksOverlay,
     promptQuickmark, addCurrentPageToBookmarks, focusSidebar, renameActiveTab, resetActiveTabName, testCleanGoogleSignIn, checkForUpdates: triggerUpdateCheck, promptWorkspaceCreation, promptWorkspaceRename, confirmWorkspaceDeletion, purgeWorkspaceCookies,
-    zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, restoreLastClosedTab
+    zoomInActiveTab, zoomOutActiveTab, zoomResetActiveTab, restoreLastClosedTab, openPasswordBridgePicker
 });
 
 if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
@@ -239,7 +240,7 @@ if (window.miseAPI && typeof window.miseAPI.onMasterShortcut === 'function') {
             case 'hibernate-inactive-tabs': hibernateInactiveTabs(); break;
             case 'toggle-notifications': window.toggleNotificationsOverlay?.(); break; case 'toggle-task-manager': window.toggleTaskManagerOverlay?.(); break;
             case 'zoom-in': zoomInActiveTab(); break; case 'zoom-out': zoomOutActiveTab(); break; case 'zoom-reset': zoomResetActiveTab(); break;
-            case 'play-in-mpv': triggerMediaOffloadForActiveTab(); break; case 'pause-media-offload-tab': pauseActiveTabMedia(); break; case 'send-to-mobile': window.toggleQrModal?.(args[0], args[1]); break; case 'inspect-site-certificate': window.toggleCertificateModal?.(); break; case 'translate-selection': window.openSelectionTranslation?.(args[0]); break; case 'sentinel-scan-url': window.openSecurityConsole?.({ remoteUrl: args[0] }); break;
+            case 'play-in-mpv': triggerMediaOffloadForActiveTab(); break; case 'pause-media-offload-tab': pauseActiveTabMedia(); break; case 'send-to-mobile': window.toggleQrModal?.(args[0], args[1]); break; case 'inspect-site-certificate': window.toggleCertificateModal?.(); break; case 'translate-selection': window.openSelectionTranslation?.(args[0]); break; case 'sentinel-scan-url': window.openSecurityConsole?.({ remoteUrl: args[0] }); break; case 'autofill-credentials': openPasswordBridgePicker(); break;
         }
     });
 }

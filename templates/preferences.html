@@ -292,6 +292,47 @@
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
+
+                                <h3 style="margin-top: 24px; margin-bottom: 12px; font-size: 15px; color: var(--accent);">External Password Manager Bridge</h3>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Enable External Password Manager Bridge</span>
+                                        <span class="setting-desc">Explicit user-triggered autofill (<code>Ctrl+Shift+L</code>) from external vaults. Mise stores zero passwords internally.</span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-password-bridge-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Password Manager Provider</span>
+                                        <span class="setting-desc">Bitwarden uses <code>rbw</code> (preferred) or <code>bw</code> CLI; KeePassXC uses its local browser socket.</span>
+                                    </div>
+                                    <select id="setting-password-bridge-provider" class="settings-select" style="background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 12px; font-size: 13px; width: 220px;">
+                                        <option value="bitwarden">Bitwarden CLI (rbw / bw)</option>
+                                        <option value="keepassxc">KeePassXC (Local Socket)</option>
+                                        <option value="custom">Custom Local Command</option>
+                                    </select>
+                                </div>
+
+                                <div class="setting-item" id="setting-password-bridge-custom-wrap" style="display: none;">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Custom Local Command</span>
+                                        <span class="setting-desc">Executed without a shell. Use <code>{origin}</code> or <code>{host}</code> placeholders; must output JSON <code>{ entries: [{ username, password }] }</code>.</span>
+                                    </div>
+                                    <input type="text" id="setting-password-bridge-custom-command" class="settings-input" placeholder="e.g. my-pass-helper {host}" style="background: var(--bg-main); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 12px; font-size: 13px; width: 240px;" spellcheck="false" autocomplete="off">
+                                </div>
+
+                                <div class="setting-item">
+                                    <div class="setting-info">
+                                        <span class="setting-label">Bridge Diagnostics</span>
+                                        <span id="setting-password-bridge-status" class="setting-desc">Click Test Connection to verify your selected provider.</span>
+                                    </div>
+                                    <button id="setting-password-bridge-test-btn" type="button" class="settings-action-btn">Test Connection</button>
+                                </div>
                             </section>
                 
                             <!-- Appearance & Visual Theme Section -->

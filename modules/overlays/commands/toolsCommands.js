@@ -8,6 +8,19 @@ import { toggleBookmarksOverlay, promptQuickmark, addCurrentPageToBookmarks } fr
 export const TOOLS_COMMANDS = [
     // Tools & Notes
     {
+        id: 'autofill-credentials',
+        title: 'Autofill Credentials (Password Bridge)',
+        desc: 'Query your external password manager (Bitwarden CLI, KeePassXC, or custom command) for the active origin',
+        details: 'Opens a keyboard-driven credential picker on explicit user gesture. Mise stores zero passwords internally and never auto-submits forms.',
+        tip: 'Press Ctrl+Shift+L on any HTTPS login page after enabling the Password Bridge in Preferences.',
+        category: 'Tools & Notes',
+        icon: 'fa-solid fa-key',
+        actionId: 'autofill-credentials',
+        shortcut: 'Ctrl+Shift+L',
+        keywords: ['password', 'autofill', 'bitwarden', 'rbw', 'keepassxc', 'credentials', 'login'],
+        action: () => window.openPasswordBridgePicker && window.openPasswordBridgePicker()
+    },
+    {
         id: 'toggle-notes',
         title: 'Toggle Notes & Reminders',
         desc: 'Open local-first Notes and Reminders manager (~/.config/mise-browser/notes/)',

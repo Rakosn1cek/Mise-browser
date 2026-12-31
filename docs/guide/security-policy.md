@@ -135,8 +135,9 @@ Mise Browser is designed with multiple defence-in-depth layers:
 * **Surgical Cookie & Site Storage Clearing:** Dedicated cache controls remove both subdomain and parent-domain cookies alongside origin `localstorage`, `indexdb`, `serviceworkers`, and `cachestorage` via `clearDomainSiteData` and `clearWorkspaceSiteData` followed by `cookies.flushStore()`, without invalidating sessions in unrelated workspaces or tabs.
 
 ### Credential & Password Management Philosophy
-* **Zero Embedded Password Manager:** Mise intentionally excludes built-in password saving, autofill prompts, and credential vaults.
+* **Zero Embedded Password Manager:** Mise intentionally excludes built-in password saving and internal credential vaults.
 * **Elimination of Malware Targets:** Browser-bundled password vaults (such as Chromium's `Login Data` file) represent the primary attack target for infostealers and credential extraction malware. By omitting internal password storage entirely, Mise removes this high-value vulnerability surface.
+* **Opt-In External Password Manager Bridge:** Users who want in-browser autofill can enable the **External Password Manager Bridge** (`Ctrl + Shift + L`) in Preferences (`#tab-external-tools`) to query Bitwarden CLI (`rbw` / `bw`), KeePassXC's local Unix socket, or a custom local command (`shell: false`) on explicit user gesture only, strictly scoped to `https://` and `http://localhost` origins with zero auto-submit and zero disk password storage.
 * **User Autonomy & External Tools:** Users retain full discretion to employ their preferred dedicated password managers (such as Pass, KeePassXC, Bitwarden, or system keychains) outside the browser's execution perimeter.
 * **External Setup Guide:** For step-by-step guidance on pairing standalone tools such as KeePassXC Auto-Type or CLI utilities with automatic clipboard clearing, see the dedicated [External Password Managers Guide](/guide/password-managers).
 

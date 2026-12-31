@@ -31,7 +31,7 @@ features:
   - title: Dual-Split View & Built-in Tools
     details: Side-by-side or stacked split panes, native Reader View, local-first Markdown Notes & Reminders (Ctrl + N), actionable History, and a live Task Manager with zero extension bloat.
   - title: Native Privacy Shields & Zero Telemetry
-    details: Built-in Ghostery request filtering, local Threat Shield, URL Tracking Protection, opt-in YouTube ad mitigation, DNS-over-HTTPS, WebRTC leak controls, X.509 Site Certificate Inspector (Ctrl + Shift + K), and zero cloud sync.
+    details: Built-in Ghostery request filtering, Cookie Banner Blocking, local Threat Shield, URL Tracking Protection, opt-in YouTube ad mitigation and SponsorBlock, DNS-over-HTTPS, WebRTC leak controls, X.509 Site Certificate Inspector (Ctrl + Shift + K), and zero cloud sync.
 ---
 
 <div class="sentinel-spotlight">
@@ -66,7 +66,7 @@ Most modern browsers consume gigabytes of RAM, phone home with continuous teleme
 * **Not an Arc clone**: Mise is built around Vim-grade keyboard navigation, tiling workflows, and minimal chrome rather than aesthetic sidebar gimmicks.
 * **No telemetry or cloud lock-in**: Zero analytics, zero background account sync, and plain-text local config files under `~/.config/mise-browser/`.
 * **No AI sidebars or extension bloat**: Core privacy shields, tab hibernation, notes, and local threat analysis are built in without heavy runtime overhead.
-* **No built-in password vault**: Deliberately excluded to eliminate browser credential harvesting targets; pair Mise with KeePassXC, Bitwarden CLI, or `pass`.
+* **No built-in password vault**: Deliberately excluded to eliminate browser credential harvesting targets; pair Mise with KeePassXC, Bitwarden CLI, or `pass` via the opt-in External Password Manager Bridge (`Ctrl + Shift + L`).
 :::
 
 ::: tip ARCHITECTURAL PILLARS
@@ -100,6 +100,7 @@ Keep your hands on the home row. Every major workflow is reachable via concise, 
 | `Ctrl + Shift + W` | Workspace Dashboard | Visualise, transfer tabs, and manage isolated containers |
 | `Ctrl + Shift + T` | Task Manager | Inspect live per-tab CPU and PSS/RSS/USS memory usage |
 | `Ctrl + Shift + K` | Certificate Inspector | Inspect X.509 site certificate chain and live TLS state |
+| `Ctrl + Shift + L` | Password Bridge | Trigger opt-in external password manager autofill (Bitwarden CLI, KeePassXC, custom) |
 | `Ctrl + Shift + N` | Notifications | Open persisted Notifications & Activity overlay |
 | `Ctrl + L` / `o` | Omnibar | Focus status bar address bar with search engine aliases |
 | `Ctrl + Shift + H` | History Overlay | Search, reopen, delete, or purge visited history records |
