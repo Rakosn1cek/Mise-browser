@@ -220,6 +220,7 @@ export async function syncPreferencesUI(customConfig = null) {
             const filterLists = cfg.filter_lists || {};
             setCheckboxState('setting-filter-easylist', filterLists.easylist !== false);
             setCheckboxState('setting-filter-easyprivacy', filterLists.easyprivacy !== false);
+            setCheckboxState('setting-filter-cookie-banners', !!filterLists.cookie_banners);
             setCheckboxState('setting-filter-annoyances', !!filterLists.annoyances);
             setCheckboxState('setting-filter-social', !!filterLists.social);
             setCheckboxState('setting-filter-quick-fixes', !!filterLists.quick_fixes);
@@ -811,6 +812,7 @@ export function setupPreferencesListeners() {
             const badge = document.getElementById('setting-filters-rule-badge');
             const easylist = document.getElementById('setting-filter-easylist')?.checked !== false;
             const easyprivacy = document.getElementById('setting-filter-easyprivacy')?.checked !== false;
+            const cookie_banners = !!document.getElementById('setting-filter-cookie-banners')?.checked;
             const annoyances = !!document.getElementById('setting-filter-annoyances')?.checked;
             const social = !!document.getElementById('setting-filter-social')?.checked;
             const quick_fixes = !!document.getElementById('setting-filter-quick-fixes')?.checked;
@@ -821,7 +823,7 @@ export function setupPreferencesListeners() {
                 .map(u => u.trim())
                 .filter(u => u.length > 0 && u.startsWith('https://'));
 
-            const filterLists = { easylist, easyprivacy, annoyances, social, quick_fixes, custom_urls: customUrls };
+            const filterLists = { easylist, easyprivacy, cookie_banners, annoyances, social, quick_fixes, custom_urls: customUrls };
 
             if (note) {
                 note.textContent = 'Compiling and hot-swapping filters in worker thread...';
@@ -857,7 +859,7 @@ export function setupPreferencesListeners() {
             }
         };
 
-        ['setting-filter-easylist', 'setting-filter-easyprivacy', 'setting-filter-annoyances', 'setting-filter-social', 'setting-filter-quick-fixes'].forEach(id => {
+        ['setting-filter-easylist', 'setting-filter-easyprivacy', 'setting-filter-cookie-banners', 'setting-filter-annoyances', 'setting-filter-social', 'setting-filter-quick-fixes'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.onchange = () => applyFiltersBtn.click();
         });

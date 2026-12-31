@@ -11,6 +11,11 @@ const TRACKING_LIST_URLS = [
     'https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/ublock-origin/privacy.txt'
 ];
 
+const COOKIE_BANNER_LIST_URLS = [
+    'https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/easylist/easylist-cookie.txt',
+    'https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/ublock-origin/annoyances-cookies.txt'
+];
+
 const ANNOYANCE_LIST_URLS = [
     'https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/easylist/easylist-cookie.txt',
     'https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/ublock-origin/annoyances-others.txt',
@@ -31,6 +36,7 @@ function resolveListUrls(filterLists) {
     }
     const isDefaultPreset = filterLists.easylist !== false &&
         filterLists.easyprivacy !== false &&
+        !filterLists.cookie_banners &&
         !filterLists.annoyances &&
         !filterLists.social &&
         !filterLists.quick_fixes &&
@@ -46,6 +52,9 @@ function resolveListUrls(filterLists) {
     }
     if (filterLists.easyprivacy !== false) {
         TRACKING_LIST_URLS.forEach(u => urls.add(u));
+    }
+    if (filterLists.cookie_banners === true) {
+        COOKIE_BANNER_LIST_URLS.forEach(u => urls.add(u));
     }
     if (filterLists.annoyances === true) {
         ANNOYANCE_LIST_URLS.forEach(u => urls.add(u));
@@ -72,6 +81,7 @@ function partitionListUrls(filterLists) {
     }
     const isDefaultPreset = filterLists.easylist !== false &&
         filterLists.easyprivacy !== false &&
+        !filterLists.cookie_banners &&
         !filterLists.annoyances &&
         !filterLists.social &&
         !filterLists.quick_fixes &&
@@ -90,6 +100,11 @@ function partitionListUrls(filterLists) {
     }
 
     const optionalSet = new Set();
+    if (filterLists.cookie_banners === true) {
+        COOKIE_BANNER_LIST_URLS.forEach(u => {
+            if (!coreSet.has(u)) optionalSet.add(u);
+        });
+    }
     if (filterLists.annoyances === true) {
         ANNOYANCE_LIST_URLS.forEach(u => {
             if (!coreSet.has(u)) optionalSet.add(u);
@@ -176,6 +191,7 @@ buildAdblocker.compileEngine = compileEngine;
 buildAdblocker.resolveListUrls = resolveListUrls;
 buildAdblocker.partitionListUrls = partitionListUrls;
 buildAdblocker.TRACKING_LIST_URLS = TRACKING_LIST_URLS;
+buildAdblocker.COOKIE_BANNER_LIST_URLS = COOKIE_BANNER_LIST_URLS;
 buildAdblocker.ANNOYANCE_LIST_URLS = ANNOYANCE_LIST_URLS;
 buildAdblocker.SOCIAL_LIST_URLS = SOCIAL_LIST_URLS;
 buildAdblocker.QUICK_FIXES_LIST_URLS = QUICK_FIXES_LIST_URLS;

@@ -18,7 +18,8 @@ In Preferences (**F1** or **Ctrl + H**) under **Privacy & Protection**, you can 
 
 * **EasyList (Core Ad Protection)**: Enabled by default. Blocks advertisements, banners, video ads, and intrusive promotional media.
 * **EasyPrivacy (Tracking & Telemetry Protection)**: Enabled by default. Neutralises analytics beacons, telemetry endpoints, and behavioural scripts.
-* **uBlock & EasyList Annoyances**: Optional toggle. Dismisses cookie consent dialogues, GDPR banners, newsletter overlay popups, and anti-adblock nags.
+* **Cookie Banner Blocking**: Optional toggle (off by default). Blocks only cookie consent banners and GDPR popups using EasyList Cookie and uBlock Cookie Notices, leaving other page overlays untouched.
+* **uBlock & EasyList Annoyances**: Optional toggle. Broad annoyance filter suite blocking newsletter nags, in-page notifications, and overlay prompts (also includes the cookie banner lists).
 * **Fanboy's Social Media Protection**: Optional toggle. Neutralises third-party social share buttons, like widgets, and embedded platform tracking scripts.
 * **uBO Quick Fixes (YouTube & Anti-Adblock)**: Optional toggle (off by default). Subscribes to uBlock Origin's community quick-fixes list for rapidly changing anti-adblock rules.
 * **Custom Filter Subscriptions**: Subscribe to additional community filter lists (such as regional lists like EasyList Germany or specialised blocklists). Custom subscriptions must strictly use the `https://` protocol and are guarded against SSRF and private IP disclosures.

@@ -38,6 +38,7 @@ const DEFAULT_THEME_COLORS = {
 const DEFAULT_FILTER_LISTS = {
     easylist: true,
     easyprivacy: true,
+    cookie_banners: false,
     annoyances: false,
     social: false,
     quick_fixes: false,
@@ -211,7 +212,7 @@ const THEME_COLOR_KEYS = new Set(['accent', 'bg_main', 'bg_sidebar', 'bg_overlay
 const THEME_OPACITY_KEYS = new Set(['sidebar_opacity', 'overlay_opacity']);
 const THEME_BOOL_KEYS = new Set(['sidebar_blur', 'overlay_blur']);
 const SEARCH_ALIAS_KEY_REGEX = /^[A-Za-z0-9_-]{1,16}$/;
-const FILTER_LIST_BOOL_KEYS = ['easylist', 'easyprivacy', 'annoyances', 'social', 'quick_fixes'];
+const FILTER_LIST_BOOL_KEYS = ['easylist', 'easyprivacy', 'cookie_banners', 'annoyances', 'social', 'quick_fixes'];
 
 function resolveConfigDir() {
     try {
