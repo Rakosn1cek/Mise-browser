@@ -404,21 +404,25 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     assert.equal(isPeekModalActive(), false, 'openPeekModal must reject javascript: scheme');
 
     // 4D: Promoting peek to tab via Ctrl+Enter inside Glance appends and invokes imported renderWorkspaceUI
+    const focusCountBeforeCtrlPromote = focusedActiveWebviewCount;
     openPeekModal('https://example.com/promoted');
     assert.equal(isPeekModalActive(), true);
     mockWindow.dispatchEvent('keydown', { key: 'Enter', ctrlKey: true, preventDefault: () => {} });
 
     assert.equal(isPeekModalActive(), false, 'Ctrl+Enter inside Glance must close and promote');
+    assert.equal(focusedActiveWebviewCount, focusCountBeforeCtrlPromote, 'Promoting peek must skip focusing old tab before renderWorkspaceUI');
     assert.equal(mockState.sessionState.workspaces['Workspace 1'].length, 2, 'Tab must be added to workspace');
     assert.equal(mockState.sessionState.workspaces['Workspace 1'][1], 'https://example.com/promoted');
     assert.equal(renderedWorkspaceIdx, 1, 'Imported renderWorkspaceUI must re-render at new tab index');
     assert.notEqual(savedSessionState, null, 'Session state must be saved');
 
     // 4E: Promoting peek via guest ipc-message ('promote-peek') invokes imported renderWorkspaceUI
+    const focusCountBeforeIpcPromote = focusedActiveWebviewCount;
     openPeekModal('https://example.com/promoted-ipc');
     assert.equal(isPeekModalActive(), true);
     containerElements[0]._emit('ipc-message', { channel: 'normal-mode-action', args: ['promote-peek'] });
     assert.equal(isPeekModalActive(), false, 'Guest promote-peek IPC must close and promote');
+    assert.equal(focusedActiveWebviewCount, focusCountBeforeIpcPromote, 'Guest promote-peek must skip focusing old tab before renderWorkspaceUI');
     assert.equal(mockState.sessionState.workspaces['Workspace 1'][2], 'https://example.com/promoted-ipc');
     assert.equal(renderedWorkspaceIdx, 2, 'Imported renderWorkspaceUI must re-render at index 2');
 
@@ -540,4 +544,126 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     console.log('✓ sessionStore.js glance sanitisation verified');
 }
 
-console.log('All Mise Ephemeral Tab Peek ("Glance") regression tests passed successfully!');
+// 7. Deferred native webview focus until dom-ready in modules/utils.js
+(async () => {
+    const { pathToFileURL } = require('node:url');
+    const focusIpcCalls = [];
+
+    const sidebarEl = {
+        contains(el) { return el === sidebarEl; }
+    };
+    const addressBarEl = { style: { display: 'none' } };
+    const peekOverlayEl = { style: { display: 'none' } };
+    const tabItemEl = { classList: { contains: () => true } };
+
+    global.window = {
+        miseAllowWebviewFocus: false,
+        miseAPI: {
+            focusWebview(wcId) { focusIpcCalls.push(wcId); }
+        }
+    };
+    global.document = {
+        activeElement: null,
+        body: { classList: { contains: () => false } },
+        getElementById(id) {
+            if (id === 'Sidebar') return sidebarEl;
+            if (id === 'WideAddressBar') return addressBarEl;
+            if (id === 'PeekModalOverlay') return peekOverlayEl;
+            return null;
+        },
+        querySelector(sel) {
+            if (sel === '#TabList li.selected') return tabItemEl;
+            return null;
+        },
+        querySelectorAll(sel) {
+            if (sel === '#TabList li') return [tabItemEl];
+            return [];
+        }
+    };
+
+    const { state } = await import(pathToFileURL(path.join(__dirname, '../modules/state.js')).href);
+    const { focusWebviewElement } = await import(pathToFileURL(path.join(__dirname, '../modules/utils.js')).href);
+
+    function createMockWebview(wcId) {
+        let ready = false;
+        const listeners = {};
+        return {
+            style: { display: 'flex' },
+            __miseDestroyed: false,
+            focus() {},
+            getWebContentsId() {
+                if (!ready) throw new Error('WebView must be attached to the DOM before getWebContentsId');
+                return wcId;
+            },
+            addEventListener(evt, fn) {
+                if (!listeners[evt]) listeners[evt] = [];
+                listeners[evt].push(fn);
+            },
+            emitDomReady() {
+                ready = true;
+                const list = listeners['dom-ready'] ? listeners['dom-ready'].splice(0) : [];
+                for (const fn of list) fn();
+            }
+        };
+    }
+
+    state.sessionState = { current_workspace: 'Workspace 1', workspaces: { 'Workspace 1': ['https://example.com'] } };
+    state.activeViewsCache = { 'Workspace 1': [] };
+    state.dashboardActive = false;
+    state.paletteActive = false;
+    state.helpActive = false;
+    state.preferencesActive = false;
+    state.bookmarksActive = false;
+    state.historyActive = false;
+    state.notesActive = false;
+    state.diagnosticsActive = false;
+    state.taskManagerActive = false;
+    state.securityConsoleActive = false;
+
+    // 7A: Fresh webview defers native focus until dom-ready
+    const wv1 = createMockWebview(501);
+    state.activeViewsCache['Workspace 1'] = [wv1];
+    focusWebviewElement(wv1);
+    assert.equal(focusIpcCalls.length, 0, 'focusWebview IPC must not fire before dom-ready');
+    wv1.emitDomReady();
+    assert.deepEqual(focusIpcCalls, [501], 'focusWebview IPC must fire automatically once dom-ready completes');
+
+    // 7B: Deferred dom-ready focus does not steal focus from sidebar, address bar, Glance, or another tab
+    focusIpcCalls.length = 0;
+    const wvSidebar = createMockWebview(502);
+    state.activeViewsCache['Workspace 1'] = [wvSidebar];
+    focusWebviewElement(wvSidebar);
+    global.document.activeElement = sidebarEl;
+    wvSidebar.emitDomReady();
+    assert.equal(focusIpcCalls.length, 0, 'Deferred focus must not steal focus from Sidebar');
+
+    global.document.activeElement = null;
+    const wvAddress = createMockWebview(503);
+    state.activeViewsCache['Workspace 1'] = [wvAddress];
+    focusWebviewElement(wvAddress);
+    addressBarEl.style.display = 'block';
+    wvAddress.emitDomReady();
+    assert.equal(focusIpcCalls.length, 0, 'Deferred focus must not steal focus when address bar is open');
+    addressBarEl.style.display = 'none';
+
+    const wvGlance = createMockWebview(504);
+    state.activeViewsCache['Workspace 1'] = [wvGlance];
+    focusWebviewElement(wvGlance);
+    peekOverlayEl.style.display = 'flex';
+    wvGlance.emitDomReady();
+    assert.equal(focusIpcCalls.length, 0, 'Deferred focus must not steal focus when Glance overlay is visible');
+    peekOverlayEl.style.display = 'none';
+
+    const wvOldTab = createMockWebview(505);
+    const wvNewTab = createMockWebview(506);
+    state.activeViewsCache['Workspace 1'] = [wvNewTab];
+    focusWebviewElement(wvOldTab);
+    wvOldTab.emitDomReady();
+    assert.equal(focusIpcCalls.length, 0, 'Deferred focus must not fire if another tab became active');
+
+    console.log('✓ Deferred dom-ready native webview focus verified');
+    console.log('All Mise Ephemeral Tab Peek ("Glance") regression tests passed successfully!');
+})().catch((err) => {
+    console.error(err);
+    process.exit(1);
+});

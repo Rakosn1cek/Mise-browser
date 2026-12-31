@@ -43,13 +43,46 @@ export function getActiveWebview() {
     return state.activeViewsCache[currentWS]?.[currentIdx] || null;
 }
 
+function canApplyDeferredWebviewFocus(targetWv) {
+    if (!targetWv || targetWv.__miseDestroyed || (targetWv.style && targetWv.style.display === 'none')) {
+        return false;
+    }
+    if (getActiveWebview() !== targetWv) {
+        return false;
+    }
+    if (state.dashboardActive || state.paletteActive || state.helpActive || state.preferencesActive ||
+        state.bookmarksActive || state.historyActive || state.notesActive || state.diagnosticsActive ||
+        state.taskManagerActive || state.securityConsoleActive) {
+        return false;
+    }
+    if (typeof document !== 'undefined') {
+        const currentFocused = document.activeElement;
+        const sidebar = document.getElementById('Sidebar');
+        if (sidebar && typeof sidebar.contains === 'function' && sidebar.contains(currentFocused)) {
+            return false;
+        }
+        const addressBar = document.getElementById('WideAddressBar');
+        if (addressBar && (addressBar.style?.display === 'block' || currentFocused === addressBar)) {
+            return false;
+        }
+        const peekOverlay = document.getElementById('PeekModalOverlay');
+        if (peekOverlay && peekOverlay.style && peekOverlay.style.display !== 'none') {
+            return false;
+        }
+    }
+    return true;
+}
+
 export function focusWebviewElement(targetWv, blurTargets = []) {
     if (!targetWv) return false;
     for (const other of blurTargets) {
-        if (other && other !== targetWv && typeof other.blur === 'function') {
-            try {
-                other.blur();
-            } catch (_) {}
+        if (other && other !== targetWv) {
+            other.__misePendingNativeFocus = false;
+            if (typeof other.blur === 'function') {
+                try {
+                    other.blur();
+                } catch (_) {}
+            }
         }
     }
     window.miseAllowWebviewFocus = true;
@@ -57,12 +90,33 @@ export function focusWebviewElement(targetWv, blurTargets = []) {
         targetWv.focus();
     }
     if (typeof targetWv.getWebContentsId === 'function' && window.miseAPI && typeof window.miseAPI.focusWebview === 'function') {
+        let focusedNatively = false;
         try {
             const wcId = targetWv.getWebContentsId();
             if (Number.isInteger(wcId) && wcId > 0) {
                 window.miseAPI.focusWebview(wcId);
+                focusedNatively = true;
+                targetWv.__misePendingNativeFocus = false;
             }
         } catch (_) {}
+
+        if (!focusedNatively) {
+            targetWv.__misePendingNativeFocus = true;
+            if (!targetWv.__misePendingFocusListenerAttached && typeof targetWv.addEventListener === 'function') {
+                targetWv.__misePendingFocusListenerAttached = true;
+                const listenerOpts = targetWv.__miseAbortController?.signal
+                    ? { once: true, signal: targetWv.__miseAbortController.signal }
+                    : { once: true };
+                targetWv.addEventListener('dom-ready', () => {
+                    targetWv.__misePendingFocusListenerAttached = false;
+                    if (!targetWv.__misePendingNativeFocus || targetWv.__miseDestroyed) return;
+                    targetWv.__misePendingNativeFocus = false;
+                    if (canApplyDeferredWebviewFocus(targetWv)) {
+                        focusWebviewElement(targetWv);
+                    }
+                }, listenerOpts);
+            }
+        }
     }
     return true;
 }

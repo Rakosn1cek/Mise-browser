@@ -256,7 +256,7 @@ export function openPeekModal(targetUrl, options = {}) {
     }
 }
 
-export function closePeekModal() {
+export function closePeekModal(options = {}) {
     const overlay = document.getElementById('PeekModalOverlay');
     const container = document.getElementById('PeekModalWebviewContainer');
     if (!overlay) return;
@@ -289,7 +289,9 @@ export function closePeekModal() {
             window.miseAPI.saveSession(state.sessionState);
         }
     }
-    focusActiveWebview();
+    if (!options?.skipFocus) {
+        focusActiveWebview();
+    }
 }
 
 export function restorePeekFromSession() {
@@ -345,7 +347,7 @@ export function promotePeekToTab() {
     if (!state.tabPinned[currentWS]) state.tabPinned[currentWS] = [];
     state.tabPinned[currentWS][newIdx] = false;
 
-    closePeekModal();
+    closePeekModal({ skipFocus: true });
 
     if (typeof renderWorkspaceUI === 'function') {
         renderWorkspaceUI(newIdx);
