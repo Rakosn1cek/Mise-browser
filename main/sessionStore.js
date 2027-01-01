@@ -124,7 +124,7 @@ function sanitiseGlanceState(rawGlance, isCurrentPrivate) {
 
     let geometry = null;
     if (rawGlance.geometry && typeof rawGlance.geometry === 'object' && !Array.isArray(rawGlance.geometry)) {
-        const { left, top, width, height } = rawGlance.geometry;
+        const { left, top, width, height, refVw, refVh } = rawGlance.geometry;
         if (Number.isFinite(left) && Number.isFinite(top) && Number.isFinite(width) && Number.isFinite(height)) {
             geometry = {
                 left: Math.round(left),
@@ -132,6 +132,10 @@ function sanitiseGlanceState(rawGlance, isCurrentPrivate) {
                 width: Math.round(width),
                 height: Math.round(height)
             };
+            if (Number.isFinite(refVw) && refVw > 0 && Number.isFinite(refVh) && refVh > 0) {
+                geometry.refVw = Math.round(refVw);
+                geometry.refVh = Math.round(refVh);
+            }
         }
     }
 
@@ -859,8 +863,14 @@ function registerSessionIpc(ipcMain) {
                 if (typeof g.geometry !== 'object' || Array.isArray(g.geometry)) {
                     return false;
                 }
-                const { left, top, width, height } = g.geometry;
+                const { left, top, width, height, refVw, refVh } = g.geometry;
                 if (!Number.isFinite(left) || !Number.isFinite(top) || !Number.isFinite(width) || !Number.isFinite(height)) {
+                    return false;
+                }
+                if (refVw !== undefined && (!Number.isFinite(refVw) || refVw <= 0)) {
+                    return false;
+                }
+                if (refVh !== undefined && (!Number.isFinite(refVh) || refVh <= 0)) {
                     return false;
                 }
             }

@@ -419,8 +419,10 @@ body.overlay-translucent:not(.no-gpu) .share-modal-overlay {
 .peek-modal-window {
     position: absolute;
     pointer-events: auto;
-    min-width: 360px;
+    min-width: min(360px, 100vw);
+    max-width: 100vw;
     min-height: 40px;
+    max-height: 100vh;
     background: var(--bg-main, #1a1b26);
     border: 1px solid var(--border-color, #24283b);
     border-radius: 8px;

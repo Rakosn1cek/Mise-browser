@@ -22,6 +22,10 @@ function isValidGeometry(g) {
     );
 }
 
+function hasValidRef(g) {
+    return Boolean(Number.isFinite(g?.refVw) && g.refVw > 0 && Number.isFinite(g?.refVh) && g.refVh > 0);
+}
+
 function notifyStateChange() {
     if (typeof onStateChange === 'function') {
         onStateChange({ mode, geometry: geometry ? { ...geometry } : null });
@@ -58,7 +62,35 @@ export function defaultGlanceGeometry(vw, vh, area) {
     const height = Math.round(Math.min(760, Math.max(MIN_H, safeArea.height * 0.8), maxH));
     const left = Math.round(safeArea.left + Math.max(0, safeArea.width - width - margin));
     const top = Math.round(safeArea.top + Math.max(0, (safeArea.height - height) / 2));
-    return clampGlanceGeometry({ left, top, width, height }, vw, vh);
+    return {
+        ...clampGlanceGeometry({ left, top, width, height }, vw, vh),
+        refVw: Math.round(vw || 1280),
+        refVh: Math.round(vh || 800)
+    };
+}
+
+export function adaptGlanceGeometry(g, vw, vh) {
+    const safeVw = Math.max(1, Number(vw) || 1280);
+    const safeVh = Math.max(1, Number(vh) || 800);
+    const minW = Math.min(MIN_W, safeVw);
+    const minH = Math.min(MIN_H, safeVh);
+    const rawLeft = Number(g?.left) || 0;
+    const rawTop = Number(g?.top) || 0;
+    const rawWidth = Number(g?.width) || minW;
+    const rawHeight = Number(g?.height) || minH;
+
+    const refVw = hasValidRef(g) ? g.refVw : Math.max(safeVw, rawLeft + rawWidth + 24);
+    const refVh = hasValidRef(g) ? g.refVh : Math.max(safeVh, rawTop + rawHeight + 24);
+    const scaleX = safeVw / refVw;
+    const scaleY = safeVh / refVh;
+
+    const width = Math.round(Math.min(safeVw, Math.max(minW, rawWidth * scaleX)));
+    const height = Math.round(Math.min(safeVh, Math.max(minH, rawHeight * scaleY)));
+    const maxLeft = Math.max(0, safeVw - width);
+    const maxTop = Math.max(0, safeVh - height);
+    const left = Math.round(Math.min(maxLeft, Math.max(0, rawLeft * scaleX)));
+    const top = Math.round(Math.min(maxTop, Math.max(0, rawTop * scaleY)));
+    return { left, top, width, height };
 }
 
 export function clampGlanceGeometry(g, vw, vh) {
@@ -81,12 +113,18 @@ function loadSavedGeometry() {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') return null;
-        if (typeof parsed.left !== 'number' || typeof parsed.top !== 'number' ||
-            typeof parsed.width !== 'number' || typeof parsed.height !== 'number') {
-            return null;
+        if (!isValidGeometry(parsed)) return null;
+        const base = {
+            left: parsed.left,
+            top: parsed.top,
+            width: parsed.width,
+            height: parsed.height
+        };
+        if (hasValidRef(parsed)) {
+            base.refVw = parsed.refVw;
+            base.refVh = parsed.refVh;
         }
-        return parsed;
+        return base;
     } catch (_) {
         return null;
     }
@@ -153,13 +191,13 @@ function applyGeometry() {
 
     if (!geometry) {
         geometry = defaultGlanceGeometry(vw, vh, getContentAreaRect(vw, vh));
-    } else {
-        geometry = clampGlanceGeometry(geometry, vw, vh);
     }
-    win.style.left = `${geometry.left}px`;
-    win.style.top = `${geometry.top}px`;
-    win.style.width = `${geometry.width}px`;
-    win.style.height = `${geometry.height}px`;
+    // Adapt display geometry on the fly without mutating stored reference proportions
+    const display = adaptGlanceGeometry(geometry, vw, vh);
+    win.style.left = `${display.left}px`;
+    win.style.top = `${display.top}px`;
+    win.style.width = `${display.width}px`;
+    win.style.height = `${display.height}px`;
 }
 
 function startInteraction(target, onMove, onDone) {
@@ -206,7 +244,7 @@ export function attachGlanceWindow(winEl) {
             const startX = e.clientX;
             const startY = e.clientY;
             const { vw, vh } = getViewportSize();
-            const origin = { ...(geometry || defaultGlanceGeometry(vw, vh, getContentAreaRect(vw, vh))) };
+            const origin = geometry ? adaptGlanceGeometry(geometry, vw, vh) : defaultGlanceGeometry(vw, vh, getContentAreaRect(vw, vh));
             if (typeof header.setPointerCapture === 'function' && e.pointerId !== undefined) {
                 try { header.setPointerCapture(e.pointerId); } catch (_) {}
             }
@@ -214,11 +252,12 @@ export function attachGlanceWindow(winEl) {
                 header,
                 (ev) => {
                     const cur = getViewportSize();
-                    geometry = clampGlanceGeometry(
+                    const clamped = clampGlanceGeometry(
                         { ...origin, left: origin.left + (ev.clientX - startX), top: origin.top + (ev.clientY - startY) },
                         cur.vw,
                         cur.vh
                     );
+                    geometry = { ...clamped, refVw: Math.round(cur.vw), refVh: Math.round(cur.vh) };
                     applyGeometry();
                 },
                 () => saveGeometry()
@@ -239,7 +278,7 @@ export function attachGlanceWindow(winEl) {
             const startX = e.clientX;
             const startY = e.clientY;
             const { vw, vh } = getViewportSize();
-            const origin = { ...(geometry || defaultGlanceGeometry(vw, vh, getContentAreaRect(vw, vh))) };
+            const origin = geometry ? adaptGlanceGeometry(geometry, vw, vh) : defaultGlanceGeometry(vw, vh, getContentAreaRect(vw, vh));
             if (typeof grip.setPointerCapture === 'function' && e.pointerId !== undefined) {
                 try { grip.setPointerCapture(e.pointerId); } catch (_) {}
             }
@@ -247,7 +286,7 @@ export function attachGlanceWindow(winEl) {
                 grip,
                 (ev) => {
                     const cur = getViewportSize();
-                    geometry = clampGlanceGeometry(
+                    const clamped = clampGlanceGeometry(
                         {
                             ...origin,
                             width: Math.max(MIN_W, origin.width + (ev.clientX - startX)),
@@ -256,6 +295,7 @@ export function attachGlanceWindow(winEl) {
                         cur.vw,
                         cur.vh
                     );
+                    geometry = { ...clamped, refVw: Math.round(cur.vw), refVh: Math.round(cur.vh) };
                     applyGeometry();
                 },
                 () => saveGeometry()
@@ -279,8 +319,11 @@ export function showGlanceWindow(winEl, options = {}) {
         geometry = isValidGeometry(options?.initialGeometry)
             ? { ...options.initialGeometry }
             : (loadSavedGeometry() || defaultGlanceGeometry(vw, vh, getContentAreaRect(vw, vh)));
+        if (!hasValidRef(geometry)) {
+            const adapted = adaptGlanceGeometry(geometry, vw, vh);
+            geometry = { ...adapted, refVw: Math.round(vw), refVh: Math.round(vh) };
+        }
     }
-    geometry = clampGlanceGeometry(geometry, vw, vh);
 
     if (options?.initialMode === 'normal' || options?.initialMode === 'minimised' || options?.initialMode === 'maximised') {
         mode = options.initialMode;

@@ -483,9 +483,9 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
         .replace(/export\s+function/g, 'function');
 
     const gwFactory = new Function(
-        `${gwSource}\nreturn { defaultGlanceGeometry, clampGlanceGeometry };`
+        `${gwSource}\nreturn { defaultGlanceGeometry, clampGlanceGeometry, adaptGlanceGeometry };`
     );
-    const { defaultGlanceGeometry, clampGlanceGeometry } = gwFactory();
+    const { defaultGlanceGeometry, clampGlanceGeometry, adaptGlanceGeometry } = gwFactory();
 
     const tooSmall = clampGlanceGeometry({ left: 10, top: 10, width: 100, height: 80 }, 1280, 800);
     assert.equal(tooSmall.width, 360, 'Minimum width must be enforced at 360px');
@@ -508,8 +508,40 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     assert(def.left >= area.left, 'Default placement must be inside content area');
     assert(def.left + def.width <= area.left + area.width, 'Default placement must stay within content area width');
     assert(def.left > area.left + area.width * 0.2, 'Default placement must be right-aligned');
+    assert.equal(def.refVw, 1280, 'Default placement must record reference viewport width');
+    assert.equal(def.refVh, 800, 'Default placement must record reference viewport height');
 
-    console.log('✓ glanceWindow.js clamping and default geometry verified');
+    // Proportional viewport scaling (e.g. shrinking to 2/3 of full screen)
+    const fullGeom = { left: 900, top: 120, width: 960, height: 780, refVw: 1920, refVh: 1080 };
+    const twoThirds = adaptGlanceGeometry(fullGeom, 1280, 720);
+    assert.deepEqual(twoThirds, { left: 600, top: 80, width: 640, height: 520 }, 'Shrinking viewport to 2/3 must scale Glance to 2/3');
+    assert(twoThirds.left + twoThirds.width <= 1280 && twoThirds.top + twoThirds.height <= 720, 'Scaled Glance must stay inside 2/3 viewport');
+
+    // Horizontal-only tiling shrink (e.g. half-width split)
+    const halfWidth = adaptGlanceGeometry(fullGeom, 960, 1080);
+    assert.deepEqual(halfWidth, { left: 450, top: 120, width: 480, height: 780 }, 'Horizontal-only shrink must scale width and left whilst keeping height and top');
+
+    // Small viewport respects minimum dimensions whilst keeping Glance fully visible
+    const smallVp = adaptGlanceGeometry(fullGeom, 500, 400);
+    assert.equal(smallVp.width, 360, 'Small viewport must respect 360px minimum width');
+    assert.equal(smallVp.height, 289, 'Small viewport height must scale proportionally above minimum');
+    assert(smallVp.left >= 0 && smallVp.left + smallVp.width <= 500, 'Glance must stay horizontally inside small viewport');
+    assert(smallVp.top >= 0 && smallVp.top + smallVp.height <= 400, 'Glance must stay vertically inside small viewport');
+
+    // Ultra-narrow viewport fits without overflowing
+    const ultraNarrow = adaptGlanceGeometry(fullGeom, 300, 200);
+    assert(ultraNarrow.width <= 300 && ultraNarrow.height <= 200, 'Ultra-narrow viewport must cap Glance within viewport bounds');
+    assert(ultraNarrow.left >= 0 && ultraNarrow.left + ultraNarrow.width <= 300, 'Ultra-narrow Glance must not overflow horizontally');
+    assert(ultraNarrow.top >= 0 && ultraNarrow.top + ultraNarrow.height <= 200, 'Ultra-narrow Glance must not overflow vertically');
+
+    // Legacy saved geometry without refVw/refVh adapts when overflowing, and stays unchanged when fitting
+    const legacyOverflow = adaptGlanceGeometry({ left: 936, top: 146, width: 960, height: 760 }, 1280, 720);
+    assert(legacyOverflow.left >= 0 && legacyOverflow.left + legacyOverflow.width <= 1280, 'Legacy overflowing geometry must adapt horizontally');
+    assert(legacyOverflow.top >= 0 && legacyOverflow.top + legacyOverflow.height <= 720, 'Legacy overflowing geometry must adapt vertically');
+    const legacyFits = adaptGlanceGeometry({ left: 100, top: 80, width: 640, height: 480 }, 1280, 800);
+    assert.deepEqual(legacyFits, { left: 100, top: 80, width: 640, height: 480 }, 'Legacy geometry that already fits must remain unchanged');
+
+    console.log('✓ glanceWindow.js clamping, default geometry, and proportional adaptation verified');
 }
 
 // 6. sessionStore.js glance sanitisation unit tests
@@ -540,6 +572,14 @@ console.log('Running Mise Ephemeral Tab Peek ("Glance") regression tests...');
     assert.equal(cleanPrivate.glance.open, false, 'Private workspace Glance must not persist open: true to disk');
     assert.equal(cleanPrivate.glance.url, null, 'Private workspace Glance URL must be stripped on disk');
     assert.deepEqual(cleanPrivate.glance.geometry, geom, 'Geometry may still be preserved');
+
+    const geomWithRef = { left: 900, top: 120, width: 960, height: 780, refVw: 1920, refVh: 1080 };
+    const cleanWithRef = sessionStore.sanitizeSessionForDisk({
+        current_workspace: 'Workspace 1',
+        workspaces: { 'Workspace 1': ['https://example.com'] },
+        glance: { open: true, url: 'https://example.com/ref', mode: 'normal', geometry: geomWithRef }
+    });
+    assert.deepEqual(cleanWithRef.glance.geometry, geomWithRef, 'Valid refVw and refVh must be preserved on disk');
 
     console.log('✓ sessionStore.js glance sanitisation verified');
 }

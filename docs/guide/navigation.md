@@ -29,6 +29,7 @@ Mise features a floating, non-modal link preview window ("Glance") engineered wi
 2. **Floating Mini Browser**:
    - Opens as a movable, resizable floating window inside Mise, keeping the underlying page interactive and persisting across tab switches.
    - Drag the header to move it, drag the bottom-right grip to resize it, or double-click the header (or use the header buttons) to **Minimise** to a slim bottom-right pill or **Maximise** to the content area. Clicking the minimised pill restores Glance, and media continues playing whilst minimised.
+   - Glance automatically scales proportionally to the main browser window size when resized or reopened in a smaller window, keeping the preview fully in view.
    - Includes **Back**, **Forward**, and **Reload** controls, and remembers its open state (for non-private workspaces), mode, and last size/position across restarts (whilst private previews never persist to disk).
    - Runs in the current workspace container partition, sharing authentication state without leaking session data.
 3. **Dismissal & Isolation**:
