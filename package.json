@@ -124,7 +124,7 @@
     "vitepress": "^1.6.4"
   },
   "dependencies": {
-    "@ghostery/adblocker-electron": "^2.20.3",
+    "@ghostery/adblocker-electron": "^2.20.7",
     "acorn": "^8.19.2",
     "electron-updater": "^6.8.11",
     "tweetnacl": "^1.0.3",

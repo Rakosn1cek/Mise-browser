@@ -251,7 +251,7 @@
         <header>
             <div class="tag-row">
                 <span class="badge">Feature Release</span>
-                <span class="version-date">December 2026</span>
+                <span class="version-date">January 2027</span>
                 <a href="https://github.com/Rakosn1cek/Mise-browser/releases" target="_blank" rel="noopener noreferrer" class="github-link">
                     Full Release on GitHub ↗
                 </a>
@@ -260,83 +260,50 @@
                 <img src="icons/Mise-logo48.png" alt="Mise Logo">
                 <h1>What's New in Mise v1.17.1</h1>
             </div>
-            <p class="subtitle">Mise v1.17.0 completes the core browser feature set with a native User Scripts &amp; Styles Manager, per-partition Proxy and PAC routing with WebRTC hardening, customisable Vim NORMAL mode keybinds, an opt-in local E2EE Mobile Sync hub, and a streamlined 61-command Command Palette.</p>
+            <p class="subtitle">Mise v1.18.0 introduces the opt-in External Password Manager Bridge, hash-prefix YouTube SponsorBlock, dedicated Cookie Banner Blocking, Mise Sentinel UserStyle auditing and AUR intelligence, plus Glance and Split View polish.</p>
         </header>
 
         <section class="feature-card">
-            <h2 class="feature-title">v1.17.1 Patch Updates</h2>
+            <h2 class="feature-title">External Password Manager Bridge</h2>
             <p class="feature-desc">
-                Engine security bump and UI polish following v1.17.0.
+                Keep credentials out of the browser whilst autofilling logins on demand with <kbd>Ctrl + Shift + L</kbd>.
             </p>
             <ul class="feature-points">
-                <li><strong>Electron v45.8.3 Security &amp; Engine Update:</strong> Upgraded the bundled Electron runtime from <code>v45.8.2</code> to <code>v45.8.3</code>.</li>
-                <li><strong>User Scripts &amp; Styles Sentinel Review UI:</strong> Fixed dark-mode text contrast in the review-before-install panel, added colour-coded <code>CAUTION</code> and <code>DANGER</code> verdict banners, and displayed all flagged findings in a scrollable list with line numbers, plain-language explanations, and clear install recommendations.</li>
-                <li><strong>Light TUI Mode &amp; Sentinel Boundary:</strong> Fixed Light TUI Mode rendering across Reddit and X.com, and decoupled the Mise Sentinel engine behind a strict adapter boundary enforced by regression tests.</li>
+                <li><strong>Bitwarden CLI, KeePassXC &amp; Custom Commands:</strong> Query <code>rbw</code>/<code>bw</code>, KeePassXC (<code>keepassxc-cli</code> / native bridge), or your own local command strictly on explicit user gesture with origin matching.</li>
+                <li><strong>Zero Stored Passwords:</strong> Mise never stores credentials internally, never auto-submits forms, and keeps the bridge opt-in in <strong>Preferences &rarr; Privacy &amp; Protection</strong>.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Native User Scripts &amp; Styles Manager</h2>
+            <h2 class="feature-title">Opt-In SponsorBlock &amp; Cookie Banner Blocking</h2>
             <p class="feature-desc">
-                Manage, audit, and toggle local <code>.user.js</code> scripts and <code>.user.css</code> styles without extension overhead.
+                Cleaner browsing and YouTube playback without extra extensions.
             </p>
             <ul class="feature-points">
-                <li><strong>Preferences Tab &amp; Status Badge:</strong> Inspect, create, import, edit, and delete scripts and styles in <strong>Preferences &rarr; User Scripts &amp; Styles</strong>, or click <code>#StatusBarUserContent</code> to see active injections on the current tab.</li>
-                <li><strong>Security &amp; Compatibility:</strong> Intercepts remote <code>.user.js</code> / <code>.user.css</code> installs into an in-memory review panel with <strong>Mise Sentinel</strong> AST auditing, SHA-256 hash-pinned <code>@require</code>/<code>@resource</code> caching, <code>@run-at document-start</code>, <code>GM_registerMenuCommand</code> in the Command Palette, per-workspace overrides (<code>Private</code> styles-only), and manual <code>@updateURL</code> diff checks.</li>
+                <li><strong>Hash-Prefix SponsorBlock:</strong> Opt-in segment skipping (<code>sponsor</code>, <code>selfpromo</code>, <code>interaction</code>, and more) that queries only 4-character SHA-256 video ID prefixes from the main process with zero cookies.</li>
+                <li><strong>Dedicated Cookie Banner Toggle:</strong> Enable EasyList Cookie Notice filtering directly in <strong>Preferences &rarr; Privacy &amp; Protection</strong> without turning on the full annoyances list.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Per-Partition Proxy &amp; PAC Routing</h2>
+            <h2 class="feature-title">Mise Sentinel UserStyle Auditing &amp; AUR Intel</h2>
             <p class="feature-desc">
-                Route individual workspace containers or Private Profile through custom proxies or deterministic PAC rules.
+                Deeper static inspection for local customisations and Arch Linux AUR packages.
             </p>
             <ul class="feature-points">
-                <li><strong>Zero-Dependency Session Routing:</strong> Configure <code>system</code>, <code>direct</code>, <code>fixed_servers</code>, <code>pac_script</code>, or <code>inherit</code> per partition in <strong>Preferences &rarr; Privacy &amp; Protection</strong>, with live URL resolution testing.</li>
-                <li><strong>Security Hardening:</strong> Rejects embedded credentials, confines local <code>.pac</code> files to <code>~/.config/mise-browser/pac/</code>, and automatically tightens WebRTC to <code>disable_non_proxied_udp</code> on proxied sessions.</li>
+                <li><strong>UserStyle Static Audit &amp; Inspect View:</strong> Detects CSS exfiltration, remote <code>@import</code>, legacy script injection, external <code>url()</code> beacons, and spoofed overlays (<code>SENTINEL-CSS-001</code> to <code>CSS-005</code>), with an inspect view for installed scripts and styles.</li>
+                <li><strong>Live AUR Page Scan &amp; Package Intel:</strong> Scans AUR package pages and surfaces out-of-date, orphaned, and recent adoption warnings directly in Sentinel.</li>
             </ul>
         </section>
 
         <section class="feature-card">
-            <h2 class="feature-title">Customisable Vim NORMAL Mode Keybinds</h2>
+            <h2 class="feature-title">Glance, Split View &amp; Dependency Updates</h2>
             <p class="feature-desc">
-                Remap or unbind every Vim NORMAL mode single-key and two-key sequence to match your muscle memory.
+                Tiling window manager polish and upstream security maintenance.
             </p>
             <ul class="feature-points">
-                <li><strong>Live Keybind Editor:</strong> Edit all 31 NORMAL mode actions in <strong>Preferences &rarr; Keybinds &rarr; Vim NORMAL Mode</strong> (or under <code>vim</code> in <code>keybinds.json</code>) with prefix-collision detection and instant IPC updates without reloading open tabs.</li>
-            </ul>
-        </section>
-
-        <section class="feature-card">
-            <h2 class="feature-title">Opt-In Local E2EE Mobile Sync Hub (LAN / VPN)</h2>
-            <p class="feature-desc">
-                Pair the upcoming Mise Mobile Android browser strictly over your local network or personal VPN with zero cloud relays.
-            </p>
-            <ul class="feature-points">
-                <li><strong>Default-Off &amp; Encrypted:</strong> Binds zero ports until enabled (<code>mobile_sync_enabled</code>), exchanges end-to-end encrypted payloads (<code>X25519 + HKDF-SHA256 + AES-256-GCM</code>) with QR-paired devices, excludes the <code>Private</code> workspace, and respects Preferences Lock and System Policy.</li>
-            </ul>
-        </section>
-
-        <section class="feature-card">
-            <h2 class="feature-title">Opt-In YouTube In-Browser Ad Mitigation &amp; MPV Badge Fix</h2>
-            <p class="feature-desc">
-                Block YouTube mid-roll ads inside the browser without offloading to <code>mpv</code>, alongside an optional uBO Quick Fixes filter list.
-            </p>
-            <ul class="feature-points">
-                <li><strong>YouTube In-Browser Ad Mitigation:</strong> Opt-in toggle (off by default) in <strong>Preferences &rarr; Privacy &amp; Protection</strong> that prunes ad-break metadata from <code>ytInitialPlayerResponse</code> and <code>/youtubei/v1/player</code>, <code>ad_break</code>, and <code>get_watch</code> responses with a scoped <code>#movie_player</code> fallback and automatic <strong>Trusted Sites</strong> exemption.</li>
-                <li><strong>uBO Quick Fixes &amp; SPA MPV Refresh:</strong> Added an opt-in <code>uBO Quick Fixes</code> filter subscription and fixed the <code>#StatusBarMediaOffload</code> (<strong>MPV</strong>) status bar badge so it appears immediately on SPA video navigations.</li>
-            </ul>
-        </section>
-
-        <section class="feature-card">
-            <h2 class="feature-title">Command Palette Consolidation &amp; Feature-Complete Core</h2>
-            <p class="feature-desc">
-                Streamlined daily command search alongside updater and tab-wake polish.
-            </p>
-            <ul class="feature-points">
-                <li><strong>Focused Command Palette:</strong> Pruned 39 low-frequency Preferences toggles and static links (reducing 100 static commands to 61) whilst keeping all keyboard shortcuts and Preferences controls intact.</li>
-                <li><strong>Feature-Complete Core &amp; Polish:</strong> Aligned Windows NSIS updater filenames and blockmap uploads, added instant tab-wake loading bar feedback, and shifted Mise's roadmap focus onto security, privacy, performance, stability, and Mise Sentinel.</li>
-                <li><strong>Electron Fuses Binary Hardening:</strong> Packaged Linux, macOS, and Windows releases now flip Electron Fuses at build time (<code>RunAsNode: false</code>, <code>EnableNodeOptionsEnvironmentVariable: false</code>, <code>EnableNodeCliInspectArguments: false</code>, <code>OnlyLoadAppFromAsar: true</code>).</li>
+                <li><strong>Glance &amp; Split View Fixes:</strong> Floating Glance previews now scale proportionally when resizing the browser window, tab promotion waits for <code>dom-ready</code> before focusing, and Split View preserves sidebar focus, pane transfer, tab removal, and Vim keys on exit.</li>
+                <li><strong>Security &amp; Engine Maintenance:</strong> Updated <code>@ghostery/adblocker-electron</code> to <code>^2.20.7</code>, <code>js-yaml</code> to <code>4.3.3</code>, and <code>minimatch</code> to <code>^11.0.25</code>.</li>
             </ul>
         </section>
 

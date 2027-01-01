@@ -6,6 +6,18 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 
 ***
 
+## v1.18.0 (2027-01-01)
+
+* **External Password Manager Bridge**: Added an opt-in local credential autofill bridge (`Ctrl + Shift + L`) for Bitwarden CLI (`rbw`/`bw`), KeePassXC, and custom local commands with origin matching and zero stored passwords in Mise.
+* **Opt-In SponsorBlock & Dedicated Cookie Banner Blocking**: Added hash-prefix YouTube SponsorBlock segment skipping (`sponsorblock_enabled`, `sponsorblock_categories`, off by default) and a dedicated **Cookie Banner Blocking** toggle (`filter_lists.cookie_banners`).
+* **Mise Sentinel UserStyle Auditing & AUR Intelligence**: Added static UserStyle auditing (`SENTINEL-CSS-001` to `CSS-005`), an installed item inspect view, live AUR page scanning, and AUR package intelligence (out-of-date, orphaned, and recent adoption warnings).
+* **Glance & Split View Polish**: Scaled floating Glance previews proportionally on window resize (fixing Hyprland and tiling WM resize clipping), deferred webview focus on Glance tab promotion until `dom-ready`, and fixed Split View sidebar focus, pane focus transfer, tab removal, and Vim keys on exit.
+* **Security & Dependency Updates**: Updated `@ghostery/adblocker-electron` to `^2.20.7`, `js-yaml` to `4.3.3` (`GHSA-2xrw-5p2q-h55j`), and `minimatch` override to `^11.0.25`; made the macOS arm64 release job non-blocking after publish.
+
+[Full release notes for v1.18.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.18.0)
+
+***
+
 ## v1.17.0 (2026-12-28)
 
 * **Native User Scripts & Styles Manager**: Added a dedicated **Preferences -> User Scripts & Styles** tab (`#tab-user-content`), `#StatusBarUserContent` active badge, `.user.js`/`.user.css` download and navigation interception with **Mise Sentinel** AST pre-flight auditing, local SHA-256 hash-pinned `@require` and `@resource` caching, `@run-at document-start` injection, `GM_registerMenuCommand` Command Palette integration, per-workspace overrides (`Private` mode styles-only), and manual `@updateURL` diff checks.
@@ -46,16 +58,6 @@ For full changelogs, patch releases, checksums, and binary artefacts, visit the 
 * Added **NixOS / Nix Flake** support (`flake.nix`), keyless **Cosign** signing, **SLSA Build Provenance**, **SPDX SBOM** (`mise-browser-sbom.spdx.json`), outbound network egress documentation, clean unload and DOM storage flushing before tab hibernation, and dependency updates (`undici` v8, `acorn`, `adblocker`, `electron-builder`, `electron-updater`).
 
 [Full release notes for v1.14.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.14.0)
-
-***
-
-## v1.13.0 (2026-12-19)
-
-* Added moveable address bar placement (**Bottom (Status Bar)**, **Top**, or **Sidebar**), drag-to-resize sidebar (`180px` to `420px`) with compact pinned tab rows, and full Zen Mode (`z`) with smooth sidebar and Zen transitions.
-* Added inline active tab renaming (`F2` / `R` in `#TabList`, persisted in `session.json` and kept in-memory in Private), in-memory restore last closed tab (`Ctrl + Shift + R` / `u`), and decoupled overlay/sidebar theming with an inline HSV colour picker, independent backdrop blur toggles, and transparent frameless window mode.
-* Improved **Link Hints** (`f`) with ancestor-aware occlusion filtering, ARIA `treeitem` / roving-`tabindex` / slotted Web Component support, and `keyup` leak suppression; updated to **Electron v45.8.2**, switched in-app community links to Discord, and published the *"Why Mise Will Not Add Horizontal Tabs"* engineering post.
-
-[Full release notes for v1.13.0 on GitHub](https://github.com/Rakosn1cek/Mise-browser/releases/tag/v1.13.0)
 
 ***
 

@@ -97,6 +97,7 @@ The Command Palette and Preferences subsystems are decoupled into focused vanill
 
 | Command Title | Shortcut | Action ID | Description |
 | :--- | :--- | :--- | :--- |
+| **Autofill Credentials (Password Bridge)** | `Ctrl+Shift+L` | `autofill-credentials` | Queries your external password manager (Bitwarden CLI, KeePassXC, or custom command) for the active origin. |
 | **Toggle Notes & Reminders** | `Ctrl+N` | `toggle-notes` | Local-first file manager for Markdown notes (`notes/`) and reminders (`reminders/`). |
 | **Save Selected Text to New Note** | `Ctrl+Shift+C` | `save-selection-to-notes` | Opens selected web text inside a new Markdown note ready to save. |
 | **Export Article to Notes** | `Ctrl+Shift+E` | `export-reader-to-notes` | Saves active distilled Reader View article or page clipping as a new titled Markdown note in `notes/`. |

@@ -89,6 +89,11 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "threat_shield_realtime_lookup": false,
     "url_tracking_protection": false,
     "youtube_ad_mitigation": false,
+    "sponsorblock_enabled": false,
+    "sponsorblock_categories": ["sponsor", "selfpromo", "interaction"],
+    "password_bridge_enabled": false,
+    "password_bridge_provider": "bitwarden",
+    "password_bridge_custom_command": "",
     "keep_history": true,
     "media_offload_enabled": true,
     "media_offload_quality": "1080p",
@@ -119,6 +124,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
     "filter_lists": {
         "easylist": true,
         "easyprivacy": true,
+        "cookie_banners": false,
         "annoyances": false,
         "social": false,
         "quick_fixes": false,
@@ -166,6 +172,11 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`threat_shield_realtime_lookup`**: Opt-in k-anonymity URL reputation check (`false` by default). When enabled with a configured HTTPS prefix endpoint, sends only 4-byte SHA-256 URL prefixes with local TTL caching, fails open when offline, and stays disabled in `MisePrivateProfile`.
 - **`url_tracking_protection`**: Opt-in URL Tracking Protection toggle (`false` by default). When `true`, strips known marketing and click-tracking query parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`, `mc_eid`, `igshid`, and domain-scoped parameters such as YouTube `si`/`pp`/`feature`) locally from `GET` main-frame navigations, copied links, and shared links. Exempts `trusted_domains`, Google authentication hosts, `POST`/subresource requests, and OAuth/signed URLs. Applies immediately without restarting.
 - **`youtube_ad_mitigation`**: Opt-in YouTube in-browser ad mitigation toggle (`false` by default). When `true`, injects a scoped main-world player JSON pruner and `#movie_player` ad-slot fast-forward guard on YouTube hosts whilst respecting `trusted_domains`. Reload open YouTube tabs after toggling.
+- **`sponsorblock_enabled`**: Opt-in YouTube SponsorBlock segment skipper (`false` by default). Queries the SponsorBlock hash-prefix API (`sha256(videoId)[:4]`) locally from the main process without sending full video IDs or cookies.
+- **`sponsorblock_categories`**: Array of SponsorBlock segment categories to skip when `sponsorblock_enabled` is `true` (defaults to `["sponsor", "selfpromo", "interaction"]`).
+- **`password_bridge_enabled`**: Opt-in External Password Manager Bridge toggle (`false` by default). Enables `Ctrl + Shift + L` origin-matched credential lookup without storing passwords inside Mise.
+- **`password_bridge_provider`**: Active external password manager backend (`"bitwarden"`, `"keepassxc"`, or `"custom"`; defaults to `"bitwarden"`).
+- **`password_bridge_custom_command`**: Optional local executable or command template used when `password_bridge_provider` is set to `"custom"` (maximum 512 characters; newlines and null bytes are rejected).
 - **`keep_history`**: When `true` (default), records visited `http:` and `https:` page titles and URLs in `history.json` across standard workspaces (never in the `Private` workspace or ephemeral Glance/Share preview windows). When `false`, stops recording future visits whilst preserving existing records for search and address bar autocomplete until deleted or purged manually.
 - **`media_offload_enabled`**: When `true` (default), enables hardware-accelerated video offloading to native `mpv` via `yt-dlp` stream extraction, saving memory and CPU cycles on Linux.
 - **`media_offload_quality`**: Target streaming resolution when offloading video to `mpv` (`best`, `1080p`, `720p`, or `480p`). Defaults to `1080p`.
@@ -194,6 +205,7 @@ Controls hardware switches, process limits, privacy whitelists, and search prefe
 - **`filter_lists`**: Object configuring active adblocking and tracker filter list subscriptions:
   - **`easylist`**: Enables core EasyList ad and banner blocking rules (default: `true`).
   - **`easyprivacy`**: Enables EasyPrivacy tracker and analytics blocking rules (default: `true`).
+  - **`cookie_banners`**: Enables dedicated EasyList Cookie Notice blocking rules without enabling full annoyances (default: `false`).
   - **`annoyances`**: Enables uBlock and EasyList annoyances rules for cookie notices and popups (default: `false`).
   - **`social`**: Enables Fanboy social media widget blocking rules (default: `false`).
   - **`quick_fixes`**: Enables uBlock Origin's opt-in `quick-fixes.txt` community list (default: `false`).

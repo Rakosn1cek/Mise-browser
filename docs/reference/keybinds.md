@@ -61,6 +61,7 @@ All keyboard shortcuts in Mise Browser are fully customisable via `~/.config/mis
 | **Ctrl + Shift + Y** | `play-in-mpv` | Offloads active video to native mpv (hardware-accelerated media offload) |
 | **Ctrl + Shift + M** | `send-to-mobile` | Generates a local SVG QR code modal to open the active page on mobile |
 | **Ctrl + Shift + K** | `inspect-site-certificate` | Opens the Site Certificate Verification & TLS Inspector modal |
+| **Ctrl + Shift + L** | `autofill-credentials` | Opens the opt-in External Password Manager Bridge picker (Bitwarden CLI, KeePassXC, or custom command) |
 | **Ctrl + =** / **Ctrl + WheelUp** | `zoom-in` | Enlarge active webview content zoom level |
 | **Ctrl + -** / **Ctrl + WheelDown** | `zoom-out` | Reduce active webview content zoom level |
 | **Ctrl + 0** | `zoom-reset` | Reset active webview content zoom level to default 100% |

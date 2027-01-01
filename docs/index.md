@@ -46,7 +46,7 @@ features:
     </ul>
     <div class="dl-actions">
       <a class="dl-btn dl-btn-primary" href="/guide/mise-sentinel">Read the Sentinel Guide</a>
-      <a class="dl-btn" href="/releases">See v1.17.0 Release Notes</a>
+      <a class="dl-btn" href="/releases">See v1.18.0 Release Notes</a>
     </div>
   </div>
   <div class="sentinel-spotlight-media">
